@@ -80,6 +80,13 @@ export default defineConfig(
 		},
 	},
 	{
+		// As for SPAU's APIs: JSON has null, such as a list's `nextCursor` on its last page.
+		files: ['packages/api/**/*.ts'],
+		rules: {
+			'unicorn/no-null': 'off',
+		},
+	},
+	{
 		// Every source file carries its licence (see LICENSE).
 		files: ['**/*.{js,ts}'],
 		plugins: {
