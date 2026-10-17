@@ -5,6 +5,3 @@ allowBuilds:
   lefthook: true
 
 engineStrict: true
-
-minimumReleaseAgeExclude:
-  - typebox@1.4.1
