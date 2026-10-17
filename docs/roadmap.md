@@ -7,7 +7,7 @@ _Revised 2026-10-17 after a design review. Decisions are recorded in [`docs/adr/
 One engine behind two products:
 
 1. **An education platform** that shows how different voting methods count ballots, and how a result can be verified.
-2. **A polling service** where organisations run polls whose results their audience can recount and verify.
+2. **A polling service** where organisations run polls whose results their audience can recompute and verify.
 
 Both rest on a **tally engine** that counts ballots under many voting methods and explains every step it takes. The website will be `polledanswer.com` and the API `api.polledanswer.com`.
 
@@ -35,11 +35,11 @@ Opinion-poll research (sampling, weighting, margins of error) is out of scope.
 
 These are not per-poll settings. They describe what the platform guarantees as each phase lands.
 
-| Level                 | Guarantees                                                                                                                          | Arrives in |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Trusted               | The server counts correctly, and results are reproducible from the export                                                           | Phase 5    |
-| Tamper-evident        | Merkle log, receipts, signed checkpoints and anchors. **Every poll**, once this phase ships                                         | Phase 6    |
-| End-to-end verifiable | Encrypted ballots: the operator can't see individual votes, yet anyone can verify the count. **A per-poll option for secret polls** | Phase 7    |
+| Level                 | Guarantees                                                                                                                            | Arrives in |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Trusted               | The server counts correctly, and results are reproducible from the export                                                             | Phase 5    |
+| Tamper-evident        | Merkle log, receipts, signed checkpoints and anchors. **Every poll**, once this phase ships                                           | Phase 6    |
+| End-to-end verifiable | Encrypted ballots: the operator can't see individual ballots, yet anyone can verify the count. **A per-poll option for secret polls** | Phase 7    |
 
 ## 5. Phases
 
@@ -62,7 +62,7 @@ Phases 1 and 2 can run in parallel: method planning produces documents, not code
 
 **Goal:** set up the repository and record what everything else builds on.
 
-- **Threat model.** Adversaries, what each one wants, and which phase mitigates it (starting from [§7](#7-threat-coverage)).
+- **Threat model.** Adversaries, what each one wants, and which phase mitigates it ([`threat-model.md`](threat-model.md)).
 - **Repository scaffolding.** A private Bitbucket repository with:
     - a pnpm workspace with `engine`, `verifier` and `api` packages;
     - Node 26 and modern modules (ESM) only;
@@ -160,10 +160,10 @@ Phases 1 and 2 can run in parallel: method planning produces documents, not code
 **Goal:** organisations run real, low-stakes polls. At this stage the server is trusted to count correctly.
 
 - **Organisations and organisers.** Polls belong to organisations. Organisers sign in with passkeys, with single-use recovery codes and an optional second passkey.
-- **Poll lifecycle** and **poll settings**, as in [§6](#6-poll-model).
+- **Poll lifecycle** and **poll settings**, as in [§6](#6-poll-model), including roll review, trust points and annulment.
 - **Electorates, enrolment and credentials:**
     - **Credentials:** invite codes and passkeys.
-    - **Enrolment links:** sent by Polled Answer when SMTP is configured, or handed out by the organiser otherwise.
+    - **Enrolment links:** sent by Polled Answer when SMTP is configured, or handed out by a link distributor otherwise, which the poll records as a trust point.
 - **Ballots:** validated against the ballot type, with at most one counted per credential, revoting as a per-poll setting, and idempotency keys.
 - **Results and export:** the result with its trace, and the poll's data, to its audience.
 - **Minimal voter pages** on `polledanswer.com`, built with SvelteKit: enrol and vote. Passkey ceremonies only work in a page on that domain.
@@ -183,15 +183,17 @@ Phases 1 and 2 can run in parallel: method planning produces documents, not code
 
 **Goal:** every poll becomes tamper-evident.
 
-- **A Merkle log per poll** (RFC 6962 hashing) holding:
+- **A poll log per poll**, as a Merkle log (RFC 6962 hashing), holding:
     - the frozen rules;
-    - each commitment of the credential set;
+    - each commitment of the roll and its credential set, never the names themselves;
     - ballots;
-    - every lifecycle entry: extensions, a return to Enrolling, widened disclosures, cancellations and incident records.
+    - every amendment: an extension, a return to Enrolling, a widened disclosure, an added trust point, an annulment or a recount;
+    - cancellations and incident records.
 
     Records are canonical JSON ([ADR 0006](adr/0006-canonical-json-records.md)). Whether to use Tessera or an in-house log is decided by ADR.
 
 - **Receipts** with inclusion proofs, issued only once the ballot is durable on a second device. A spike designs the mechanism; streaming Postgres's write-ahead log to a separate disk is the leading option. ([ADR 0004](adr/0004-no-receipt-until-ballot-is-durable.md))
+- **Credential check:** a member can see whether a ballot was cast with their credential, which exposes an impersonator.
 - **Signed checkpoints** in the C2SP format, with consistency proofs. Publishing a checkpoint publishes turnout (see [§6](#6-poll-model)).
 - **Anchors:** at least two independent providers per checkpoint.
     - OpenTimestamps, through the public calendars, with a self-hosted calendar as the fallback;
@@ -205,16 +207,16 @@ Phases 1 and 2 can run in parallel: method planning produces documents, not code
 
 > **Teaching caveat:** until phase 7, a receipt plus the published ballots lets a voter prove how they voted, which enables vote-buying. Secret polls that need protection against coercion wait for phase 7.
 
-**Exit:** with only the data its audience can see, a third party confirms a ballot's inclusion, confirms the log was never rewritten, and recomputes the result.
+**Exit:** with only the data its audience can see, a third party confirms a ballot's inclusion, confirms the poll log was never rewritten, and recomputes the result.
 
 ---
 
 ### Phase 7: Verifiable secret ballot
 
-**Goal:** the operator can't see individual votes, yet anyone can verify the count. This becomes an option on each secret poll.
+**Goal:** the operator can't see individual ballots, yet anyone can verify the count. This becomes an option on each secret poll.
 
 - **Spike first:** evaluate ElectionGuard, a Helios-style design and a custom build, and record an ADR.
-- **Guardians:** the election key is split among guardians (threshold decryption), set up in a key ceremony.
+- **Guardians:** the poll key is split among guardians (threshold decryption), set up in a key ceremony.
 - **Encrypted ballots,** with zero-knowledge proofs that each ballot is well-formed, signed by the voter's credential.
 - **Cast-as-intended checks** via the Benaloh challenge.
 - **Counting depends on the method:**
@@ -230,10 +232,10 @@ Phases 1 and 2 can run in parallel: method planning produces documents, not code
 
 Parts can start earlier, such as a security review of the polling API.
 
-- **Security:** an external review and penetration test, a revisit of the threat model, and dependency and supply-chain checks.
+- **Security:** an external review and penetration test, a revisit of the [threat model](threat-model.md), and dependency and supply-chain checks.
 - **Organisational certification:** ISO 27001 or SOC 2 readiness, then the audit.
 - **Hosting review:** an audit may not accept a home server. The container deployment keeps a move to a data centre cheap.
-- **Privacy:** data minimisation and a retention policy. Personal data never enters the log, and recorded polls with a public audience are published permanently.
+- **Privacy:** data minimisation and a retention policy. Personal data never enters the poll log, and recorded polls with a public audience are published permanently.
 - **Abuse protection:** for unrestricted electorates.
 - **Load testing:** the spike at poll close, and many voters behind one address, such as an AGM on the venue's Wi-Fi.
 - **Operations:** observability, plus disaster-recovery drills, including the rule that a restored log may never be shorter than its latest published checkpoint.
@@ -249,45 +251,35 @@ Parts can start earlier, such as a security review of the polling API.
 - Ethereum wallet credentials
 - EAS export of records
 - Integrators forwarding signed identity assertions for Polled Answer to verify
+- Anonymous credentials from an outside identity issuer, proving each member is a distinct, eligible person without showing names
 - The full website
 - Certification to the Swiss standard for government elections
 
 ## 6. Poll model
 
 - **A poll is one question:** one set of options, one voting method and one result. It belongs to an organisation.
-- **Lifecycle:** Draft → Enrolling → Scheduled → Open → Closed → Tallied, or Cancelled.
-    - **Draft:** the rules can change. They freeze when the poll leaves Draft, and their hash is published.
+- **Lifecycle:** Draft → Enrolling → Scheduled → Open → Closed → Tallied, then Annulled if the organisation voids the result, or Cancelled at any point before Tallied. Every change after the rules freeze is an amendment in the poll log ([ADR 0008](adr/0008-results-are-superseded-or-annulled-never-rewritten.md)).
+    - **Draft:** the rules can change. They freeze when the poll leaves Draft, and their hash is published. The frozen rules name each voting method's spec version.
     - **Enrolling:** members obtain credentials. Polls with an unrestricted electorate skip this state.
-    - **Scheduled:** enrolment is closed and the credential set is committed, so the electorate can be audited. Organisers and the electorate see names and the count; the public sees only the count, and each voter can check they're listed. A signed log entry can return the poll to Enrolling to fix mistakes.
-    - **Open:** the electorate is final. The closing time can be extended, never brought forward, by a signed log entry with a reason.
+    - **Scheduled:** enrolment is closed, and the roll and its credential set are committed, so the roll can be reviewed, by the electorate or by scrutineers (see _Roll review_). Organisers and the reviewers see names and the count. The public sees only the count, and each member can check they're on the roll. An amendment can return the poll to Enrolling to fix mistakes.
+    - **Open:** the electorate is final. The closing time can be extended, never brought forward, by an amendment with a reason.
+    - **Tallied:** the result records the engine version that counted it. When an engine bug affects the poll, the operator recounts it under the corrected engine, without needing the organisation's consent, and the recount supersedes the result by amendment. An error in a spec is fixed by a new spec version and causes no recount.
+    - **Annulled:** an organiser in the poll's organisation declares the result void, by an amendment with a reason. The count stays published. The operator never annuls a poll: it publishes an incident record, and the organisation decides.
     - **Cancelled:** possible any time before Tallied. It's recorded, never deleted, and a cancelled poll is never tallied.
 - **Settings,** frozen with the rules:
     - **Secrecy:** a secret poll (the default) or a recorded poll.
     - **Audience:** the public, or the electorate. Restricted electorates default to the electorate, unrestricted ones to the public.
-    - **Public disclosures,** for polls whose audience is the electorate: turnout, the result, the full count with its trace, and the audit verdict with its checkpoints. These can be widened later by a signed log entry, never narrowed. Publishing checkpoints publishes turnout.
-    - **Release:** at close (the default), or live. Live results are allowed only in recorded polls and polls with an unrestricted electorate, because live tallies leak votes in secret polls.
-    - **Revoting:** off by default. When it's on, a later ballot supersedes the earlier one, and both stay in the log.
-- **Credentials:** an invite code (low stakes, and the operator is trusted), a passkey (the default for serious polls), or later an Ethereum wallet. One ballot per credential is counted. One per _person_ depends on the organiser's member list, and can't be guaranteed for an unrestricted electorate.
+    - **Public disclosures,** for polls whose audience is the electorate: turnout, the result, the full count with its trace, and the audit verdict with its checkpoints. These can be widened later by an amendment, never narrowed. Publishing checkpoints publishes turnout.
+    - **Release:** at close (the default), or live. Live results are allowed only in recorded polls and polls with an unrestricted electorate, because live tallies in a secret poll leak how members voted.
+    - **Revoting:** off by default. When it's on, a later ballot supersedes the earlier one, and both stay in the poll log.
+    - **Roll review,** for restricted electorates: by the electorate (the default), or by scrutineers the organisation appoints, who may not be organisers in it. Choosing scrutineers is a trust point.
+    - **Trust points:** what the poll relies on that Polled Answer can't verify, such as enrolment links handed out by a link distributor ([threat model §5](threat-model.md#5-trust-points)). An amendment can add one later, saying how many members it affects. One is never removed.
+- **Participation:** in a secret poll, only the operator can learn whether a given member voted. Organisers and the audience see turnout only. This is a trust point until phase 7.
+- **Credentials:** an invite code (low stakes, and the operator is trusted), a passkey (the default for serious polls), or later an Ethereum wallet. One ballot per credential is counted. One per _person_ depends on the roll, and can't be guaranteed for an unrestricted electorate.
 
 ## 7. Threat coverage
 
-| Threat                                                   | Mitigated in                                                                                       |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| A voter votes twice                                      | 5 (one counted ballot per credential)                                                              |
-| Fake identities in an unrestricted electorate            | 5 and 8 partially (rate limits, abuse detection). No technology fully solves this                  |
-| The operator adds fake voters                            | 5 (Scheduled audit of the committed credential set) + 6 (commitment in the log)                    |
-| Whoever distributes enrolment links uses a member's link | 5 (Polled Answer emails links directly where SMTP is configured). Otherwise a recorded trust point |
-| The operator casts ballots for voters who didn't vote    | 5 for recorded polls (voter signatures); 7 for secret polls                                        |
-| The operator miscounts                                   | 3 (deterministic engine) + 5 (export)                                                              |
-| The operator changes the rules mid-poll                  | 5 (rules freeze when the poll leaves Draft) + 6 (rules committed in the log)                       |
-| The operator alters or drops ballots                     | 6 (receipts and inclusion proofs)                                                                  |
-| The operator rewrites history after close                | 6 (consistency proofs and anchors)                                                                 |
-| Ballots lost in a disaster look like tampering           | 6 (receipts only once durable, plus incident records)                                              |
-| Rigged tie-breaks                                        | 3 (committed seed, optional drand)                                                                 |
-| Early results influence voters                           | 5 (release policy); 7 (cryptographically enforced)                                                 |
-| The operator learns how individuals voted                | 5 by policy only; 7 cryptographically                                                              |
-| Coercion or vote-buying                                  | 5 partially (revoting); 7 partially. Not fully solvable for remote voting                          |
-| A compromised integrator impersonates its users          | 5 (keys limited to the integrator's organisations); later (verify forwarded assertions)            |
+The [threat model](threat-model.md) lists every threat, the phase that mitigates it and how, and what each phase still trusts. In short, phase 5 trusts the operator but lets anyone recompute the count, phase 6 makes tampering detectable, and phase 7 stops the operator seeing secret ballots. Fake identities in unrestricted electorates, and coercion in remote voting, can't be fully solved.
 
 ## 8. Technology
 
@@ -298,7 +290,7 @@ Parts can start earlier, such as a security review of the polling API.
 | Quality              | Strictest TypeScript settings, the same ESLint, Prettier and lefthook setup as SPAU, determinism lint rules, Vitest with fast-check |
 | Counting             | Exact integer and BigInt fraction arithmetic ([ADR 0003](adr/0003-exact-arithmetic-in-counting.md))                                 |
 | API                  | Fastify, JSON Schema (TypeBox) as the source of truth, generated OpenAPI                                                            |
-| Storage              | PostgreSQL, with an append-only ballot log enforced by database permissions                                                         |
+| Storage              | PostgreSQL, with append-only ballot tables enforced by database permissions                                                         |
 | Records              | RFC 8785 canonical JSON, SHA-256, RFC 6962, C2SP checkpoints, Ed25519 ([ADR 0006](adr/0006-canonical-json-records.md))              |
 | Voter pages          | SvelteKit on `polledanswer.com`                                                                                                     |
 | Deployment           | Docker Compose, self-contained in the repository                                                                                    |

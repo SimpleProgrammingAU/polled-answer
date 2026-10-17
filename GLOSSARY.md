@@ -45,11 +45,11 @@ One voter's submitted preferences in one poll.
 _Avoid_: Vote, response, submission
 
 **Superseded ballot**:
-A ballot replaced by the same voter's later ballot, in a poll that allows revoting. It stays in the log but is not counted.
+A ballot replaced by the same voter's later ballot, in a poll that allows revoting. It stays in the poll log but is not counted.
 _Avoid_: Overwritten ballot, deleted ballot
 
 **Receipt**:
-A voter's signed evidence that the platform accepted their ballot.
+A voter's evidence, signed by the operator, that their ballot was accepted.
 _Avoid_: Confirmation, proof of vote
 
 ## Poll lifecycle
@@ -61,7 +61,7 @@ The state of a poll whose rules can still change.
 The state of a poll whose rules are frozen while its electorate enrols.
 
 **Scheduled**:
-The state of a poll whose enrolment has closed and which has not yet opened, so its electorate can be audited.
+The state of a poll whose enrolment has closed and which has not yet opened, so its roll can be reviewed.
 
 **Open**:
 The state of a poll that is accepting ballots.
@@ -74,6 +74,10 @@ _Avoid_: Ended, finished
 **Tallied**:
 The state of a poll whose result has been counted.
 _Avoid_: Counted, finalised
+
+**Annulled**:
+The state of a tallied poll whose result its organisation has declared void. Its count stays published.
+_Avoid_: Voided, invalidated, overturned
 
 **Cancelled**:
 The state of a poll abandoned before it was tallied. A cancelled poll is never tallied.
@@ -89,29 +93,69 @@ A group of organisers who run polls together. Polls belong to an organisation, n
 _Avoid_: Team, workspace, tenant, account, organization
 
 **Integrator**:
-A platform that runs polls for its own users through Polled Answer's API.
+A platform, approved by the operator, through which its own users act as organisers in Polled Answer.
 _Avoid_: Partner, client, tenant, reseller
+
+**Operator**:
+The person or organisation that runs a Polled Answer deployment and holds its signing keys.
+_Avoid_: Admin, host, provider, platform
 
 **Electorate**:
 The set of people entitled to vote in a poll.
-_Avoid_: Pool, roll, voter roll
+_Avoid_: Pool
 
 **Unrestricted electorate**:
 An electorate that anyone may join.
 _Avoid_: Open poll, public poll
 
+**Member**:
+A person entitled to vote in a poll: one of its electorate.
+_Avoid_: Eligible voter, elector, constituent
+
 **Voter**:
-A member of a poll's electorate.
+A member who casts a ballot in a poll.
 _Avoid_: Participant, respondent
 
+**Roll**:
+The record of a poll's members, listing each one by name.
+_Avoid_: Voter roll, electoral roll, member list, register
+
+**Scrutineer**:
+A person an organisation appoints to review a poll's roll in place of its members.
+_Avoid_: Auditor, observer, returning officer
+
 **Credential**:
-What a voter uses to prove they belong to a poll's electorate, such as an invite code or a passkey.
+What a member uses to prove they belong to a poll's electorate, such as an invite code or a passkey.
 _Avoid_: Login, token, key
 
 **Enrolment**:
 The step, before a poll opens, in which a member of its electorate obtains their credential.
 _Avoid_: Registration, sign-up, onboarding
 
+**Enrolment link**:
+A single-use link through which one member of a poll's electorate obtains their credential.
+_Avoid_: Invite link, magic link, sign-up link
+
 **District**:
 A geographic division used for electoral purposes. Never called an electorate.
 _Avoid_: Electorate (in the geographic sense), division, ward
+
+## Integrity
+
+**Poll log**:
+The append-only history of everything that happens to one poll, in order: its frozen rules, commitments of its credential set, its ballots and every later change. Nothing in it is ever changed or removed. A later entry can supersede an earlier one, but both stay, so the log always shows what changed and when.
+_Avoid_: Ballot log, ledger, chain, audit log
+
+**Amendment**:
+A signed entry in a poll log that changes the poll after its rules froze. It supersedes what it changes and never removes it.
+_Avoid_: Edit, correction, revision
+
+**Recount**:
+A new count of a tallied poll's ballots under a corrected engine, which supersedes its earlier result.
+_Avoid_: Re-tally
+
+**Trust point**:
+Something a poll relies on that Polled Answer cannot verify, recorded with the poll so its audience knows what it is trusting.
+
+**Guardian**:
+One of the independent people who each hold a share of a poll's decryption key, so that only a quorum of them together can decrypt anything from its ballots.
