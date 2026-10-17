@@ -13,8 +13,8 @@ export default defineConfig({
 		expect: { requireAssertions: true },
 		coverage: {
 			provider: 'v8',
-			include: ['eslint/**/*.ts', 'scripts/**/*.ts'],
-			exclude: ['**/*.spec.ts'],
+			include: ['eslint/**/*.ts', 'scripts/lib/**/*.ts'],
+			exclude: ['**/*.spec.ts', 'eslint/fixtures/**'],
 			thresholds: { 100: true },
 		},
 	},

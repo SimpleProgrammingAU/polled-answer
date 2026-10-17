@@ -1,0 +1,72 @@
+// Copyright 2026 Sam Janda
+// SPDX-License-Identifier: Apache-2.0
+
+import type { Linter } from 'eslint';
+
+const clock =
+	'The engine and verifier read no clock: the same ballots and rules must give the same result at any time (roadmap §3).';
+const randomness =
+	'The engine and verifier use no randomness except a seed committed before the poll opens (roadmap §3).';
+const locale =
+	"The engine and verifier never depend on the machine's locale: comparisons must give the same order everywhere (roadmap §3).";
+
+/** The rules `determinism` sets, for linting with only them (`ESLint`'s `ruleFilter`). */
+export const determinismRules: ReadonlySet<string> = new Set([
+	'no-restricted-globals',
+	'no-restricted-imports',
+	'no-restricted-properties',
+	'no-restricted-syntax',
+]);
+
+/**
+Bans the ways code in the engine and verifier could reach the clock, randomness or the locale.
+Floating point can't be linted for: the engine's README says how vote quantities are typed instead
+(ADR 0003). It must come after the shared rules, because flat config replaces a rule's options
+rather than merging them.
+*/
+export const determinism: Linter.Config = {
+	name: 'polled-answer/determinism',
+	files: ['packages/engine/**/*.{js,ts}', 'packages/verifier/**/*.{js,ts}'],
+	rules: {
+		'no-restricted-globals': [
+			'error',
+			{ name: 'Date', message: clock },
+			{ name: 'performance', message: clock },
+			{ name: 'crypto', message: randomness },
+			{ name: 'Intl', message: locale },
+		],
+		'no-restricted-properties': [
+			'error',
+			{ object: 'Temporal', property: 'Now', message: clock },
+			{ object: 'globalThis', property: 'Date', message: clock },
+			{ object: 'globalThis', property: 'performance', message: clock },
+			{ object: 'Math', property: 'random', message: randomness },
+			{ object: 'globalThis', property: 'crypto', message: randomness },
+			{ object: 'globalThis', property: 'Intl', message: locale },
+			{ property: 'localeCompare', message: locale },
+			{ property: 'toLocaleString', message: locale },
+			{ property: 'toLocaleUpperCase', message: locale },
+			{ property: 'toLocaleLowerCase', message: locale },
+		],
+		'no-restricted-syntax': [
+			'error',
+			{
+				selector:
+					'CallExpression[arguments.length=0][callee.property.name=/^(?:sort|toSorted)$/]',
+				message:
+					'Pass a comparator: the default sort compares UTF-16 strings, which orders numbers wrongly and hides what the order depends on.',
+			},
+		],
+		'no-restricted-imports': [
+			'error',
+			{
+				paths: [
+					{ name: 'node:crypto', message: randomness },
+					{ name: 'crypto', message: randomness },
+					{ name: 'node:perf_hooks', message: clock },
+					{ name: 'perf_hooks', message: clock },
+				],
+			},
+		],
+	},
+};
