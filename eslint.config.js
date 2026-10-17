@@ -8,16 +8,19 @@ import path from 'node:path';
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import unicorn from 'eslint-plugin-unicorn';
-import { defineConfig, includeIgnoreFile } from 'eslint/config';
+import { defineConfig, globalIgnores, includeIgnoreFile } from 'eslint/config';
 import globals from 'globals';
 import ts from 'typescript-eslint';
 
+import { determinism } from './eslint/determinism.ts';
 import { licenseHeader } from './eslint/license-header.ts';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
+	// Deliberately breaks the determinism rules, for eslint/determinism.spec.ts to lint.
+	globalIgnores(['eslint/fixtures/**']),
 	js.configs.recommended,
 	ts.configs.strictTypeChecked,
 	ts.configs.stylisticTypeChecked,
@@ -86,4 +89,5 @@ export default defineConfig(
 			'local/license-header': 'error',
 		},
 	},
+	determinism,
 );

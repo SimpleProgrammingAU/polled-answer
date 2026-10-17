@@ -11,7 +11,8 @@
 	},
 	"scripts": {
 		"prepare": "lefthook install",
-		"check": "pnpm -r check && tsc -p tsconfig.json && pnpm lint && pnpm format:check && pnpm test",
+		"check": "pnpm -r check && tsc -p tsconfig.json && pnpm check:dependencies && pnpm lint && pnpm format:check && pnpm test",
+		"check:dependencies": "node scripts/check-dependencies.ts",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
 		"format": "prettier --write .",
