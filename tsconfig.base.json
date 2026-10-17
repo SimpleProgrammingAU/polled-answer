@@ -1,0 +1,21 @@
+{
+	// Shared by every tsconfig in the repository. There is no build: Node runs the sources as they
+	// are, so nothing here may need more than type stripping.
+	"compilerOptions": {
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"exactOptionalPropertyTypes": true,
+		"target": "es2024",
+		"lib": ["esnext"],
+		"module": "nodenext",
+		"moduleResolution": "nodenext",
+		"types": ["node"],
+		"skipLibCheck": true,
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+
+		// Nothing that type stripping could not erase, so Node can run the sources as they are.
+		"erasableSyntaxOnly": true,
+		"verbatimModuleSyntax": true
+	}
+}

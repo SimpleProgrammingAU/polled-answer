@@ -1,0 +1,10 @@
+{
+	// Type-checks the repository's own tooling: root config files, the local lint rules and the
+	// scripts. Each package has its own tsconfig.
+	"extends": "./tsconfig.base.json",
+	"compilerOptions": {
+		"allowJs": true,
+		"checkJs": true
+	},
+	"include": ["*.js", "*.ts", "eslint/**/*.ts", "scripts/**/*.ts"]
+}

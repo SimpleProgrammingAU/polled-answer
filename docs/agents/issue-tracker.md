@@ -22,17 +22,17 @@ Issues and specs for this repo live in Jira on simpleprogramming.atlassian.net, 
 
 Checked 2026-10-17. Task, Story, Bug and Subtask share this workflow.
 
-| From           | To                                        |
-| -------------- | ----------------------------------------- |
-| _(created)_    | Idea                                      |
-| Idea           | To Do, Cancelled                          |
-| To Do          | In Progress, Cancelled, Shelved           |
-| In Progress    | In Review, Cancelled, Shelved             |
-| In Review      | Ready to Merge, Done, Cancelled, Shelved  |
-| Ready to Merge | Done, Cancelled                           |
-| Shelved        | Idea                                      |
-| Done           | _(none: terminal, cannot be reopened)_    |
-| Cancelled      | _(none: terminal, cannot be reopened)_    |
+| From           | To                                       |
+| -------------- | ---------------------------------------- |
+| _(created)_    | Idea                                     |
+| Idea           | To Do, Cancelled                         |
+| To Do          | In Progress, Cancelled, Shelved          |
+| In Progress    | In Review, Cancelled, Shelved            |
+| In Review      | Ready to Merge, Done, Cancelled, Shelved |
+| Ready to Merge | Done, Cancelled                          |
+| Shelved        | Idea                                     |
+| Done           | _(none: terminal, cannot be reopened)_   |
+| Cancelled      | _(none: terminal, cannot be reopened)_   |
 
 Shelved is in the "To Do" status category, so open-work queries exclude it explicitly.
 
