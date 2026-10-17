@@ -21,7 +21,17 @@
 						"properties": {
 							"code": {
 								"type": "string",
-								"description": "Stable and machine-readable, in snake_case. Clients branch on this, never on `message`."
+								"description": "Stable and machine-readable, in snake_case. Clients branch on this, never on `message`, and treat a code they don't know by its HTTP status.",
+								"examples": [
+									"invalid_request",
+									"unauthenticated",
+									"forbidden",
+									"not_found",
+									"conflict",
+									"idempotency_key_reused",
+									"rate_limited",
+									"internal"
+								]
 							},
 							"message": {
 								"type": "string",
@@ -40,16 +50,13 @@
 										"message": {
 											"type": "string"
 										}
-									},
-									"additionalProperties": false
+									}
 								},
-								"description": "Each part of the request that failed. Only on `invalid_request`."
+								"description": "Where the request failed its schema. Only on `invalid_request`, and for now only the first failure found."
 							}
-						},
-						"additionalProperties": false
+						}
 					}
-				},
-				"additionalProperties": false
+				}
 			}
 		}
 	},
@@ -110,7 +117,6 @@
 											"description": "Pass as `?cursor=` for the next page. `null` on the last page."
 										}
 									},
-									"additionalProperties": false,
 									"description": "One page of voting methods."
 								}
 							}

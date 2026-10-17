@@ -3,21 +3,32 @@
 
 // Contract tests: the committed openapi.json must match the routes, and real responses must match the committed openapi.json.
 
+import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
+import { connect, Socket, type AddressInfo } from 'node:net';
 import path from 'node:path';
 import { Writable } from 'node:stream';
 
+import ajvFormats from 'ajv-formats';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import { afterAll, describe, expect, it } from 'vitest';
+import { Type } from 'typebox';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
-import { buildApp } from './app.ts';
+import { buildApp, type AppOptions } from './app.ts';
 
-const document: unknown = JSON.parse(
+interface Document {
+	readonly paths: Readonly<
+		Record<string, Readonly<Record<string, { readonly responses: object }>>>
+	>;
+}
+
+const document = JSON.parse(
 	await readFile(path.resolve(import.meta.dirname, '..', 'openapi.json'), 'utf8'),
-);
+) as Document;
 
 const ajv = new Ajv2020({ strict: false });
-ajv.addSchema(document as object, 'openapi');
+ajvFormats.default(ajv);
+ajv.addSchema(document, 'openapi');
 
 function pointer(...segments: string[]): string {
 	return segments.map((segment) => segment.replaceAll('~', '~0').replaceAll('/', '~1')).join('/');
@@ -46,16 +57,97 @@ function methodsResponse(status: string): string[] {
 	];
 }
 
+const errorBodySchema = ['components', 'schemas', 'ErrorBody'];
+
+/** Builds the app with its info-level logs collected. */
+async function buildLoggedApp(options: AppOptions = {}) {
+	const logged: string[] = [];
+	const stream = new Writable({
+		write: (chunk: Buffer, _encoding, done) => {
+			logged.push(chunk.toString());
+			done();
+		},
+	});
+	const logging = await buildApp({ ...options, logger: { level: 'info', stream } });
+	return { logging, logs: () => logged.join('') };
+}
+
 const app = await buildApp();
 await app.ready();
 
+const EchoBody = Type.Object(
+	{
+		count: Type.Integer(),
+		name: Type.String(),
+		tags: Type.Array(Type.String()),
+		note: Type.Union([Type.String(), Type.Null()]),
+	},
+	{ additionalProperties: false },
+);
+
+// The app with routes of the kinds later phases add: one with a body, and one with a path parameter. Neither lists the error responses.
+const probe = await buildApp();
+probe.post('/echo', { schema: { body: EchoBody } }, (request) => request.body);
+probe.get('/things/:id', (request) => request.params);
+await probe.listen({ host: '127.0.0.1', port: 0 });
+const { port } = probe.server.address() as AddressInfo;
+
 afterAll(async () => {
 	await app.close();
+	await probe.close();
 });
 
 describe('openapi.json', () => {
 	it('is what the routes generate (run `pnpm gen:openapi` if not)', () => {
 		expect(app.swagger()).toEqual(document);
+	});
+
+	it('gives every operation the error responses', () => {
+		const operations = Object.values(document.paths).flatMap((pathItem) =>
+			Object.values(pathItem),
+		);
+		expect(operations).not.toHaveLength(0);
+		for (const operation of operations) {
+			expect(operation.responses).toMatchObject({
+				'4XX': {
+					content: {
+						'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } },
+					},
+				},
+				'5XX': {
+					content: {
+						'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } },
+					},
+				},
+			});
+		}
+	});
+
+	it('gives a route the error responses even when it lists none', () => {
+		expect(probe.swagger()).toMatchObject({
+			paths: { '/things/{id}': { get: { responses: { '4XX': {}, '5XX': {} } } } },
+		});
+	});
+
+	it('leaves responses open, so a client checking against it accepts fields added later', () => {
+		expect(
+			isValidAgainst({ items: [], nextCursor: null, total: 0 }, ...methodsResponse('200')),
+		).toBe(true);
+		expect(
+			isValidAgainst(
+				{ error: { code: 'internal', message: 'Oops.', requestId: 'r1' }, retry: true },
+				...errorBodySchema,
+			),
+		).toBe(true);
+	});
+});
+
+describe('the contract checks', () => {
+	it('check formats, such as RFC 3339 times', () => {
+		expect(ajv.validate({ type: 'string', format: 'date-time' }, 'next tuesday')).toBe(false);
+		expect(ajv.validate({ type: 'string', format: 'date-time' }, '2026-10-17T00:58:13Z')).toBe(
+			true,
+		);
 	});
 });
 
@@ -67,7 +159,7 @@ describe('GET /health', () => {
 	});
 
 	it('is not part of the contract', () => {
-		expect(Object.keys((document as { paths: object }).paths)).not.toContain('/health');
+		expect(Object.keys(document.paths)).not.toContain('/health');
 	});
 });
 
@@ -84,6 +176,8 @@ describe('GET /v1/methods', () => {
 		['/v1/methods?limit=101', '/querystring/limit', 'must be <= 100'],
 		['/v1/methods?limit=ten', '/querystring/limit', 'must be integer'],
 		['/v1/methods?page=2', '/querystring/page', 'must NOT have additional properties'],
+		['/v1/methods?a%2Fb=1', '/querystring/a~1b', 'must NOT have additional properties'],
+		['/v1/methods?a~b=1', '/querystring/a~0b', 'must NOT have additional properties'],
 	])('rejects %s, naming what failed', async (url, failedPath, message) => {
 		const response = await app.inject({ method: 'GET', url });
 		expect(response.statusCode).toBe(400);
@@ -97,6 +191,12 @@ describe('GET /v1/methods', () => {
 		expect(isValidAgainst(response.json(), ...methodsResponse('4XX'))).toBe(true);
 	});
 
+	it('names only the first failure', async () => {
+		const response = await app.inject({ method: 'GET', url: '/v1/methods?limit=0&page=2' });
+		expect(response.statusCode).toBe(400);
+		expect(response.json<{ error: { details: unknown[] } }>().error.details).toHaveLength(1);
+	});
+
 	it('rejects a cursor, since it never issues one', async () => {
 		const response = await app.inject({ method: 'GET', url: '/v1/methods?cursor=abc' });
 		expect(response.statusCode).toBe(400);
@@ -107,6 +207,106 @@ describe('GET /v1/methods', () => {
 	});
 });
 
+describe('a request body', () => {
+	const valid = { count: 5, name: 'Ada', tags: ['a'], note: null };
+
+	it('is accepted as sent when it matches its schema', async () => {
+		const response = await probe.inject({ method: 'POST', url: '/echo', payload: valid });
+		expect(response.statusCode).toBe(200);
+		expect(response.json()).toEqual(valid);
+	});
+
+	it.each([
+		['a string for an integer', { count: '5' }, '/body/count'],
+		['true for an integer', { count: true }, '/body/count'],
+		['null for an integer', { count: null }, '/body/count'],
+		['a number for a string', { name: 7 }, '/body/name'],
+		['a string for an array', { tags: 'a' }, '/body/tags'],
+	])('is rejected, not converted, when it has %s', async (_, change, failedPath) => {
+		const response = await probe.inject({
+			method: 'POST',
+			url: '/echo',
+			payload: { ...valid, ...change },
+		});
+		expect(response.statusCode).toBe(400);
+		expect(response.json()).toMatchObject({
+			error: { code: 'invalid_request', details: [{ path: failedPath }] },
+		});
+		expect(isValidAgainst(response.json(), ...errorBodySchema)).toBe(true);
+	});
+});
+
+describe("Fastify's own rejections", () => {
+	it.each([
+		['a body that is not valid JSON', 'application/json', '{', 400],
+		['an empty JSON body', 'application/json', '', 400],
+		['a body over the size limit', 'application/json', `"${'a'.repeat(1_048_576)}"`, 413],
+		['a body in a format the API cannot parse', 'application/xml', '<count/>', 415],
+	])('answer %s with an invalid_request and its own status', async (_, type, payload, status) => {
+		const response = await probe.inject({
+			method: 'POST',
+			url: '/echo',
+			headers: { 'content-type': type },
+			payload,
+		});
+		expect(response.statusCode).toBe(status);
+		expect(response.json()).toMatchObject({ error: { code: 'invalid_request' } });
+		expect(isValidAgainst(response.json(), ...errorBodySchema)).toBe(true);
+	});
+
+	it.each([
+		['a malformed URL', '/things/%zz', 400],
+		['a path parameter over the length limit', `/things/${'a'.repeat(101)}`, 414],
+	])('answer %s, found before routing, in the common body', async (_, url, status) => {
+		const response = await probe.inject({ method: 'GET', url });
+		expect(response.statusCode).toBe(status);
+		expect(response.json()).toMatchObject({ error: { code: 'invalid_request' } });
+		expect(isValidAgainst(response.json(), ...errorBodySchema)).toBe(true);
+	});
+});
+
+/** Sends raw bytes, which no HTTP client would, and reads the reply. */
+async function sendRaw(request: string): Promise<{ status: number; body: unknown }> {
+	const socket = connect(port, '127.0.0.1');
+	socket.write(request);
+	const chunks: Buffer[] = [];
+	for await (const chunk of socket) {
+		chunks.push(chunk as Buffer);
+	}
+	const [head = '', body = ''] = Buffer.concat(chunks).toString().split('\r\n\r\n', 2);
+	return { status: Number(head.split(' ', 2)[1]), body: JSON.parse(body) };
+}
+
+describe('a request that is not valid HTTP', () => {
+	it.each([
+		['a malformed header line', 'GET / HTTP/1.1\r\nHost: x\r\nNot a header\r\n\r\n', 400],
+		[
+			'headers that are too large',
+			`GET / HTTP/1.1\r\nHost: x\r\nX-Big: ${'a'.repeat(20_000)}\r\n\r\n`,
+			431,
+		],
+	])('with %s is answered in the common body', async (_, request, status) => {
+		const response = await sendRaw(request);
+		expect(response.status).toBe(status);
+		expect(response.body).toMatchObject({ error: { code: 'invalid_request' } });
+		expect(isValidAgainst(response.body, ...errorBodySchema)).toBe(true);
+	});
+
+	it('is not answered once the client has reset the connection', async () => {
+		const socket = new Socket();
+		const write = vi.spyOn(socket, 'write');
+		const closed = once(socket, 'error');
+		probe.server.emit(
+			'clientError',
+			Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }),
+			socket,
+		);
+		await closed;
+		expect(write).not.toHaveBeenCalled();
+		expect(socket.destroyed).toBe(true);
+	});
+});
+
 describe('an unknown route', () => {
 	it('is a not_found in the common error body', async () => {
 		const response = await app.inject({ method: 'GET', url: '/v1/nope' });
@@ -114,32 +314,37 @@ describe('an unknown route', () => {
 		expect(response.json()).toEqual({
 			error: { code: 'not_found', message: 'No route for GET /v1/nope.' },
 		});
-		expect(isValidAgainst(response.json(), 'components', 'schemas', 'ErrorBody')).toBe(true);
+		expect(isValidAgainst(response.json(), ...errorBodySchema)).toBe(true);
 	});
 });
 
-describe('an unexpected error', () => {
-	it('is a generic internal error, logged in full', async () => {
-		const logged: string[] = [];
-		const stream = new Writable({
-			write: (chunk: Buffer, _encoding, done) => {
-				logged.push(chunk.toString());
-				done();
-			},
-		});
-		const failing = await buildApp({ logger: { level: 'error', stream } });
-		failing.get('/v1/boom', () => {
+describe('logging', () => {
+	it('records why a request was rejected, and which route was not found', async () => {
+		const { logging, logs } = await buildLoggedApp();
+		await logging.inject({ method: 'GET', url: '/v1/methods?limit=0' });
+		await logging.inject({ method: 'GET', url: '/v1/nope' });
+		await logging.close();
+
+		expect(logs()).toContain('request rejected');
+		expect(logs()).toContain('must be >= 1');
+		expect(logs()).toContain('No route for GET /v1/nope.');
+	});
+
+	it('records an unexpected error in full, but tells the client nothing of it', async () => {
+		const { logging, logs } = await buildLoggedApp();
+		logging.get('/v1/boom', () => {
 			throw new Error('connection refused to 10.0.0.5');
 		});
 
-		const response = await failing.inject({ method: 'GET', url: '/v1/boom' });
-		await failing.close();
+		const response = await logging.inject({ method: 'GET', url: '/v1/boom' });
+		await logging.close();
 
 		expect(response.statusCode).toBe(500);
 		expect(response.json()).toEqual({
 			error: { code: 'internal', message: 'Something went wrong.' },
 		});
 		expect(response.body).not.toContain('10.0.0.5');
-		expect(logged.join('')).toContain('connection refused to 10.0.0.5');
+		expect(logs()).toContain('request failed');
+		expect(logs()).toContain('connection refused to 10.0.0.5');
 	});
 });

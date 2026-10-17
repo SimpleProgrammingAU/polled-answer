@@ -1,97 +1,101 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The one error body the API returns, and the one place a thrown error becomes a response
-// (docs/api-conventions.md). The names follow SPAU's api-kit, whose body this matches.
+// The API's error body, and how anything thrown while handling a request becomes one (docs/api-conventions.md, "Errors"). The body has the same shape as SPAU's APIs' so spau-api-polls can pass it straight through, but the code is Polled Answer's own (ADR 0007).
 
+import { FastifyError } from '@fastify/error';
 import type { FastifySchemaValidationError } from 'fastify';
 import { Type, type Static } from 'typebox';
 
-/** The codes the API answers with, as listed in docs/api-conventions.md. */
-export type ErrorCode =
-	| 'invalid_request'
-	| 'unauthenticated'
-	| 'forbidden'
-	| 'not_found'
-	| 'conflict'
-	| 'idempotency_key_reused'
-	| 'rate_limited'
-	| 'internal';
+/** The error codes the API sends. Clients treat any other code by its HTTP status. */
+export const ErrorCode = Type.Enum([
+	'invalid_request',
+	'unauthenticated',
+	'forbidden',
+	'not_found',
+	'conflict',
+	'idempotency_key_reused',
+	'rate_limited',
+	'internal',
+]);
 
-const ErrorDetail = Type.Object(
-	{
-		path: Type.String({
-			description:
-				'A JSON Pointer into the request, starting with the part that failed: `body`, `querystring`, `params` or `headers`.',
-		}),
-		message: Type.String(),
-	},
-	{ additionalProperties: false },
-);
+export type ErrorCode = Static<typeof ErrorCode>;
+
+/** The status each code is sent with, as docs/api-conventions.md tabulates them. */
+const statuses: Readonly<Record<ErrorCode, number>> = {
+	invalid_request: 400,
+	unauthenticated: 401,
+	forbidden: 403,
+	not_found: 404,
+	conflict: 409,
+	idempotency_key_reused: 422,
+	rate_limited: 429,
+	internal: 500,
+};
+
+// Response schemas leave their objects open, so a field added later doesn't fail a client that validates against an older document.
+
+const ErrorDetail = Type.Object({
+	path: Type.String({
+		description:
+			'A JSON Pointer into the request, starting with the part that failed: `body`, `querystring`, `params` or `headers`.',
+	}),
+	message: Type.String(),
+});
 
 type ErrorDetail = Static<typeof ErrorDetail>;
 
-const ErrorContent = Type.Object(
-	{
-		code: Type.String({
+const ErrorContent = Type.Object({
+	code: Type.String({
+		description:
+			"Stable and machine-readable, in snake_case. Clients branch on this, never on `message`, and treat a code they don't know by its HTTP status.",
+		examples: ErrorCode.enum,
+	}),
+	message: Type.String({ description: 'For a person to read. Free to change.' }),
+	details: Type.Optional(
+		Type.Array(ErrorDetail, {
 			description:
-				'Stable and machine-readable, in snake_case. Clients branch on this, never on `message`.',
+				'Where the request failed its schema. Only on `invalid_request`, and for now only the first failure found.',
 		}),
-		message: Type.String({ description: 'For a person to read. Free to change.' }),
-		details: Type.Optional(
-			Type.Array(ErrorDetail, {
-				description: 'Each part of the request that failed. Only on `invalid_request`.',
-			}),
-		),
-	},
-	{ additionalProperties: false },
-);
+	),
+});
 
 /** The body of every error response: `{ "error": { "code", "message", "details"? } }`. */
-export const ErrorBody = Type.Object(
-	{ error: ErrorContent },
-	{ $id: 'ErrorBody', additionalProperties: false },
-);
+export const ErrorBody = Type.Object({ error: ErrorContent }, { $id: 'ErrorBody' });
 
 export type ErrorBody = Static<typeof ErrorBody>;
 
-/** The error responses every route can give, for its `response` schema. */
+/** The error responses every route can give. `buildApp` adds them to each route's schema. */
 export const errorResponses = {
 	'4xx': Type.Ref('ErrorBody', { description: 'The request was rejected.' }),
 	'5xx': Type.Ref('ErrorBody', { description: 'Something went wrong in the API.' }),
 };
 
 /**
-An error that already knows how it should reach the client.
+A failure to report to the client, such as an unknown cursor.
 
-Throw one from anywhere in a request and {@link toErrorResponse} turns it into the status and body
-given here. Anything else that is thrown is a bug, and becomes a generic 500.
+Its code decides its status, so the two always agree with the conventions. Anything thrown that isn't an `ApiError` is a bug, and the client only learns that something went wrong.
 */
-export class HttpError extends Error {
-	override readonly name: string = 'HttpError';
-	/** The HTTP status to answer with. */
-	readonly status: number;
-	/** The `error.code` clients branch on. */
+export class ApiError extends Error {
+	override readonly name = 'ApiError';
 	readonly code: ErrorCode;
 
 	/**
-	@param status - The HTTP status to answer with.
-	@param code - The `error.code` clients branch on.
-	@param message - The `error.message`. Sent to the client, so it must not leak internals.
-	@param options - Standard error options, for a `cause`.
+	@param code - The `error.code`, which also sets the HTTP status.
+	@param message - The `error.message`. The client reads it, so it names nothing internal.
+	@param options - A `cause`, for the logs.
 	*/
-	constructor(status: number, code: ErrorCode, message: string, options?: ErrorOptions) {
+	constructor(code: ErrorCode, message: string, options?: ErrorOptions) {
 		super(message, options);
-		this.status = status;
 		this.code = code;
 	}
 }
 
 /**
-Builds the common error body.
+Builds an error body.
 @param code - The `error.code`.
 @param message - The `error.message`.
-@param details - The `error.details`, for an `invalid_request` only.
+@param details - The `error.details`, for an `invalid_request`.
 @returns The body.
 */
 export function errorBody(
@@ -114,12 +118,29 @@ function isValidationFailure(error: unknown): error is ValidationFailure {
 	return Error.isError(error) && 'validation' in error && Array.isArray(error.validation);
 }
 
+/** Escapes one JSON Pointer reference token (RFC 6901). */
+function token(name: string): string {
+	return name.replaceAll('~', '~0').replaceAll('/', '~1');
+}
+
 function detail(context: string | undefined, failure: FastifySchemaValidationError): ErrorDetail {
-	// A missing or unexpected property is reported against the object holding it, so name it.
+	// Ajv reports a missing or unexpected property against the object holding it, so name the property too. Ajv has already escaped instancePath.
 	const property = failure.params.missingProperty ?? failure.params.additionalProperty;
 	const pointer =
-		typeof property === 'string' ? `${failure.instancePath}/${property}` : failure.instancePath;
+		typeof property === 'string'
+			? `${failure.instancePath}/${token(property)}`
+			: failure.instancePath;
 	return { path: `/${context ?? 'request'}${pointer}`, message: failure.message ?? 'is invalid' };
+}
+
+/** Fastify's own rejection of a request, such as a body that isn't valid JSON. Fastify builds its errors without calling Error, so Error.isError is false for them. Only its own errors are trusted to carry a status and a message fit for the client. */
+function isFastifyRejection(error: unknown): error is FastifyError & { statusCode: number } {
+	return (
+		error instanceof FastifyError &&
+		error.statusCode !== undefined &&
+		error.statusCode >= 400 &&
+		error.statusCode < 500
+	);
 }
 
 /** A response for a thrown error. */
@@ -128,29 +149,19 @@ export interface ErrorResponse {
 	readonly body: ErrorBody;
 }
 
-/** Fastify's own rejection of a malformed request, such as a body that isn't JSON. */
-function clientError(error: unknown): ErrorResponse | undefined {
-	if (!Error.isError(error) || !('statusCode' in error) || typeof error.statusCode !== 'number') {
-		return undefined;
-	}
-	return error.statusCode >= 400 && error.statusCode < 500
-		? { status: error.statusCode, body: errorBody('invalid_request', error.message) }
-		: undefined;
-}
-
 /**
-Turns anything thrown during a request into a response.
+Turns anything thrown while handling a request into a response.
 
-An {@link HttpError} keeps its status, code and message. A request that fails its schema is an
-`invalid_request` listing each failure, and Fastify's other rejections of malformed requests keep
-their status. Anything else is a generic 500, because its message may name internals; the caller
-logs it in full.
+- An {@link ApiError} is answered with its code's status, its code and its message.
+- A request that fails its schema is a 400 `invalid_request`, with `details`.
+- Fastify's own 4xx rejections, such as a body that isn't valid JSON, keep their status and become an `invalid_request`.
+- Anything else is a 500 `internal`, with a generic message, because its own message may name internals. The caller logs it.
 @param error - Whatever was thrown.
 @returns The status and body to answer with.
 */
 export function toErrorResponse(error: unknown): ErrorResponse {
-	if (error instanceof HttpError) {
-		return { status: error.status, body: errorBody(error.code, error.message) };
+	if (error instanceof ApiError) {
+		return { status: statuses[error.code], body: errorBody(error.code, error.message) };
 	}
 	if (isValidationFailure(error)) {
 		return {
@@ -162,7 +173,7 @@ export function toErrorResponse(error: unknown): ErrorResponse {
 			),
 		};
 	}
-	return (
-		clientError(error) ?? { status: 500, body: errorBody('internal', 'Something went wrong.') }
-	);
+	return isFastifyRejection(error)
+		? { status: error.statusCode, body: errorBody('invalid_request', error.message) }
+		: { status: 500, body: errorBody('internal', 'Something went wrong.') };
 }

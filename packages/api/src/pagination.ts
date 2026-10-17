@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The query and body every list shares (docs/api-conventions.md, "Pagination").
+// The query and body every list shares (docs/api-conventions.md, "Pagination"). The query is closed, so a misspelt parameter is rejected; the page is open, like every response schema, so a field added later doesn't fail older clients.
 
 import { Type, type TSchema } from 'typebox';
 
@@ -40,6 +40,6 @@ export function pageOf<Item extends TSchema>(item: Item, description: string) {
 				description: 'Pass as `?cursor=` for the next page. `null` on the last page.',
 			}),
 		},
-		{ additionalProperties: false, description },
+		{ description },
 	);
 }

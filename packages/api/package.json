@@ -18,10 +18,13 @@
 		"@types/node": "^26.6.3",
 		"@vitest/coverage-v8": "^4.1.11",
 		"ajv": "^8.20.0",
+		"ajv-formats": "^3.0.1",
 		"typescript-7": "npm:typescript@^7.0.2",
 		"vitest": "^4.1.11"
 	},
 	"dependencies": {
+		"@fastify/ajv-compiler": "^4.0.7",
+		"@fastify/error": "^4.2.1",
 		"@fastify/swagger": "^9.9.2",
 		"@fastify/type-provider-typebox": "^6.3.0",
 		"fastify": "^5.12.7",

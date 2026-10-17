@@ -21,7 +21,8 @@ How Polled Answer's HTTP API is shaped. Every route follows these, and `packages
 - Times are [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) strings in UTC, such as `2026-10-17T00:58:13Z`.
 - Numbers are integers within JavaScript's safe range. Anything else, such as a fraction or a larger count, is a string in the format its schema gives, so no number is ever a float ([ADR 0003](adr/0003-exact-arithmetic-in-counting.md), [ADR 0006](adr/0006-canonical-json-records.md)).
 - `null` means a value is known to be empty, such as `nextCursor` on the last page. A field that doesn't apply is left out.
-- Requests are validated strictly. A field the schema doesn't list is rejected rather than ignored, so a misspelt field fails loudly.
+- Requests are validated strictly. Every object in a request's body, query string and path parameters sets `additionalProperties: false`, so a field the schema doesn't list is rejected rather than ignored, and a misspelt field fails loudly. Headers are the exception, because clients and proxies add their own.
+- A body's values are never converted: `"5"` is not an integer, and `null` is not `0` or `""`. The query string, path parameters and headers arrive as text, so their values are converted to the types their schemas give.
 
 ## Errors
 
@@ -39,18 +40,20 @@ Every error has the same body, which matches SPAU's APIs so `spau-api-polls` can
 
 - `code` is stable and machine-readable, in snake_case. Clients branch on it, never on `message`.
 - `message` is for a person to read, and is free to change. It never reveals internals.
-- `details` appears only on `invalid_request`. Each entry is one part of the request that failed: `path` is a JSON Pointer into the request, starting with the part that failed (`body`, `querystring`, `params` or `headers`).
+- `details` appears only on `invalid_request`, and says where the request failed its schema. `path` is a JSON Pointer into the request, starting with the part that failed (`body`, `querystring`, `params` or `headers`). Validation stops at the first failure, so for now `details` has one entry; it's a list so that a later version can report more.
 
-| Status | Code                     | When                                                                                                                                                                                     |
-| ------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `invalid_request`        | The request doesn't match its schema, or names something that can't exist, such as an unknown cursor. Fastify's own rejections keep their status, such as 415 for a body that isn't JSON |
-| 401    | `unauthenticated`        | The caller isn't signed in, or its key isn't valid                                                                                                                                       |
-| 403    | `forbidden`              | The caller may not do this                                                                                                                                                               |
-| 404    | `not_found`              | No such route or resource, or one the caller may not know exists                                                                                                                         |
-| 409    | `conflict`               | The request conflicts with the resource's state, such as casting a ballot in a poll that isn't Open, or reusing an idempotency key that is still being processed                         |
-| 422    | `idempotency_key_reused` | An idempotency key was reused with a different request                                                                                                                                   |
-| 429    | `rate_limited`           | Too many requests. `Retry-After` says when to try again                                                                                                                                  |
-| 500    | `internal`               | Anything unexpected. It's logged in full, and the message is generic                                                                                                                     |
+| Status | Code                     | When                                                                                                                                                             |
+| ------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `invalid_request`        | The request doesn't match its schema, or names something that can't exist, such as an unknown cursor                                                             |
+| 401    | `unauthenticated`        | The caller isn't signed in, or its key isn't valid                                                                                                               |
+| 403    | `forbidden`              | The caller may not do this                                                                                                                                       |
+| 404    | `not_found`              | No such route or resource, or one the caller may not know exists                                                                                                 |
+| 409    | `conflict`               | The request conflicts with the resource's state, such as casting a ballot in a poll that isn't Open, or reusing an idempotency key that is still being processed |
+| 422    | `idempotency_key_reused` | An idempotency key was reused with a different request                                                                                                           |
+| 429    | `rate_limited`           | Too many requests. `Retry-After` says when to try again                                                                                                          |
+| 500    | `internal`               | Anything unexpected. It's logged in full, and the message is generic                                                                                             |
+
+When Fastify itself rejects a malformed request, the code is `invalid_request` and the status is Fastify's, such as 413 for a body that's too large, 414 for a path parameter that's too long, 415 for a body in a format the API can't parse, or 431 for headers that are too large.
 
 ## Pagination
 
@@ -74,6 +77,8 @@ Writes that could do harm if repeated, such as casting a ballot, take an `Idempo
 
 - Each route's request and response schemas are written once, as JSON Schema built with TypeBox ([ADR 0007](adr/0007-json-schema-as-source-of-truth.md)).
 - Fastify validates requests against them and serialises responses with them, so a response can't carry a field its schema doesn't list.
+- Response schemas leave their objects open, without `additionalProperties: false`, so a client that checks responses against an older document still accepts a field added later. `error.code` is an open string that lists today's codes as examples, for the same reason.
+- Every route's responses include `ErrorBody` for 4XX and 5XX. The app adds them to each route, so no route can leave them out.
 - Schemas shared between routes, such as `ErrorBody`, have an `$id` and appear under the document's `components.schemas`.
 - `@fastify/swagger` generates the OpenAPI 3.1 document from the same schemas. `pnpm --filter @polledanswer/api gen:openapi` writes it to [`packages/api/openapi.json`](../packages/api/openapi.json), which is committed.
 - The contract tests in `packages/api/src/app.spec.ts` fail when the committed document is stale, and check real responses against it.

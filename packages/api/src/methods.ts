@@ -6,7 +6,7 @@
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import { Type } from 'typebox';
 
-import { errorResponses, HttpError } from './errors.ts';
+import { ApiError } from './errors.ts';
 import { pageOf, PageQuery } from './pagination.ts';
 
 /** `GET /methods`, to be registered under `/v1`. */
@@ -23,13 +23,12 @@ export const methods: FastifyPluginCallbackTypebox = (app, _options, done) => {
 						Type.Never({ description: 'A voting method, defined in phase 4.' }),
 						'One page of voting methods.',
 					),
-					...errorResponses,
 				},
 			},
 		},
 		(request) => {
 			if (request.query.cursor !== undefined) {
-				throw new HttpError(400, 'invalid_request', 'No such cursor.');
+				throw new ApiError('invalid_request', 'No such cursor.');
 			}
 			return { items: [], nextCursor: null };
 		},
