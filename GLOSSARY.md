@@ -143,16 +143,19 @@ _Avoid_: Electorate (in the geographic sense), division, ward
 ## Integrity
 
 **Poll log**:
-The append-only history of everything that happens to one poll, in order: its frozen rules, commitments of its credential set, its ballots and every later change. Nothing in it is ever changed or removed. A later entry can supersede an earlier one, but both stay, so the log always shows what changed and when.
+The append-only history of everything that happens to one poll, in order: its frozen rules, commitments of its roll and credential set, its ballots and every later change. Nothing in it is ever changed or removed. A later entry can supersede an earlier one, but both stay, so the log always shows what changed and when.
 _Avoid_: Ballot log, ledger, chain, audit log
 
 **Amendment**:
-A signed entry in a poll log that changes the poll after its rules froze. It supersedes what it changes and never removes it.
+A signed entry in a poll log that changes the poll after its rules froze, in any way other than its next step from Draft towards Tallied. It supersedes what it changes and never removes it.
 _Avoid_: Edit, correction, revision
 
 **Recount**:
-A new count of a tallied poll's ballots under a corrected engine, which supersedes its earlier result.
+A new count of a tallied or annulled poll's ballots under a corrected engine, which supersedes its earlier result. A recount never changes the poll's state.
 _Avoid_: Re-tally
+
+**Credential check**:
+A member's view of whether a ballot was cast with their credential. It never shows how many, so it can't reveal a revote.
 
 **Trust point**:
 Something a poll relies on that Polled Answer cannot verify, recorded with the poll so its audience knows what it is trusting.
