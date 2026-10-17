@@ -1,0 +1,148 @@
+{
+	"openapi": "3.1.0",
+	"info": {
+		"title": "Polled Answer API",
+		"version": "0.1.0",
+		"description": "Polls whose results their audience can recompute and verify. See docs/api-conventions.md.",
+		"license": {
+			"name": "Apache-2.0",
+			"identifier": "Apache-2.0"
+		}
+	},
+	"components": {
+		"schemas": {
+			"ErrorBody": {
+				"type": "object",
+				"required": ["error"],
+				"properties": {
+					"error": {
+						"type": "object",
+						"required": ["code", "message"],
+						"properties": {
+							"code": {
+								"type": "string",
+								"description": "Stable and machine-readable, in snake_case. Clients branch on this, never on `message`."
+							},
+							"message": {
+								"type": "string",
+								"description": "For a person to read. Free to change."
+							},
+							"details": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"required": ["path", "message"],
+									"properties": {
+										"path": {
+											"type": "string",
+											"description": "A JSON Pointer into the request, starting with the part that failed: `body`, `querystring`, `params` or `headers`."
+										},
+										"message": {
+											"type": "string"
+										}
+									},
+									"additionalProperties": false
+								},
+								"description": "Each part of the request that failed. Only on `invalid_request`."
+							}
+						},
+						"additionalProperties": false
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	"paths": {
+		"/v1/methods": {
+			"get": {
+				"summary": "List the voting methods",
+				"description": "Always empty until phase 4 adds the voting methods.",
+				"parameters": [
+					{
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100,
+							"default": 50
+						},
+						"in": "query",
+						"name": "limit",
+						"required": false,
+						"description": "How many items to return."
+					},
+					{
+						"schema": {
+							"type": "string",
+							"minLength": 1
+						},
+						"in": "query",
+						"name": "cursor",
+						"required": false,
+						"description": "The previous page's `nextCursor`, to fetch the page after it."
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "One page of voting methods.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["items", "nextCursor"],
+									"properties": {
+										"items": {
+											"type": "array",
+											"items": {
+												"not": {},
+												"description": "A voting method, defined in phase 4."
+											}
+										},
+										"nextCursor": {
+											"anyOf": [
+												{
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											],
+											"description": "Pass as `?cursor=` for the next page. `null` on the last page."
+										}
+									},
+									"additionalProperties": false,
+									"description": "One page of voting methods."
+								}
+							}
+						}
+					},
+					"4XX": {
+						"description": "The request was rejected.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"5XX": {
+						"description": "Something went wrong in the API.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	},
+	"servers": [
+		{
+			"url": "https://api.polledanswer.com"
+		}
+	]
+}
