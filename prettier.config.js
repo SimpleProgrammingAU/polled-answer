@@ -1,0 +1,16 @@
+// Copyright 2026 Sam Janda
+// SPDX-License-Identifier: Apache-2.0
+
+/** @type {import('prettier').Config} */
+const config = {
+	useTabs: true,
+	singleQuote: true,
+	semi: true,
+	trailingComma: 'all',
+	printWidth: 100,
+	plugins: ['@ianvs/prettier-plugin-sort-imports'],
+	importOrder: ['<BUILTIN_MODULES>', '', '<THIRD_PARTY_MODULES>', '', '^[.]'],
+	importOrderTypeScriptVersion: '6.0.0',
+};
+
+export default config;

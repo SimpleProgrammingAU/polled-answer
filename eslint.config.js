@@ -1,0 +1,89 @@
+// Copyright 2026 Sam Janda
+// SPDX-License-Identifier: Apache-2.0
+
+// The same rules as simpleprogramming-com-au, without its Svelte parts, so code reads the same in both repositories.
+
+import path from 'node:path';
+
+import js from '@eslint/js';
+import prettier from 'eslint-config-prettier';
+import unicorn from 'eslint-plugin-unicorn';
+import { defineConfig, includeIgnoreFile } from 'eslint/config';
+import globals from 'globals';
+import ts from 'typescript-eslint';
+
+import { licenseHeader } from './eslint/license-header.ts';
+
+const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
+
+export default defineConfig(
+	includeIgnoreFile(gitignorePath),
+	js.configs.recommended,
+	ts.configs.strictTypeChecked,
+	ts.configs.stylisticTypeChecked,
+	unicorn.configs.all,
+	prettier,
+	{
+		languageOptions: {
+			globals: globals.node,
+			parserOptions: {
+				projectService: true,
+				tsconfigRootDir: import.meta.dirname,
+			},
+		},
+		rules: {
+			// typescript-eslint strongly recommend that you do not use the no-undef lint rule on TypeScript projects.
+			// see: https://typescript-eslint.io/troubleshooting/faqs/eslint/#i-get-errors-from-the-no-undef-rule-about-global-variables-not-being-defined-even-though-there-are-no-typescript-errors
+			'no-undef': 'off',
+
+			// General
+			eqeqeq: ['error', 'smart'],
+			'no-console': ['warn', { allow: ['warn', 'error'] }],
+			'no-var': 'error',
+			'prefer-const': 'error',
+			'object-shorthand': 'error',
+
+			// TypeScript
+			'@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
+			'@typescript-eslint/consistent-type-imports': [
+				'error',
+				{ prefer: 'type-imports', fixStyle: 'inline-type-imports' },
+			],
+			'@typescript-eslint/no-unused-vars': [
+				'error',
+				{
+					argsIgnorePattern: '^_',
+					varsIgnorePattern: '^_',
+					caughtErrorsIgnorePattern: '^_',
+					destructuredArrayIgnorePattern: '^_',
+				},
+			],
+
+			// Unicorn: starting from `all`; disable rules here as they prove unwanted.
+			'unicorn/filename-case': ['error', { case: 'kebabCase' }],
+			'unicorn/no-barrel-files': 'off',
+			'unicorn/name-replacements': [
+				'error',
+				{
+					// The monorepo's list, less its Svelte-only names: Fastify's `request.params`, and
+					// `process.env`.
+					allowList: {
+						params: true,
+						env: true,
+					},
+				},
+			],
+			'unicorn/single-line-block-comment-style': 'off',
+		},
+	},
+	{
+		// Every source file carries its licence (see LICENSE).
+		files: ['**/*.{js,ts}'],
+		plugins: {
+			local: { rules: { 'license-header': licenseHeader(Temporal.Now.plainDateISO().year) } },
+		},
+		rules: {
+			'local/license-header': 'error',
+		},
+	},
+);

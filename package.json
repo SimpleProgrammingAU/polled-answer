@@ -1,0 +1,36 @@
+{
+	"name": "polled-answer",
+	"version": "0.0.0",
+	"description": "Polls whose results their audience can recompute and verify, and a tally engine that shows how each voting method counts.",
+	"private": true,
+	"license": "Apache-2.0",
+	"type": "module",
+	"packageManager": "pnpm@12.9.1",
+	"engines": {
+		"node": ">=26 <27"
+	},
+	"scripts": {
+		"prepare": "lefthook install",
+		"check": "pnpm -r check && tsc -p tsconfig.json && pnpm lint && pnpm format:check && pnpm test",
+		"lint": "eslint .",
+		"lint:fix": "eslint . --fix",
+		"format": "prettier --write .",
+		"format:check": "prettier --check .",
+		"test": "pnpm -r test && vitest run --coverage"
+	},
+	"devDependencies": {
+		"@eslint/js": "^10.0.1",
+		"@ianvs/prettier-plugin-sort-imports": "^4.7.1",
+		"@types/node": "^26.6.3",
+		"@vitest/coverage-v8": "^4.1.11",
+		"eslint": "^10.11.0",
+		"eslint-config-prettier": "^10.1.8",
+		"eslint-plugin-unicorn": "^76.0.0",
+		"globals": "^17.12.0",
+		"lefthook": "^2.1.14",
+		"prettier": "^3.9.9",
+		"typescript": "^6.0.3",
+		"typescript-eslint": "^8.70.1",
+		"vitest": "^4.1.11"
+	}
+}
