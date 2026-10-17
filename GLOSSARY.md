@@ -1,0 +1,117 @@
+# Polled Answer
+
+A platform for running polls and teaching how votes are cast and counted under different voting methods.
+
+## Polls
+
+**Poll**:
+A single question put to an electorate, with one set of options, one voting method and one result.
+_Avoid_: Election, vote, survey, referendum
+
+**Option**:
+Something a voter can choose in a poll. A candidate is one kind of option.
+_Avoid_: Candidate, choice, answer
+
+**Secret poll**:
+A poll in which nobody, including the organiser, can learn how any voter voted.
+_Avoid_: Anonymous poll, private poll
+
+**Recorded poll**:
+A poll in which each ballot is public and attributed to its voter.
+_Avoid_: Public vote, open ballot, roll-call vote
+
+**Audience**:
+Who may see a poll's results and audit data: the public, or only the poll's electorate.
+_Avoid_: Visibility, privacy level
+
+**Public disclosure**:
+An item from a poll whose audience is its electorate that is published to everyone anyway, such as its turnout or result.
+_Avoid_: Public summary
+
+## Counting
+
+**Voting method**:
+The rules that turn a poll's ballots into its result, such as plurality, instant-runoff or Schulze.
+_Avoid_: Polling methodology, polling system, tally method, electoral system, sub-method, variant, rule set
+
+**Method family**:
+A group of voting methods that share a counting idea, such as STV or Condorcet. Each voting method belongs to exactly one family, and a poll always names a voting method, never a family.
+_Avoid_: Parent method, method type, category
+
+## Ballots
+
+**Ballot**:
+One voter's submitted preferences in one poll.
+_Avoid_: Vote, response, submission
+
+**Superseded ballot**:
+A ballot replaced by the same voter's later ballot, in a poll that allows revoting. It stays in the log but is not counted.
+_Avoid_: Overwritten ballot, deleted ballot
+
+**Receipt**:
+A voter's signed evidence that the platform accepted their ballot.
+_Avoid_: Confirmation, proof of vote
+
+## Poll lifecycle
+
+**Draft**:
+The state of a poll whose rules can still change.
+
+**Enrolling**:
+The state of a poll whose rules are frozen while its electorate enrols.
+
+**Scheduled**:
+The state of a poll whose enrolment has closed and which has not yet opened, so its electorate can be audited.
+
+**Open**:
+The state of a poll that is accepting ballots.
+_Avoid_: Open poll (for a poll anyone may vote in; see Unrestricted electorate)
+
+**Closed**:
+The state of a poll that has stopped accepting ballots but has not been tallied.
+_Avoid_: Ended, finished
+
+**Tallied**:
+The state of a poll whose result has been counted.
+_Avoid_: Counted, finalised
+
+**Cancelled**:
+The state of a poll abandoned before it was tallied. A cancelled poll is never tallied.
+
+## People
+
+**Organiser**:
+A person who creates and runs polls.
+_Avoid_: Pollster, admin, owner, host, organizer
+
+**Organisation**:
+A group of organisers who run polls together. Polls belong to an organisation, not to an organiser.
+_Avoid_: Team, workspace, tenant, account, organization
+
+**Integrator**:
+A platform that runs polls for its own users through Polled Answer's API.
+_Avoid_: Partner, client, tenant, reseller
+
+**Electorate**:
+The set of people entitled to vote in a poll.
+_Avoid_: Pool, roll, voter roll
+
+**Unrestricted electorate**:
+An electorate that anyone may join.
+_Avoid_: Open poll, public poll
+
+**Voter**:
+A member of a poll's electorate.
+_Avoid_: Participant, respondent
+
+**Credential**:
+What a voter uses to prove they belong to a poll's electorate, such as an invite code or a passkey.
+_Avoid_: Login, token, key
+
+**Enrolment**:
+The step, before a poll opens, in which a member of its electorate obtains their credential.
+_Avoid_: Registration, sign-up, onboarding
+
+**District**:
+A geographic division used for electoral purposes. Never called an electorate.
+_Avoid_: Electorate (in the geographic sense), division, ward
