@@ -19,6 +19,8 @@ pnpm check
 
 `pnpm check` runs the type check, lint, format check and tests, as CI does.
 
+Two versions of TypeScript are installed. The type check runs on TypeScript 7 (the `typescript-7` alias), which is about seven times faster, and pnpm links `tsc` to it. TypeScript 6 remains only because typescript-eslint doesn't support 7 yet; remove it once typescript-eslint does.
+
 ## Licence
 
 Apache-2.0. Every source file starts with the licence header, which lint enforces and `pnpm lint:fix` adds.
