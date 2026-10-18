@@ -4,6 +4,7 @@
 import type { ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 
+import { SerializerSelector } from '@fastify/fast-json-stringify-compiler';
 import swagger from '@fastify/swagger';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import ajvFormats from 'ajv-formats';
@@ -13,6 +14,7 @@ import Fastify, {
 	type FastifyInstance,
 	type FastifyReply,
 	type FastifyRequest,
+	type FastifySchema,
 	type FastifySchemaCompiler,
 	type FastifyServerOptions,
 	type HTTPMethods,
@@ -32,9 +34,9 @@ import { methods } from './methods.ts';
 import {
 	componentName,
 	dialect,
-	routeViolations,
-	sharedSchemaViolations,
-	type RouteSchemas,
+	partViolations,
+	sharedSchemaCheck,
+	type SharedSchemaCheck,
 } from './schema-rules.ts';
 
 // Fastify's own options for Ajv (@fastify/ajv-compiler), but where a schema sets additionalProperties: false, an unlisted property is rejected rather than silently dropped. Validation stops at the first failure, so a crafted request can't make it do more work.
@@ -46,13 +48,40 @@ const ajvOptions = {
 	allErrors: false,
 } as const satisfies Options;
 
-type SharedSchemas = Readonly<Record<string, AnySchema>>;
+type ExternalSchemas = Readonly<Record<string, AnySchema>>;
 
-/** Fastify's factory for an app's validators, which it calls with the app's shared schemas. Each validator it returns is given a route's definition, although Ajv's types call it the schema. */
-type ValidatorFactory = (externalSchemas: SharedSchemas) => (schema: AnySchema) => ValidateFunction;
+/** Fastify's factory for an app's validators, which it calls with a context's shared schemas. Each validator it returns is given a route's definition, although Ajv's types call it the schema. */
+type ValidatorFactory = (
+	externalSchemas: ExternalSchemas,
+) => (schema: AnySchema) => ValidateFunction;
+
+/** Fastify's factory for an app's response serialisers, which it calls with a context's shared schemas. */
+type SerializerFactory = ReturnType<typeof SerializerSelector>;
+
+function rulesBroken(heading: string, violations: readonly string[]): Error | undefined {
+	return violations.length === 0
+		? undefined
+		: new Error(
+				`${heading} (docs/api-conventions.md):\n${violations.map((violation) => `- ${violation}`).join('\n')}`,
+			);
+}
+
+/** Throws when there are violations of the schema rules, under `heading`. */
+function failOn(heading: string, violations: readonly string[]): void {
+	const error = rulesBroken(heading, violations);
+	if (error !== undefined) {
+		throw error;
+	}
+}
+
+const sharedRulesBroken = "The app's shared schemas break the schema rules";
+
+function routeRulesBroken(definition: { readonly method: string; readonly url: string }): string {
+	return `${definition.method} ${definition.url} breaks the schema rules`;
+}
 
 /** An Ajv for JSON Schema 2020-12 (ADR 0009), holding the app's shared schemas. Fastify's own compiler only speaks draft-07. */
-function buildAjv(externalSchemas: SharedSchemas, options: Options): Ajv2020 {
+function buildAjv(externalSchemas: ExternalSchemas, options: Options): Ajv2020 {
 	const ajv = new Ajv2020(options);
 	ajvFormats.default(ajv);
 	for (const schema of Object.values(externalSchemas)) {
@@ -88,28 +117,66 @@ function lowercaseHeaderNames(schema: unknown): unknown {
 }
 
 /**
-Builds Fastify's validators for one app: one Ajv instance that converts types, for the query string, path parameters and headers, which always arrive as text, and one that doesn't, for JSON bodies, so a body's `"5"` or `null` is never accepted as the integer a schema asks for.
-@param externalSchemas - The app's shared schemas.
-@returns What Fastify builds each route's validators with.
+Builds the factory for one app's validators. For each set of shared schemas, it builds one Ajv instance that converts types, for the query string, path parameters and headers, which always arrive as text, and one that doesn't, for JSON bodies, so a body's `"5"` or `null` is never accepted as the integer a schema asks for. It builds them once per set, as Fastify's own compiler does.
+
+The shared schemas, and each route part as it compiles, are checked against the schema rules first, so a broken rule is reported rather than whatever Ajv makes of it.
+@param checkShared - The app's check of its shared schemas.
+@returns The factory.
 */
-const buildValidators: ValidatorFactory = (externalSchemas) => {
-	const converting = buildAjv(externalSchemas, ajvOptions);
-	const exact = buildAjv(externalSchemas, { ...ajvOptions, coerceTypes: false });
-	return (schema) => {
-		const definition = schema as Parameters<FastifySchemaCompiler<unknown>>[0];
-		switch (definition.httpPart) {
-			case 'body': {
-				return exact.compile(definition.schema as AnySchema);
-			}
-			case 'headers': {
-				return converting.compile(lowercaseHeaderNames(definition.schema) as AnySchema);
-			}
-			default: {
-				return converting.compile(definition.schema as AnySchema);
-			}
+function validatorFactory(checkShared: SharedSchemaCheck): ValidatorFactory {
+	const built = new Map<string, ReturnType<ValidatorFactory>>();
+	return (externalSchemas) => {
+		const key = JSON.stringify(externalSchemas);
+		const existing = built.get(key);
+		if (existing !== undefined) {
+			return existing;
 		}
+		failOn(sharedRulesBroken, checkShared(externalSchemas));
+		const converting = buildAjv(externalSchemas, ajvOptions);
+		const exact = buildAjv(externalSchemas, { ...ajvOptions, coerceTypes: false });
+		const compile: ReturnType<ValidatorFactory> = (schema) => {
+			const definition = schema as Parameters<FastifySchemaCompiler<unknown>>[0];
+			const part = String(definition.httpPart);
+			const kind = part === 'headers' ? 'headers' : 'request';
+			failOn(
+				routeRulesBroken(definition),
+				partViolations(definition.schema, { label: part, kind }, externalSchemas),
+			);
+			switch (part) {
+				case 'body': {
+					return exact.compile(definition.schema as AnySchema);
+				}
+				case 'headers': {
+					return converting.compile(lowercaseHeaderNames(definition.schema) as AnySchema);
+				}
+				default: {
+					return converting.compile(definition.schema as AnySchema);
+				}
+			}
+		};
+		built.set(key, compile);
+		return compile;
 	};
-};
+}
+
+/**
+Builds the factory for one app's response serialisers, which are Fastify's own, after checking the shared schemas and each response's schema against the schema rules.
+@param checkShared - The app's check of its shared schemas.
+@returns The factory.
+*/
+function serializerFactory(checkShared: SharedSchemaCheck): SerializerFactory {
+	const buildSerializer = SerializerSelector();
+	return (externalSchemas, options) => {
+		const shared = externalSchemas as ExternalSchemas;
+		failOn(sharedRulesBroken, checkShared(shared));
+		const compile = buildSerializer(externalSchemas, options);
+		return (definition) => {
+			const part = { label: `response ${definition.httpStatus}`, kind: 'response' } as const;
+			failOn(routeRulesBroken(definition), partViolations(definition.schema, part, shared));
+			return compile(definition);
+		};
+	};
+}
 
 // The client hung up before all of its request arrived. Nothing failed here, and nobody is left to read the answer.
 const cutOff: ErrorResponse = {
@@ -178,17 +245,14 @@ function sendConnectionError(this: FastifyInstance, error: ConnectionError, sock
 	socket.destroy(error);
 }
 
-// A route that declares no query string accepts none, so a misspelt parameter fails loudly instead of being ignored.
+// The API's own routes, whose shape the conventions fix. Others, such as /health or a plugin's, keep Fastify's defaults.
+const contractPrefix = '/v1/';
+
+// A route of the API's that declares no query string accepts none, so a misspelt parameter fails loudly instead of being ignored.
 const noQuery = Type.Object({}, { additionalProperties: false });
 
-// Methods whose requests carry a body. A route for one must say what its body is, if only a closed {}.
+// Methods whose requests carry a body. A route of the API's for one must say what its body is, if only a closed {}.
 const writes: ReadonlySet<HTTPMethods> = new Set(['POST', 'PUT', 'PATCH']);
-
-function rulesBroken(heading: string, violations: readonly string[]): Error {
-	return new Error(
-		`${heading} (docs/api-conventions.md):\n${violations.map((violation) => `- ${violation}`).join('\n')}`,
-	);
-}
 
 /** Declares the document's dialect after its OpenAPI version. @fastify/swagger drops jsonSchemaDialect from its openapi option. */
 function withDialect<Document extends { readonly openapi?: string }>(document: Document): Document {
@@ -196,34 +260,30 @@ function withDialect<Document extends { readonly openapi?: string }>(document: D
 }
 
 /**
-Applies the schema rules to a route as it registers (docs/api-conventions.md). It gives the route the error responses, and a closed query string if it declares none, and refuses it if it breaks a rule. Fastify calls it with the route's context as `this`, whose shared schemas the route can refer to.
+Fills in a route's schemas as it registers (docs/api-conventions.md). Every route can answer with the error body, so no route has to remember to say so. A route of the API's that declares no query string gets a closed one, and one for a write must declare its body.
 @param route - The route's options, whose schema this replaces.
-@throws When the route breaks a rule.
+@throws When a route of the API's for a write declares no body.
 */
-function applySchemaRules(this: FastifyInstance, route: Parameters<onRouteHookHandler>[0]): void {
-	const schema = route.schema ?? {};
+function fillInSchemas(route: Parameters<onRouteHookHandler>[0]): void {
+	const schema: FastifySchema & { readonly query?: unknown } = route.schema ?? {};
 	const methods = [route.method].flat();
-	const heading = `${methods.join(', ')} ${route.url} breaks the schema rules`;
-	if (schema.body === undefined && methods.some((method) => writes.has(method))) {
-		throw rulesBroken(heading, [
+	const isContract = route.url.startsWith(contractPrefix);
+	if (isContract && schema.body === undefined && methods.some((method) => writes.has(method))) {
+		failOn(routeRulesBroken({ method: methods.join(', '), url: route.url }), [
 			'It has no body schema. A write that takes nothing declares a closed {}.',
 		]);
 	}
 	const { response } = schema;
-	const schemas: RouteSchemas = {
+	route.schema = {
 		...schema,
-		...(schema.querystring === undefined && !('query' in schema) && { querystring: noQuery }),
-		// Every route can answer with the error body, so no route has to remember to say so.
+		...(isContract &&
+			schema.querystring === undefined &&
+			schema.query === undefined && { querystring: noQuery }),
 		response:
 			typeof response === 'object' && response !== null
 				? { ...errorResponses, ...response }
 				: errorResponses,
 	};
-	const violations = routeViolations(schemas, this.getSchemas());
-	if (violations.length > 0) {
-		throw rulesBroken(heading, violations);
-	}
-	route.schema = schemas;
 }
 
 /** Fastify's options that callers may set. The rest decide how requests are validated, errors answered and the app closed, which the conventions fix. */
@@ -238,16 +298,22 @@ Builds the API, ready to `listen` or `inject` into.
 @returns The app, with its plugins loaded.
 */
 export async function buildApp(options: AppOptions = {}) {
+	const checkShared = sharedSchemaCheck();
 	const app = Fastify({
 		...options,
-		schemaController: { compilersFactory: { buildValidator: buildValidators } },
+		schemaController: {
+			compilersFactory: {
+				buildValidator: validatorFactory(checkShared),
+				buildSerializer: serializerFactory(checkShared),
+			},
+		},
 		frameworkErrors: sendError,
 		clientErrorHandler: sendConnectionError,
 		// While the app closes, a request arriving on a connection that's already open is answered as usual, and the connection then closes. Fastify would answer it with a 503 in a body of its own.
 		return503OnClosing: false,
 	}).withTypeProvider<TypeBoxTypeProvider>();
 
-	// Every context's shared schemas, including plugins', for the check once the app is ready.
+	// Every context's shared schemas, including plugins', for a last check once the app is ready, since only the contexts with routes have their schemas compiled.
 	const contexts: FastifyInstance[] = [app];
 	app.addHook('onRegister', (instance) => {
 		contexts.push(instance);
@@ -276,14 +342,10 @@ export async function buildApp(options: AppOptions = {}) {
 	});
 	app.addSchema(ErrorBody);
 
-	app.addHook('onRoute', applySchemaRules);
+	app.addHook('onRoute', fillInSchemas);
 	app.addHook('onReady', (done) => {
-		const violations = sharedSchemaViolations(contexts.map((context) => context.getSchemas()));
-		done(
-			violations.length > 0
-				? rulesBroken("The app's shared schemas break the schema rules", violations)
-				: undefined,
-		);
+		const violations = contexts.flatMap((context) => checkShared(context.getSchemas()));
+		done(rulesBroken(sharedRulesBroken, violations));
 	});
 	app.setErrorHandler(sendError);
 	app.setNotFoundHandler((request, reply) => {

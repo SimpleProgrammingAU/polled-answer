@@ -7,6 +7,8 @@ import { FastifyError } from '@fastify/error';
 import type { FastifySchemaValidationError } from 'fastify';
 import { Type, type Static } from 'typebox';
 
+import { escapeToken } from './json-pointer.ts';
+
 /** The error codes the API sends. Clients treat any other code by its HTTP status. */
 export const ErrorCode = Type.Enum([
 	'invalid_request',
@@ -123,17 +125,12 @@ function isValidationFailure(error: unknown): error is ValidationFailure {
 	return Error.isError(error) && 'validation' in error && Array.isArray(error.validation);
 }
 
-/** Escapes one JSON Pointer reference token (RFC 6901). */
-function token(name: string): string {
-	return name.replaceAll('~', '~0').replaceAll('/', '~1');
-}
-
 function detail(context: string | undefined, failure: FastifySchemaValidationError): ErrorDetail {
 	// Ajv reports a missing or unexpected property against the object holding it, so name the property too. Ajv has already escaped instancePath.
 	const property = failure.params.missingProperty ?? failure.params.additionalProperty;
 	const pointer =
 		typeof property === 'string'
-			? `${failure.instancePath}/${token(property)}`
+			? `${failure.instancePath}/${escapeToken(property)}`
 			: failure.instancePath;
 	return { path: `/${context ?? 'request'}${pointer}`, message: failure.message ?? 'is invalid' };
 }

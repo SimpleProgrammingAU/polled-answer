@@ -21,10 +21,12 @@ How Polled Answer's HTTP API is shaped. Every route follows these, and `packages
 - Times are [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) strings in UTC, such as `2026-10-17T00:58:13Z`.
 - Numbers are integers within JavaScript's safe range. Anything else, such as a fraction or a larger count, is a string in the format its schema gives, so no number is ever a float ([ADR 0003](adr/0003-exact-arithmetic-in-counting.md), [ADR 0006](adr/0006-canonical-json-records.md)).
 - `null` means a value is known to be empty, such as `nextCursor` on the last page. A field that doesn't apply is left out.
-- Requests are validated strictly, by these rules. A route that breaks one fails to register, so the app never starts.
+- Requests are validated strictly, by these rules. The app checks each schema as Fastify compiles it, so an app that breaks one never starts.
     - Every object in a request's body, query string and path parameters, a map included, sets `additionalProperties: false`. So a field the schema doesn't list is rejected rather than ignored, and a misspelt field fails loudly. Headers are the exception, because clients and proxies add their own.
     - A request object is one flat object, so `allOf` (`Type.Intersect`) isn't allowed. Compose one with `Type.Interface([Base], { ... }, { additionalProperties: false })`, because TypeBox's `Partial`, `Pick`, `Omit` and `Evaluate` drop `additionalProperties`.
-    - Nothing in a request accepts any value, as `Type.Unknown` and `Type.Any` do.
+    - Nothing in a request accepts any value, as `Type.Unknown` and `Type.Any` do, and an array says what its `items` are.
+    - A header schema is written in full, never as a `$ref`, because its header names are lowercased before it's checked.
+- The API's own routes, under `/v1`, have two more rules. Others, such as `/health`, keep Fastify's defaults.
     - A route that declares no query string accepts none.
     - A `POST`, `PUT` or `PATCH` route declares its body. One that takes nothing declares a closed `{}`, so its clients send `{}`.
 - A body's values are never converted: `"5"` is not an integer, and `null` is not `0` or `""`. The query string, path parameters and headers arrive as text, so their values are converted to the types their schemas give.
@@ -83,10 +85,11 @@ Writes that could do harm if repeated, such as casting a ballot, take an `Idempo
 
 - Each route's request and response schemas are written once, as JSON Schema built with TypeBox ([ADR 0007](adr/0007-json-schema-as-source-of-truth.md)).
 - Schemas are JSON Schema 2020-12, and the document says so in `jsonSchemaDialect` ([ADR 0009](adr/0009-json-schema-2020-12.md)). Fastify validates requests against them with Ajv's 2020-12 build. It serialises responses with them using fast-json-stringify, which only understands draft-07, so a response can't carry a field its schema doesn't list.
-- So schemas keep to the keywords both dialects agree on, and a route that doesn't fails to register:
+- So schemas keep to the keywords both dialects agree on, and an app whose schemas don't never starts:
     - no tuples, so use an object;
     - nothing beside a `$ref`, not even a `description`;
-    - `$id`, `$schema` and `$defs` only at the root of a shared schema.
+    - `$id`, `$schema` and `$defs` only at the root of a shared schema;
+    - a `$ref` is a JSON Pointer fragment within its schema, such as `#/$defs/Event`, or a shared schema's whole `$id`. The OpenAPI document and the response serialiser resolve no other kind, such as one relative to a URL `$id`.
 - Response schemas leave their objects open, without `additionalProperties: false`, so a client that checks responses against an older document still accepts a field added later. `error.code` is an open string that lists today's codes as examples, for the same reason.
 - Every route's responses include `ErrorBody` for 4XX and 5XX. The app adds them to each route, so no route can leave them out.
 - Schemas shared between routes, such as `ErrorBody`, have an `$id`. Each appears under the document's `components.schemas`, named after its `$id`:

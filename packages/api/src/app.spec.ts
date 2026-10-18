@@ -17,6 +17,7 @@ import { Type } from 'typebox';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { buildApp, type AppOptions } from './app.ts';
+import { escapeToken } from './json-pointer.ts';
 import { dialect } from './schema-rules.ts';
 
 interface Document {
@@ -53,7 +54,7 @@ function contractChecker(of: unknown): Ajv2020 {
 const ajv = contractChecker(document);
 
 function pointer(...segments: string[]): string {
-	return segments.map((segment) => segment.replaceAll('~', '~0').replaceAll('/', '~1')).join('/');
+	return segments.map((segment) => escapeToken(segment)).join('/');
 }
 
 /** Checks a body against the committed document's schema at `segments`. */
@@ -163,8 +164,10 @@ probe.post(
 const aliased = {
 	query: Type.Object({ a: Type.Optional(Type.String()) }, { additionalProperties: false }),
 };
-probe.get('/aliased', { schema: aliased as FastifySchema }, () => ({ isAliased: true }));
+probe.get('/v1/aliased', { schema: aliased as FastifySchema }, () => ({ isAliased: true }));
 probe.get('/things/:id', (request) => request.params);
+// A route of the API's, which the conventions' defaults apply to.
+probe.get('/v1/things/:id', (request) => request.params);
 probe.get('/keyed', { schema: { headers: IdempotencyKey } }, () => ({ isKeyed: true }));
 probe.get(
 	'/keyed-and-traced',
@@ -385,8 +388,8 @@ describe('a request body', () => {
 
 describe('a query string', () => {
 	it.each([
-		['on a route that declares none', '/things/1?x=1', '/querystring/x'],
-		["declared under Fastify's query alias", '/aliased?b=1', '/querystring/b'],
+		['on a route of the API that declares none', '/v1/things/1?x=1', '/querystring/x'],
+		["declared under Fastify's query alias", '/v1/aliased?b=1', '/querystring/b'],
 	])("is rejected when it has a parameter it doesn't list, %s", async (_, url, failedPath) => {
 		const response = await probe.inject({ method: 'GET', url });
 		expect(response.statusCode).toBe(400);
@@ -396,6 +399,14 @@ describe('a query string', () => {
 				details: [{ path: failedPath, message: 'must NOT have additional properties' }],
 			},
 		});
+	});
+
+	it.each([
+		['/health?ts=1', app],
+		['/things/1?x=1', probe],
+	])('is left alone at %s, outside the API', async (url, of) => {
+		const response = await of.inject({ method: 'GET', url });
+		expect(response.statusCode).toBe(200);
 	});
 });
 
@@ -458,6 +469,14 @@ describe('a shared schema with a URL $id', () => {
 			},
 		});
 	});
+
+	it.each([
+		['/health?ts=1', app],
+		['/things/1?x=1', probe],
+	])('is left alone at %s, outside the API', async (url, of) => {
+		const response = await of.inject({ method: 'GET', url });
+		expect(response.statusCode).toBe(200);
+	});
 });
 
 /** Builds the app with what `add` gives it, then gets it ready, to see whether it would start. */
@@ -470,7 +489,7 @@ async function starting(
 }
 
 describe('the schema rules (docs/api-conventions.md)', () => {
-	it('stop a route registering when its request holds an open object', async () => {
+	it('stop the app starting when a request holds an open object', async () => {
 		await expect(
 			starting((building) => {
 				building.post(
@@ -484,17 +503,25 @@ describe('the schema rules (docs/api-conventions.md)', () => {
 		);
 	});
 
-	it('stop a write registering without a body schema', async () => {
+	it('stop the app starting when a write of the API declares no body', async () => {
 		await expect(
 			starting((building) => {
-				building.post('/bare', () => ({}));
+				building.post('/v1/bare', () => ({}));
 			}),
 		).rejects.toThrow(
-			'POST /bare breaks the schema rules (docs/api-conventions.md):\n- It has no body schema. A write that takes nothing declares a closed {}.',
+			'POST /v1/bare breaks the schema rules (docs/api-conventions.md):\n- It has no body schema. A write that takes nothing declares a closed {}.',
 		);
 	});
 
-	it('stop a route registering when its response is a tuple', async () => {
+	it('leave a write outside the API to declare its body or not', async () => {
+		await expect(
+			starting((building) => {
+				building.post('/hook', () => ({}));
+			}),
+		).resolves.toBeUndefined();
+	});
+
+	it('stop the app starting when a response is a tuple', async () => {
 		await expect(
 			starting((building) => {
 				building.get(
@@ -508,17 +535,45 @@ describe('the schema rules (docs/api-conventions.md)', () => {
 		);
 	});
 
-	it('stop the app starting when a shared schema breaks them', async () => {
+	it('stop the app starting when a header schema refers to a shared schema', async () => {
 		await expect(
 			starting((building) => {
-				building.addSchema({
-					$id: 'https://polledanswer.com/schemas/test/2',
-					type: 'string',
-				});
+				building.addSchema({ ...IdempotencyKey, $id: 'Keyed' });
+				building.get('/keyed', { schema: { headers: Type.Ref('Keyed') } }, () => ({}));
 			}),
 		).rejects.toThrow(
-			`The app's shared schemas break the schema rules (docs/api-conventions.md):\n- https://polledanswer.com/schemas/test/2 must declare "$schema": "${dialect}" (ADR 0009).`,
+			"GET /keyed breaks the schema rules (docs/api-conventions.md):\n- headers refers to Keyed. A header schema is written in full, because its header names are lowercased before it's checked, which a $ref would escape.",
 		);
+	});
+
+	it.each([
+		[
+			'a URL $id that declares no dialect',
+			{ $id: 'https://polledanswer.com/schemas/test/2', type: 'string' },
+			'https://polledanswer.com/schemas/test/2',
+		],
+		[
+			'another dialect, before Ajv refuses it',
+			{ $id: 'Old', $schema: 'https://json-schema.org/draft/2019-09/schema', type: 'string' },
+			'Old',
+		],
+	])('stop the app starting when a shared schema has %s', async (_, schema, id) => {
+		await expect(
+			starting((building) => {
+				building.addSchema(schema);
+			}),
+		).rejects.toThrow(
+			`The app's shared schemas break the schema rules (docs/api-conventions.md):\n- ${id} must declare "$schema": "${dialect}" (ADR 0009).`,
+		);
+	});
+
+	it('let a route refer to a shared schema added after it', async () => {
+		await expect(
+			starting((building) => {
+				building.post('/later', { schema: { body: Type.Ref('Later') } }, () => ({}));
+				building.addSchema({ ...EchoBody, $id: 'Later' });
+			}),
+		).resolves.toBeUndefined();
 	});
 
 	it("check every plugin's shared schemas", async () => {

@@ -1,7 +1,9 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The rules every schema the API registers follows, and the names shared schemas take in the OpenAPI document (docs/api-conventions.md, "Schemas and the OpenAPI document"; ADRs 0009 and 0010). buildApp checks them as each route registers and before the app is ready, so an app that breaks one never starts.
+// The rules every schema the API registers follows, and the names shared schemas take in the OpenAPI document (docs/api-conventions.md, "Schemas and the OpenAPI document"; ADRs 0009 and 0010). buildApp checks them as Fastify compiles each route's schemas, and before the app is ready, so an app that breaks one never starts.
+
+import { escapeToken, unescapeToken } from './json-pointer.ts';
 
 /** Where every trace and record schema's `$id` starts (ADR 0010). */
 export const schemaIdPrefix = 'https://polledanswer.com/schemas/';
@@ -77,13 +79,11 @@ const constraints = ['type', 'const', 'enum', '$ref', 'anyOf', 'oneOf', 'allOf']
 
 type SchemaObject = Readonly<Record<string, unknown>>;
 
+/** Shared schemas by `$id`, as one of an app's contexts holds them. */
+export type SharedSchemas = Readonly<Record<string, unknown>>;
+
 function isSchemaObject(value: unknown): value is SchemaObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** Escapes one JSON Pointer reference token (RFC 6901). */
-function token(name: string): string {
-	return name.replaceAll('~', '~0').replaceAll('/', '~1');
 }
 
 function nameOf(id: string): string | undefined {
@@ -111,11 +111,19 @@ function unnamable(id: string): string {
 	return `${id} can't name a component in the OpenAPI document. A shared schema's $id is a name made of letters, digits, '.', '-' and '_', or a URL under ${schemaIdPrefix} (ADR 0010).`;
 }
 
+/**
+What a walk does with a `$ref`:
+- `follow` checks the schema it names by the rules where the `$ref` is, as a request needs;
+- `check` only checks that the schema exists, because every shared schema is checked on its own;
+- `forbid` refuses it, as a header schema does.
+*/
+type References = 'follow' | 'check' | 'forbid';
+
 /** A schema that `$ref`s resolve within: a part of a route, or a shared schema. */
 interface Resource {
 	/** What violations call it, such as `body` or the shared schema's `$id`. */
 	readonly label: string;
-	/** The `$id` that relative `$ref`s resolve against, if it has one. */
+	/** The `$id`, for a shared schema. */
 	readonly id?: string;
 	readonly root: unknown;
 }
@@ -123,8 +131,9 @@ interface Resource {
 interface Walker {
 	/** Whether the request rules apply, as well as those for every schema. */
 	readonly isRequest: boolean;
-	/** The shared schemas `$ref`s may name, by `$id`. When absent, `$ref`s aren't followed, because each shared schema is checked on its own. */
-	readonly shared?: SchemaObject;
+	readonly references: References;
+	/** The shared schemas a `$ref` may name. */
+	readonly shared: SharedSchemas;
 	readonly visited: Set<string>;
 	readonly violations: string[];
 }
@@ -142,7 +151,7 @@ function where({ resource, pointer }: Node): string {
 }
 
 function child(node: Node, schema: unknown, path: readonly string[], isValue: boolean): Node {
-	const pointer = `${node.pointer}/${path.map((segment) => token(segment)).join('/')}`;
+	const pointer = `${node.pointer}/${path.map((segment) => escapeToken(segment)).join('/')}`;
 	return { schema, resource: node.resource, pointer, isValue };
 }
 
@@ -150,8 +159,8 @@ function isSharedRoot({ resource, pointer }: Node): boolean {
 	return resource.id !== undefined && pointer === '';
 }
 
-function isObjectType(type: unknown): boolean {
-	return Array.isArray(type) ? type.includes('object') : type === 'object';
+function isType(type: unknown, name: string): boolean {
+	return Array.isArray(type) ? type.includes(name) : type === name;
 }
 
 /** The violations of the rules for every schema, at one node. */
@@ -189,10 +198,13 @@ function requestViolations(schema: SchemaObject): string[] {
 	if (constraints.every((keyword) => schema[keyword] === undefined)) {
 		violations.push('accepts any value. Give it a type.');
 	}
-	if (isObjectType(schema.type) && schema.additionalProperties !== false) {
+	if (isType(schema.type, 'object') && schema.additionalProperties !== false) {
 		violations.push(
 			"is an object without additionalProperties: false, so it would accept fields it doesn't list.",
 		);
+	}
+	if (isType(schema.type, 'array') && schema.items === undefined) {
+		violations.push('is an array without items, so its items could be any value.');
 	}
 	if ('allOf' in schema) {
 		violations.push(
@@ -211,7 +223,7 @@ function resolvePointer(root: unknown, pointer: string): unknown {
 	}
 	let target = root;
 	for (const segment of pointer.slice(1).split('/')) {
-		const key = segment.replaceAll('~1', '/').replaceAll('~0', '~');
+		const key = unescapeToken(segment);
 		if (typeof target !== 'object' || target === null || !Object.hasOwn(target, key)) {
 			return undefined;
 		}
@@ -220,28 +232,37 @@ function resolvePointer(root: unknown, pointer: string): unknown {
 	return target;
 }
 
-/** Finds the shared schema a `$ref`'s URI names, resolving it as Ajv does against the `$id` of the schema it's in. */
-function sharedResource(
-	shared: SchemaObject,
-	uri: string,
-	base: string | undefined,
-): Resource | undefined {
-	const url = base === undefined ? null : URL.parse(uri, base);
-	const id = url === null ? uri : url.href;
-	return Object.hasOwn(shared, id) ? { label: id, id, root: shared[id] } : undefined;
+/** A `$ref`'s fragment, percent-decoded as a URI's is, or nothing when it can't be. */
+function decodeFragment(fragment: string): string | undefined {
+	try {
+		return decodeURIComponent(fragment);
+	} catch {
+		return undefined;
+	}
 }
 
-function follow(walker: Walker, shared: SchemaObject, node: Node, reference: string): void {
+/** Finds what a `$ref` names: a JSON Pointer fragment within the schema it's in, or within the shared schema whose whole `$id` it gives. The OpenAPI document and the response serialiser resolve no other kind, such as one relative to a URL `$id`. */
+function follow(walker: Walker, node: Node, reference: string): void {
 	const hash = reference.indexOf('#');
 	const uri = hash === -1 ? reference : reference.slice(0, hash);
-	const fragment = hash === -1 ? '' : reference.slice(hash + 1);
-	const resource = uri === '' ? node.resource : sharedResource(shared, uri, node.resource.id);
-	const target = resource === undefined ? undefined : resolvePointer(resource.root, fragment);
-	if (resource === undefined || target === undefined) {
-		walker.violations.push(`${where(node)} refers to ${reference}, which doesn't exist.`);
-		return;
+	const fragment = decodeFragment(hash === -1 ? '' : reference.slice(hash + 1));
+	const resource: Resource | undefined =
+		uri === ''
+			? node.resource
+			: Object.hasOwn(walker.shared, uri)
+				? { label: uri, id: uri, root: walker.shared[uri] }
+				: undefined;
+	const target =
+		resource === undefined || fragment === undefined
+			? undefined
+			: resolvePointer(resource.root, fragment);
+	if (resource === undefined || fragment === undefined || target === undefined) {
+		walker.violations.push(
+			`${where(node)} refers to ${reference}, which doesn't exist. A $ref is a JSON Pointer fragment, such as #/$defs/Event, or a shared schema's whole $id.`,
+		);
+	} else if (walker.references === 'follow') {
+		walk(walker, { schema: target, resource, pointer: fragment, isValue: node.isValue });
 	}
-	walk(walker, { schema: target, resource, pointer: fragment, isValue: node.isValue });
 }
 
 function walkChildren(walker: Walker, node: Node, schema: SchemaObject): void {
@@ -274,21 +295,27 @@ function walkChildren(walker: Walker, node: Node, schema: SchemaObject): void {
 			walk(walker, child(node, schema[keyword], [keyword], false));
 		}
 	}
-	if (walker.shared === undefined) {
-		// Checked on its own, a shared schema's `$defs` are checked where they are. Otherwise they're checked where a `$ref` reaches them, by the rules that apply there.
-		if (isSchemaObject(schema.$defs) && isSharedRoot(node)) {
-			for (const [name, value] of Object.entries(schema.$defs)) {
-				walk(walker, child(node, value, ['$defs', name], true));
-			}
+	// Checked on its own, a shared schema's `$defs` are checked where they are. Otherwise they're checked where a `$ref` reaches them, by the rules that apply there.
+	if (walker.references === 'check' && isSharedRoot(node) && isSchemaObject(schema.$defs)) {
+		for (const [name, value] of Object.entries(schema.$defs)) {
+			walk(walker, child(node, value, ['$defs', name], true));
 		}
-	} else if (typeof schema.$ref === 'string') {
-		follow(walker, walker.shared, node, schema.$ref);
+	}
+	if (typeof schema.$ref !== 'string') {
+		return;
+	}
+	if (walker.references === 'forbid') {
+		walker.violations.push(
+			`${where(node)} refers to ${schema.$ref}. A header schema is written in full, because its header names are lowercased before it's checked, which a $ref would escape.`,
+		);
+	} else {
+		follow(walker, node, schema.$ref);
 	}
 }
 
 function walk(walker: Walker, node: Node): void {
 	// Each node is checked once, however many ways lead to it, which also stops where a schema refers to itself.
-	const key = `${where(node)} ${String(node.isValue)}`;
+	const key = `${node.resource.id === undefined ? 'part' : 'shared'} ${where(node)} ${String(node.isValue)}`;
 	if (walker.visited.has(key)) {
 		return;
 	}
@@ -306,64 +333,47 @@ function walk(walker: Walker, node: Node): void {
 	}
 }
 
-/** A route's schemas, as Fastify's `onRoute` hook holds them. `query` is Fastify's other name for `querystring`. */
-export interface RouteSchemas {
-	readonly body?: unknown;
-	readonly querystring?: unknown;
-	readonly query?: unknown;
-	readonly params?: unknown;
-	readonly headers?: unknown;
-	readonly response?: unknown;
+/** One part of a route, as Fastify compiles it. */
+export interface RoutePart {
+	/** What violations call it, such as `body` or `response 200`. */
+	readonly label: string;
+	/** Whose rules apply: a request's, for its body, query string and path parameters; its headers'; or a response's. */
+	readonly kind: 'request' | 'headers' | 'response';
 }
 
-function schemaOf(media: unknown): unknown {
-	return isSchemaObject(media) ? media.schema : undefined;
-}
-
-/** The schemas in one part of a route, which is a schema itself or, as Fastify allows for bodies and responses, one per media type under `content`. */
-function mediaSchemas(label: string, definition: unknown): (readonly [string, unknown])[] {
-	if (isSchemaObject(definition) && isSchemaObject(definition.content)) {
-		const media = Object.entries(definition.content);
-		return media.map(([type, content]) => [`${label} ${type}`, schemaOf(content)]);
-	}
-	return definition === undefined ? [] : [[label, definition]];
-}
+// How each kind of part treats `$ref`s.
+const partReferences: Readonly<Record<RoutePart['kind'], References>> = {
+	request: 'follow',
+	headers: 'forbid',
+	response: 'check',
+};
 
 /**
-Checks one route's schemas, and the shared schemas they refer to, against the rules.
-@param schemas - The route's schemas.
-@param shared - The shared schemas the route can refer to, by `$id`.
+Checks one part of a route against the rules.
+@param schema - The part's schema.
+@param part - Which part it is.
+@param shared - The shared schemas it can refer to, by `$id`.
 @returns What's wrong, each starting with where, such as `body#/properties/name`. Empty when nothing is.
 */
-export function routeViolations(schemas: RouteSchemas, shared: SchemaObject): string[] {
-	const responses = isSchemaObject(schemas.response) ? Object.entries(schemas.response) : [];
-	const parts: (readonly [string, unknown, boolean])[] = [
-		...mediaSchemas('body', schemas.body).map(
-			([label, schema]) => [label, schema, true] as const,
-		),
-		['querystring', schemas.querystring ?? schemas.query, true],
-		['params', schemas.params, true],
-		// Headers stay open, because clients and proxies add their own.
-		['headers', schemas.headers, false],
-		...responses.flatMap(([status, definition]) => {
-			return mediaSchemas(`response ${status}`, definition).map(
-				([label, schema]) => [label, schema, false] as const,
-			);
-		}),
-	];
-	const violations: string[] = [];
-	for (const [label, schema, isRequest] of parts) {
-		if (schema === undefined) {
-			continue;
-		}
-		const walker: Walker = { isRequest, shared, visited: new Set(), violations };
-		walk(walker, { schema, resource: { label, root: schema }, pointer: '', isValue: true });
-	}
-	return violations;
+export function partViolations(schema: unknown, part: RoutePart, shared: SharedSchemas): string[] {
+	const walker: Walker = {
+		isRequest: part.kind === 'request',
+		references: partReferences[part.kind],
+		shared,
+		visited: new Set(),
+		violations: [],
+	};
+	walk(walker, {
+		schema,
+		resource: { label: part.label, root: schema },
+		pointer: '',
+		isValue: true,
+	});
+	return walker.violations;
 }
 
-/** Checks one shared schema's name, `$defs` names and dialect, and the rules for every schema. `claim` records each name it takes in the OpenAPI document. */
-function sharedSchemaViolationsOf(
+/** Checks the names one shared schema and its `$defs` take in the OpenAPI document, and its dialect. `claim` records each name. */
+function namingViolations(
 	schema: SchemaObject,
 	id: string,
 	claim: (name: string, owner: string) => void,
@@ -378,7 +388,7 @@ function sharedSchemaViolationsOf(
 		const definitions = isSchemaObject(schema.$defs) ? Object.keys(schema.$defs) : [];
 		for (const key of definitions) {
 			const hoisted = `${name}-${key}`;
-			const owner = `${id}#/$defs/${token(key)}`;
+			const owner = `${id}#/$defs/${escapeToken(key)}`;
 			if (componentNamePattern.test(hoisted)) {
 				claim(hoisted, owner);
 			} else {
@@ -391,44 +401,62 @@ function sharedSchemaViolationsOf(
 	if (schema.$schema === undefined ? id.startsWith(schemaIdPrefix) : schema.$schema !== dialect) {
 		violations.push(`${id} must declare "$schema": "${dialect}" (ADR 0009).`);
 	}
-	const walker: Walker = { isRequest: false, visited: new Set(), violations };
-	walk(walker, { schema, resource: { label: id, id, root: schema }, pointer: '', isValue: true });
 	return violations;
 }
 
+/** Checks the shared schemas one of an app's contexts holds, by `$id`. */
+export type SharedSchemaCheck = (schemas: SharedSchemas) => string[];
+
 /**
-Checks an app's shared schemas: that each has a name the OpenAPI document can use, and no two share one; that each with a URL `$id` declares its dialect; and that each follows the rules for every schema.
-@param contexts - The shared schemas of each of the app's contexts, by `$id`, as `getSchemas()` returns them. A schema a context inherits is checked once.
-@returns What's wrong. Empty when nothing is.
+Builds the check of one app's shared schemas. It checks that each has a name the OpenAPI document can use, and that no two in any of the app's contexts share one; that each with a URL `$id` declares its dialect; that each follows the rules for every schema; and that each of its `$ref`s names something that exists.
+@returns The check. It remembers what it has checked, because each of the app's contexts holds its own copy of the schemas it inherits, and returns what's wrong with the schemas it hasn't seen before.
 */
-export function sharedSchemaViolations(
-	contexts: Iterable<Readonly<Record<string, unknown>>>,
-): string[] {
-	const violations: string[] = [];
-	const owners = new Map<string, string>();
-	const claim = (name: string, owner: string): void => {
-		const previous = owners.get(name);
-		if (previous === undefined) {
-			owners.set(name, owner);
-		} else {
-			violations.push(
-				`${previous} and ${owner} would both be named ${name} in the OpenAPI document.`,
-			);
-		}
-	};
-	// Each context holds its own copy of the schemas it inherits, so schemas are told apart by their content. Fastify only holds a schema that has an `$id`, so each is an object.
+export function sharedSchemaCheck(): SharedSchemaCheck {
+	// Each schema's content by `$id`, and the owner of each name, across the app's contexts.
 	const contents = new Map<string, string>();
-	const schemas = [...contexts].flatMap((context) => Object.values(context) as SchemaObject[]);
-	for (const schema of schemas) {
-		const id = String(schema.$id);
-		const content = JSON.stringify(schema);
-		const previous = contents.get(id);
-		if (previous === undefined) {
-			contents.set(id, content);
-			violations.push(...sharedSchemaViolationsOf(schema, id, claim));
-		} else if (previous !== content) {
-			violations.push(`Two different schemas have the $id ${id}.`);
+	const owners = new Map<string, string>();
+	const seen = new WeakSet<object>();
+	return (schemas) => {
+		const walker: Walker = {
+			isRequest: false,
+			references: 'check',
+			shared: schemas,
+			visited: new Set(),
+			violations: [],
+		};
+		const { violations } = walker;
+		const claim = (name: string, owner: string): void => {
+			const previous = owners.get(name);
+			if (previous === undefined) {
+				owners.set(name, owner);
+			} else {
+				violations.push(
+					`${previous} and ${owner} would both be named ${name} in the OpenAPI document.`,
+				);
+			}
+		};
+		// Fastify only holds a schema that has an `$id`, so each is an object.
+		const unseen = (Object.values(schemas) as SchemaObject[]).filter(
+			(schema) => !seen.has(schema),
+		);
+		for (const schema of unseen) {
+			seen.add(schema);
+			const id = String(schema.$id);
+			const content = JSON.stringify(schema);
+			const previous = contents.get(id);
+			if (previous === undefined) {
+				contents.set(id, content);
+				violations.push(...namingViolations(schema, id, claim));
+				walk(walker, {
+					schema,
+					resource: { label: id, id, root: schema },
+					pointer: '',
+					isValue: true,
+				});
+			} else if (previous !== content) {
+				violations.push(`Two different schemas have the $id ${id}.`);
+			}
 		}
-	}
-	return violations;
+		return violations;
+	};
 }

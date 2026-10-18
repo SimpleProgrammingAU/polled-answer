@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest';
 import {
 	componentName,
 	dialect,
-	routeViolations,
-	sharedSchemaViolations,
-	type RouteSchemas,
+	partViolations,
+	sharedSchemaCheck,
+	type SharedSchemas,
 } from './schema-rules.ts';
 
 const Closed = Type.Object({ name: Type.String() }, { additionalProperties: false });
@@ -17,9 +17,41 @@ const Open = Type.Object({ name: Type.String() });
 
 const traceId = 'https://polledanswer.com/schemas/test/1';
 
-/** Checks a route with no shared schemas to refer to. */
-function check(schemas: RouteSchemas): string[] {
-	return routeViolations(schemas, {});
+const open = (place: string): string =>
+	`${place} is an object without additionalProperties: false, so it would accept fields it doesn't list.`;
+
+const missing = (place: string, reference: string): string =>
+	`${place} refers to ${reference}, which doesn't exist. A $ref is a JSON Pointer fragment, such as #/$defs/Event, or a shared schema's whole $id.`;
+
+/** A route's schemas, as Fastify compiles them part by part. */
+interface Parts {
+	readonly body?: unknown;
+	readonly querystring?: unknown;
+	readonly params?: unknown;
+	readonly headers?: unknown;
+	readonly response?: Readonly<Record<string, unknown>>;
+}
+
+/** Checks each part of a route, as Fastify's compilers do. */
+function check(parts: Parts, shared: SharedSchemas = {}): string[] {
+	const violations: string[] = [];
+	for (const label of ['body', 'querystring', 'params'] as const) {
+		if (parts[label] !== undefined) {
+			violations.push(...partViolations(parts[label], { label, kind: 'request' }, shared));
+		}
+	}
+	if (parts.headers !== undefined) {
+		const part = { label: 'headers', kind: 'headers' } as const;
+		violations.push(...partViolations(parts.headers, part, shared));
+	}
+	if (parts.response !== undefined) {
+		const responses = Object.entries(parts.response);
+		for (const [status, schema] of responses) {
+			const part = { label: `response ${status}`, kind: 'response' } as const;
+			violations.push(...partViolations(schema, part, shared));
+		}
+	}
+	return violations;
 }
 
 describe('componentName', () => {
@@ -40,8 +72,8 @@ describe('componentName', () => {
 	});
 });
 
-describe('routeViolations, in a request', () => {
-	it('accepts closed objects, unions of them, and maps closed against other keys', () => {
+describe('partViolations, in a request', () => {
+	it('accepts closed objects, unions of them, arrays of them and closed maps', () => {
 		const body = Type.Object(
 			{
 				inner: Closed,
@@ -59,7 +91,6 @@ describe('routeViolations, in a request', () => {
 	it.each([
 		['the body', { body: Open }, 'body'],
 		['the query string', { querystring: Open }, 'querystring'],
-		["Fastify's query alias", { query: Open }, 'querystring'],
 		['the path parameters', { params: Open }, 'params'],
 		[
 			'a nested object',
@@ -69,10 +100,8 @@ describe('routeViolations, in a request', () => {
 		['a map', { body: Type.Record(Type.String(), Type.Integer()) }, 'body'],
 		['a union member', { body: Type.Union([Closed, Open]) }, 'body#/anyOf/1'],
 		['an object that may be null', { body: { type: ['object', 'null'] } }, 'body'],
-	])('rejects an open object in %s', (_, schemas, place) => {
-		expect(check(schemas)).toEqual([
-			`${place} is an object without additionalProperties: false, so it would accept fields it doesn't list.`,
-		]);
+	])('rejects an open object in %s', (_, parts, place) => {
+		expect(check(parts)).toEqual([open(place)]);
 	});
 
 	it.each([
@@ -86,12 +115,18 @@ describe('routeViolations, in a request', () => {
 		]);
 	});
 
+	it.each([
+		['no items', { type: 'array' }],
+		['only contains', { type: 'array', contains: { type: 'string' } }],
+	])('rejects an array whose items could be any value, with %s', (_, field) => {
+		expect(check({ body: Type.Object({ field }, { additionalProperties: false }) })).toEqual([
+			'body#/properties/field is an array without items, so its items could be any value.',
+		]);
+	});
+
 	it('rejects allOf, from Type.Intersect', () => {
-		expect(
-			check({
-				body: Type.Intersect([Closed, Closed], { unevaluatedProperties: false }),
-			}),
-		).toEqual([
+		const body = Type.Intersect([Closed, Closed], { unevaluatedProperties: false });
+		expect(check({ body })).toEqual([
 			"body uses unevaluatedProperties, which isn't in the part of JSON Schema the API keeps to (ADR 0009).",
 			'body uses allOf. A request object is one flat object, so compose it with Type.Interface.',
 		]);
@@ -123,24 +158,14 @@ describe('routeViolations, in a request', () => {
 		expect(check({ headers: Type.Intersect([Open, Traced]) })).toEqual([]);
 	});
 
-	it('checks each media type of a body given per media type', () => {
-		expect(
-			check({
-				body: {
-					content: {
-						'application/json': { schema: Open },
-						'text/plain': { schema: Type.String() },
-						'application/octet-stream': null,
-					},
-				},
-			}),
-		).toEqual([
-			"body application/json is an object without additionalProperties: false, so it would accept fields it doesn't list.",
+	it('rejects a $ref in headers, whose names are lowercased before they are checked', () => {
+		expect(check({ headers: Type.Ref('Keyed') }, { Keyed: Open })).toEqual([
+			"headers refers to Keyed. A header schema is written in full, because its header names are lowercased before it's checked, which a $ref would escape.",
 		]);
 	});
 });
 
-describe('routeViolations, for every schema', () => {
+describe('partViolations, for every schema', () => {
 	it('leaves response objects open', () => {
 		expect(check({ response: { 200: Open } })).toEqual([]);
 	});
@@ -156,24 +181,15 @@ describe('routeViolations, for every schema', () => {
 	});
 
 	it('rejects anything beside a $ref, even a description', () => {
-		expect(
-			routeViolations(
-				{ response: { 200: Type.Ref('Thing', { description: 'A thing.' }) } },
-				{ Thing: Open },
-			),
-		).toEqual([
+		const response = { 200: Type.Ref('Thing', { description: 'A thing.' }) };
+		expect(check({ response }, { Thing: Open })).toEqual([
 			'response 200 puts description beside its $ref. Nothing may sit beside a $ref, because the response serialiser and the OpenAPI document both ignore it (ADR 0009).',
 		]);
 	});
 
 	it('rejects keywords outside the subset both dialects agree on', () => {
-		expect(
-			check({
-				response: {
-					200: { type: 'object', properties: { a: { $dynamicRef: '#meta' } } },
-				},
-			}),
-		).toEqual([
+		const schema = { type: 'object', properties: { a: { $dynamicRef: '#meta' } } };
+		expect(check({ response: { 200: schema } })).toEqual([
 			"response 200#/properties/a uses $dynamicRef, which isn't in the part of JSON Schema the API keeps to (ADR 0009).",
 		]);
 	});
@@ -186,24 +202,9 @@ describe('routeViolations, for every schema', () => {
 			]);
 		},
 	);
-
-	it('checks each media type of a response given per media type', () => {
-		expect(
-			check({
-				response: {
-					'4xx': {
-						description: 'Rejected.',
-						content: { 'application/json': { schema: Type.Tuple([]) } },
-					},
-				},
-			}),
-		).toEqual([
-			"response 4xx application/json is a tuple. The response serialiser can't write one, so use an object (ADR 0009).",
-		]);
-	});
 });
 
-describe('routeViolations, following $refs', () => {
+describe('partViolations, following $refs', () => {
 	const shared = {
 		Thing: Open,
 		Tree: {
@@ -227,29 +228,37 @@ describe('routeViolations, following $refs', () => {
 			$defs: { Event: Open },
 		},
 		'https://polledanswer.com/schemas/test/round/1': Open,
+		// An $id that is also the name of a part of a route.
+		params: { $id: 'params', ...Open },
+		Spaced: {
+			$id: 'Spaced',
+			type: 'object',
+			properties: { 'a b': Open, 'b/c~d': Open },
+			additionalProperties: false,
+		},
 	};
 
 	it('applies the request rules to the shared schemas a request refers to', () => {
-		expect(routeViolations({ body: Type.Ref('Thing') }, shared)).toEqual([
-			"Thing is an object without additionalProperties: false, so it would accept fields it doesn't list.",
-		]);
+		expect(check({ body: Type.Ref('Thing') }, shared)).toEqual([open('Thing')]);
 	});
 
-	it('follows $defs, and $refs relative to a URL $id', () => {
-		expect(routeViolations({ body: Type.Ref(traceId) }, shared)).toEqual([
-			`${traceId}#/$defs/Event is an object without additionalProperties: false, so it would accept fields it doesn't list.`,
-			"https://polledanswer.com/schemas/test/round/1 is an object without additionalProperties: false, so it would accept fields it doesn't list.",
+	it('follows $defs, but not a $ref relative to a URL $id, which the OpenAPI document cannot resolve', () => {
+		expect(check({ body: Type.Ref(traceId) }, shared)).toEqual([
+			open(`${traceId}#/$defs/Event`),
+			missing(`${traceId}#/properties/round`, 'round/1'),
 		]);
 	});
 
 	it('follows $refs within a schema, and stops where a schema refers to itself', () => {
-		expect(routeViolations({ body: Type.Ref('Pair') }, shared)).toEqual([]);
+		expect(check({ body: Type.Ref('Pair') }, shared)).toEqual([]);
 	});
 
-	it('checks a shared schema by the rules where each $ref reaches it', () => {
-		expect(
-			routeViolations({ body: Closed, response: { 200: Type.Ref('Thing') } }, shared),
-		).toEqual([]);
+	it('checks a shared schema named after a part of a route, as it would any other', () => {
+		expect(check({ params: Type.Ref('params') }, shared)).toEqual([open('params')]);
+	});
+
+	it('leaves a shared schema a response refers to for the shared schemas check', () => {
+		expect(check({ body: Closed, response: { 200: Type.Ref('Thing') } }, shared)).toEqual([]);
 	});
 
 	it('follows a $ref within a route schema', () => {
@@ -265,9 +274,7 @@ describe('routeViolations, following $refs', () => {
 					additionalProperties: false,
 				},
 			}),
-		).toEqual([
-			"body#/properties/b is an object without additionalProperties: false, so it would accept fields it doesn't list.",
-		]);
+		).toEqual([open('body#/properties/b')]);
 	});
 
 	it.each([
@@ -275,120 +282,108 @@ describe('routeViolations, following $refs', () => {
 		['a missing pointer', 'Thing#/properties/nope'],
 		['a pointer through a value that holds no schemas', 'Thing#/properties/name/type/0'],
 		['an anchor', 'Thing#name'],
+		['a fragment that is not valid percent-encoding', 'Thing#/properties/%zz'],
 	])('reports a $ref to %s', (_, reference) => {
-		expect(routeViolations({ response: { 200: Type.Ref(reference) } }, shared)).toEqual([
-			`response 200 refers to ${reference}, which doesn't exist.`,
+		expect(check({ response: { 200: Type.Ref(reference) } }, shared)).toEqual([
+			missing('response 200', reference),
 		]);
 	});
 
-	it('reads ~0 and ~1 in a pointer', () => {
-		const Odd = { $id: 'Odd', type: 'object', properties: { 'b/c~d': Type.Tuple([]) } };
-		expect(
-			routeViolations({ response: { 200: Type.Ref('Odd#/properties/b~1c~0d') } }, { Odd }),
-		).toEqual([
-			"Odd#/properties/b~1c~0d is a tuple. The response serialiser can't write one, so use an object (ADR 0009).",
-		]);
+	it.each([
+		['percent-encoded', 'Spaced#/properties/a%20b', 'Spaced#/properties/a b'],
+		['escaped with ~0 and ~1', 'Spaced#/properties/b~1c~0d', 'Spaced#/properties/b~1c~0d'],
+	])('reads a pointer %s', (_, reference, place) => {
+		expect(check({ body: Type.Ref(reference) }, shared)).toEqual([open(place)]);
 	});
 });
 
-describe('sharedSchemaViolations', () => {
+describe('sharedSchemaCheck', () => {
 	const trace = { $id: traceId, $schema: dialect, type: 'object', $defs: { Event: Open } };
 
 	it('accepts plain and URL $ids that each name a component of their own', () => {
-		expect(
-			sharedSchemaViolations([
-				{ ErrorBody: { ...Open, $id: 'ErrorBody' }, [traceId]: trace },
-			]),
-		).toEqual([]);
+		const checkShared = sharedSchemaCheck();
+		expect(checkShared({ ErrorBody: { ...Open, $id: 'ErrorBody' }, [traceId]: trace })).toEqual(
+			[],
+		);
 	});
 
-	it('counts a schema that several contexts hold once', () => {
-		const contexts = { [traceId]: trace };
-		expect(sharedSchemaViolations([contexts, { ...contexts }])).toEqual([]);
+	it('checks a schema once, however many contexts hold it or copies of it', () => {
+		const checkShared = sharedSchemaCheck();
+		const broken = { Old: { $id: 'Old', type: 'object', items: [] } };
+		expect(checkShared(broken)).toHaveLength(1);
+		expect(checkShared(broken)).toEqual([]);
+		expect(checkShared({ Old: { ...broken.Old } })).toEqual([]);
 	});
 
 	it('requires a URL $id to declare its dialect', () => {
-		expect(sharedSchemaViolations([{ [traceId]: { $id: traceId, type: 'object' } }])).toEqual([
+		const checkShared = sharedSchemaCheck();
+		expect(checkShared({ [traceId]: { $id: traceId, type: 'object' } })).toEqual([
 			`${traceId} must declare "$schema": "${dialect}" (ADR 0009).`,
 		]);
 	});
 
 	it('rejects any other dialect', () => {
-		expect(
-			sharedSchemaViolations([
-				{
-					Old: {
-						$id: 'Old',
-						$schema: 'https://json-schema.org/draft/2019-09/schema',
-						type: 'string',
-					},
-				},
-			]),
-		).toEqual([`Old must declare "$schema": "${dialect}" (ADR 0009).`]);
+		const checkShared = sharedSchemaCheck();
+		const Old = { $id: 'Old', $schema: 'https://json-schema.org/draft/2019-09/schema' };
+		expect(checkShared({ Old: { ...Old, type: 'string' } })).toEqual([
+			`Old must declare "$schema": "${dialect}" (ADR 0009).`,
+		]);
 	});
 
 	it('rejects an $id that cannot name a component', () => {
+		const checkShared = sharedSchemaCheck();
 		const id = 'https://example.com/schemas/trace/1';
-		expect(
-			sharedSchemaViolations([{ [id]: { $id: id, $schema: dialect, type: 'object' } }]),
-		).toEqual([
+		expect(checkShared({ [id]: { $id: id, $schema: dialect, type: 'object' } })).toEqual([
 			`${id} can't name a component in the OpenAPI document. A shared schema's $id is a name made of letters, digits, '.', '-' and '_', or a URL under https://polledanswer.com/schemas/ (ADR 0010).`,
 		]);
 	});
 
-	it('rejects two $ids that would share a name', () => {
+	it('rejects two $ids that would share a name, even in different contexts', () => {
+		const checkShared = sharedSchemaCheck();
 		const other = 'https://polledanswer.com/schemas/x/1';
-		expect(
-			sharedSchemaViolations([
-				{
-					[other]: { $id: other, $schema: dialect, type: 'string' },
-					'x.1': { $id: 'x.1', type: 'string' },
-				},
-			]),
-		).toEqual([`${other} and x.1 would both be named x.1 in the OpenAPI document.`]);
+		expect(checkShared({ [other]: { $id: other, $schema: dialect, type: 'string' } })).toEqual(
+			[],
+		);
+		expect(checkShared({ 'x.1': { $id: 'x.1', type: 'string' } })).toEqual([
+			`${other} and x.1 would both be named x.1 in the OpenAPI document.`,
+		]);
 	});
 
-	it('rejects two schemas with one $id, from different contexts', () => {
-		expect(
-			sharedSchemaViolations([
-				{ Thing: { $id: 'Thing', type: 'string' } },
-				{ Thing: { $id: 'Thing', type: 'integer' } },
-			]),
-		).toEqual(['Two different schemas have the $id Thing.']);
+	it('rejects two different schemas with one $id, from different contexts', () => {
+		const checkShared = sharedSchemaCheck();
+		expect(checkShared({ Thing: { $id: 'Thing', type: 'string' } })).toEqual([]);
+		expect(checkShared({ Thing: { $id: 'Thing', type: 'integer' } })).toEqual([
+			'Two different schemas have the $id Thing.',
+		]);
 	});
 
 	it('rejects a $defs entry whose hoisted name another schema has', () => {
-		expect(
-			sharedSchemaViolations([
-				{ [traceId]: trace, 'test.1-Event': { $id: 'test.1-Event', type: 'string' } },
-			]),
-		).toEqual([
+		const checkShared = sharedSchemaCheck();
+		const named = { $id: 'test.1-Event', type: 'string' };
+		expect(checkShared({ [traceId]: trace, 'test.1-Event': named })).toEqual([
 			`${traceId}#/$defs/Event and test.1-Event would both be named test.1-Event in the OpenAPI document.`,
 		]);
 	});
 
 	it('rejects a $defs key that cannot name a component', () => {
-		expect(
-			sharedSchemaViolations([{ [traceId]: { ...trace, $defs: { 'An event': Open } } }]),
-		).toEqual([
+		const checkShared = sharedSchemaCheck();
+		expect(checkShared({ [traceId]: { ...trace, $defs: { 'An event': Open } } })).toEqual([
 			`${traceId}#/$defs/An event can't name a component in the OpenAPI document. A $defs key is made of letters, digits, '.', '-' and '_'.`,
 		]);
 	});
 
 	it('applies the rules for every schema, in $defs too, but not those for requests', () => {
-		expect(
-			sharedSchemaViolations([
-				{
-					[traceId]: {
-						...trace,
-						items: [],
-						$defs: { Event: { type: 'object', $defs: {} } },
-					},
-				},
-			]),
-		).toEqual([
+		const checkShared = sharedSchemaCheck();
+		const Event = { type: 'object', $defs: {} };
+		expect(checkShared({ [traceId]: { ...trace, items: [], $defs: { Event } } })).toEqual([
 			`${traceId} is a tuple. The response serialiser can't write one, so use an object (ADR 0009).`,
 			`${traceId}#/$defs/Event has $defs, which only the root of a shared schema may have.`,
 		]);
+	});
+
+	it('reports a $ref to nothing, even in a schema no route refers to', () => {
+		const checkShared = sharedSchemaCheck();
+		const A = { $id: 'A', type: 'object', properties: { b: { $ref: 'Nope' } } };
+		expect(checkShared({ A })).toEqual([missing('A#/properties/b', 'Nope')]);
 	});
 });

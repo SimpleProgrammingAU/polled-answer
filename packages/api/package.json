@@ -24,6 +24,7 @@
 	},
 	"dependencies": {
 		"@fastify/error": "^4.2.1",
+		"@fastify/fast-json-stringify-compiler": "^5.1.1",
 		"@fastify/swagger": "^9.9.2",
 		"ajv": "^8.20.0",
 		"ajv-formats": "^3.0.1",
