@@ -7,7 +7,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { connect, Socket, type AddressInfo } from 'node:net';
 import path from 'node:path';
-import { Writable } from 'node:stream';
+import { PassThrough, Writable } from 'node:stream';
 
 import ajvFormats from 'ajv-formats';
 import { Ajv2020 } from 'ajv/dist/2020.js';
@@ -85,12 +85,41 @@ const EchoBody = Type.Object(
 	{ additionalProperties: false },
 );
 
-// The app with routes of the kinds later phases add: one with a body, and one with a path parameter. Neither lists the error responses.
+const IdempotencyKey = Type.Object({ 'Idempotency-Key': Type.String({ examples: ['k1'] }) });
+const Trace = Type.Object({ 'X-Trace': Type.Optional(Type.String()) });
+
+// The app with routes of the kinds later phases add: with a body, a path parameter, a header and a streamed response. None lists the error responses.
 const probe = await buildApp();
 probe.post('/echo', { schema: { body: EchoBody } }, (request) => request.body);
 probe.get('/things/:id', (request) => request.params);
+probe.get('/keyed', { schema: { headers: IdempotencyKey } }, () => ({ isKeyed: true }));
+probe.get(
+	'/keyed-and-traced',
+	{ schema: { headers: Type.Intersect([IdempotencyKey, Trace]) } },
+	() => ({ isKeyed: true }),
+);
+// Sends its first part, then never finishes.
+probe.get('/stream', (_request, reply) => {
+	const stream = new PassThrough();
+	stream.write('part1-');
+	return reply.type('text/plain').send(stream);
+});
 await probe.listen({ host: '127.0.0.1', port: 0 });
-const { port } = probe.server.address() as AddressInfo;
+
+function portOf(listening: { readonly server: { address(): unknown } }): number {
+	return (listening.server.address() as AddressInfo).port;
+}
+
+const port = portOf(probe);
+
+/** Reads everything the server sends until it closes the connection. */
+async function readAll(socket: Socket): Promise<string> {
+	const chunks: Buffer[] = [];
+	for await (const chunk of socket) {
+		chunks.push(chunk as Buffer);
+	}
+	return Buffer.concat(chunks).toString();
+}
 
 afterAll(async () => {
 	await app.close();
@@ -132,6 +161,12 @@ describe('openapi.json', () => {
 	it('leaves responses open, so a client checking against it accepts fields added later', () => {
 		expect(
 			isValidAgainst({ items: [], nextCursor: null, total: 0 }, ...methodsResponse('200')),
+		).toBe(true);
+		expect(
+			isValidAgainst(
+				{ items: [{ id: 'm1', name: 'Plurality' }], nextCursor: null },
+				...methodsResponse('200'),
+			),
 		).toBe(true);
 		expect(
 			isValidAgainst(
@@ -236,6 +271,28 @@ describe('a request body', () => {
 	});
 });
 
+describe('a header schema', () => {
+	it.each(['/keyed', '/keyed-and-traced'])(
+		'at %s finds a header it names however the client capitalises it',
+		async (url) => {
+			const response = await probe.inject({
+				method: 'GET',
+				url,
+				headers: { 'IDEMPOTENCY-key': 'k1' },
+			});
+			expect(response.statusCode).toBe(200);
+		},
+	);
+
+	it('rejects a request without a header it requires, naming the header in lowercase', async () => {
+		const response = await probe.inject({ method: 'GET', url: '/keyed' });
+		expect(response.statusCode).toBe(400);
+		expect(response.json()).toMatchObject({
+			error: { code: 'invalid_request', details: [{ path: '/headers/idempotency-key' }] },
+		});
+	});
+});
+
 describe("Fastify's own rejections", () => {
 	it.each([
 		['a body that is not valid JSON', 'application/json', '{', 400],
@@ -266,30 +323,48 @@ describe("Fastify's own rejections", () => {
 });
 
 /** Sends raw bytes, which no HTTP client would, and reads the reply. */
-async function sendRaw(request: string): Promise<{ status: number; body: unknown }> {
-	const socket = connect(port, '127.0.0.1');
+async function sendRaw(request: string, to = port): Promise<{ status: number; body: unknown }> {
+	const socket = connect(to, '127.0.0.1');
 	socket.write(request);
-	const chunks: Buffer[] = [];
-	for await (const chunk of socket) {
-		chunks.push(chunk as Buffer);
-	}
-	const [head = '', body = ''] = Buffer.concat(chunks).toString().split('\r\n\r\n', 2);
+	const reply = await readAll(socket);
+	const [head = '', body = ''] = reply.split('\r\n\r\n', 2);
 	return { status: Number(head.split(' ', 2)[1]), body: JSON.parse(body) };
 }
 
+const malformedRequest = 'GET / HTTP/1.1\r\nHost: x\r\nNot a header\r\n\r\n';
+
 describe('a request that is not valid HTTP', () => {
 	it.each([
-		['a malformed header line', 'GET / HTTP/1.1\r\nHost: x\r\nNot a header\r\n\r\n', 400],
+		['a malformed header line', malformedRequest, 400],
 		[
 			'headers that are too large',
 			`GET / HTTP/1.1\r\nHost: x\r\nX-Big: ${'a'.repeat(20_000)}\r\n\r\n`,
 			431,
+		],
+		[
+			'chunk extensions that are too large',
+			`POST /echo HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n2;e=${'a'.repeat(20_000)}\r\n{}\r\n0\r\n\r\n`,
+			413,
 		],
 	])('with %s is answered in the common body', async (_, request, status) => {
 		const response = await sendRaw(request);
 		expect(response.status).toBe(status);
 		expect(response.body).toMatchObject({ error: { code: 'invalid_request' } });
 		expect(isValidAgainst(response.body, ...errorBodySchema)).toBe(true);
+	});
+
+	it('is not answered into a response the connection is already sending', async () => {
+		const socket = connect(port, '127.0.0.1');
+		// Once the response to the first request has begun, send one that isn't valid HTTP on the same connection.
+		socket.once('data', () => {
+			socket.write(malformedRequest);
+		});
+		socket.write('GET /stream HTTP/1.1\r\nHost: x\r\n\r\n');
+		const received = await readAll(socket);
+
+		expect(received).toMatch(/^HTTP\/1\.1 200 /v);
+		expect(received).toContain('part1-');
+		expect(received).not.toContain('HTTP/1.1 400');
 	});
 
 	it('is not answered once the client has reset the connection', async () => {
@@ -304,6 +379,44 @@ describe('a request that is not valid HTTP', () => {
 		await closed;
 		expect(write).not.toHaveBeenCalled();
 		expect(socket.destroyed).toBe(true);
+	});
+});
+
+describe('closing', () => {
+	it('answers a request on a connection that is already open as usual, then closes the connection', async () => {
+		const closing = await buildApp();
+		const steps = new EventTarget();
+		closing.get('/slow', async () => {
+			await once(steps, 'finish');
+			return { isSlow: true };
+		});
+		closing.addHook('preClose', (done) => {
+			steps.dispatchEvent(new Event('closing'));
+			done();
+		});
+		await closing.listen({ host: '127.0.0.1', port: 0 });
+
+		// The first request keeps the connection busy, so closing leaves it open for the second.
+		const socket = connect(portOf(closing), '127.0.0.1');
+		const received = readAll(socket);
+		const firstArrived = once(closing.server, 'request');
+		socket.write('GET /slow HTTP/1.1\r\nHost: x\r\n\r\n');
+		await firstArrived;
+		const closingStarted = once(steps, 'closing');
+		const closed = closing.close();
+		await closingStarted;
+		const secondArrived = once(closing.server, 'request');
+		socket.write('GET /v1/methods HTTP/1.1\r\nHost: x\r\n\r\n');
+		await secondArrived;
+		steps.dispatchEvent(new Event('finish'));
+		const replies = await received;
+		await closed;
+		const [first = '', second = ''] = replies.split(/(?=HTTP\/1\.1 )/v, 2);
+
+		expect(first).toContain('{"isSlow":true}');
+		expect(second).toMatch(/^HTTP\/1\.1 200 /v);
+		expect(second).toMatch(/^connection: close\r$/imv);
+		expect(second).toContain('{"items":[],"nextCursor":null}');
 	});
 });
 
@@ -346,5 +459,36 @@ describe('logging', () => {
 		expect(response.body).not.toContain('10.0.0.5');
 		expect(logs()).toContain('request failed');
 		expect(logs()).toContain('connection refused to 10.0.0.5');
+	});
+
+	it('records a client that hangs up mid-request as a rejection, not a failure', async () => {
+		const { logging, logs } = await buildLoggedApp();
+		logging.post('/echo', { schema: { body: EchoBody } }, (request) => request.body);
+		await logging.listen({ host: '127.0.0.1', port: 0 });
+
+		const socket = connect(portOf(logging), '127.0.0.1');
+		socket.write(
+			'POST /echo HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{"count":',
+		);
+		await vi.waitFor(() => {
+			expect(logs()).toContain('incoming request');
+		});
+		socket.destroy();
+		await vi.waitFor(() => {
+			expect(logs()).toContain('request rejected');
+		});
+		await logging.close();
+
+		expect(logs()).toContain('aborted');
+		expect(logs()).not.toContain('request failed');
+	});
+
+	it('records a connection it rejects', async () => {
+		const { logging, logs } = await buildLoggedApp();
+		await logging.listen({ host: '127.0.0.1', port: 0 });
+		await sendRaw(malformedRequest, portOf(logging));
+		await logging.close();
+
+		expect(logs()).toContain('connection rejected');
 	});
 });

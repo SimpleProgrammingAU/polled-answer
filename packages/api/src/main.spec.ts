@@ -16,15 +16,20 @@ describe('the server process', () => {
 				env: { ...process.env, PORT: '0' },
 				stdio: ['ignore', 'pipe', 'inherit'],
 			});
+			// Waiting from the start, because a server that crashes on startup can exit before its output closes, and the test would then wait out its timeout.
+			const exited = once(server, 'exit');
 			const lines = createInterface({ input: server.stdout });
+			let isListening = false;
 			for await (const line of lines) {
 				if (line.includes('Server listening')) {
+					isListening = true;
 					break;
 				}
 			}
+			expect(isListening, 'the server exited before it was listening').toBe(true);
 
 			server.kill(signal);
-			await once(server, 'exit');
+			await exited;
 
 			expect(server.signalCode).toBeNull();
 			expect(server.exitCode).toBe(0);

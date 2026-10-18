@@ -19,8 +19,9 @@ export const methods: FastifyPluginCallbackTypebox = (app, _options, done) => {
 				description: 'Always empty until phase 4 adds the voting methods.',
 				querystring: PageQuery,
 				response: {
+					// Open until phase 4 gives a voting method its fields, so that narrowing it then doesn't fail a client that checks responses against this version.
 					200: pageOf(
-						Type.Never({ description: 'A voting method, defined in phase 4.' }),
+						Type.Object({}, { description: 'A voting method, defined in phase 4.' }),
 						'One page of voting methods.',
 					),
 				},

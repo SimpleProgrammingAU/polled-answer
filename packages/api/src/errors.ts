@@ -133,7 +133,7 @@ function detail(context: string | undefined, failure: FastifySchemaValidationErr
 	return { path: `/${context ?? 'request'}${pointer}`, message: failure.message ?? 'is invalid' };
 }
 
-/** Fastify's own rejection of a request, such as a body that isn't valid JSON. Fastify builds its errors without calling Error, so Error.isError is false for them. Only its own errors are trusted to carry a status and a message fit for the client. */
+/** Fastify's own rejection of a request, such as a body that isn't valid JSON, or a plugin's built the same way. Fastify builds its errors without calling Error, so Error.isError is false for them. Only these errors are trusted to carry a status and a message fit for the client. */
 function isFastifyRejection(error: unknown): error is FastifyError & { statusCode: number } {
 	return (
 		error instanceof FastifyError &&
@@ -141,6 +141,14 @@ function isFastifyRejection(error: unknown): error is FastifyError & { statusCod
 		error.statusCode >= 400 &&
 		error.statusCode < 500
 	);
+}
+
+/** The code for a rejection's status: the code sent with that status, or `invalid_request` for a status without one. Never `idempotency_key_reused`, which is for a reused key alone. */
+function codeFor(status: number): ErrorCode {
+	const code = ErrorCode.enum.find(
+		(candidate) => statuses[candidate] === status && candidate !== 'idempotency_key_reused',
+	);
+	return code ?? 'invalid_request';
 }
 
 /** A response for a thrown error. */
@@ -154,7 +162,7 @@ Turns anything thrown while handling a request into a response.
 
 - An {@link ApiError} is answered with its code's status, its code and its message.
 - A request that fails its schema is a 400 `invalid_request`, with `details`.
-- Fastify's own 4xx rejections, such as a body that isn't valid JSON, keep their status and become an `invalid_request`.
+- Fastify's own 4xx rejections, such as a body that isn't valid JSON, keep their status, with the code for it.
 - Anything else is a 500 `internal`, with a generic message, because its own message may name internals. The caller logs it.
 @param error - Whatever was thrown.
 @returns The status and body to answer with.
@@ -174,6 +182,6 @@ export function toErrorResponse(error: unknown): ErrorResponse {
 		};
 	}
 	return isFastifyRejection(error)
-		? { status: error.statusCode, body: errorBody('invalid_request', error.message) }
+		? { status: error.statusCode, body: errorBody(codeFor(error.statusCode), error.message) }
 		: { status: 500, body: errorBody('internal', 'Something went wrong.') };
 }

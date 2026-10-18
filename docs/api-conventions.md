@@ -23,6 +23,7 @@ How Polled Answer's HTTP API is shaped. Every route follows these, and `packages
 - `null` means a value is known to be empty, such as `nextCursor` on the last page. A field that doesn't apply is left out.
 - Requests are validated strictly. Every object in a request's body, query string and path parameters sets `additionalProperties: false`, so a field the schema doesn't list is rejected rather than ignored, and a misspelt field fails loudly. Headers are the exception, because clients and proxies add their own.
 - A body's values are never converted: `"5"` is not an integer, and `null` is not `0` or `""`. The query string, path parameters and headers arrive as text, so their values are converted to the types their schemas give.
+- Header names are case-insensitive. A schema names a header as its standard does, such as `Idempotency-Key`, and a `details` path names it in lowercase, such as `/headers/idempotency-key`.
 
 ## Errors
 
@@ -53,7 +54,7 @@ Every error has the same body, which matches SPAU's APIs so `spau-api-polls` can
 | 429    | `rate_limited`           | Too many requests. `Retry-After` says when to try again                                                                                                          |
 | 500    | `internal`               | Anything unexpected. It's logged in full, and the message is generic                                                                                             |
 
-When Fastify itself rejects a malformed request, the code is `invalid_request` and the status is Fastify's, such as 413 for a body that's too large, 414 for a path parameter that's too long, 415 for a body in a format the API can't parse, or 431 for headers that are too large.
+When Node, Fastify or a Fastify plugin rejects a request before a route handles it, the status is theirs, and the code is the one the table gives that status, such as `unauthenticated` for a plugin's 401. A status the table doesn't list is an `invalid_request`, such as 408 for a request that took too long to arrive, 413 for a body or chunk extensions that are too large, 414 for a path parameter that's too long, 415 for a body in a format the API can't parse, or 431 for headers that are too large. So is a 422, because `idempotency_key_reused` is only for a reused key.
 
 ## Pagination
 

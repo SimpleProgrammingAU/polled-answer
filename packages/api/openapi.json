@@ -101,7 +101,8 @@
 										"items": {
 											"type": "array",
 											"items": {
-												"not": {},
+												"type": "object",
+												"properties": {},
 												"description": "A voting method, defined in phase 4."
 											}
 										},
