@@ -139,6 +139,23 @@ describe('toErrorResponse', () => {
 		});
 	});
 
+	// A plugin, such as one that checks who the caller is, rejects with a status alone.
+	it.each<[number, ErrorCode]>([
+		[401, 'unauthenticated'],
+		[403, 'forbidden'],
+		[404, 'not_found'],
+		[409, 'conflict'],
+		[429, 'rate_limited'],
+		[422, 'invalid_request'],
+		[418, 'invalid_request'],
+	])('codes a rejection with status %i as %s', (status, code) => {
+		const Rejection = createError('FST_PLUGIN', 'Rejected.', status);
+		expect(toErrorResponse(new Rejection())).toEqual({
+			status,
+			body: errorBody(code, 'Rejected.'),
+		});
+	});
+
 	it.each([
 		['an unexpected error', new Error('connection refused to 10.0.0.5')],
 		[
