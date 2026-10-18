@@ -10,7 +10,7 @@ A platform for running polls and teaching how votes are cast and counted under d
 
 ## Getting set up
 
-You need Node 26 (`nvm use` reads `.nvmrc`) and pnpm, which `packageManager` pins. Then:
+You need Node 26 as your default Node (`nvm alias default 26`), because the git hooks run on whichever Node your shell or editor starts with, and `nvm use` switches only the current terminal. You also need pnpm, which `packageManager` pins. Then:
 
 ```sh
 pnpm install
