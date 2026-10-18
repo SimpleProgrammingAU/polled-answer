@@ -290,7 +290,7 @@ The [threat model](threat-model.md) lists every threat, the phase that mitigates
 | Repository           | pnpm workspace: `engine`, `verifier`, `api`                                                                                         |
 | Quality              | Strictest TypeScript settings, the same ESLint, Prettier and lefthook setup as SPAU, determinism lint rules, Vitest with fast-check |
 | Counting             | Exact integer and BigInt fraction arithmetic ([ADR 0003](adr/0003-exact-arithmetic-in-counting.md))                                 |
-| API                  | Fastify, JSON Schema (TypeBox) as the source of truth, generated OpenAPI                                                            |
+| API                  | Fastify, JSON Schema 2020-12 (TypeBox) as the source of truth, generated OpenAPI ([ADR 0009](adr/0009-json-schema-2020-12.md))      |
 | Storage              | PostgreSQL, with append-only poll logs enforced by database permissions                                                             |
 | Records              | RFC 8785 canonical JSON, SHA-256, RFC 6962, C2SP checkpoints, Ed25519 ([ADR 0006](adr/0006-canonical-json-records.md))              |
 | Voter pages          | SvelteKit on `polledanswer.com`                                                                                                     |

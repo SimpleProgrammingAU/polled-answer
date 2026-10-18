@@ -21,7 +21,14 @@ How Polled Answer's HTTP API is shaped. Every route follows these, and `packages
 - Times are [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) strings in UTC, such as `2026-10-17T00:58:13Z`.
 - Numbers are integers within JavaScript's safe range. Anything else, such as a fraction or a larger count, is a string in the format its schema gives, so no number is ever a float ([ADR 0003](adr/0003-exact-arithmetic-in-counting.md), [ADR 0006](adr/0006-canonical-json-records.md)).
 - `null` means a value is known to be empty, such as `nextCursor` on the last page. A field that doesn't apply is left out.
-- Requests are validated strictly. Every object in a request's body, query string and path parameters sets `additionalProperties: false`, so a field the schema doesn't list is rejected rather than ignored, and a misspelt field fails loudly. Headers are the exception, because clients and proxies add their own.
+- Requests are validated strictly, by these rules. The app checks each schema as Fastify compiles it, so an app that breaks one never starts.
+    - Every object in a request's body, query string and path parameters, a map included, sets `additionalProperties: false`. So a field the schema doesn't list is rejected rather than ignored, and a misspelt field fails loudly. Headers are the exception, because clients and proxies add their own.
+    - A request object is one flat object, so `allOf` (`Type.Intersect`) isn't allowed. Compose one with `Type.Interface([Base], { ... }, { additionalProperties: false })`, because TypeBox's `Partial`, `Pick`, `Omit` and `Evaluate` drop `additionalProperties`.
+    - Nothing in a request accepts any value, as `Type.Unknown` and `Type.Any` do, and an array says what its `items` are.
+    - A header schema is written in full, never as a `$ref`, because its header names are lowercased before it's checked.
+- The API's own routes, under `/v1`, have two more rules. Others, such as `/health`, keep Fastify's defaults.
+    - A route that declares no query string accepts none.
+    - A `POST`, `PUT` or `PATCH` route declares its body. One that takes nothing declares a closed `{}`, so its clients send `{}`.
 - A body's values are never converted: `"5"` is not an integer, and `null` is not `0` or `""`. The query string, path parameters and headers arrive as text, so their values are converted to the types their schemas give.
 - Header names are case-insensitive. A schema names a header as its standard does, such as `Idempotency-Key`, and a `details` path names it in lowercase, such as `/headers/idempotency-key`.
 
@@ -77,18 +84,35 @@ Writes that could do harm if repeated, such as casting a ballot, take an `Idempo
 ## Schemas and the OpenAPI document
 
 - Each route's request and response schemas are written once, as JSON Schema built with TypeBox ([ADR 0007](adr/0007-json-schema-as-source-of-truth.md)).
-- Fastify validates requests against them and serialises responses with them, so a response can't carry a field its schema doesn't list.
+- Schemas are JSON Schema 2020-12, and the document says so in `jsonSchemaDialect` ([ADR 0009](adr/0009-json-schema-2020-12.md)). Fastify validates requests against them with Ajv's 2020-12 build. It serialises responses with them using fast-json-stringify, which only understands draft-07, so a response can't carry a field its schema doesn't list.
+- So schemas keep to the keywords both dialects agree on, and an app whose schemas don't never starts:
+    - no tuples, so use an object;
+    - nothing beside a `$ref`, not even a `description`;
+    - `$id`, `$schema` and `$defs` only at the root of a shared schema;
+    - a `$ref` is a JSON Pointer fragment within its schema, such as `#/$defs/Event`, or a shared schema's whole `$id`. The OpenAPI document and the response serialiser resolve no other kind, such as one relative to a URL `$id`.
 - Response schemas leave their objects open, without `additionalProperties: false`, so a client that checks responses against an older document still accepts a field added later. `error.code` is an open string that lists today's codes as examples, for the same reason.
 - Every route's responses include `ErrorBody` for 4XX and 5XX. The app adds them to each route, so no route can leave them out.
-- Schemas shared between routes, such as `ErrorBody`, have an `$id` and appear under the document's `components.schemas`.
+- Schemas shared between routes, such as `ErrorBody`, have an `$id`. Each appears under the document's `components.schemas`, named after its `$id`:
+    - A plain `$id`, such as `ErrorBody`, is the name as it is.
+    - A URL `$id` is named by its path after `https://polledanswer.com/schemas/`, with `/` as `.`, so `https://polledanswer.com/schemas/trace/1` is `trace.1`.
+    - Each of a shared schema's `$defs` becomes a component too, such as `trace.1-Event`.
+
+    A name OpenAPI doesn't allow, or two schemas that would share one, stops the app starting.
+
 - `@fastify/swagger` generates the OpenAPI 3.1 document from the same schemas. `pnpm --filter @polledanswer/api gen:openapi` writes it to [`packages/api/openapi.json`](../packages/api/openapi.json), which is committed.
-- The contract tests in `packages/api/src/app.spec.ts` fail when the committed document is stale, and check real responses against it.
+- The contract tests in `packages/api/src/app.spec.ts`:
+    - fail when the committed document is stale;
+    - check that it's valid OpenAPI 3.1;
+    - check real responses against it.
 
 ## Trace and record versions
 
-Traces explain a tally (phase 3), and records are what the poll log holds (phase 6).
+Traces explain a tally (phase 3). Records are everything Polled Answer hashes or signs ([ADR 0006](adr/0006-canonical-json-records.md)), from the poll log's entries in phase 5 to receipts and checkpoints in phase 6.
 
 - Every trace and record names the version of its schema.
 - A published version never changes. A change makes a new version.
 - Verifiers keep supporting every published version, because a poll's records are verified long after it closes, and changing a format would break verification of every log already published ([ADR 0006](adr/0006-canonical-json-records.md)).
-- The field that names the version, and the schemas' `$id` URLs, are decided with the first trace schema in phase 3 and the first record in phase 6.
+- Each trace and record schema has an `$id` under `https://polledanswer.com/schemas/`, such as `https://polledanswer.com/schemas/trace/1`, and declares `"$schema": "https://json-schema.org/draft/2020-12/schema"` ([ADR 0010](adr/0010-schema-ids-name-the-format.md)). Other shared schemas have plain `$id`s.
+    - The `$id` names the format, not a deployment.
+    - It's an identifier only: verifiers bundle every version they support, and never fetch one from its `$id`.
+- The rest of each `$id`'s path, and the field that names the version, are decided with the first trace schema in phase 3.

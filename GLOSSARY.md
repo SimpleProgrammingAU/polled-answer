@@ -38,6 +38,10 @@ _Avoid_: Polling methodology, polling system, tally method, electoral system, su
 A group of voting methods that share a counting idea, such as STV or Condorcet. Each voting method belongs to exactly one family, and a poll always names a voting method, never a family.
 _Avoid_: Parent method, method type, category
 
+**Trace**:
+The step-by-step account of how a count reached its result, such as which option was eliminated in each round and where its ballots went.
+_Avoid_: Log, audit trail, explanation, breakdown
+
 ## Ballots
 
 **Ballot**:
@@ -145,6 +149,10 @@ _Avoid_: Electorate (in the geographic sense), division, ward
 **Poll log**:
 The append-only history of everything that happens to one poll, in order: its frozen rules, commitments of its roll and credential set, its ballots and every later change. Nothing in it is ever changed or removed. A later entry can supersede an earlier one, but both stay, so the log always shows what changed and when.
 _Avoid_: Ballot log, ledger, chain, audit log
+
+**Record**:
+Anything Polled Answer hashes or signs, such as a poll log entry, a receipt or a checkpoint.
+_Avoid_: Attestation, document, artifact
 
 **Amendment**:
 A signed entry in a poll log that changes the poll after its rules froze, in any way other than its next step from Draft towards Tallied. It supersedes what it changes and never removes it.

@@ -9,16 +9,33 @@ import { connect, Socket, type AddressInfo } from 'node:net';
 import path from 'node:path';
 import { PassThrough, Writable } from 'node:stream';
 
+import { Validator } from '@seriousme/openapi-schema-validator';
 import ajvFormats from 'ajv-formats';
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import type { FastifySchema } from 'fastify';
 import { Type } from 'typebox';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { buildApp, type AppOptions } from './app.ts';
+import { escapeToken } from './json-pointer.ts';
+import { dialect } from './schema-rules.ts';
 
 interface Document {
+	readonly jsonSchemaDialect?: string;
+	readonly components: { readonly schemas: Readonly<Record<string, unknown>> };
 	readonly paths: Readonly<
-		Record<string, Readonly<Record<string, { readonly responses: object }>>>
+		Record<
+			string,
+			Readonly<
+				Record<
+					string,
+					{
+						readonly responses: object;
+						readonly parameters?: readonly { readonly name: string }[];
+					}
+				>
+			>
+		>
 	>;
 }
 
@@ -26,17 +43,28 @@ const document = JSON.parse(
 	await readFile(path.resolve(import.meta.dirname, '..', 'openapi.json'), 'utf8'),
 ) as Document;
 
-const ajv = new Ajv2020({ strict: false });
-ajvFormats.default(ajv);
-ajv.addSchema(document, 'openapi');
+/** An Ajv2020 that checks bodies against a document, as a client would. */
+function contractChecker(of: unknown): Ajv2020 {
+	const checker = new Ajv2020({ strict: false });
+	ajvFormats.default(checker);
+	checker.addSchema(of as object, 'openapi');
+	return checker;
+}
+
+const ajv = contractChecker(document);
 
 function pointer(...segments: string[]): string {
-	return segments.map((segment) => segment.replaceAll('~', '~0').replaceAll('/', '~1')).join('/');
+	return segments.map((segment) => escapeToken(segment)).join('/');
 }
 
 /** Checks a body against the committed document's schema at `segments`. */
 function isValidAgainst(body: unknown, ...segments: string[]): boolean {
-	const validate = ajv.compile({ $ref: `openapi#/${pointer(...segments)}` });
+	return isValidIn(ajv, body, ...segments);
+}
+
+/** Checks a body against the schema at `segments` in the document `checker` holds. */
+function isValidIn(checker: Ajv2020, body: unknown, ...segments: string[]): boolean {
+	const validate = checker.compile({ $ref: `openapi#/${pointer(...segments)}` });
 	const isValid = validate(body);
 	if (!isValid) {
 		console.error(validate.errors);
@@ -88,10 +116,58 @@ const EchoBody = Type.Object(
 const IdempotencyKey = Type.Object({ 'Idempotency-Key': Type.String({ examples: ['k1'] }) });
 const Trace = Type.Object({ 'X-Trace': Type.Optional(Type.String()) });
 
+// Shared schemas with URL $ids, as trace and record schemas will have (ADR 0010).
+const Report = {
+	$id: 'https://polledanswer.com/schemas/test/1',
+	$schema: dialect,
+	type: 'object',
+	properties: { events: { type: 'array', items: { $ref: '#/$defs/Event' } } },
+	required: ['events'],
+	additionalProperties: false,
+	$defs: {
+		Event: {
+			type: 'object',
+			properties: { kind: { type: 'string' } },
+			required: ['kind'],
+			additionalProperties: false,
+		},
+	},
+} as const;
+const reportFilterId = 'https://polledanswer.com/schemas/test/filter/1';
+const ReportFilter = Type.Object(
+	{ kind: Type.Optional(Type.String()) },
+	{ $id: reportFilterId, $schema: dialect, additionalProperties: false },
+);
+
 // The app with routes of the kinds later phases add: with a body, a path parameter, a header and a streamed response. None lists the error responses.
 const probe = await buildApp();
 probe.post('/echo', { schema: { body: EchoBody } }, (request) => request.body);
+probe.addSchema(Report);
+probe.addSchema(ReportFilter);
+probe.post(
+	'/reports',
+	{
+		schema: {
+			querystring: Type.Ref(reportFilterId),
+			body: Type.Ref(Report.$id),
+			response: { 200: Type.Ref(Report.$id) },
+		},
+	},
+	(request) => request.body,
+);
+probe.post(
+	'/empty',
+	{ schema: { body: Type.Object({}, { additionalProperties: false }) } },
+	() => ({ isEmpty: true }),
+);
+// Fastify's other name for querystring, which its types don't list.
+const aliased = {
+	query: Type.Object({ a: Type.Optional(Type.String()) }, { additionalProperties: false }),
+};
+probe.get('/v1/aliased', { schema: aliased as FastifySchema }, () => ({ isAliased: true }));
 probe.get('/things/:id', (request) => request.params);
+// A route of the API's, which the conventions' defaults apply to.
+probe.get('/v1/things/:id', (request) => request.params);
 probe.get('/keyed', { schema: { headers: IdempotencyKey } }, () => ({ isKeyed: true }));
 probe.get(
 	'/keyed-and-traced',
@@ -129,6 +205,20 @@ afterAll(async () => {
 describe('openapi.json', () => {
 	it('is what the routes generate (run `pnpm gen:openapi` if not)', () => {
 		expect(app.swagger()).toEqual(document);
+	});
+
+	it('declares JSON Schema 2020-12 as its dialect (ADR 0009)', () => {
+		expect(document.jsonSchemaDialect).toBe(dialect);
+	});
+
+	it.each([
+		['it', () => document],
+		["the probe's, with routes of every kind", () => probe.swagger()],
+	])('is valid OpenAPI 3.1, as is %s', async (_, of) => {
+		const validator = new Validator();
+		const result = await validator.validate(structuredClone(of()) as Record<string, unknown>);
+		expect(result.errors).toBeUndefined();
+		expect(result.valid).toBe(true);
 	});
 
 	it('gives every operation the error responses', () => {
@@ -251,6 +341,31 @@ describe('a request body', () => {
 		expect(response.json()).toEqual(valid);
 	});
 
+	it("is rejected when it has a field its schema doesn't list, such as a misspelt one", async () => {
+		const response = await probe.inject({
+			method: 'POST',
+			url: '/echo',
+			payload: { ...valid, nmae: 'typo' },
+		});
+		expect(response.statusCode).toBe(400);
+		expect(response.json()).toEqual({
+			error: {
+				code: 'invalid_request',
+				message: 'The request does not match its schema.',
+				details: [{ path: '/body/nmae', message: 'must NOT have additional properties' }],
+			},
+		});
+	});
+
+	it('of a write that takes nothing is a closed {}, which an absent body is not', async () => {
+		const responses = await Promise.all([
+			probe.inject({ method: 'POST', url: '/empty', payload: {} }),
+			probe.inject({ method: 'POST', url: '/empty', payload: { a: 1 } }),
+			probe.inject({ method: 'POST', url: '/empty' }),
+		]);
+		expect(responses.map((response) => response.statusCode)).toEqual([200, 400, 400]);
+	});
+
 	it.each([
 		['a string for an integer', { count: '5' }, '/body/count'],
 		['true for an integer', { count: true }, '/body/count'],
@@ -268,6 +383,222 @@ describe('a request body', () => {
 			error: { code: 'invalid_request', details: [{ path: failedPath }] },
 		});
 		expect(isValidAgainst(response.json(), ...errorBodySchema)).toBe(true);
+	});
+});
+
+describe('a query string', () => {
+	it.each([
+		['on a route of the API that declares none', '/v1/things/1?x=1', '/querystring/x'],
+		["declared under Fastify's query alias", '/v1/aliased?b=1', '/querystring/b'],
+	])("is rejected when it has a parameter it doesn't list, %s", async (_, url, failedPath) => {
+		const response = await probe.inject({ method: 'GET', url });
+		expect(response.statusCode).toBe(400);
+		expect(response.json()).toMatchObject({
+			error: {
+				code: 'invalid_request',
+				details: [{ path: failedPath, message: 'must NOT have additional properties' }],
+			},
+		});
+	});
+
+	it.each([
+		['/health?ts=1', app],
+		['/things/1?x=1', probe],
+	])('is left alone at %s, outside the API', async (url, of) => {
+		const response = await of.inject({ method: 'GET', url });
+		expect(response.statusCode).toBe(200);
+	});
+});
+
+function probeDocument(): Document {
+	return probe.swagger() as unknown as Document;
+}
+
+describe('a shared schema with a URL $id', () => {
+	const report = { events: [{ kind: 'counted' }] };
+
+	it('is named in the OpenAPI document by its path, as is each of its $defs', () => {
+		expect(Object.keys(probeDocument().components.schemas)).toEqual(
+			expect.arrayContaining(['ErrorBody', 'test.1', 'test.1-Event', 'test.filter.1']),
+		);
+	});
+
+	it('resolves in the OpenAPI document with Ajv2020, from a body and a response', () => {
+		const checker = contractChecker(probeDocument());
+		const operation = ['paths', '/reports', 'post'];
+		const media = ['content', 'application/json', 'schema'];
+		expect(isValidIn(checker, report, ...operation, 'requestBody', ...media)).toBe(true);
+		expect(isValidIn(checker, report, ...operation, 'responses', '200', ...media)).toBe(true);
+	});
+
+	it('gives the OpenAPI document its properties as query parameters', () => {
+		expect(probeDocument().paths['/reports']?.post?.parameters).toEqual([
+			expect.objectContaining({ in: 'query', name: 'kind' }),
+		]);
+	});
+
+	it('validates the requests that refer to it', async () => {
+		const response = await probe.inject({
+			method: 'POST',
+			url: '/reports?kind=counted',
+			payload: report,
+		});
+		expect(response.statusCode).toBe(200);
+		expect(response.json()).toEqual(report);
+	});
+
+	it.each([
+		[
+			"a field its $defs entry doesn't list",
+			'/reports',
+			{ events: [{ kind: 'counted', extra: 1 }] },
+			'/body/events/0/extra',
+		],
+		[
+			"a query parameter it doesn't list",
+			'/reports?nope=1',
+			{ events: [] },
+			'/querystring/nope',
+		],
+	])('rejects a request with %s', async (_, url, payload, failedPath) => {
+		const response = await probe.inject({ method: 'POST', url, payload });
+		expect(response.statusCode).toBe(400);
+		expect(response.json()).toMatchObject({
+			error: {
+				details: [{ path: failedPath, message: 'must NOT have additional properties' }],
+			},
+		});
+	});
+
+	it.each([
+		['/health?ts=1', app],
+		['/things/1?x=1', probe],
+	])('is left alone at %s, outside the API', async (url, of) => {
+		const response = await of.inject({ method: 'GET', url });
+		expect(response.statusCode).toBe(200);
+	});
+});
+
+/** Builds the app with what `add` gives it, then gets it ready, to see whether it would start. */
+async function starting(
+	add: (building: Awaited<ReturnType<typeof buildApp>>) => void,
+): Promise<void> {
+	await using building = await buildApp();
+	add(building);
+	await building.ready();
+}
+
+describe('the schema rules (docs/api-conventions.md)', () => {
+	it('stop the app starting when a request holds an open object', async () => {
+		await expect(
+			starting((building) => {
+				building.post(
+					'/open',
+					{ schema: { body: Type.Object({ name: Type.String() }) } },
+					() => ({}),
+				);
+			}),
+		).rejects.toThrow(
+			"POST /open breaks the schema rules (docs/api-conventions.md):\n- body is an object without additionalProperties: false, so it would accept fields it doesn't list.",
+		);
+	});
+
+	it('stop the app starting when a write of the API declares no body', async () => {
+		await expect(
+			starting((building) => {
+				building.post('/v1/bare', () => ({}));
+			}),
+		).rejects.toThrow(
+			'POST /v1/bare breaks the schema rules (docs/api-conventions.md):\n- It has no body schema. A write that takes nothing declares a closed {}.',
+		);
+	});
+
+	it('leave a write outside the API to declare its body or not', async () => {
+		await expect(
+			starting((building) => {
+				building.post('/hook', () => ({}));
+			}),
+		).resolves.toBeUndefined();
+	});
+
+	it('stop the app starting when a response is a tuple', async () => {
+		await expect(
+			starting((building) => {
+				building.get(
+					'/pair',
+					{ schema: { response: { 200: Type.Tuple([Type.String()]) } } },
+					(): [string] => ['a'],
+				);
+			}),
+		).rejects.toThrow(
+			"GET /pair breaks the schema rules (docs/api-conventions.md):\n- response 200 is a tuple. The response serialiser can't write one, so use an object (ADR 0009).",
+		);
+	});
+
+	it('stop the app starting when a header schema refers to a shared schema', async () => {
+		await expect(
+			starting((building) => {
+				building.addSchema({ ...IdempotencyKey, $id: 'Keyed' });
+				building.get('/keyed', { schema: { headers: Type.Ref('Keyed') } }, () => ({}));
+			}),
+		).rejects.toThrow(
+			"GET /keyed breaks the schema rules (docs/api-conventions.md):\n- headers refers to Keyed. A header schema is written in full, because its header names are lowercased before it's checked, which a $ref would escape.",
+		);
+	});
+
+	it.each([
+		[
+			'a URL $id that declares no dialect',
+			{ $id: 'https://polledanswer.com/schemas/test/2', type: 'string' },
+			'https://polledanswer.com/schemas/test/2',
+		],
+		[
+			'another dialect, before Ajv refuses it',
+			{ $id: 'Old', $schema: 'https://json-schema.org/draft/2019-09/schema', type: 'string' },
+			'Old',
+		],
+	])('stop the app starting when a shared schema has %s', async (_, schema, id) => {
+		await expect(
+			starting((building) => {
+				building.addSchema(schema);
+			}),
+		).rejects.toThrow(
+			`The app's shared schemas break the schema rules (docs/api-conventions.md):\n- ${id} must declare "$schema": "${dialect}" (ADR 0009).`,
+		);
+	});
+
+	it('let a route refer to a shared schema added after it', async () => {
+		await expect(
+			starting((building) => {
+				building.post('/later', { schema: { body: Type.Ref('Later') } }, () => ({}));
+				building.addSchema({ ...EchoBody, $id: 'Later' });
+			}),
+		).resolves.toBeUndefined();
+	});
+
+	it("check every plugin's shared schemas", async () => {
+		await expect(
+			starting((building) => {
+				for (const type of ['string', 'integer']) {
+					void building.register((plugin, _options, done) => {
+						plugin.addSchema({ $id: 'Thing', type });
+						done();
+					});
+				}
+			}),
+		).rejects.toThrow('Two different schemas have the $id Thing.');
+	});
+
+	it("follow a route's $refs into the shared schemas its plugin holds", async () => {
+		await expect(
+			starting((building) => {
+				void building.register((plugin, _options, done) => {
+					plugin.addSchema({ ...EchoBody, $id: 'Thing' });
+					plugin.post('/things', { schema: { body: Type.Ref('Thing') } }, () => ({}));
+					done();
+				});
+			}),
+		).resolves.toBeUndefined();
 	});
 });
 
