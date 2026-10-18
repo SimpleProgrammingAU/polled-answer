@@ -4,9 +4,10 @@
 import type { ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 
-import { AjvCompiler } from '@fastify/ajv-compiler';
 import swagger from '@fastify/swagger';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
+import ajvFormats from 'ajv-formats';
+import { Ajv2020, type AnySchema, type Options, type ValidateFunction } from 'ajv/dist/2020.js';
 import Fastify, {
 	type ConnectionError,
 	type FastifyInstance,
@@ -14,7 +15,10 @@ import Fastify, {
 	type FastifyRequest,
 	type FastifySchemaCompiler,
 	type FastifyServerOptions,
+	type HTTPMethods,
+	type onRouteHookHandler,
 } from 'fastify';
+import { Type } from 'typebox';
 
 import manifest from '../package.json' with { type: 'json' };
 import {
@@ -25,9 +29,37 @@ import {
 	type ErrorResponse,
 } from './errors.ts';
 import { methods } from './methods.ts';
+import {
+	componentName,
+	dialect,
+	routeViolations,
+	sharedSchemaViolations,
+	type RouteSchemas,
+} from './schema-rules.ts';
 
-// Where a schema sets additionalProperties: false, reject an unlisted property rather than silently dropping it, as Fastify does by default.
-const ajvOptions = { removeAdditional: false } as const;
+// Fastify's own options for Ajv (@fastify/ajv-compiler), but where a schema sets additionalProperties: false, an unlisted property is rejected rather than silently dropped. Validation stops at the first failure, so a crafted request can't make it do more work.
+const ajvOptions = {
+	coerceTypes: 'array',
+	useDefaults: true,
+	removeAdditional: false,
+	addUsedSchema: false,
+	allErrors: false,
+} as const satisfies Options;
+
+type SharedSchemas = Readonly<Record<string, AnySchema>>;
+
+/** Fastify's factory for an app's validators, which it calls with the app's shared schemas. Each validator it returns is given a route's definition, although Ajv's types call it the schema. */
+type ValidatorFactory = (externalSchemas: SharedSchemas) => (schema: AnySchema) => ValidateFunction;
+
+/** An Ajv for JSON Schema 2020-12 (ADR 0009), holding the app's shared schemas. Fastify's own compiler only speaks draft-07. */
+function buildAjv(externalSchemas: SharedSchemas, options: Options): Ajv2020 {
+	const ajv = new Ajv2020(options);
+	ajvFormats.default(ajv);
+	for (const schema of Object.values(externalSchemas)) {
+		ajv.addSchema(schema);
+	}
+	return ajv;
+}
 
 /** Lowercases the header names a schema lists in `properties` and `required`, wherever they appear in it. Node lowercases the name of every header it receives, and Fastify only does this for its own validator. */
 function lowercaseHeaderNames(schema: unknown): unknown {
@@ -57,35 +89,27 @@ function lowercaseHeaderNames(schema: unknown): unknown {
 
 /**
 Builds Fastify's validators for one app: one Ajv instance that converts types, for the query string, path parameters and headers, which always arrive as text, and one that doesn't, for JSON bodies, so a body's `"5"` or `null` is never accepted as the integer a schema asks for.
-@returns The factory Fastify builds an app's validators with.
+@param externalSchemas - The app's shared schemas.
+@returns What Fastify builds each route's validators with.
 */
-function validatorFactory(): ReturnType<typeof AjvCompiler> {
-	const buildAjvValidator = AjvCompiler();
-	return (externalSchemas) => {
-		const converting = buildAjvValidator(externalSchemas, { customOptions: ajvOptions });
-		const exact = buildAjvValidator(externalSchemas, {
-			customOptions: { ...ajvOptions, coerceTypes: false },
-		});
-		return (schema, meta) => {
-			// Fastify passes each route's definition here, although Ajv's types call it the schema.
-			const definition = schema as Parameters<FastifySchemaCompiler<unknown>>[0];
-			switch (definition.httpPart) {
-				case 'body': {
-					return exact(schema, meta);
-				}
-				case 'headers': {
-					return converting(
-						{ ...definition, schema: lowercaseHeaderNames(definition.schema) },
-						meta,
-					);
-				}
-				default: {
-					return converting(schema, meta);
-				}
+const buildValidators: ValidatorFactory = (externalSchemas) => {
+	const converting = buildAjv(externalSchemas, ajvOptions);
+	const exact = buildAjv(externalSchemas, { ...ajvOptions, coerceTypes: false });
+	return (schema) => {
+		const definition = schema as Parameters<FastifySchemaCompiler<unknown>>[0];
+		switch (definition.httpPart) {
+			case 'body': {
+				return exact.compile(definition.schema as AnySchema);
 			}
-		};
+			case 'headers': {
+				return converting.compile(lowercaseHeaderNames(definition.schema) as AnySchema);
+			}
+			default: {
+				return converting.compile(definition.schema as AnySchema);
+			}
+		}
 	};
-}
+};
 
 // The client hung up before all of its request arrived. Nothing failed here, and nobody is left to read the answer.
 const cutOff: ErrorResponse = {
@@ -154,6 +178,54 @@ function sendConnectionError(this: FastifyInstance, error: ConnectionError, sock
 	socket.destroy(error);
 }
 
+// A route that declares no query string accepts none, so a misspelt parameter fails loudly instead of being ignored.
+const noQuery = Type.Object({}, { additionalProperties: false });
+
+// Methods whose requests carry a body. A route for one must say what its body is, if only a closed {}.
+const writes: ReadonlySet<HTTPMethods> = new Set(['POST', 'PUT', 'PATCH']);
+
+function rulesBroken(heading: string, violations: readonly string[]): Error {
+	return new Error(
+		`${heading} (docs/api-conventions.md):\n${violations.map((violation) => `- ${violation}`).join('\n')}`,
+	);
+}
+
+/** Declares the document's dialect after its OpenAPI version. @fastify/swagger drops jsonSchemaDialect from its openapi option. */
+function withDialect<Document extends { readonly openapi?: string }>(document: Document): Document {
+	return { openapi: document.openapi, jsonSchemaDialect: dialect, ...document };
+}
+
+/**
+Applies the schema rules to a route as it registers (docs/api-conventions.md). It gives the route the error responses, and a closed query string if it declares none, and refuses it if it breaks a rule. Fastify calls it with the route's context as `this`, whose shared schemas the route can refer to.
+@param route - The route's options, whose schema this replaces.
+@throws When the route breaks a rule.
+*/
+function applySchemaRules(this: FastifyInstance, route: Parameters<onRouteHookHandler>[0]): void {
+	const schema = route.schema ?? {};
+	const methods = [route.method].flat();
+	const heading = `${methods.join(', ')} ${route.url} breaks the schema rules`;
+	if (schema.body === undefined && methods.some((method) => writes.has(method))) {
+		throw rulesBroken(heading, [
+			'It has no body schema. A write that takes nothing declares a closed {}.',
+		]);
+	}
+	const { response } = schema;
+	const schemas: RouteSchemas = {
+		...schema,
+		...(schema.querystring === undefined && !('query' in schema) && { querystring: noQuery }),
+		// Every route can answer with the error body, so no route has to remember to say so.
+		response:
+			typeof response === 'object' && response !== null
+				? { ...errorResponses, ...response }
+				: errorResponses,
+	};
+	const violations = routeViolations(schemas, this.getSchemas());
+	if (violations.length > 0) {
+		throw rulesBroken(heading, violations);
+	}
+	route.schema = schemas;
+}
+
 /** Fastify's options that callers may set. The rest decide how requests are validated, errors answered and the app closed, which the conventions fix. */
 export type AppOptions = Omit<
 	FastifyServerOptions,
@@ -168,12 +240,18 @@ Builds the API, ready to `listen` or `inject` into.
 export async function buildApp(options: AppOptions = {}) {
 	const app = Fastify({
 		...options,
-		schemaController: { compilersFactory: { buildValidator: validatorFactory() } },
+		schemaController: { compilersFactory: { buildValidator: buildValidators } },
 		frameworkErrors: sendError,
 		clientErrorHandler: sendConnectionError,
 		// While the app closes, a request arriving on a connection that's already open is answered as usual, and the connection then closes. Fastify would answer it with a 503 in a body of its own.
 		return503OnClosing: false,
 	}).withTypeProvider<TypeBoxTypeProvider>();
+
+	// Every context's shared schemas, including plugins', for the check once the app is ready.
+	const contexts: FastifyInstance[] = [app];
+	app.addHook('onRegister', (instance) => {
+		contexts.push(instance);
+	});
 
 	await app.register(swagger, {
 		openapi: {
@@ -187,21 +265,25 @@ export async function buildApp(options: AppOptions = {}) {
 			},
 			servers: [{ url: 'https://api.polledanswer.com' }],
 		},
-		// Shared schemas keep their `$id`, which Fastify requires them to have, as their name under components.schemas.
-		refResolver: { buildLocalReference: (json) => json.$id as string },
+		// Shared schemas are named after their `$id`, which Fastify requires them to have.
+		refResolver: { buildLocalReference: (json) => componentName(json.$id as string) },
+		// The app only builds OpenAPI documents, never Swagger 2.0 ones.
+		transformObject: (document) => {
+			return withDialect(
+				(document as Extract<typeof document, { openapiObject: unknown }>).openapiObject,
+			);
+		},
 	});
 	app.addSchema(ErrorBody);
 
-	// Every route can answer with the error body, so no route has to remember to say so.
-	app.addHook('onRoute', (route) => {
-		const response = route.schema?.response;
-		route.schema = {
-			...route.schema,
-			response:
-				typeof response === 'object' && response !== null
-					? { ...errorResponses, ...response }
-					: errorResponses,
-		};
+	app.addHook('onRoute', applySchemaRules);
+	app.addHook('onReady', (done) => {
+		const violations = sharedSchemaViolations(contexts.map((context) => context.getSchemas()));
+		done(
+			violations.length > 0
+				? rulesBroken("The app's shared schemas break the schema rules", violations)
+				: undefined,
+		);
 	});
 	app.setErrorHandler(sendError);
 	app.setNotFoundHandler((request, reply) => {

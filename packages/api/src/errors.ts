@@ -65,10 +65,15 @@ export const ErrorBody = Type.Object({ error: ErrorContent }, { $id: 'ErrorBody'
 
 export type ErrorBody = Static<typeof ErrorBody>;
 
+/** An error response, described beside its schema rather than beside the `$ref`, where nothing may sit (ADR 0009). */
+function errorResponse(description: string) {
+	return { description, content: { 'application/json': { schema: Type.Ref('ErrorBody') } } };
+}
+
 /** The error responses every route can give. `buildApp` adds them to each route's schema. */
 export const errorResponses = {
-	'4xx': Type.Ref('ErrorBody', { description: 'The request was rejected.' }),
-	'5xx': Type.Ref('ErrorBody', { description: 'Something went wrong in the API.' }),
+	'4xx': errorResponse('The request was rejected.'),
+	'5xx': errorResponse('Something went wrong in the API.'),
 };
 
 /**
