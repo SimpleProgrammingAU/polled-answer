@@ -45,8 +45,9 @@ These are not per-poll settings. They describe what the platform guarantees as e
 
 ```mermaid
 graph LR
-  P1[1 Foundations] --> P3[3 Tally engine]
-  P2[2 Method planning] --> P3
+  P1[1 Foundations] --> P1a[1a Documentation checks]
+  P1a --> P2[2 Method planning]
+  P2 --> P3[3 Tally engine]
   P3 --> P4[4 Education API]
   P4 --> P5[5 Polling API]
   P5 --> P6[6 Integrity layer]
@@ -54,7 +55,7 @@ graph LR
   P6 --> P8[8 Hardening and certification]
 ```
 
-Phases 1 and 2 can run in parallel: method planning produces documents, not code.
+Phase 1a comes before phase 2, so the specs phase 2 writes are checked from the start.
 
 ---
 
@@ -75,6 +76,22 @@ Phases 1 and 2 can run in parallel: method planning produces documents, not code
 - **API conventions.** REST under `/v1`, the error format, pagination and idempotency keys. Schemas are written once as JSON Schema with TypeBox, served by Fastify, and the OpenAPI document is generated from them.
 
 **Exit:** CI passes on the skeleton, the lint rules reject a `Date.now()` in `engine`, and the threat model and API conventions are written.
+
+---
+
+### Phase 1a: Documentation checks
+
+**Goal:** check documentation as strictly as code, before phase 2 starts writing specs.
+
+- **Doc comments.** Every export, and every public member of one, has a doc comment. It carries `@param`, `@returns`, `@throws` and `@example` where they apply, and `@since` and `@deprecated` once its package reaches 1.0.0. eslint-plugin-jsdoc and eslint-plugin-tsdoc check the comments, and TypeDoc generates documentation from them.
+- **Markdown.** ESLint lints the docs with `@eslint/markdown`.
+- **Links and citations.** Links between docs, and citations of ADRs and doc sections in comments and docs, must resolve.
+- **OpenAPI descriptions.** Every route, schema property and shared schema in the OpenAPI document has a description, or the app refuses to start.
+- **Spelling.** cspell checks code, comments and docs in Australian English.
+- **Glossary terms.** Comments and docs are checked against a chosen list of the terms the glossary says to avoid.
+- **Changelogs.** Each released package's changelog has an entry for its current version.
+
+**Exit:** `pnpm check` fails on an undocumented export, a broken link or citation, an undescribed schema property, a misspelling, an avoided term or a missing changelog entry, and the repository passes it.
 
 ---
 
