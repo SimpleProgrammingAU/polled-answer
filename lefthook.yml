@@ -1,11 +1,12 @@
 pre-commit:
   parallel: false
   jobs:
-    - name: prettier
-      glob: '*.{js,ts,css,json,md,yml,yaml,html}'
-      run: pnpm exec prettier --write --ignore-unknown {staged_files}
-      stage_fixed: true
+    # Before Prettier, so Prettier formats what eslint's fixes change, such as a table's widths.
     - name: eslint
-      glob: '*.{js,ts}'
+      glob: '*.{js,mjs,cjs,ts,mts,cts,md}'
       run: pnpm exec eslint --fix --no-warn-ignored {staged_files}
+      stage_fixed: true
+    - name: prettier
+      glob: '*.{js,mjs,cjs,ts,mts,cts,css,json,md,yml,yaml,html}'
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true

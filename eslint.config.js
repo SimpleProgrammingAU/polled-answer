@@ -1,11 +1,12 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The same rules as simpleprogramming-com-au, without its Svelte parts, so code reads the same in both repositories.
+// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules, and Markdown with @eslint/markdown's recommended rules and a few more. Prettier does the formatting.
 
 import path from 'node:path';
 
 import js from '@eslint/js';
+import markdown from '@eslint/markdown';
 import prettier from 'eslint-config-prettier';
 import unicorn from 'eslint-plugin-unicorn';
 import { defineConfig, globalIgnores, includeIgnoreFile } from 'eslint/config';
@@ -17,16 +18,22 @@ import { licenseHeader } from './eslint/license-header.ts';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
+// Every JavaScript and TypeScript extension that ESLint and typescript-eslint lint by default.
+const code = '**/*.{js,mjs,cjs,ts,mts,cts}';
+
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
 	// Deliberately breaks the determinism rules, for eslint/determinism.spec.ts to lint.
 	globalIgnores(['eslint/fixtures/**']),
-	js.configs.recommended,
-	ts.configs.strictTypeChecked,
-	ts.configs.stylisticTypeChecked,
-	unicorn.configs.all,
-	prettier,
 	{
+		files: [code],
+		extends: [
+			js.configs.recommended,
+			ts.configs.strictTypeChecked,
+			ts.configs.stylisticTypeChecked,
+			unicorn.configs.all,
+			prettier,
+		],
 		languageOptions: {
 			globals: globals.node,
 			parserOptions: {
@@ -68,8 +75,7 @@ export default defineConfig(
 			'unicorn/name-replacements': [
 				'error',
 				{
-					// The monorepo's list, less its Svelte-only names: Fastify's `request.params`, and
-					// `process.env`.
+					// Names other APIs choose: Fastify's `request.params`, and Node's `process.env`.
 					allowList: {
 						params: true,
 						env: true,
@@ -80,7 +86,7 @@ export default defineConfig(
 		},
 	},
 	{
-		// As for SPAU's APIs: JSON has null, such as a list's `nextCursor` on its last page.
+		// JSON has null, such as a list's `nextCursor` on its last page.
 		files: ['packages/api/**/*.ts'],
 		rules: {
 			'unicorn/no-null': 'off',
@@ -88,7 +94,7 @@ export default defineConfig(
 	},
 	{
 		// Every source file carries its licence (see LICENSE).
-		files: ['**/*.{js,ts}'],
+		files: [code],
 		plugins: {
 			local: { rules: { 'license-header': licenseHeader(Temporal.Now.plainDateISO().year) } },
 		},
@@ -97,4 +103,23 @@ export default defineConfig(
 		},
 	},
 	determinism,
+	{
+		files: ['**/*.md'],
+		extends: [markdown.configs.recommended],
+		// The docs use GFM tables.
+		language: 'markdown/gfm',
+		// Each ADR opens with YAML front matter, which would otherwise parse as a thematic break and a
+		// heading.
+		languageOptions: { frontmatter: 'yaml' },
+		rules: {
+			'markdown/no-bare-urls': 'error',
+			// Only among siblings, so a heading such as "Context" may repeat under different parents.
+			'markdown/no-duplicate-headings': ['error', { checkSiblingsOnly: true }],
+			// So the docs render the same on Bitbucket, GitHub and npm.
+			'markdown/no-html': 'error',
+			// GitHub's heading ids are lowercase, and browsers match fragments exactly.
+			'markdown/no-missing-link-fragments': ['error', { ignoreCase: false }],
+			'markdown/table-column-count': ['error', { checkMissingCells: true }],
+		},
+	},
 );
