@@ -21,12 +21,15 @@ export default defineConfig(
 	includeIgnoreFile(gitignorePath),
 	// Deliberately breaks the determinism rules, for eslint/determinism.spec.ts to lint.
 	globalIgnores(['eslint/fixtures/**']),
-	js.configs.recommended,
-	ts.configs.strictTypeChecked,
-	ts.configs.stylisticTypeChecked,
-	unicorn.configs.all,
-	prettier,
 	{
+		files: ['**/*.{js,ts}'],
+		extends: [
+			js.configs.recommended,
+			ts.configs.strictTypeChecked,
+			ts.configs.stylisticTypeChecked,
+			unicorn.configs.all,
+			prettier,
+		],
 		languageOptions: {
 			globals: globals.node,
 			parserOptions: {
