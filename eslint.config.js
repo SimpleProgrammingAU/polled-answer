@@ -1,11 +1,12 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Lints code with typescript-eslint's strict and stylistic type-checked rules, every unicorn rule and the local rules, and leaves formatting to Prettier.
+// Lints code with typescript-eslint's strict and stylistic type-checked rules, every unicorn rule and the local rules, and Markdown with @eslint/markdown's recommended rules. Prettier does the formatting.
 
 import path from 'node:path';
 
 import js from '@eslint/js';
+import markdown from '@eslint/markdown';
 import prettier from 'eslint-config-prettier';
 import unicorn from 'eslint-plugin-unicorn';
 import { defineConfig, globalIgnores, includeIgnoreFile } from 'eslint/config';
@@ -99,4 +100,23 @@ export default defineConfig(
 		},
 	},
 	determinism,
+	{
+		files: ['**/*.md'],
+		extends: [markdown.configs.recommended],
+		// The docs use GFM tables.
+		language: 'markdown/gfm',
+		// Each ADR opens with YAML front matter, which would otherwise parse as a thematic break and a
+		// heading.
+		languageOptions: { frontmatter: 'yaml' },
+		rules: {
+			'markdown/no-bare-urls': 'error',
+			// Only among siblings, so a heading such as "Context" may repeat under different parents.
+			'markdown/no-duplicate-headings': ['error', { checkSiblingsOnly: true }],
+			// So the docs render the same on Bitbucket, GitHub and npm.
+			'markdown/no-html': 'error',
+			// Heading ids are lowercase, and browsers match fragments exactly.
+			'markdown/no-missing-link-fragments': ['error', { ignoreCase: false }],
+			'markdown/table-column-count': ['error', { checkMissingCells: true }],
+		},
+	},
 );

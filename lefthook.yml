@@ -6,6 +6,6 @@ pre-commit:
       run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
     - name: eslint
-      glob: '*.{js,ts}'
+      glob: '*.{js,ts,md}'
       run: pnpm exec eslint --fix --no-warn-ignored {staged_files}
       stage_fixed: true
