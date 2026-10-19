@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The same rules as simpleprogramming-com-au, without its Svelte parts, so code reads the same in both repositories.
+// Lints code with typescript-eslint's strict and stylistic type-checked rules, every unicorn rule and the local rules, and leaves formatting to Prettier.
 
 import path from 'node:path';
 
@@ -68,8 +68,7 @@ export default defineConfig(
 			'unicorn/name-replacements': [
 				'error',
 				{
-					// The monorepo's list, less its Svelte-only names: Fastify's `request.params`, and
-					// `process.env`.
+					// Names other APIs choose: Fastify's `request.params`, and Node's `process.env`.
 					allowList: {
 						params: true,
 						env: true,
@@ -80,7 +79,7 @@ export default defineConfig(
 		},
 	},
 	{
-		// As for SPAU's APIs: JSON has null, such as a list's `nextCursor` on its last page.
+		// JSON has null, such as a list's `nextCursor` on its last page.
 		files: ['packages/api/**/*.ts'],
 		rules: {
 			'unicorn/no-null': 'off',
