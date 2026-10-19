@@ -24,6 +24,13 @@ async function ruleIds(text: string): Promise<(string | null)[]> {
 	return results.flatMap((result) => result.messages.map((message) => message.ruleId));
 }
 
+async function rulesFor(file: string): Promise<string[]> {
+	const { rules = {} } = (await eslint.calculateConfigForFile(
+		path.join(root, file),
+	)) as Linter.Config;
+	return Object.keys(rules);
+}
+
 describe('Markdown lint', () => {
 	it('accepts a doc shaped like an ADR', async () => {
 		expect(
@@ -106,10 +113,32 @@ describe('Markdown lint', () => {
 	])('rejects %s', async (_description, text, ruleId) => {
 		expect(await ruleIds(text)).toEqual([ruleId]);
 	});
+});
 
+describe('lint scoping', () => {
 	it('applies only Markdown rules to Markdown', async () => {
-		const { rules = {} } = (await eslint.calculateConfigForFile(filePath)) as Linter.Config;
-		expect(Object.keys(rules)).toContain('markdown/no-html');
-		expect(Object.keys(rules).filter((rule) => !rule.startsWith('markdown/'))).toEqual([]);
+		const rules = await rulesFor('docs/fixture.md');
+		expect(rules).toContain('markdown/no-html');
+		expect(rules.filter((rule) => !rule.startsWith('markdown/'))).toEqual([]);
+	});
+
+	it.each([
+		'eslint/determinism.ts',
+		'scripts/fixture.js',
+		'scripts/fixture.mjs',
+		'scripts/fixture.cjs',
+		'scripts/fixture.mts',
+		'packages/engine/src/fixture.cts',
+	])('applies the code rules, and no Markdown rules, to %s', async (file) => {
+		const rules = await rulesFor(file);
+		expect(rules).toEqual(
+			expect.arrayContaining([
+				'no-dupe-keys',
+				'@typescript-eslint/no-floating-promises',
+				'unicorn/no-null',
+				'local/license-header',
+			]),
+		);
+		expect(rules.filter((rule) => rule.startsWith('markdown/'))).toEqual([]);
 	});
 });

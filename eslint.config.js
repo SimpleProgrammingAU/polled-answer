@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Lints code with typescript-eslint's strict and stylistic type-checked rules, every unicorn rule and the local rules, and Markdown with @eslint/markdown's recommended rules. Prettier does the formatting.
+// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules, and Markdown with @eslint/markdown's recommended rules and a few more. Prettier does the formatting.
 
 import path from 'node:path';
 
@@ -18,12 +18,15 @@ import { licenseHeader } from './eslint/license-header.ts';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
+// Every JavaScript and TypeScript extension that ESLint and typescript-eslint lint by default.
+const code = '**/*.{js,mjs,cjs,ts,mts,cts}';
+
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
 	// Deliberately breaks the determinism rules, for eslint/determinism.spec.ts to lint.
 	globalIgnores(['eslint/fixtures/**']),
 	{
-		files: ['**/*.{js,ts}'],
+		files: [code],
 		extends: [
 			js.configs.recommended,
 			ts.configs.strictTypeChecked,
@@ -91,7 +94,7 @@ export default defineConfig(
 	},
 	{
 		// Every source file carries its licence (see LICENSE).
-		files: ['**/*.{js,ts}'],
+		files: [code],
 		plugins: {
 			local: { rules: { 'license-header': licenseHeader(Temporal.Now.plainDateISO().year) } },
 		},
@@ -114,7 +117,7 @@ export default defineConfig(
 			'markdown/no-duplicate-headings': ['error', { checkSiblingsOnly: true }],
 			// So the docs render the same on Bitbucket, GitHub and npm.
 			'markdown/no-html': 'error',
-			// Heading ids are lowercase, and browsers match fragments exactly.
+			// GitHub's heading ids are lowercase, and browsers match fragments exactly.
 			'markdown/no-missing-link-fragments': ['error', { ignoreCase: false }],
 			'markdown/table-column-count': ['error', { checkMissingCells: true }],
 		},

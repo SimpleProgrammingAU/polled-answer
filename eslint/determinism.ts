@@ -26,7 +26,10 @@ rather than merging them.
 */
 export const determinism: Linter.Config = {
 	name: 'polled-answer/determinism',
-	files: ['packages/engine/**/*.{js,ts}', 'packages/verifier/**/*.{js,ts}'],
+	files: [
+		'packages/engine/**/*.{js,mjs,cjs,ts,mts,cts}',
+		'packages/verifier/**/*.{js,mjs,cjs,ts,mts,cts}',
+	],
 	rules: {
 		'no-restricted-globals': [
 			'error',
