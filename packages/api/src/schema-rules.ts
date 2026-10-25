@@ -97,7 +97,11 @@ function nameOf(id: string): string | undefined {
 The name a shared schema takes under the OpenAPI document's `components.schemas`, which is also its `$ref` token there.
 @param id - The schema's `$id`: a plain name, such as `ErrorBody`, or a URL under {@link schemaIdPrefix}, such as `https://polledanswer.com/schemas/trace/1`.
 @returns A plain name as it is, or the URL's path after the prefix with `/` as `.`, such as `trace.1`.
-@throws When the `$id` is any other URL, or the name has a character OpenAPI doesn't allow.
+@throws An {@link Error} when the `$id` is any other URL, or the name has a character OpenAPI doesn't allow.
+@example
+```ts
+componentName('https://polledanswer.com/schemas/trace/1'); // 'trace.1'
+```
 */
 export function componentName(id: string): string {
 	const name = nameOf(id);
@@ -163,7 +167,12 @@ function isType(type: unknown, name: string): boolean {
 	return Array.isArray(type) ? type.includes(name) : type === name;
 }
 
-/** The violations of the rules for every schema, at one node. */
+/**
+Finds the violations of the rules for every schema, at one node.
+@param node - Where the walk is.
+@param schema - The schema at that node.
+@returns What's wrong there, without saying where.
+*/
 function keywordViolations(node: Node, schema: SchemaObject): string[] {
 	const violations: string[] = [];
 	const keys = Object.keys(schema);
@@ -192,7 +201,11 @@ function keywordViolations(node: Node, schema: SchemaObject): string[] {
 	return violations;
 }
 
-/** The violations of the request rules, at a node that says what a value may be. */
+/**
+Finds the violations of the request rules, at a node that says what a value may be.
+@param schema - The schema at that node.
+@returns What's wrong there, without saying where.
+*/
 function requestViolations(schema: SchemaObject): string[] {
 	const violations: string[] = [];
 	if (constraints.every((keyword) => schema[keyword] === undefined)) {
@@ -232,7 +245,11 @@ function resolvePointer(root: unknown, pointer: string): unknown {
 	return target;
 }
 
-/** A `$ref`'s fragment, percent-decoded as a URI's is, or nothing when it can't be. */
+/**
+Decodes a `$ref`'s fragment, as a URI's is percent-decoded.
+@param fragment - The part of the `$ref` after `#`.
+@returns The decoded fragment, or nothing when it isn't valid percent-encoding.
+*/
 function decodeFragment(fragment: string): string | undefined {
 	try {
 		return decodeURIComponent(fragment);
@@ -241,7 +258,12 @@ function decodeFragment(fragment: string): string | undefined {
 	}
 }
 
-/** Finds what a `$ref` names: a JSON Pointer fragment within the schema it's in, or within the shared schema whose whole `$id` it gives. The OpenAPI document and the response serialiser resolve no other kind, such as one relative to a URL `$id`. */
+/**
+Finds what a `$ref` names: a JSON Pointer fragment within the schema it's in, or within the shared schema whose whole `$id` it gives. The OpenAPI document and the response serialiser resolve no other kind, such as one relative to a URL `$id`.
+@param walker - The walk's state, which collects the violations.
+@param node - Where the `$ref` is.
+@param reference - The `$ref`'s value.
+*/
 function follow(walker: Walker, node: Node, reference: string): void {
 	const hash = reference.indexOf('#');
 	const uri = hash === -1 ? reference : reference.slice(0, hash);
@@ -350,10 +372,14 @@ const partReferences: Readonly<Record<RoutePart['kind'], References>> = {
 
 /**
 Checks one part of a route against the rules.
-@param schema - The part's schema.
+@param schema - The JSON Schema for that part of the route.
 @param part - Which part it is.
 @param shared - The shared schemas it can refer to, by `$id`.
 @returns What's wrong, each starting with where, such as `body#/properties/name`. Empty when nothing is.
+@example
+```ts
+partViolations({ type: 'object' }, { label: 'body', kind: 'request' }, {}); // ['body is an object without additionalProperties: false, …']
+```
 */
 export function partViolations(schema: unknown, part: RoutePart, shared: SharedSchemas): string[] {
 	const walker: Walker = {
@@ -372,7 +398,13 @@ export function partViolations(schema: unknown, part: RoutePart, shared: SharedS
 	return walker.violations;
 }
 
-/** Checks the names one shared schema and its `$defs` take in the OpenAPI document, and its dialect. `claim` records each name. */
+/**
+Checks the names one shared schema and its `$defs` take in the OpenAPI document, and its dialect.
+@param schema - The shared schema.
+@param id - Its `$id`.
+@param claim - Records each name, and reports one that another schema has taken.
+@returns What's wrong with its names or its dialect.
+*/
 function namingViolations(
 	schema: SchemaObject,
 	id: string,
@@ -410,6 +442,11 @@ export type SharedSchemaCheck = (schemas: SharedSchemas) => string[];
 /**
 Builds the check of one app's shared schemas. It checks that each has a name the OpenAPI document can use, and that no two in any of the app's contexts share one; that each with a URL `$id` declares its dialect; that each follows the rules for every schema; and that each of its `$ref`s names something that exists.
 @returns The check. It remembers what it has checked, because each of the app's contexts holds its own copy of the schemas it inherits, and returns what's wrong with the schemas it hasn't seen before.
+@example
+```ts
+const check = sharedSchemaCheck();
+check(app.getSchemas()); // [] when every shared schema follows the rules
+```
 */
 export function sharedSchemaCheck(): SharedSchemaCheck {
 	// Each schema's content by `$id`, and the owner of each name, across the app's contexts.

@@ -11,6 +11,10 @@ Requires every source file to open with its copyright and licence lines (see LIC
 inserts them, dated `year`.
 @param year - The year a fixed file's copyright line names.
 @returns The rule.
+@example
+```ts
+const rules = { 'license-header': licenseHeader(Temporal.Now.plainDateISO().year) };
+```
 */
 export function licenseHeader(year: number): Rule.RuleModule {
 	return {
