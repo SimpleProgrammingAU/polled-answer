@@ -1,25 +1,67 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules, and Markdown with @eslint/markdown's recommended rules and a few more. Prettier does the formatting.
+// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); and Markdown with @eslint/markdown's recommended rules and a few more. Prettier does the formatting.
 
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 
 import js from '@eslint/js';
 import markdown from '@eslint/markdown';
 import prettier from 'eslint-config-prettier';
+import jsdoc, { getJsdocProcessorPlugin } from 'eslint-plugin-jsdoc';
+import tsdoc from 'eslint-plugin-tsdoc';
 import unicorn from 'eslint-plugin-unicorn';
 import { defineConfig, globalIgnores, includeIgnoreFile } from 'eslint/config';
 import globals from 'globals';
 import ts from 'typescript-eslint';
 
 import { determinism } from './eslint/determinism.ts';
+import { enumTag } from './eslint/enum-tag.ts';
 import { licenseHeader } from './eslint/license-header.ts';
+import { packageVersion, versionTags } from './eslint/version-tags.ts';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
 // Every JavaScript and TypeScript extension that ESLint and typescript-eslint lint by default.
-const code = '**/*.{js,mjs,cjs,ts,mts,cts}';
+const extensions = '{js,mjs,cjs,ts,mts,cts}';
+const code = `**/*.${extensions}`;
+
+// Where doc comments are required and checked. Config files are outside it, so their default exports
+// need none.
+const documented = ['packages/*/src/**', 'packages/*/scripts/**', 'eslint', 'scripts/**'].map(
+	(directory) => `${directory}/*.${extensions}`,
+);
+
+// Each @example's code, which the examples processor lints as a file of its own, named
+// `<file>/<n>_jsdoc-example.ts`.
+const example = '**/*_jsdoc-example.ts';
+const undocumented = [`**/*.spec.${extensions}`, example];
+
+const local = {
+	rules: {
+		'license-header': licenseHeader(Temporal.Now.plainDateISO().year),
+		'version-tags': versionTags,
+		'enum-tag': enumTag,
+	},
+};
+
+const packages = path.resolve(import.meta.dirname, 'packages');
+
+/**
+Gates `@since` and `@deprecated` on the version in `directory`'s package.json, read when lint runs.
+@param {string} directory - The package's directory.
+@param {string[]} files - The files the package's version applies to.
+@returns {import('eslint').Linter.Config} The config.
+*/
+function versionTagsFor(directory, files) {
+	const version = packageVersion(path.resolve(import.meta.dirname, directory));
+	return {
+		files,
+		ignores: undocumented,
+		rules: { 'local/version-tags': ['error', { version }] },
+	};
+}
 
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
@@ -93,16 +135,132 @@ export default defineConfig(
 		},
 	},
 	{
-		// Every source file carries its licence (see LICENSE).
+		// Every source file carries its licence (see LICENSE). An example's code doesn't.
 		files: [code],
-		plugins: {
-			local: { rules: { 'license-header': licenseHeader(Temporal.Now.plainDateISO().year) } },
-		},
+		ignores: [example],
+		plugins: { local },
 		rules: {
 			'local/license-header': 'error',
 		},
 	},
 	determinism,
+	{
+		// Lints each @example's code as TypeScript, as a file of its own.
+		files: documented,
+		ignores: undocumented,
+		plugins: {
+			examples: getJsdocProcessorPlugin({
+				parser: ts.parser,
+				matchingFileName: 'jsdoc-example.ts',
+				exampleCodeRegex: /^\s*```ts\n([\s\S]*?)\n```\s*$/v,
+			}),
+		},
+		processor: 'examples/examples',
+	},
+	{
+		// Doc comments: every export, and every public member of one, has one; every doc comment is
+		// complete and valid TSDoc. TypeDoc checks links (typedoc.config.js).
+		files: documented,
+		ignores: undocumented,
+		extends: [jsdoc.configs['flat/recommended-tsdoc-error']],
+		plugins: { local, tsdoc },
+		settings: {
+			jsdoc: {
+				mode: 'typescript',
+				// TSDoc spells @template as @typeParam, and has no @alias.
+				tagNamePreference: { alias: false, template: 'typeParam' },
+			},
+		},
+		rules: {
+			'tsdoc/syntax': 'error',
+			'local/enum-tag': 'error',
+			'jsdoc/require-jsdoc': [
+				'error',
+				{
+					publicOnly: true,
+					// Its fix inserts an empty block with `*` prefixes.
+					enableFixer: false,
+					exemptEmptyConstructors: false,
+					require: {
+						FunctionDeclaration: true,
+						ClassDeclaration: true,
+						MethodDefinition: true,
+					},
+					contexts: [
+						'ExportNamedDeclaration > VariableDeclaration',
+						'TSInterfaceDeclaration',
+						'TSTypeAliasDeclaration',
+						'TSPropertySignature',
+						'TSMethodSignature',
+						'PropertyDefinition',
+					],
+				},
+			],
+			'jsdoc/require-description': ['error', { contexts: ['any'] }],
+			'jsdoc/informative-docs': ['error', { excludedTags: ['example'] }],
+			'jsdoc/require-param': ['error', { enableFixer: false }],
+			'jsdoc/require-returns-check': ['error', { exemptAsync: false }],
+			'jsdoc/require-throws': 'error',
+			'jsdoc/require-throws-description': 'error',
+			'jsdoc/require-template': 'error',
+			'jsdoc/require-template-description': 'error',
+			'jsdoc/check-template-names': 'error',
+			'jsdoc/require-example': [
+				'error',
+				{
+					enableFixer: false,
+					contexts: [
+						'ExportNamedDeclaration > FunctionDeclaration',
+						'ExportNamedDeclaration > VariableDeclaration > VariableDeclarator > :matches(ArrowFunctionExpression, FunctionExpression)',
+						'ExportNamedDeclaration > ClassDeclaration',
+					],
+				},
+			],
+			'jsdoc/no-bad-blocks': 'error',
+			// The house style: no `*` prefixes, and a hyphen before each description.
+			'jsdoc/require-asterisk-prefix': ['error', 'never'],
+			'jsdoc/require-hyphen-before-param-description': [
+				'error',
+				'always',
+				{ tags: { typeParam: 'always' } },
+			],
+			// `typed: true` would reject @enum, which TypeDoc reads.
+			'jsdoc/check-tag-names': ['error', { typed: false }],
+			// It wants a space before the closing `*/`, which unicorn removes.
+			'jsdoc/check-alignment': 'off',
+			'jsdoc/escape-inline-tags': ['error', { enableFixer: true, fixType: 'backticks' }],
+			'jsdoc/no-restricted-syntax': [
+				'error',
+				{
+					contexts: [
+						{
+							context: 'any',
+							comment:
+								'JsdocBlock:has(JsdocTag[tag="example"]:not([description=/^```ts\\n[\\s\\S]*\\n```$/]))',
+							message: 'Write each @example as one ```ts fence.',
+						},
+					],
+				},
+			],
+		},
+	},
+	versionTagsFor(
+		'.',
+		['eslint', 'scripts/**'].map((directory) => `${directory}/*.${extensions}`),
+	),
+	...readdirSync(packages).map((name) =>
+		versionTagsFor(`packages/${name}`, [`packages/${name}/{src,scripts}/**/*.${extensions}`]),
+	),
+	{
+		// An example's code: a snippet, read without type information.
+		files: [example],
+		extends: [ts.configs.disableTypeChecked],
+		rules: {
+			'@typescript-eslint/no-unused-vars': 'off',
+			'no-console': 'off',
+			'unicorn/filename-case': 'off',
+		},
+	},
 	{
 		files: ['**/*.md'],
 		extends: [markdown.configs.recommended],
