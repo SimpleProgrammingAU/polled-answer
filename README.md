@@ -17,9 +17,9 @@ pnpm install
 pnpm check
 ```
 
-`pnpm check` runs the type check, lint (code and Markdown), format check and tests, as CI does.
+`pnpm check` runs the type check, lint (code, doc comments and Markdown), the doc check, format check and tests, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. [CONTRIBUTING.md](CONTRIBUTING.md) sets out the conventions they check.
 
-Two versions of TypeScript are installed. The type check runs on TypeScript 7 (the `typescript-7` alias), which is about seven times faster, and pnpm links `tsc` to it. TypeScript 6 remains only because typescript-eslint doesn't support 7 yet; remove it once typescript-eslint does.
+Two versions of TypeScript are installed. The type check runs on TypeScript 7 (the `typescript-7` alias), which is about seven times faster, and pnpm links `tsc` to it. TypeScript 6 remains because typescript-eslint and TypeDoc don't support 7 yet; remove it once both do. TypeDoc 0.28 supports up to 6.0, so `typescript` is pinned to 6.0 until a TypeDoc release supports a newer version.
 
 ## Licence
 
