@@ -34,6 +34,12 @@ describe('enum-tag', () => {
 			"export const Direction = { up: 'up' } as const satisfies Record<string, string>;",
 		],
 		['one of several declarators', "export const a = 1, Direction = { up: 'up' } as const;"],
+		['negative numbers', 'export const Offset = { back: -1, forward: 1 } as const;'],
+		[
+			'satisfies inside as const',
+			"export const Direction = ({ up: 'up' } satisfies Record<string, string>) as const;",
+		],
+		['an export list', "const Direction = { up: 'up' } as const;\nexport { Direction };"],
 	])('rejects an unmarked enumeration of %s', (_kind, declaration) => {
 		expect(messages('/** Ways to go. */', declaration)).toHaveLength(1);
 	});
@@ -45,21 +51,34 @@ describe('enum-tag', () => {
 	it.each([
 		['a line comment', "// @enum\nexport const Direction = { up: 'up' } as const;"],
 		['a block comment', "/* @enum */\nexport const Direction = { up: 'up' } as const;"],
-	])('rejects @enum in %s, which is no doc comment', (_kind, code) => {
+		[
+			'a code fence',
+			"/**\nWays to go.\n@example\n```ts\n@enum\n```\n*/\nexport const Direction = { up: 'up' } as const;",
+		],
+	])('rejects @enum in %s, where it marks nothing', (_kind, code) => {
 		expect(messages(code)).toHaveLength(1);
+	});
+
+	it('accepts @enum above a constant an export list names', () => {
+		expect(
+			messages(
+				"/**\nWays to go.\n@enum\n*/\nconst Direction = { up: 'up' } as const;\nexport { Direction };",
+			),
+		).toEqual([]);
 	});
 
 	it.each([
 		['its own line', '/**\nWays to go.\n@enum\n*/'],
 		['a `*` prefix', '/**\n * Ways to go.\n * @enum\n */'],
-		['one line', '/** Ways to go. @enum */'],
+		['one line', '/** @enum */'],
 	])('accepts @enum on %s', (_kind, comment) => {
 		expect(messages(comment, "export const Direction = { up: 'up' } as const;")).toEqual([]);
 	});
 
 	it.each([
 		['a boolean', "export const Flags = { up: 'up', on: true } as const;"],
-		['a negative number', "export const Levels = { up: 'up', low: -1 } as const;"],
+		['a negative string', "export const Levels = { up: 'up', down: -'down' } as const;"],
+		['a negated variable', 'const one = 1;\nexport const Levels = { up: -one } as const;'],
 		['a computed key', "export const Keys = { up: 'up', ['down']: 'down' } as const;"],
 		['a spread', "export const More = { ...{ up: 'up' }, down: 'down' } as const;"],
 		['no `as const`', "export const Direction = { up: 'up' };"],
@@ -70,7 +89,12 @@ describe('enum-tag', () => {
 		['`let`', "export let Direction = { up: 'up' } as const;"],
 		['no export', "const Direction = { up: 'up' } as const;"],
 		['a declaration with no value', 'export declare const Direction: string;'],
-		['an export list', "const Direction = { up: 'up' } as const;\nexport { Direction };"],
+		[
+			'a `let` in an export list',
+			"let Direction = { up: 'up' } as const;\nexport { Direction };",
+		],
+		['a re-export', "export { Direction } from './direction.ts';"],
+		['a name with no declaration', 'export { Direction };'],
 		['a function', 'export function direction(): string { return "up"; }'],
 	])('leaves an object with %s alone', (_kind, code) => {
 		expect(messages('/** Something else. */', code)).toEqual([]);

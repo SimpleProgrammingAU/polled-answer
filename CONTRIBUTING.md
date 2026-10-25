@@ -4,9 +4,11 @@ The conventions that lint and `pnpm check` hold the repository to. The [README](
 
 ## Doc comments
 
-Every export has a doc comment, and so does every public member of an exported class or interface: its properties, methods, accessors and constructor. Members marked `private`, `protected` or `#name` need none, and neither do specs, `eslint/fixtures/` or config files.
+Every export has a doc comment, and so does every member of an exported class or interface that isn't `private` or `#name`: its properties, methods, accessors and constructor, `protected` and `abstract` ones included. Specs, `eslint/fixtures/` and config files need none.
 
 These rules apply in `packages/*/src`, `packages/*/scripts`, `eslint` and `scripts`. There, every `/** … */` comment is checked as a doc comment, even on a helper that needn't have one. A note that isn't documentation is a `//` comment.
+
+Export a declaration where it's written, as in `export function` or `export const`, not in an `export { … }` list: that's where lint looks for exports.
 
 [`eslint.config.js`](eslint.config.js) sets the rules: eslint-plugin-jsdoc's, eslint-plugin-tsdoc's, and two local ones, [`version-tags`](eslint/version-tags.ts) and [`enum-tag`](eslint/enum-tag.ts). TypeDoc checks what lint can't (see [Generated docs](#generated-docs)).
 
@@ -29,34 +31,35 @@ errorBody('not_found', 'No such poll.'); // { error: { code: 'not_found', messag
 
 - The description comes first, and says more than the name does: lint rejects one that only repeats it.
 - Tags follow it, with no blank line before them. A comment with no tags can be one line: `/** … */`.
-- [`tsdoc.json`](tsdoc.json) lists the tags allowed, which are TSDoc's and TypeDoc's. `@alias` isn't one.
+- [`tsdoc.json`](tsdoc.json) lists the tags TSDoc and TypeDoc accept. Lint narrows them further: it rejects `@alias`, and spellings such as `@template` and `@return` in favour of `@typeParam` and `@returns`.
+- Each package has a `tsdoc.json` that extends the root's, because tsdoc/syntax and TypeDoc read it from beside the package's tsconfig. Without one, `@enum` and `@since` count as unknown tags.
 - In prose, put `@` and braces inside backticks, as in `` `@fastify/swagger` ``. Otherwise TSDoc reads them as tags.
 - A line that starts with `*` loses it, so list items start with `-`.
 
 ### Tags
 
-| Tag                            | Where                                                                                            |
-| ------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `@param name - …`              | One for each parameter, named as in the code, with a hyphen and a description.                   |
-| `@typeParam Name - …`          | One for each type parameter, in the same way.                                                    |
-| `@returns …`                   | On every function that returns a value, and never on one that returns `void` or `Promise<void>`. |
-| `@throws A {@link Error} when` | On every function whose body throws (see [Errors](#errors)).                                     |
-| `@example`                     | On every exported function and class (see [Examples](#examples)).                                |
-| `@enum`                        | On an exported `as const` object whose values are all string or number literals.                 |
-| `@since X.Y.Z`                 | From 1.0.0 (see [Versions](#versions)).                                                          |
-| `@deprecated …`                | From 1.0.0 (see [Versions](#versions)).                                                          |
+| Tag                            | Where                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `@param name - …`              | One for each parameter, named as in the code, with a hyphen and a description.                    |
+| `@typeParam Name - …`          | One for each type parameter, in the same way.                                                     |
+| `@returns …`                   | On every function that returns a value, and never on one that returns `void` or `Promise<void>`.  |
+| `@throws A {@link Error} when` | On every function whose body throws (see [Errors](#errors)).                                      |
+| `@example`                     | On every exported function and class, default exports included (see [Examples](#examples)).       |
+| `@enum`                        | On an exported `as const` object whose values are all strings or numbers, negative ones included. |
+| `@since X.Y.Z`                 | From 1.0.0 (see [Versions](#versions)).                                                           |
+| `@deprecated …`                | From 1.0.0 (see [Versions](#versions)).                                                           |
 
 An arrow function in an exported constant counts as an exported function. `erasableSyntaxOnly` rules out TypeScript's `enum`s, so an `as const` object marked `@enum` is how an enumeration is written, and TypeDoc shows it as one.
 
 #### Errors
 
-Name the error with a link after an article: `@throws A {@link RangeError} when …`. TypeScript reads braces straight after `@throws` as a type, and TypeDoc then can't resolve a link to a built-in error. TypeDoc links `Error` and `RangeError` to MDN ([`typedoc.config.js`](typedoc.config.js)); map any other built-in error there before linking it.
+Lint requires the error to be named with a link after an article: `@throws A {@link RangeError} when …`. TypeScript reads braces straight after `@throws` as a type, and TypeDoc then can't resolve a link to a built-in error. TypeDoc links `Error` and `RangeError` to MDN ([`typedoc.config.js`](typedoc.config.js)); map any other built-in error there before linking it.
 
 Lint only sees `throw` statements in a function's own body. Document the errors that pass through from what it calls too; review checks those.
 
 #### Examples
 
-Each `@example` is one ` ```ts ` fence. It holds the call, with no imports, and its result as a comment where there is one:
+Each `@example` is one ` ```ts ` fence. It holds the call, with no imports (lint rejects one), and its result as a comment where there is one:
 
 ```ts
 portFrom({ PORT: '8080' }); // 8080
@@ -72,7 +75,7 @@ Below 1.0.0 a package's API can change freely, so lint rejects `@since` and `@de
 - a member added after its declaration carries its own `@since`, newer than its declaration's, and other members go by their declaration's;
 - `@deprecated` says what to use instead, and `@typescript-eslint/no-deprecated` flags each use of the declaration.
 
-Both tags document a package's API, so they belong only on exports and their public members. Lint reads each package's version from its `package.json`, so the bump to 1.0.0 fails lint until every export carries `@since 1.0.0`.
+Both tags document a package's API, so they belong only on exports and on their members that aren't private. Lint reads each package's version from its `package.json`, and goes by the root's for `eslint` and `scripts`. So a package's bump to 1.0.0 fails lint until every export in it carries `@since 1.0.0`.
 
 #### Links
 
@@ -92,5 +95,3 @@ export type ErrorBody = Static<typeof ErrorBody>;
 - an undocumented export or member, including a property of an exported object or schema, which takes a doc comment in the object literal;
 - a link that doesn't resolve;
 - an export whose type refers to something unexported.
-
-TypeDoc runs on the root's TypeScript 6. TypeDoc 0.28 supports TypeScript up to 6.0, so the root stays on 6.0 until a TypeDoc release supports a newer version.

@@ -326,8 +326,11 @@ export type AppOptions = Omit<
 
 /**
 Builds the API, ready to `listen` or `inject` into.
+
+The app holds every route to the schema rules (docs/api-conventions.md): adding a route of the API's for a write with no body throws, and `ready` fails when any other rule is broken.
 @param options - Fastify's options, such as its logger.
 @returns The app, with its plugins loaded.
+@throws An {@link Error} when one of the API's own routes breaks the schema rules, which only a bug in the API can cause.
 @example
 ```ts
 const app = await buildApp({ logger: true });

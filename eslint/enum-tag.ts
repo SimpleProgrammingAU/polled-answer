@@ -3,49 +3,96 @@
 
 import type { Rule } from 'eslint';
 
-/** A property of an object literal: enough to tell whether its value is a string or number. */
+import { documentationCommentOf, exportedDeclarations, tagsOf } from './api-comments.ts';
+
+/** A value in an object literal: enough to tell whether it's a string or number. */
+interface Value {
+	readonly type: string;
+	readonly value?: unknown;
+	readonly operator?: string;
+	readonly argument?: Value;
+}
+
+/** A property of an object literal. */
 interface Property {
 	readonly type: string;
 	readonly computed?: boolean;
-	readonly value?: { readonly type: string; readonly value?: unknown };
+	readonly value?: Value;
 }
 
-/** A declarator's initializer. TypeScript's `as` and `satisfies` wrap the expression they type. */
-interface Initializer {
+/** An expression. TypeScript's `as` and `satisfies` wrap the expression they type. */
+interface Expression {
 	readonly type: string;
-	readonly expression?: Initializer;
+	readonly expression?: Expression;
 	readonly typeAnnotation?: { readonly typeName?: { readonly name?: string } };
 	readonly properties?: readonly Property[];
 }
 
-function isLiteral(property: Property): boolean {
-	const value = property.value?.value;
+/** A variable declaration, or one of its declarators, as an export names it. */
+interface Variable {
+	readonly type: string;
+	readonly kind?: string;
+	readonly init?: Expression | null;
+	readonly declarations?: readonly { readonly init?: Expression | null }[];
+	readonly parent?: { readonly kind?: string };
+}
+
+// A string, a number, or a negative number, which is `-` applied to one.
+function isLiteral(value: Value | undefined): boolean {
+	const literal = value?.operator === '-' ? value.argument : value;
+	const raw = literal?.type === 'Literal' ? literal.value : undefined;
+	return typeof raw === 'number' || (typeof raw === 'string' && value === literal);
+}
+
+/**
+Unwraps `satisfies`, which may sit on either side of `as const`.
+@param expression - The expression, perhaps wrapped.
+@returns The expression inside any `satisfies`.
+*/
+function withoutSatisfies(expression: Expression | null | undefined): Expression | undefined {
+	return expression?.type === 'TSSatisfiesExpression'
+		? expression.expression
+		: (expression ?? undefined);
+}
+
+/**
+Whether an initialiser is an enumeration: an object of string or number literals, `as const`,
+perhaps also `satisfies` a type.
+@param initialiser - The declarator's initialiser.
+@returns Whether it's an enumeration.
+*/
+function isEnumeration(initialiser: Expression | null | undefined): boolean {
+	const typed = withoutSatisfies(initialiser);
+	if (typed?.type !== 'TSAsExpression' || typed.typeAnnotation?.typeName?.name !== 'const') {
+		return false;
+	}
+	const object = withoutSatisfies(typed.expression);
+	const properties = object?.properties ?? [];
 	return (
-		property.type === 'Property' &&
-		property.computed === false &&
-		property.value?.type === 'Literal' &&
-		(typeof value === 'string' || typeof value === 'number')
+		object?.type === 'ObjectExpression' &&
+		properties.length > 0 &&
+		properties.every((property) => {
+			return (
+				property.type === 'Property' &&
+				property.computed === false &&
+				isLiteral(property.value)
+			);
+		})
 	);
 }
 
 /**
-Whether an initializer is an enumeration: an object of string or number literals, `as const`, and
-optionally `satisfies` a type.
-@param initializer - The declarator's initializer.
-@returns Whether it's an enumeration.
+Whether an exported variable holds an enumeration. An export names either the whole declaration or,
+in an `export { … }` list, one declarator.
+@param variable - The declaration or declarator.
+@returns Whether it's a `const` holding an enumeration.
 */
-function isEnumeration(initializer: Initializer | null | undefined): boolean {
-	const typed =
-		initializer?.type === 'TSSatisfiesExpression' ? initializer.expression : initializer;
-	if (typed?.type !== 'TSAsExpression' || typed.typeAnnotation?.typeName?.name !== 'const') {
-		return false;
-	}
-	const properties = typed.expression?.properties ?? [];
-	return (
-		typed.expression?.type === 'ObjectExpression' &&
-		properties.length > 0 &&
-		properties.every((property) => isLiteral(property))
-	);
+function isEnumerationConstant(variable: Variable): boolean {
+	const isConstant =
+		(variable.type === 'VariableDeclarator' ? variable.parent : variable)?.kind === 'const';
+	const declarators =
+		variable.type === 'VariableDeclarator' ? [variable] : (variable.declarations ?? []);
+	return isConstant && declarators.some((declarator) => isEnumeration(declarator.init));
 }
 
 /**
@@ -67,24 +114,16 @@ export const enumTag: Rule.RuleModule = {
 		const { sourceCode } = context;
 		return {
 			ExportNamedDeclaration(node) {
-				const { declaration } = node;
-				if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') {
-					return;
-				}
-				const isEnumerated = declaration.declarations.some((declarator) =>
-					isEnumeration(declarator.init as Initializer | null | undefined),
-				);
-				if (!isEnumerated) {
-					return;
-				}
-				const comment = sourceCode.getCommentsBefore(node).at(-1);
-				const isMarked =
-					comment?.type === 'Block' &&
-					comment.value.startsWith('*') &&
-					// A modifier tag, which TSDoc reads wherever it follows whitespace.
-					/(?:^|\s)@enum\b/v.test(comment.value);
-				if (!isMarked) {
-					context.report({ node, messageId: 'missing' });
+				for (const { statement, declaration } of exportedDeclarations(sourceCode, node)) {
+					if (!isEnumerationConstant(declaration)) {
+						continue;
+					}
+					const comment = documentationCommentOf(sourceCode, statement);
+					const isMarked =
+						comment !== undefined && tagsOf(comment).some((tag) => tag.name === 'enum');
+					if (!isMarked) {
+						context.report({ node: statement, messageId: 'missing' });
+					}
 				}
 			},
 		};

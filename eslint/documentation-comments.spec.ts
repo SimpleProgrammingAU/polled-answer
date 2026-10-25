@@ -23,7 +23,12 @@ const eslint = new ESLint({
 	ruleFilter: ({ ruleId }) => {
 		return (
 			/^(?:jsdoc|tsdoc)\//v.test(ruleId) ||
-			['local/version-tags', 'local/enum-tag', 'eqeqeq'].includes(ruleId)
+			[
+				'local/version-tags',
+				'local/enum-tag',
+				'eqeqeq',
+				'@typescript-eslint/no-restricted-imports',
+			].includes(ruleId)
 		);
 	},
 });
@@ -78,8 +83,8 @@ describe('doc comment lint', () => {
 					doubler,
 					'export class Doubler {',
 					'	private readonly a = 1;',
-					'	protected readonly b = 2;',
-					'	readonly #c = 3;',
+					'	readonly #b = 2;',
+					'	private double(): void {}',
 					'}',
 				].join('\n'),
 			),
@@ -90,6 +95,14 @@ describe('doc comment lint', () => {
 		expect(
 			await ruleIds(
 				`${comment('Ways to go.', '@enum')}\nexport const Direction = { up: 'up', down: 'down' } as const;`,
+			),
+		).toEqual([]);
+	});
+
+	it('accepts @throws that links its error after an article', async () => {
+		expect(
+			await ruleIds(
+				`${comment('Always fails.', '@throws An {@link Error} when called.', ...example)}\nexport function fail(): never { throw new Error('No.'); }`,
 			),
 		).toEqual([]);
 	});
@@ -114,6 +127,18 @@ describe('doc comment lint', () => {
 		[
 			'an undocumented constructor',
 			`${doubler}\nexport class Doubler {\n\tconstructor() {}\n}`,
+		],
+		[
+			'an undocumented protected member',
+			`${doubler}\nexport class Doubler {\n\tprotected readonly factor = 2;\n}`,
+		],
+		[
+			'an undocumented abstract member',
+			`${doubler}\nexport abstract class Doubler {\n\tabstract double(): number;\n}`,
+		],
+		[
+			'an undocumented member of a default export',
+			`${doubler}\nexport default class Doubler {\n\treadonly factor = 2;\n}`,
 		],
 		[
 			'an undocumented getter',
@@ -173,6 +198,16 @@ describe('doc comment lint', () => {
 			['jsdoc/require-param-description', 'tsdoc/syntax'],
 		],
 		[
+			"a missing @param on an interface's method",
+			`${comment('Doubles.')}\nexport interface Doubled {\n\t/**\n\tDoubles a number.\n\t@returns Twice it.\n\t*/\n\tdouble(value: number): number;\n}`,
+			['jsdoc/require-param'],
+		],
+		[
+			"a missing @returns on an interface's method",
+			`${comment('Doubles.')}\nexport interface Doubled {\n\t/** Gives the answer. */\n\tanswer(): number;\n}`,
+			['jsdoc/require-returns'],
+		],
+		[
 			'a missing @typeParam',
 			`${comment('Returns its argument.', '@param value - Anything.', '@returns The same value.', ...example)}\nexport function same<T>(value: T): T { return value; }`,
 			['jsdoc/require-template'],
@@ -208,6 +243,21 @@ describe('doc comment lint', () => {
 			['jsdoc/require-example'],
 		],
 		[
+			'@throws without a link',
+			`${comment('Always fails.', '@throws When called.', ...example)}\nexport function fail(): never { throw new Error('No.'); }`,
+			['jsdoc/no-restricted-syntax'],
+		],
+		[
+			'@throws with its link first',
+			`${comment('Always fails.', '@throws {@link Error} When called.', ...example)}\nexport function fail(): never { throw new Error('No.'); }`,
+			['jsdoc/no-restricted-syntax'],
+		],
+		[
+			'a default export without @example',
+			`${comment('Gives the answer.', '@returns Forty-two.')}\nexport default function answer(): number { return 42; }`,
+			['jsdoc/require-example'],
+		],
+		[
 			'a class without @example',
 			`${comment('Doubles numbers.')}\nexport class Doubler {}`,
 			['jsdoc/require-example'],
@@ -221,6 +271,11 @@ describe('doc comment lint', () => {
 			'an example whose code fails lint',
 			`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts', 'answer() == 42;', '```')}\nexport function answer(): number { return 42; }`,
 			['eqeqeq'],
+		],
+		[
+			'an example with an import',
+			`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts', "import { answer } from './answer.ts';", 'answer(); // 42', '```')}\nexport function answer(): number { return 42; }`,
+			['@typescript-eslint/no-restricted-imports'],
 		],
 		[
 			'an example outside a ts fence',

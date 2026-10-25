@@ -4,22 +4,19 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { Rule, SourceCode } from 'eslint';
+import type { Rule } from 'eslint';
 
-type Comment = ReturnType<SourceCode['getAllComments']>[number];
-
-/** A doc comment, which ESLint always gives a location. */
-type DocumentationComment = Comment & { readonly loc: NonNullable<Comment['loc']> };
+import {
+	documentationCommentOf,
+	exportedDeclarations,
+	isDocumentationComment,
+	tagsOf,
+	type DocumentationComment,
+	type ExportedDeclaration,
+} from './api-comments.ts';
 
 /** A version's major, minor and patch numbers. */
 type Version = readonly [number, number, number];
-
-/** A block tag in a doc comment, such as `@since 1.2.0`, with the text up to the next tag. */
-interface Tag {
-	readonly name: string;
-	readonly text: string;
-	readonly line: number;
-}
 
 /** What a doc comment documents, when that's part of the package's API. */
 interface ApiComment {
@@ -35,17 +32,12 @@ interface Member {
 	readonly accessibility?: string;
 }
 
-/** A declaration: enough to tell whether it holds members. */
-interface Declaration {
-	readonly type: string;
-}
-
 /** A class or interface declaration, with its members. */
 interface Container {
 	readonly body: { readonly body: readonly Member[] };
 }
 
-// The declarations whose public members are API too.
+// The declarations whose members are API too.
 const containers: ReadonlySet<string> = new Set(['ClassDeclaration', 'TSInterfaceDeclaration']);
 
 // What `@since` takes.
@@ -75,58 +67,21 @@ function compare(a: Version, b: Version): number {
 	return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 }
 
-/**
-Reads a doc comment's block tags. A tag starts a line, after any `*` prefix, and runs to the next
-tag. Lines inside a code fence never start one.
-@param comment - The doc comment.
-@returns Its tags, in order.
-*/
-function tagsOf(comment: DocumentationComment): Tag[] {
-	const tags: { name: string; lines: string[]; line: number }[] = [];
-	let isFenced = false;
-	for (const [index, raw] of comment.value.split('\n').entries()) {
-		const line = raw.replace(/^\s*\*?\s*/v, '');
-		if (line.startsWith('```')) {
-			isFenced = !isFenced;
-		}
-		// Both groups are always set when the pattern matches.
-		const tag = isFenced ? undefined : /^@(?<name>[A-Za-z]+)(?<rest>.*)$/v.exec(line)?.groups;
-		if (tag === undefined) {
-			tags.at(-1)?.lines.push(line);
-		} else {
-			tags.push({
-				name: String(tag.name),
-				lines: [String(tag.rest)],
-				line: comment.loc.start.line + index,
-			});
-		}
-	}
-	return tags.map(({ name, lines, line }) => ({ name, text: lines.join('\n').trim(), line }));
-}
-
-function isDocumentationComment(comment: Comment | undefined): comment is DocumentationComment {
-	return (
-		comment?.type === 'Block' &&
-		comment.value.startsWith('*') &&
-		comment.loc !== undefined &&
-		comment.loc !== null
-	);
-}
-
-function isPublic(member: Member): boolean {
+// Every member is API except a `private` or `#name` one, and a static block, which has no name.
+function isApi(member: Member): boolean {
 	return (
 		member.type !== 'StaticBlock' &&
 		member.key?.type !== 'PrivateIdentifier' &&
-		(member.accessibility === undefined || member.accessibility === 'public')
+		member.accessibility !== 'private'
 	);
 }
 
 /**
 Gates `@since` and `@deprecated` on the package's version (CONTRIBUTING.md, "Doc comments"). Either
-tag may only document the package's API: an exported declaration, or a public member of one. Below
-1.0.0 neither may appear. From 1.0.0 every exported declaration carries `@since X.Y.Z`, no newer than
-the package; a member's own `@since` is newer than its declaration's; and `@deprecated` says what to
-use instead. Configured with the package's `version`.
+tag may only document the package's API: an exported declaration, or a member of one that isn't
+`private` or `#name`. Below 1.0.0 neither may appear. From 1.0.0 every exported declaration carries
+`@since X.Y.Z`, no newer than the package; a member's own `@since` is newer than its declaration's;
+and `@deprecated` says what to use instead. Configured with the package's `version`.
 */
 export const versionTags: Rule.RuleModule = {
 	meta: {
@@ -148,7 +103,7 @@ export const versionTags: Rule.RuleModule = {
 		messages: {
 			invalidVersion:
 				"The package's version, {{version}}, isn't `X.Y.Z`, so `@since` and `@deprecated` can't be checked.",
-			notApi: "`@{{tag}}` documents the package's API, so it belongs only on an exported declaration or a public member of one.",
+			notApi: "`@{{tag}}` documents the package's API, so it belongs only on an exported declaration or on a member of one that isn't private.",
 			beforeOne:
 				'The package is at {{version}}, and `@{{tag}}` starts at 1.0.0. Until then, change or delete code rather than marking it.',
 			missingSince:
@@ -162,46 +117,42 @@ export const versionTags: Rule.RuleModule = {
 	},
 	create: (context) => {
 		const { sourceCode } = context;
-		const [{ version: packageVersion }] = context.options as [{ version: string }];
-		const version = parseVersion(packageVersion, releaseVersion);
+		const [{ version: configuredVersion }] = context.options as [{ version: string }];
+		const version = parseVersion(configuredVersion, releaseVersion);
 		if (version === undefined) {
 			return {
 				Program(node) {
 					context.report({
 						node,
 						messageId: 'invalidVersion',
-						data: { version: packageVersion },
+						data: { version: configuredVersion },
 					});
 				},
 			};
 		}
 		const isStable = version[0] >= 1;
-		const api = new Map<Comment, ApiComment>();
+		const api = new Map<DocumentationComment, ApiComment>();
 
-		function commentOf(node: Rule.Node): DocumentationComment | undefined {
-			const comment = sourceCode.getCommentsBefore(node).at(-1);
-			return isDocumentationComment(comment) ? comment : undefined;
-		}
-
-		function sinceOf(comment: DocumentationComment | undefined): Version | undefined {
+		const sinceOf = (comment: DocumentationComment | undefined): Version | undefined => {
 			const since = comment && tagsOf(comment).find((tag) => tag.name === 'since');
 			return since && parseVersion(since.text, exactVersion);
-		}
+		};
 
 		/**
-		Records an exported declaration's doc comment, and its public members', as the package's API.
-		@param statement - What its doc comment sits above: the `export`, or the declaration itself.
-		@param declaration - The declaration, whose members may be API too.
+		Records an exported declaration's doc comment, and its members', as the package's API, and
+		reports one with no doc comment from 1.0.0, since it needs `@since`.
+		@param exported - The declaration, and the statement its doc comment sits above.
 		*/
-		function exported(statement: Rule.Node, declaration: Declaration): void {
-			const comment = commentOf(statement);
+		const recordExport = (exported: ExportedDeclaration): void => {
+			const { statement, declaration } = exported;
+			const comment = documentationCommentOf(sourceCode, statement);
 			if (comment !== undefined) {
 				api.set(comment, { kind: 'declaration' });
 			} else if (isStable) {
 				context.report({
 					node: statement,
 					messageId: 'missingSince',
-					data: { version: packageVersion },
+					data: { version: configuredVersion },
 				});
 			}
 			if (!containers.has(declaration.type)) {
@@ -209,8 +160,8 @@ export const versionTags: Rule.RuleModule = {
 			}
 			const declarationSince = sinceOf(comment);
 			for (const member of (declaration as unknown as Container).body.body) {
-				const memberComment = isPublic(member)
-					? commentOf(member as unknown as Rule.Node)
+				const memberComment = isApi(member)
+					? documentationCommentOf(sourceCode, member as unknown as Rule.Node)
 					: undefined;
 				if (memberComment !== undefined) {
 					api.set(memberComment, {
@@ -219,14 +170,13 @@ export const versionTags: Rule.RuleModule = {
 					});
 				}
 			}
-		}
+		};
 
 		/**
 		Checks one doc comment's `@since` and `@deprecated` tags.
 		@param comment - The doc comment.
-		@param packageRelease - The package's version.
 		*/
-		function check(comment: DocumentationComment, packageRelease: Version): void {
+		const check = (comment: DocumentationComment): void => {
 			const role = api.get(comment);
 			const tags = tagsOf(comment).filter(
 				(tag) => tag.name === 'since' || tag.name === 'deprecated',
@@ -236,7 +186,7 @@ export const versionTags: Rule.RuleModule = {
 					context.report({
 						loc: { line: tag.line, column: 0 },
 						messageId,
-						data: { tag: tag.name, version: packageVersion, ...data },
+						data: { tag: tag.name, version: configuredVersion, ...data },
 					});
 				};
 				const since = parseVersion(tag.text, exactVersion);
@@ -250,7 +200,7 @@ export const versionTags: Rule.RuleModule = {
 					}
 				} else if (since === undefined) {
 					report('invalidSince');
-				} else if (compare(since, packageRelease) > 0) {
+				} else if (compare(since, version) > 0) {
 					report('futureSince', { since: tag.text });
 				} else if (
 					role.declarationSince !== undefined &&
@@ -267,42 +217,26 @@ export const versionTags: Rule.RuleModule = {
 				context.report({
 					loc: comment.loc,
 					messageId: 'missingSince',
-					data: { version: packageVersion },
+					data: { version: configuredVersion },
 				});
 			}
-		}
+		};
 
 		return {
 			ExportNamedDeclaration(node) {
-				if (node.declaration !== null && node.declaration !== undefined) {
-					exported(node, node.declaration);
-					return;
-				}
-				// A re-export from another module is documented there.
-				if (node.source !== null && node.source !== undefined) {
-					return;
-				}
-				// `export { name }`: the doc comment sits above the declaration it names.
-				const scope = sourceCode.getScope(node);
-				for (const { local } of node.specifiers) {
-					const definition = scope.set.get(sourceCode.getText(local))?.defs[0];
-					if (definition === undefined) {
-						continue;
-					}
-					const statement =
-						definition.type === 'Variable' ? definition.parent : definition.node;
-					exported(statement as Rule.Node, definition.node);
+				for (const exported of exportedDeclarations(sourceCode, node)) {
+					recordExport(exported);
 				}
 			},
 			ExportDefaultDeclaration(node) {
-				exported(node, node.declaration);
+				recordExport({ statement: node, declaration: node.declaration });
 			},
 			'Program:exit'() {
 				for (const comment of sourceCode.getAllComments()) {
 					if (!isDocumentationComment(comment)) {
 						continue;
 					}
-					check(comment, version);
+					check(comment);
 				}
 			},
 		};

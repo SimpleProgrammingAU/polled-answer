@@ -195,6 +195,25 @@ describe('version-tags on members', () => {
 		expect(member('1.0.0', '1.1.0')).toEqual([]);
 	});
 
+	it('accepts @since on a protected member, which is API too', () => {
+		expect(
+			messageIds(
+				'1.2.0',
+				'/**',
+				'Doubles.',
+				'@since 1.0.0',
+				'*/',
+				'export class Doubler {',
+				'	/**',
+				'	The factor.',
+				'	@since 1.1.0',
+				'	*/',
+				'	protected readonly factor = 2;',
+				'}',
+			),
+		).toEqual([]);
+	});
+
 	it.each(['1.0.0', '0.9.0'])("rejects a member's @since %s, not newer than 1.0.0", (since) => {
 		expect(member('1.0.0', since)).toEqual(['memberSince']);
 	});
@@ -235,7 +254,6 @@ describe('version-tags on members', () => {
 
 	it.each([
 		['a private member', '	private readonly factor = 2;'],
-		['a protected member', '	protected readonly factor = 2;'],
 		['a #private member', '	readonly #factor = 2;'],
 		['a static block', '	static {}'],
 	])('rejects @since on %s', (_kind, declaration) => {
@@ -324,6 +342,34 @@ describe('version-tags on export lists', () => {
 describe('version-tags configuration', () => {
 	it.each(['1.2', 'latest', '1.2.3.4'])('reports a package version of %j', (version) => {
 		expect(messageIds(version, 'export const double = 2;')).toEqual(['invalidVersion']);
+	});
+
+	it('gates on a fixture package at 1.2.0, read from its package.json', () => {
+		const version = packageVersion(path.join(import.meta.dirname, 'fixtures', 'stable'));
+		expect(messageIds(version, '/** Doubles. */', 'export const double = 2;')).toEqual([
+			'missingSince',
+		]);
+		expect(
+			messageIds(
+				version,
+				'/**',
+				'Doubles.',
+				'@since 1.3.0',
+				'*/',
+				'export const double = 2;',
+			),
+		).toEqual(['futureSince']);
+		expect(
+			messageIds(
+				version,
+				'/**',
+				'Doubles.',
+				'@since 1.0.0',
+				'@deprecated',
+				'*/',
+				'export const a = 2;',
+			),
+		).toEqual(['deprecatedReason']);
 	});
 
 	it("reads a package's version from its package.json", () => {
