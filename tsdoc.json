@@ -1,0 +1,7 @@
+{
+	// The tags doc comments may use: TSDoc's standard tags and TypeDoc's, which add @enum and @since.
+	// tsdoc/syntax and TypeDoc both read it. Each package's tsdoc.json extends this one, because both
+	// look for the file beside the tsconfig that owns the source.
+	"$schema": "https://developer.microsoft.com/json-schemas/tsdoc/v0/tsdoc.schema.json",
+	"extends": ["typedoc/tsdoc.json"]
+}

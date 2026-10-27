@@ -1,0 +1,8 @@
+{
+	// Every module's exports, since the API is an app with no package entry point. The root's
+	// typedoc.config.js sets what is checked.
+	"$schema": "https://typedoc.org/schema.json",
+	"entryPointStrategy": "expand",
+	"entryPoints": ["src"],
+	"exclude": ["**/*.spec.ts"]
+}

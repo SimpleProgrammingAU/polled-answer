@@ -21,6 +21,7 @@ export const ErrorCode = Type.Enum([
 	'internal',
 ]);
 
+/** A value {@link ErrorCode} accepts. */
 export type ErrorCode = Static<typeof ErrorCode>;
 
 /** The status each code is sent with, as docs/api-conventions.md tabulates them. */
@@ -37,23 +38,30 @@ const statuses: Readonly<Record<ErrorCode, number>> = {
 
 // Response schemas leave their objects open, so a field added later doesn't fail a client that validates against an older document.
 
-const ErrorDetail = Type.Object({
+/** One place where a request failed its schema, in the `details` of an `invalid_request`. */
+export const ErrorDetail = Type.Object({
+	/** A JSON Pointer to the part of the request that failed. */
 	path: Type.String({
 		description:
 			'A JSON Pointer into the request, starting with the part that failed: `body`, `querystring`, `params` or `headers`.',
 	}),
+	/** What was wrong there, for a person to read. */
 	message: Type.String(),
 });
 
-type ErrorDetail = Static<typeof ErrorDetail>;
+/** A value {@link ErrorDetail} accepts. */
+export type ErrorDetail = Static<typeof ErrorDetail>;
 
 const ErrorContent = Type.Object({
+	/** Which error it is, for the client to branch on: one of {@link ErrorCode}'s, for now. */
 	code: Type.String({
 		description:
 			"Stable and machine-readable, in snake_case. Clients branch on this, never on `message`, and treat a code they don't know by its HTTP status.",
 		examples: ErrorCode.enum,
 	}),
+	/** What went wrong, for a person to read. */
 	message: Type.String({ description: 'For a person to read. Free to change.' }),
+	/** Where the request failed its schema, on an `invalid_request`. */
 	details: Type.Optional(
 		Type.Array(ErrorDetail, {
 			description:
@@ -63,18 +71,42 @@ const ErrorContent = Type.Object({
 });
 
 /** The body of every error response: `{ "error": { "code", "message", "details"? } }`. */
-export const ErrorBody = Type.Object({ error: ErrorContent }, { $id: 'ErrorBody' });
+export const ErrorBody = Type.Object(
+	{
+		/** The error itself. */
+		error: ErrorContent,
+	},
+	{ $id: 'ErrorBody' },
+);
 
+/** A value {@link ErrorBody} accepts. */
 export type ErrorBody = Static<typeof ErrorBody>;
 
-/** An error response, described beside its schema rather than beside the `$ref`, where nothing may sit (ADR 0009). */
+/**
+An error response, described beside its schema rather than beside the `$ref`, where nothing may sit (ADR 0009).
+@param description - What the response means, for the OpenAPI document.
+@returns The response, whose body is the shared {@link ErrorBody}.
+*/
 function errorResponse(description: string) {
-	return { description, content: { 'application/json': { schema: Type.Ref('ErrorBody') } } };
+	return {
+		/** What the response means. */
+		description,
+		/** The response's body, by media type. */
+		content: {
+			/** The error body, as JSON. */
+			'application/json': {
+				/** A reference to the shared {@link ErrorBody} schema. */
+				schema: Type.Ref('ErrorBody'),
+			},
+		},
+	};
 }
 
 /** The error responses every route can give. `buildApp` adds them to each route's schema. */
 export const errorResponses = {
+	/** For a request the API rejects. */
 	'4xx': errorResponse('The request was rejected.'),
+	/** For a failure in the API itself. */
 	'5xx': errorResponse('Something went wrong in the API.'),
 };
 
@@ -82,12 +114,19 @@ export const errorResponses = {
 A failure to report to the client, such as an unknown cursor.
 
 Its code decides its status, so the two always agree with the conventions. Anything thrown that isn't an `ApiError` is a bug, and the client only learns that something went wrong.
+@example
+```ts
+throw new ApiError('invalid_request', 'No such cursor.');
+```
 */
 export class ApiError extends Error {
+	/** Always `ApiError`, so that logs name the class. */
 	override readonly name = 'ApiError';
+	/** The `error.code` the client receives, which also sets the HTTP status. */
 	readonly code: ErrorCode;
 
 	/**
+	Creates the error, for a route handler to throw.
 	@param code - The `error.code`, which also sets the HTTP status.
 	@param message - The `error.message`. The client reads it, so it names nothing internal.
 	@param options - A `cause`, for the logs.
@@ -100,10 +139,14 @@ export class ApiError extends Error {
 
 /**
 Builds an error body.
-@param code - The `error.code`.
-@param message - The `error.message`.
-@param details - The `error.details`, for an `invalid_request`.
-@returns The body.
+@param code - What went wrong, for the client to branch on.
+@param message - What went wrong, for a person to read.
+@param details - Where the request failed its schema, for an `invalid_request`.
+@returns The body, ready to send.
+@example
+```ts
+errorBody('not_found', 'No such poll.'); // { error: { code: 'not_found', message: 'No such poll.' } }
+```
 */
 export function errorBody(
 	code: ErrorCode,
@@ -135,7 +178,11 @@ function detail(context: string | undefined, failure: FastifySchemaValidationErr
 	return { path: `/${context ?? 'request'}${pointer}`, message: failure.message ?? 'is invalid' };
 }
 
-/** Fastify's own rejection of a request, such as a body that isn't valid JSON, or a plugin's built the same way. Fastify builds its errors without calling Error, so Error.isError is false for them. Only these errors are trusted to carry a status and a message fit for the client. */
+/**
+Whether an error is Fastify's own rejection of a request, such as a body that isn't valid JSON, or a plugin's built the same way. Fastify builds its errors without calling Error, so Error.isError is false for them. Only these errors are trusted to carry a status and a message fit for the client.
+@param error - Whatever was thrown.
+@returns Whether it's such a rejection, with a 4xx status.
+*/
 function isFastifyRejection(error: unknown): error is FastifyError & { statusCode: number } {
 	return (
 		error instanceof FastifyError &&
@@ -145,7 +192,11 @@ function isFastifyRejection(error: unknown): error is FastifyError & { statusCod
 	);
 }
 
-/** The code for a rejection's status: the code sent with that status, or `invalid_request` for a status without one. Never `idempotency_key_reused`, which is for a reused key alone. */
+/**
+Picks the code for a rejection's status: the code sent with that status, or `invalid_request` for a status without one. Never `idempotency_key_reused`, which is for a reused key alone.
+@param status - The rejection's HTTP status.
+@returns The code to send with it.
+*/
 function codeFor(status: number): ErrorCode {
 	const code = ErrorCode.enum.find(
 		(candidate) => statuses[candidate] === status && candidate !== 'idempotency_key_reused',
@@ -155,7 +206,9 @@ function codeFor(status: number): ErrorCode {
 
 /** A response for a thrown error. */
 export interface ErrorResponse {
+	/** The HTTP status to answer with. */
 	readonly status: number;
+	/** The error body to send. */
 	readonly body: ErrorBody;
 }
 
@@ -168,6 +221,10 @@ Turns anything thrown while handling a request into a response.
 - Anything else is a 500 `internal`, with a generic message, because its own message may name internals. The caller logs it.
 @param error - Whatever was thrown.
 @returns The status and body to answer with.
+@example
+```ts
+const { status } = toErrorResponse(new ApiError('not_found', 'No such poll.')); // 404
+```
 */
 export function toErrorResponse(error: unknown): ErrorResponse {
 	if (error instanceof ApiError) {

@@ -66,7 +66,12 @@ function rulesBroken(heading: string, violations: readonly string[]): Error | un
 			);
 }
 
-/** Throws when there are violations of the schema rules, under `heading`. */
+/**
+Throws when there are violations of the schema rules.
+@param heading - What broke them, which the error's message starts with.
+@param violations - What's wrong, one line each.
+@throws An {@link Error} when there are any violations, listing them under `heading`.
+*/
 function failOn(heading: string, violations: readonly string[]): void {
 	const error = rulesBroken(heading, violations);
 	if (error !== undefined) {
@@ -80,7 +85,12 @@ function routeRulesBroken(definition: { readonly method: string; readonly url: s
 	return `${definition.method} ${definition.url} breaks the schema rules`;
 }
 
-/** An Ajv for JSON Schema 2020-12 (ADR 0009), holding the app's shared schemas. Fastify's own compiler only speaks draft-07. */
+/**
+Builds an Ajv for JSON Schema 2020-12 (ADR 0009), holding the app's shared schemas. Fastify's own compiler only speaks draft-07.
+@param externalSchemas - The shared schemas, by `$id`.
+@param options - How Ajv validates, such as whether it converts types.
+@returns The Ajv, with ajv-formats' formats added.
+*/
 function buildAjv(externalSchemas: ExternalSchemas, options: Options): Ajv2020 {
 	const ajv = new Ajv2020(options);
 	ajvFormats.default(ajv);
@@ -90,7 +100,11 @@ function buildAjv(externalSchemas: ExternalSchemas, options: Options): Ajv2020 {
 	return ajv;
 }
 
-/** Lowercases the header names a schema lists in `properties` and `required`, wherever they appear in it. Node lowercases the name of every header it receives, and Fastify only does this for its own validator. */
+/**
+Lowercases the header names a schema lists in `properties` and `required`, wherever they appear in it. Node lowercases the name of every header it receives, and Fastify only does this for its own validator.
+@param schema - A header schema, or any part of one.
+@returns A copy, with the names lowercased.
+*/
 function lowercaseHeaderNames(schema: unknown): unknown {
 	if (Array.isArray(schema)) {
 		return schema.map((item) => lowercaseHeaderNames(item));
@@ -121,7 +135,7 @@ Builds the factory for one app's validators. For each set of shared schemas, it 
 
 The shared schemas, and each route part as it compiles, are checked against the schema rules first, so a broken rule is reported rather than whatever Ajv makes of it.
 @param checkShared - The app's check of its shared schemas.
-@returns The factory.
+@returns The factory, for Fastify's `schemaController`.
 */
 function validatorFactory(checkShared: SharedSchemaCheck): ValidatorFactory {
 	const built = new Map<string, ReturnType<ValidatorFactory>>();
@@ -162,7 +176,7 @@ function validatorFactory(checkShared: SharedSchemaCheck): ValidatorFactory {
 /**
 Builds the factory for one app's response serialisers, which are Fastify's own, after checking the shared schemas and each response's schema against the schema rules.
 @param checkShared - The app's check of its shared schemas.
-@returns The factory.
+@returns The factory, for Fastify's `schemaController`.
 */
 function serializerFactory(checkShared: SharedSchemaCheck): SerializerFactory {
 	const buildSerializer = SerializerSelector();
@@ -184,7 +198,12 @@ const cutOff: ErrorResponse = {
 	body: errorBody('invalid_request', 'The request ended before all of it arrived.'),
 };
 
-/** Answers anything thrown while handling a request, or rejected by Fastify before routing. */
+/**
+Answers anything thrown while handling a request, or rejected by Fastify before routing.
+@param error - Whatever was thrown.
+@param request - The request it was thrown for.
+@param reply - The reply to answer with.
+*/
 function sendError(error: unknown, request: FastifyRequest, reply: FastifyReply): void {
 	const { status, body } = request.raw.errored === error ? cutOff : toErrorResponse(error);
 	if (status >= 500) {
@@ -221,7 +240,11 @@ const malformed: ConnectionErrorReply = {
 	message: 'The request is not valid HTTP.',
 };
 
-/** Whether a response on the socket has begun, so that anything else written would land in it. Node's own handler checks the same, through the same undocumented property. */
+/**
+Whether a response on the socket has begun, so that anything else written would land in it. Node's own handler checks the same, through the same undocumented property.
+@param socket - The connection.
+@returns Whether a response on it has begun.
+*/
 function isAnswering(socket: Socket): boolean {
 	const { _httpMessage: response } = socket as Socket & {
 		readonly _httpMessage?: ServerResponse | null;
@@ -229,7 +252,11 @@ function isAnswering(socket: Socket): boolean {
 	return response?.headersSent === true;
 }
 
-/** Answers a request too malformed for Fastify to parse, such as a broken header line, with the common error body. Fastify calls it with the app as `this`. */
+/**
+Answers a request too malformed for Fastify to parse, such as a broken header line, with the common error body. Fastify calls it with the app as `this`.
+@param error - What Node's HTTP parser rejected the request with.
+@param socket - The connection the request came on.
+*/
 function sendConnectionError(this: FastifyInstance, error: ConnectionError, socket: Socket): void {
 	// A reset connection has nobody left to answer.
 	if (error.code !== 'ECONNRESET') {
@@ -254,7 +281,12 @@ const noQuery = Type.Object({}, { additionalProperties: false });
 // Methods whose requests carry a body. A route of the API's for one must say what its body is, if only a closed {}.
 const writes: ReadonlySet<HTTPMethods> = new Set(['POST', 'PUT', 'PATCH']);
 
-/** Declares the document's dialect after its OpenAPI version. @fastify/swagger drops jsonSchemaDialect from its openapi option. */
+/**
+Declares the document's dialect after its OpenAPI version. `@fastify/swagger` drops `jsonSchemaDialect` from its `openapi` option.
+@typeParam Document - The document's type, which the result keeps.
+@param document - The OpenAPI document.
+@returns A copy, with `jsonSchemaDialect` after `openapi`.
+*/
 function withDialect<Document extends { readonly openapi?: string }>(document: Document): Document {
 	return { openapi: document.openapi, jsonSchemaDialect: dialect, ...document };
 }
@@ -262,7 +294,7 @@ function withDialect<Document extends { readonly openapi?: string }>(document: D
 /**
 Fills in a route's schemas as it registers (docs/api-conventions.md). Every route can answer with the error body, so no route has to remember to say so. A route of the API's that declares no query string gets a closed one, and one for a write must declare its body.
 @param route - The route's options, whose schema this replaces.
-@throws When a route of the API's for a write declares no body.
+@throws An {@link Error} when a route of the API's for a write declares no body.
 */
 function fillInSchemas(route: Parameters<onRouteHookHandler>[0]): void {
 	const schema: FastifySchema & { readonly query?: unknown } = route.schema ?? {};
@@ -294,8 +326,16 @@ export type AppOptions = Omit<
 
 /**
 Builds the API, ready to `listen` or `inject` into.
+
+The app holds every route to the schema rules (docs/api-conventions.md): adding a route of the API's for a write with no body throws, and `ready` fails when any other rule is broken.
 @param options - Fastify's options, such as its logger.
 @returns The app, with its plugins loaded.
+@throws An {@link Error}, by rejecting, when one of the API's own routes is a write with no body schema, which only a bug in the API can cause. Any other broken schema rule fails `ready` instead, which `listen` and `inject` call.
+@example
+```ts
+const app = await buildApp({ logger: true });
+await app.listen({ port: 3000 });
+```
 */
 export async function buildApp(options: AppOptions = {}) {
 	const checkShared = sharedSchemaCheck();

@@ -9,7 +9,16 @@ import { Type } from 'typebox';
 import { ApiError } from './errors.ts';
 import { pageOf, PageQuery } from './pagination.ts';
 
-/** `GET /methods`, to be registered under `/v1`. */
+/**
+`GET /methods`, to be registered under `/v1`.
+@param app - The app, or the context within it, to add the route to.
+@param _options - Unused: the plugin takes no options.
+@param done - Called once the route is added.
+@example
+```ts
+await app.register(methods, { prefix: '/v1' });
+```
+*/
 export const methods: FastifyPluginCallbackTypebox = (app, _options, done) => {
 	app.get(
 		'/methods',

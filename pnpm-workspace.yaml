@@ -5,3 +5,8 @@ allowBuilds:
   lefthook: true
 
 engineStrict: true
+
+overrides:
+  # eslint-plugin-tsdoc pins ~8.56, whose peer range stops below TypeScript 6. It only calls
+  # getParserServices, so it shares the root's typescript-eslint instead.
+  eslint-plugin-tsdoc>@typescript-eslint/utils: ^8.72.0

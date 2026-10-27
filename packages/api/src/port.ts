@@ -4,8 +4,12 @@
 /**
 The port to listen on: `PORT`, or 3000 when it's unset or blank. `0` asks the system for a free port.
 @param environment - The process's environment variables.
-@returns The port.
-@throws {RangeError} When `PORT` isn't a whole number from 0 to 65535, rather than listening somewhere unexpected.
+@returns The port to pass to `listen`.
+@throws A {@link RangeError} when `PORT` isn't a whole number from 0 to 65535, rather than listening somewhere unexpected.
+@example
+```ts
+portFrom({ PORT: '8080' }); // 8080
+```
 */
 export function portFrom(environment: Readonly<Record<string, string | undefined>>): number {
 	const value = environment.PORT?.trim() ?? '';
