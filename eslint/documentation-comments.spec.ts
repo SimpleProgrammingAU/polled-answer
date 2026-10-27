@@ -1,7 +1,6 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -9,6 +8,7 @@ import { ESLint, type Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
 import config from '../eslint.config.js';
+import { workspacePackages } from '../scripts/lib/packages.ts';
 import { packageVersion } from './version-tags.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -16,7 +16,7 @@ const root = path.resolve(import.meta.dirname, '..');
 // The repository's own config, imported for the same reason as in determinism.spec.ts, with only the
 // doc comment rules, and `eqeqeq` to show an example's code is linted. None of them needs type
 // information, so the fixtures can be linted at paths no tsconfig includes.
-const eslint = new ESLint({
+const options: ESLint.Options = {
 	cwd: root,
 	overrideConfigFile: true,
 	overrideConfig: [...config, { languageOptions: { parserOptions: { projectService: false } } }],
@@ -26,12 +26,14 @@ const eslint = new ESLint({
 			[
 				'local/version-tags',
 				'local/enum-tag',
+				'local/inline-exports',
 				'eqeqeq',
 				'@typescript-eslint/no-restricted-imports',
 			].includes(ruleId)
 		);
 	},
-});
+};
+const eslint = new ESLint(options);
 
 async function ruleIds(code: string, file = 'packages/api/src/fixture.ts'): Promise<string[]> {
 	const results = await eslint.lintText(`${code}\n`, { filePath: path.join(root, file) });
@@ -107,6 +109,53 @@ describe('doc comment lint', () => {
 		).toEqual([]);
 	});
 
+	it('accepts one @param, under any name, for a destructured parameter', async () => {
+		expect(
+			await ruleIds(
+				`${comment('Says where a value is.', '@param location - Its label and pointer.', '@returns Both, in a sentence.', '@example', '```ts', "where({ label: 'a', pointer: '/a' }); // 'a at /a'", '```')}\nexport function where({ label, pointer }: { label: string; pointer: string }): string { return \`\${label} at \${pointer}\`; }`,
+			),
+		).toEqual([]);
+	});
+
+	it('accepts an abstract method that returns nothing without @returns', async () => {
+		expect(
+			await ruleIds(
+				`${doubler}\nexport abstract class Doubler {\n\t/** Forgets every number doubled so far. */\n\tabstract reset(): void;\n}`,
+			),
+		).toEqual([]);
+	});
+
+	it.each([
+		['its next line', ['@throws An {@link Error}', 'when called.']],
+		['punctuation', ['@throws An {@link Error}, always.']],
+	])('accepts @throws that continues with %s after its link', async (_kind, tag) => {
+		expect(
+			await ruleIds(
+				`${comment('Always fails.', ...tag, ...example)}\nexport function fail(): never { throw new Error('No.'); }`,
+			),
+		).toEqual([]);
+	});
+
+	it("accepts a member's example whose fence starts its line", async () => {
+		expect(
+			await ruleIds(
+				`${doubler}\nexport class Doubler {\n\t/**\n\tDoubles a number.\n\t@param value - Any number.\n\t@returns Twice \`value\`.\n\t@example\n\`\`\`ts\nnew Doubler().double(2); // 4\n\`\`\`\n\t*/\n\tdouble(value: number): number {\n\t\treturn value * 2;\n\t}\n}`,
+			),
+		).toEqual([]);
+	});
+
+	it('reports an unescaped tag in prose without rewriting it', async () => {
+		const fixing = new ESLint({ ...options, fix: true });
+		const [result] = await fixing.lintText(
+			`${comment('Builds the document with @fastify/swagger, which', '- lists every route.')}\nexport const two = 2;\n`,
+			{ filePath: path.join(root, 'packages/api/src/fixture.ts') },
+		);
+		expect(result?.output).toBeUndefined();
+		expect(result?.messages.map((message) => message.ruleId)).toContain(
+			'jsdoc/escape-inline-tags',
+		);
+	});
+
 	it('accepts an undocumented helper', async () => {
 		expect(
 			await ruleIds('function triple(value: number): number { return value * 3; }'),
@@ -119,6 +168,7 @@ describe('doc comment lint', () => {
 		['an undocumented interface', 'export interface Doubled {}'],
 		['an undocumented type alias', 'export type Doubled = number;'],
 		['an undocumented constant', 'export const two = 2;'],
+		['an undocumented default export', 'export default { two: 2 };'],
 		[
 			'an undocumented property',
 			`${doubler}\nexport class Doubler {\n\treadonly factor = 2;\n}`,
@@ -304,6 +354,41 @@ describe('doc comment lint', () => {
 			['local/enum-tag'],
 		],
 		[
+			'an export list',
+			`${comment('Gives two.')}\nconst two = 2;\nexport { two };`,
+			['local/inline-exports'],
+		],
+		[
+			'a default export of a name',
+			`${comment('Gives two.')}\nconst two = 2;\nexport default two;`,
+			['jsdoc/require-jsdoc', 'local/inline-exports'],
+		],
+		[
+			'a destructured parameter without @param',
+			`${comment('Says where a value is.', '@returns Its label.', ...example)}\nexport function where({ label }: { label: string }): string { return label; }`,
+			['jsdoc/require-param'],
+		],
+		[
+			"an abstract method's missing @param and @returns",
+			`${doubler}\nexport abstract class Doubler {\n\t/** Doubles a number by its factor. */\n\tabstract double(value: number): number;\n}`,
+			['jsdoc/require-param', 'jsdoc/require-returns'],
+		],
+		[
+			"an overload signature's missing @returns",
+			`${doubler}\nexport class Doubler {\n\t/**\n\tDoubles a number.\n\t@param value - Any number.\n\t*/\n\tdouble(value: number): number;\n\t/**\n\tDoubles a number or string.\n\t@param value - Any number or string.\n\t@returns Twice \`value\`.\n\t*/\n\tdouble(value: number | string): number | string {\n\t\treturn value;\n\t}\n}`,
+			['jsdoc/require-returns'],
+		],
+		[
+			'a default arrow function without @example',
+			`${comment('Gives the answer.', '@returns Forty-two.')}\nexport default (): number => 42;`,
+			['jsdoc/require-example'],
+		],
+		[
+			"a member's example whose fence is indented",
+			`${doubler}\nexport class Doubler {\n\t/**\n\tDoubles two.\n\t@example\n\t\`\`\`ts\n\tconst four = 4;\n\t\`\`\`\n\t*/\n\treadonly four = 4;\n}`,
+			['tsdoc/syntax'],
+		],
+		[
 			'@since below 1.0.0',
 			`${comment('Gives the answer.', '@since 0.1.0')}\nexport const two = 2;`,
 			['local/version-tags'],
@@ -319,6 +404,7 @@ describe('doc comment scoping', () => {
 		'packages/api/scripts/fixture.ts',
 		'packages/engine/src/fixture.mts',
 		'eslint/fixture.ts',
+		'eslint/rules/fixture.ts',
 		'scripts/fixture.js',
 		'scripts/lib/fixture.ts',
 	])('applies the doc comment rules to %s', async (file) => {
@@ -328,6 +414,7 @@ describe('doc comment scoping', () => {
 				'tsdoc/syntax',
 				'local/version-tags',
 				'local/enum-tag',
+				'local/inline-exports',
 			]),
 		);
 	});
@@ -343,7 +430,9 @@ describe('doc comment scoping', () => {
 	])('applies none to %s', async (file) => {
 		const rules = Object.keys(await rulesFor(file));
 		expect(
-			rules.filter((rule) => /^(?:jsdoc|tsdoc)\/|^local\/(?:version|enum)/v.test(rule)),
+			rules.filter((rule) =>
+				/^(?:jsdoc|tsdoc)\/|^local\/(?:version|enum|inline)/v.test(rule),
+			),
 		).toEqual([]);
 	});
 
@@ -364,7 +453,7 @@ describe('doc comment scoping', () => {
 describe('TSDoc config', () => {
 	// tsdoc/syntax reads tsdoc.json only beside the tsconfig that owns a file, and without one falls
 	// back to TSDoc's own tags, which lack @enum and @since.
-	it.each(readdirSync(path.join(root, 'packages')))(
+	it.each(workspacePackages(root))(
 		"gives packages/%s a tsdoc.json that extends the root's",
 		async (name) => {
 			const file = await readFile(path.join(root, 'packages', name, 'tsdoc.json'), 'utf8');

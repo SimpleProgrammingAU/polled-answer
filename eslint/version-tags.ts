@@ -8,17 +8,18 @@ import type { Rule } from 'eslint';
 
 import {
 	documentationCommentOf,
-	exportedDeclarations,
 	isDocumentationComment,
 	tagsOf,
 	type DocumentationComment,
-	type ExportedDeclaration,
 } from './api-comments.ts';
 
 /** A version's major, minor and patch numbers. */
 type Version = readonly [number, number, number];
 
-/** What a doc comment documents, when that's part of the package's API. */
+/**
+What a doc comment documents, when that's part of the package's API. A member is a class's or
+interface's, a property of an exported object, or an overloaded function's signature after its first.
+*/
 interface ApiComment {
 	readonly kind: 'declaration' | 'member';
 	/** For a member, its declaration's `@since`, when that is valid. */
@@ -32,6 +33,12 @@ interface Member {
 	readonly accessibility?: string;
 }
 
+/** An exported declaration: enough to tell a function's name. */
+interface Declaration {
+	readonly type: string;
+	readonly id?: { readonly name?: string } | null | undefined;
+}
+
 /** A class or interface declaration, with its members. */
 interface Container {
 	readonly body: { readonly body: readonly Member[] };
@@ -39,6 +46,21 @@ interface Container {
 
 // The declarations whose members are API too.
 const containers: ReadonlySet<string> = new Set(['ClassDeclaration', 'TSInterfaceDeclaration']);
+
+// A function declaration, or one signature of an overloaded one.
+const functionDeclarations: ReadonlySet<string> = new Set([
+	'FunctionDeclaration',
+	'TSDeclareFunction',
+]);
+
+// What an object's properties stop being an export's members inside: a function's body, or a class's,
+// whose members are counted on their own.
+const memberBoundaries: ReadonlySet<string> = new Set([
+	'ArrowFunctionExpression',
+	'FunctionDeclaration',
+	'FunctionExpression',
+	'ClassBody',
+]);
 
 // What `@since` takes.
 const exactVersion = /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$/v;
@@ -67,7 +89,8 @@ function compare(a: Version, b: Version): number {
 	return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 }
 
-// Every member is API except a `private` or `#name` one, and a static block, which has no name.
+// Every class or interface member is API except a `private` or `#name` one, and a static block,
+// which has no name.
 function isApi(member: Member): boolean {
 	return (
 		member.type !== 'StaticBlock' &&
@@ -77,9 +100,27 @@ function isApi(member: Member): boolean {
 }
 
 /**
+Finds the export an object's property is a member of: the one whose value holds the object, outside
+any function.
+@param property - A property in an object literal.
+@returns The `export` statement, or nothing when the property isn't an export's member.
+*/
+function exportHolding(property: Rule.Node): Rule.Node | undefined {
+	for (let node = property.parent; node !== null; node = node.parent) {
+		if (memberBoundaries.has(node.type)) {
+			return undefined;
+		}
+		if (node.type === 'ExportNamedDeclaration' || node.type === 'ExportDefaultDeclaration') {
+			return node;
+		}
+	}
+	return undefined;
+}
+
+/**
 Gates `@since` and `@deprecated` on the package's version (CONTRIBUTING.md, "Doc comments"). Either
-tag may only document the package's API: an exported declaration, or a member of one that isn't
-`private` or `#name`. Below 1.0.0 neither may appear. From 1.0.0 every exported declaration carries
+tag may only document the package's API: an exported declaration, or a member of one: a property of
+an exported object, or a class's or interface's member that isn't `private` or `#name`. Below 1.0.0 neither may appear. From 1.0.0 every exported declaration carries
 `@since X.Y.Z`, no newer than the package; a member's own `@since` is newer than its declaration's;
 and `@deprecated` says what to use instead. Configured with the package's `version`.
 */
@@ -102,7 +143,7 @@ export const versionTags: Rule.RuleModule = {
 		},
 		messages: {
 			invalidVersion:
-				"The package's version, {{version}}, isn't `X.Y.Z`, so `@since` and `@deprecated` can't be checked.",
+				'Give the package a version written `X.Y.Z` in its package.json, so `@since` and `@deprecated` can be checked. It has {{version}}.',
 			notApi: "`@{{tag}}` documents the package's API, so it belongs only on an exported declaration or on a member of one that isn't private.",
 			beforeOne:
 				'The package is at {{version}}, and `@{{tag}}` starts at 1.0.0. Until then, change or delete code rather than marking it.',
@@ -125,13 +166,17 @@ export const versionTags: Rule.RuleModule = {
 					context.report({
 						node,
 						messageId: 'invalidVersion',
-						data: { version: configuredVersion },
+						data: {
+							version: configuredVersion === '' ? 'none' : `\`${configuredVersion}\``,
+						},
 					});
 				},
 			};
 		}
 		const isStable = version[0] >= 1;
 		const api = new Map<DocumentationComment, ApiComment>();
+		// Each exported function's `@since`, by name, which its later overload signatures go by.
+		const signatures = new Map<string, Version | undefined>();
 
 		const sinceOf = (comment: DocumentationComment | undefined): Version | undefined => {
 			const since = comment && tagsOf(comment).find((tag) => tag.name === 'since');
@@ -139,13 +184,35 @@ export const versionTags: Rule.RuleModule = {
 		};
 
 		/**
-		Records an exported declaration's doc comment, and its members', as the package's API, and
-		reports one with no doc comment from 1.0.0, since it needs `@since`.
-		@param exported - The declaration, and the statement its doc comment sits above.
+		Records a member's doc comment as the package's API.
+		@param comment - The member's doc comment, if it has one.
+		@param declarationSince - Its declaration's `@since`, if that's valid.
 		*/
-		const recordExport = (exported: ExportedDeclaration): void => {
-			const { statement, declaration } = exported;
+		const recordMember = (
+			comment: DocumentationComment | undefined,
+			declarationSince: Version | undefined,
+		): void => {
+			if (comment !== undefined) {
+				api.set(comment, { kind: 'member', ...(declarationSince && { declarationSince }) });
+			}
+		};
+
+		/**
+		Records an exported declaration's doc comment, and its members', as the package's API, and
+		reports one with no doc comment from 1.0.0, since it needs `@since`. An overloaded function is
+		documented on its first signature, and each later one is a member of it.
+		@param statement - What the doc comment sits above: the `export`.
+		@param declaration - What it exports.
+		*/
+		const recordExport = (statement: Rule.Node, declaration: Declaration): void => {
 			const comment = documentationCommentOf(sourceCode, statement);
+			const name = functionDeclarations.has(declaration.type)
+				? declaration.id?.name
+				: undefined;
+			if (name !== undefined && signatures.has(name)) {
+				recordMember(comment, signatures.get(name));
+				return;
+			}
 			if (comment !== undefined) {
 				api.set(comment, { kind: 'declaration' });
 			} else if (isStable) {
@@ -155,19 +222,19 @@ export const versionTags: Rule.RuleModule = {
 					data: { version: configuredVersion },
 				});
 			}
+			const declarationSince = sinceOf(comment);
+			if (name !== undefined) {
+				signatures.set(name, declarationSince);
+			}
 			if (!containers.has(declaration.type)) {
 				return;
 			}
-			const declarationSince = sinceOf(comment);
 			for (const member of (declaration as unknown as Container).body.body) {
-				const memberComment = isApi(member)
-					? documentationCommentOf(sourceCode, member as unknown as Rule.Node)
-					: undefined;
-				if (memberComment !== undefined) {
-					api.set(memberComment, {
-						kind: 'member',
-						...(declarationSince && { declarationSince }),
-					});
+				if (isApi(member)) {
+					recordMember(
+						documentationCommentOf(sourceCode, member as unknown as Rule.Node),
+						declarationSince,
+					);
 				}
 			}
 		};
@@ -224,12 +291,20 @@ export const versionTags: Rule.RuleModule = {
 
 		return {
 			ExportNamedDeclaration(node) {
-				for (const exported of exportedDeclarations(sourceCode, node)) {
-					recordExport(exported);
+				if (node.declaration) {
+					recordExport(node, node.declaration);
 				}
 			},
 			ExportDefaultDeclaration(node) {
-				recordExport({ statement: node, declaration: node.declaration });
+				recordExport(node, node.declaration);
+			},
+			Property(node) {
+				const exported = exportHolding(node);
+				if (exported === undefined) {
+					return;
+				}
+				const declarationSince = sinceOf(documentationCommentOf(sourceCode, exported));
+				recordMember(documentationCommentOf(sourceCode, node), declarationSince);
 			},
 			'Program:exit'() {
 				for (const comment of sourceCode.getAllComments()) {
@@ -246,7 +321,7 @@ export const versionTags: Rule.RuleModule = {
 /**
 Reads a package's version, which configures the rule for that package's files.
 @param directory - Where the package's package.json is, such as `packages/api`.
-@returns Its `version`.
+@returns Its `version`, or nothing (`''`) when it has none, which the rule reports.
 @example
 ```ts
 packageVersion('packages/api'); // '0.1.0'
@@ -254,5 +329,6 @@ packageVersion('packages/api'); // '0.1.0'
 */
 export function packageVersion(directory: string): string {
 	const manifest = readFileSync(path.join(directory, 'package.json'), 'utf8');
-	return (JSON.parse(manifest) as { readonly version: string }).version;
+	const { version } = JSON.parse(manifest) as { readonly version?: unknown };
+	return typeof version === 'string' ? version : '';
 }

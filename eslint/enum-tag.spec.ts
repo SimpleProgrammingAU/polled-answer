@@ -39,7 +39,6 @@ describe('enum-tag', () => {
 			'satisfies inside as const',
 			"export const Direction = ({ up: 'up' } satisfies Record<string, string>) as const;",
 		],
-		['an export list', "const Direction = { up: 'up' } as const;\nexport { Direction };"],
 	])('rejects an unmarked enumeration of %s', (_kind, declaration) => {
 		expect(messages('/** Ways to go. */', declaration)).toHaveLength(1);
 	});
@@ -59,10 +58,12 @@ describe('enum-tag', () => {
 		expect(messages(code)).toHaveLength(1);
 	});
 
-	it('accepts @enum above a constant an export list names', () => {
+	it('accepts @enum past a line comment, as jsdoc and TypeDoc find it', () => {
 		expect(
 			messages(
-				"/**\nWays to go.\n@enum\n*/\nconst Direction = { up: 'up' } as const;\nexport { Direction };",
+				'/**\nWays to go.\n@enum\n*/',
+				'// A note that is not documentation.',
+				"export const Direction = { up: 'up' } as const;",
 			),
 		).toEqual([]);
 	});
@@ -89,12 +90,7 @@ describe('enum-tag', () => {
 		['`let`', "export let Direction = { up: 'up' } as const;"],
 		['no export', "const Direction = { up: 'up' } as const;"],
 		['a declaration with no value', 'export declare const Direction: string;'],
-		[
-			'a `let` in an export list',
-			"let Direction = { up: 'up' } as const;\nexport { Direction };",
-		],
 		['a re-export', "export { Direction } from './direction.ts';"],
-		['a name with no declaration', 'export { Direction };'],
 		['a function', 'export function direction(): string { return "up"; }'],
 	])('leaves an object with %s alone', (_kind, code) => {
 		expect(messages('/** Something else. */', code)).toEqual([]);

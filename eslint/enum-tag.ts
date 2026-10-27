@@ -3,7 +3,7 @@
 
 import type { Rule } from 'eslint';
 
-import { documentationCommentOf, exportedDeclarations, tagsOf } from './api-comments.ts';
+import { documentationCommentOf, tagsOf } from './api-comments.ts';
 
 /** A value in an object literal: enough to tell whether it's a string or number. */
 interface Value {
@@ -28,13 +28,10 @@ interface Expression {
 	readonly properties?: readonly Property[];
 }
 
-/** A variable declaration, or one of its declarators, as an export names it. */
+/** A variable declaration. */
 interface Variable {
-	readonly type: string;
-	readonly kind?: string;
-	readonly init?: Expression | null;
-	readonly declarations?: readonly { readonly init?: Expression | null }[];
-	readonly parent?: { readonly kind?: string };
+	readonly kind: string;
+	readonly declarations: readonly { readonly init?: Expression | null }[];
 }
 
 // A string, a number, or a negative number, which is `-` applied to one.
@@ -82,17 +79,15 @@ function isEnumeration(initialiser: Expression | null | undefined): boolean {
 }
 
 /**
-Whether an exported variable holds an enumeration. An export names either the whole declaration or,
-in an `export { … }` list, one declarator.
-@param variable - The declaration or declarator.
-@returns Whether it's a `const` holding an enumeration.
+Whether an exported variable is a `const` holding an enumeration.
+@param variable - The declaration.
+@returns Whether any of its declarators holds one.
 */
 function isEnumerationConstant(variable: Variable): boolean {
-	const isConstant =
-		(variable.type === 'VariableDeclarator' ? variable.parent : variable)?.kind === 'const';
-	const declarators =
-		variable.type === 'VariableDeclarator' ? [variable] : (variable.declarations ?? []);
-	return isConstant && declarators.some((declarator) => isEnumeration(declarator.init));
+	return (
+		variable.kind === 'const' &&
+		variable.declarations.some((declarator) => isEnumeration(declarator.init))
+	);
 }
 
 /**
@@ -114,16 +109,18 @@ export const enumTag: Rule.RuleModule = {
 		const { sourceCode } = context;
 		return {
 			ExportNamedDeclaration(node) {
-				for (const { statement, declaration } of exportedDeclarations(sourceCode, node)) {
-					if (!isEnumerationConstant(declaration)) {
-						continue;
-					}
-					const comment = documentationCommentOf(sourceCode, statement);
-					const isMarked =
-						comment !== undefined && tagsOf(comment).some((tag) => tag.name === 'enum');
-					if (!isMarked) {
-						context.report({ node: statement, messageId: 'missing' });
-					}
+				if (node.declaration?.type !== 'VariableDeclaration') {
+					return;
+				}
+				// ESTree's own types clash with the narrower ones above, which read only what they need.
+				if (!isEnumerationConstant(node.declaration as unknown as Variable)) {
+					return;
+				}
+				const comment = documentationCommentOf(sourceCode, node);
+				const isMarked =
+					comment !== undefined && tagsOf(comment).some((tag) => tag.name === 'enum');
+				if (!isMarked) {
+					context.report({ node, messageId: 'missing' });
 				}
 			},
 		};

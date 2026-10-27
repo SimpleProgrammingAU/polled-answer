@@ -11,8 +11,8 @@ import { packageVersion, versionTags } from './version-tags.ts';
 
 const linter = new Linter();
 
-function messageIds(version: string, ...lines: string[]): (string | undefined)[] {
-	const config: Linter.Config[] = [
+function config(version: string): Linter.Config[] {
+	return [
 		{
 			files: ['**/*.ts'],
 			languageOptions: { parser: ts.parser },
@@ -20,8 +20,11 @@ function messageIds(version: string, ...lines: string[]): (string | undefined)[]
 			rules: { 'local/version-tags': ['error', { version }] },
 		},
 	];
+}
+
+function messageIds(version: string, ...lines: string[]): (string | undefined)[] {
 	return linter
-		.verify(`${lines.join('\n')}\n`, config, 'fixture.ts')
+		.verify(`${lines.join('\n')}\n`, config(version), 'fixture.ts')
 		.map((message) => message.messageId);
 }
 
@@ -306,32 +309,156 @@ describe('version-tags outside the API', () => {
 	});
 });
 
-describe('version-tags on export lists', () => {
+describe("version-tags on an exported object's properties", () => {
 	it.each([
-		['a constant', 'const double = 2;', 'double'],
-		['a function', 'function double(): number { return 2; }', 'double'],
-	])('reads the doc comment above %s', (_kind, declaration, name) => {
+		['@since', '@since 1.1.0'],
+		['@deprecated', '@deprecated Use left instead.'],
+	])('accepts %s on an enumeration member', (_tag, tag) => {
 		expect(
 			messageIds(
 				'1.2.0',
 				'/**',
-				'Doubles.',
+				'Ways to go.',
 				'@since 1.0.0',
 				'*/',
-				declaration,
-				`export { ${name} };`,
+				'export const Direction = {',
+				'	/** Upward. */',
+				"	up: 'up',",
+				'	/**',
+				'	Downward.',
+				`	${tag}`,
+				'	*/',
+				"	down: 'down',",
+				'} as const;',
 			),
 		).toEqual([]);
 	});
 
-	it('rejects a listed declaration without @since', () => {
+	it("accepts @since on a schema's nested property", () => {
 		expect(
-			messageIds('1.2.0', '/** Doubles. */', 'const double = 2;', 'export { double };'),
-		).toEqual(['missingSince']);
+			messageIds(
+				'1.2.0',
+				'/**',
+				'A page.',
+				'@since 1.0.0',
+				'*/',
+				'export const Page = object({',
+				'	cursor: object({',
+				'		/**',
+				'		Where it ends.',
+				'		@since 1.1.0',
+				'		*/',
+				'		end: string(),',
+				'	}),',
+				'});',
+			),
+		).toEqual([]);
 	});
 
-	it('ignores a name with no declaration', () => {
-		expect(messageIds('1.2.0', 'export { missing };')).toEqual([]);
+	it("rejects a property's @since not newer than its declaration's", () => {
+		expect(
+			messageIds(
+				'1.2.0',
+				'/**',
+				'Ways to go.',
+				'@since 1.1.0',
+				'*/',
+				'export const Direction = {',
+				'	/**',
+				'	Upward.',
+				'	@since 1.0.0',
+				'	*/',
+				"	up: 'up',",
+				'} as const;',
+			),
+		).toEqual(['memberSince']);
+	});
+
+	it.each([
+		[
+			'an unexported object',
+			['const Direction = {', '	/**', '	Upward.', '	@since 1.1.0', '	*/', "	up: 'up',", '};'],
+		],
+		[
+			"an object in an exported function's body",
+			[
+				'/**',
+				'Ways to go.',
+				'@since 1.0.0',
+				'@returns The ways.',
+				'*/',
+				'export function directions(): object {',
+				'	return {',
+				'		/**',
+				'		Upward.',
+				'		@since 1.1.0',
+				'		*/',
+				"		up: 'up',",
+				'	};',
+				'}',
+			],
+		],
+		[
+			"an object in an exported class's property",
+			[
+				'/**',
+				'Ways to go.',
+				'@since 1.0.0',
+				'*/',
+				'export class Directions {',
+				'	/** Each way. */',
+				'	readonly ways = {',
+				'		/**',
+				'		Upward.',
+				'		@since 1.1.0',
+				'		*/',
+				"		up: 'up',",
+				'	};',
+				'}',
+			],
+		],
+	])('rejects @since on a property of %s', (_kind, lines) => {
+		expect(messageIds('1.2.0', ...lines)).toEqual(['notApi']);
+	});
+});
+
+function overloads(laterSince?: string): (string | undefined)[] {
+	return messageIds(
+		'1.2.0',
+		'/**',
+		'Doubles a value.',
+		'@since 1.0.0',
+		'*/',
+		'export function double(value: number): number;',
+		...(laterSince === undefined
+			? []
+			: ['/**', 'Doubles a string.', `@since ${laterSince}`, '*/']),
+		'export function double(value: string): string;',
+		'export function double(value: unknown): unknown {',
+		'	return value;',
+		'}',
+	);
+}
+
+describe('version-tags on overloaded functions', () => {
+	it('accepts a set documented on its first signature', () => {
+		expect(overloads()).toEqual([]);
+	});
+
+	it('accepts a later signature with its own newer @since', () => {
+		expect(overloads('1.1.0')).toEqual([]);
+	});
+
+	it("rejects a later signature's @since not newer than the first's", () => {
+		expect(overloads('1.0.0')).toEqual(['memberSince']);
+	});
+});
+
+describe('version-tags on exports it leaves to other rules', () => {
+	it('leaves an export list to local/inline-exports', () => {
+		expect(
+			messageIds('1.2.0', '/** Doubles. */', 'const double = 2;', 'export { double };'),
+		).toEqual([]);
 	});
 
 	it('leaves a re-export to the module it comes from', () => {
@@ -339,9 +466,36 @@ describe('version-tags on export lists', () => {
 	});
 });
 
+describe('version-tags and other comments', () => {
+	it('reads the doc comment past a line comment, as jsdoc and TypeDoc do', () => {
+		expect(
+			messageIds(
+				'1.2.0',
+				'/**',
+				'Doubles.',
+				'@since 1.0.0',
+				'*/',
+				'// A note that is not documentation.',
+				'export const double = 2;',
+			),
+		).toEqual([]);
+	});
+});
+
 describe('version-tags configuration', () => {
-	it.each(['1.2', 'latest', '1.2.3.4'])('reports a package version of %j', (version) => {
+	it.each(['1.2', 'latest', '1.2.3.4', ''])('reports a package version of %j', (version) => {
 		expect(messageIds(version, 'export const double = 2;')).toEqual(['invalidVersion']);
+	});
+
+	it("reads a package.json without a version as '', which the rule reports as none", () => {
+		const version = packageVersion(path.join(import.meta.dirname, 'fixtures', 'unversioned'));
+		expect(version).toBe('');
+		const [message] = linter.verify(
+			'export const double = 2;\n',
+			config(version),
+			'fixture.ts',
+		);
+		expect(message?.message).toMatch(/It has none\.$/v);
 	});
 
 	it('gates on a fixture package at 1.2.0, read from its package.json', () => {

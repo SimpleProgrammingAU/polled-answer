@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// What the local doc comment rules share: finding a module's exported declarations, their doc comments, and those comments' block tags.
+// What the local doc comment rules share: finding a declaration's doc comment, and its block tags.
 
 import type { Rule, SourceCode } from 'eslint';
 
@@ -20,28 +20,18 @@ export interface Tag {
 	readonly line: number;
 }
 
-/** A declaration the module exports. */
-export interface ExportedDeclaration {
-	/** What its doc comment sits above: the `export`, or the declaration itself. */
-	readonly statement: Rule.Node;
-	/** The declaration, or, for one named in an `export { … }` list, its declarator. */
-	readonly declaration: { readonly type: string };
-}
-
 /**
 Whether a comment is a doc comment.
-@param comment - Any comment, or nothing.
+@param comment - Any comment.
 @returns Whether it's a block comment that starts `/**`.
 @example
 ```ts
-isDocumentationComment(sourceCode.getAllComments()[0]);
+const comments = sourceCode.getAllComments().filter((comment) => isDocumentationComment(comment));
 ```
 */
-export function isDocumentationComment(
-	comment: Comment | undefined,
-): comment is DocumentationComment {
+export function isDocumentationComment(comment: Comment): comment is DocumentationComment {
 	return (
-		comment?.type === 'Block' &&
+		comment.type === 'Block' &&
 		comment.value.startsWith('*') &&
 		comment.loc !== undefined &&
 		comment.loc !== null
@@ -49,10 +39,11 @@ export function isDocumentationComment(
 }
 
 /**
-Finds the doc comment directly above a node.
+Finds the doc comment directly above a node, as jsdoc and TypeDoc do: past any other comments
+between them, such as an `eslint-disable-next-line`.
 @param sourceCode - The module's source.
 @param node - A statement or member.
-@returns The doc comment, or nothing when the comment above isn't one.
+@returns The doc comment, or nothing when there's none above it.
 @example
 ```ts
 documentationCommentOf(context.sourceCode, node);
@@ -62,8 +53,7 @@ export function documentationCommentOf(
 	sourceCode: SourceCode,
 	node: Rule.Node,
 ): DocumentationComment | undefined {
-	const comment = sourceCode.getCommentsBefore(node).at(-1);
-	return isDocumentationComment(comment) ? comment : undefined;
+	return sourceCode.getCommentsBefore(node).findLast(isDocumentationComment);
 }
 
 /**
@@ -97,37 +87,4 @@ export function tagsOf(comment: DocumentationComment): Tag[] {
 		}
 	}
 	return tags.map(({ name, lines, line }) => ({ name, text: lines.join('\n').trim(), line }));
-}
-
-/**
-Finds what an `export … ;` statement exports from this module: its declaration, or each declaration
-an `export { … }` list names. A re-export from another module is documented there, so it exports
-nothing here.
-@param sourceCode - The module's source.
-@param node - The `export` statement.
-@returns What it exports, each with the statement its doc comment sits above.
-@example
-```ts
-exportedDeclarations(context.sourceCode, node);
-```
-*/
-export function exportedDeclarations(
-	sourceCode: SourceCode,
-	node: Rule.Node & { readonly type: 'ExportNamedDeclaration' },
-): ExportedDeclaration[] {
-	if (node.declaration !== null && node.declaration !== undefined) {
-		return [{ statement: node, declaration: node.declaration }];
-	}
-	if (node.source !== null && node.source !== undefined) {
-		return [];
-	}
-	const scope = sourceCode.getScope(node);
-	return node.specifiers.flatMap(({ local }) => {
-		const definition = scope.set.get(sourceCode.getText(local))?.defs[0];
-		if (definition === undefined) {
-			return [];
-		}
-		const statement = definition.type === 'Variable' ? definition.parent : definition.node;
-		return [{ statement: statement as Rule.Node, declaration: definition.node }];
-	});
 }

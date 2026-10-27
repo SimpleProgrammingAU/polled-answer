@@ -3,7 +3,6 @@
 
 // Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); and Markdown with @eslint/markdown's recommended rules and a few more. Prettier does the formatting.
 
-import { readdirSync } from 'node:fs';
 import path from 'node:path';
 
 import js from '@eslint/js';
@@ -18,8 +17,10 @@ import ts from 'typescript-eslint';
 
 import { determinism } from './eslint/determinism.ts';
 import { enumTag } from './eslint/enum-tag.ts';
+import { inlineExports } from './eslint/inline-exports.ts';
 import { licenseHeader } from './eslint/license-header.ts';
 import { packageVersion, versionTags } from './eslint/version-tags.ts';
+import { workspacePackages } from './scripts/lib/packages.ts';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
@@ -27,14 +28,12 @@ const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 const extensions = '{js,mjs,cjs,ts,mts,cts}';
 const code = `**/*.${extensions}`;
 
-const packages = path.resolve(import.meta.dirname, 'packages');
-
 // Where doc comments are required and checked, with the directory whose package.json versions them:
 // each package's `src` and `scripts`, and the repository's own tooling. Config files are outside
 // them, so their default exports need none.
 const documentedFiles = [
-	{ versionedBy: '.', directories: ['eslint', 'scripts/**'] },
-	...readdirSync(packages).map((name) => {
+	{ versionedBy: '.', directories: ['eslint/**', 'scripts/**'] },
+	...workspacePackages(import.meta.dirname).map((name) => {
 		return {
 			versionedBy: `packages/${name}`,
 			directories: [`packages/${name}/src/**`, `packages/${name}/scripts/**`],
@@ -56,16 +55,18 @@ const local = {
 		'license-header': licenseHeader(Temporal.Now.plainDateISO().year),
 		'version-tags': versionTags,
 		'enum-tag': enumTag,
+		'inline-exports': inlineExports,
 	},
 };
 
 // What an export statement declares, and the members of those that are API: all but `private` and
-// `#name` ones. Lint looks for an export where it's declared, so exports are written there.
+// `#name` ones. Lint looks for an export where it's declared, so local/inline-exports requires
+// exports to be written there.
 const exportedDeclarations = [
 	'ExportNamedDeclaration > :matches(FunctionDeclaration, TSDeclareFunction, ClassDeclaration, TSInterfaceDeclaration, TSTypeAliasDeclaration)',
 	// A variable's doc comment sits above the `export`, where jsdoc only looks from the statement.
 	'ExportNamedDeclaration[declaration.type="VariableDeclaration"]',
-	'ExportDefaultDeclaration > :matches(FunctionDeclaration, ClassDeclaration)',
+	'ExportDefaultDeclaration',
 ];
 const exportedMembers = [
 	':matches(ExportNamedDeclaration, ExportDefaultDeclaration) > ClassDeclaration > ClassBody > :matches(PropertyDefinition, MethodDefinition, AccessorProperty, TSAbstractPropertyDefinition, TSAbstractMethodDefinition):not([accessibility="private"], [key.type="PrivateIdentifier"])',
@@ -81,6 +82,11 @@ const functions = [
 	'TSDeclareFunction',
 	'TSMethodSignature',
 ];
+// A method with no body: an abstract one, or an overload's signature. It's matched on the method, not
+// its function, because jsdoc reads an undocumented abstract method's function as documented by its
+// class's doc comment.
+const bodiless =
+	':matches(TSAbstractMethodDefinition, MethodDefinition[value.type="TSEmptyBodyFunctionExpression"])';
 
 /**
 Gates `@since` and `@deprecated` on the version in `directory`'s package.json, read when lint runs.
@@ -208,6 +214,7 @@ export default defineConfig(
 		rules: {
 			'tsdoc/syntax': 'error',
 			'local/enum-tag': 'error',
+			'local/inline-exports': 'error',
 			'jsdoc/require-jsdoc': [
 				'error',
 				{
@@ -221,8 +228,30 @@ export default defineConfig(
 			],
 			'jsdoc/require-description': ['error', { contexts: ['any'] }],
 			'jsdoc/informative-docs': ['error', { excludedTags: ['example'] }],
-			'jsdoc/require-param': ['error', { contexts: functions, enableFixer: false }],
-			'jsdoc/require-returns': ['error', { contexts: functions }],
+			// A destructured parameter takes one @param, under any name: tsdoc/syntax rejects the dotted
+			// names jsdoc would want for its properties.
+			'jsdoc/require-param': [
+				'error',
+				{
+					contexts: [...functions, bodiless],
+					enableFixer: false,
+					checkDestructured: false,
+				},
+			],
+			'jsdoc/check-param-names': ['error', { checkDestructured: false }],
+			'jsdoc/require-returns': [
+				'error',
+				{
+					contexts: [
+						...functions,
+						// A method with no body has nothing to look in but its return type.
+						{
+							context: `${bodiless}[value.returnType.typeAnnotation.type!=/^TS(?:Undefined|Void|Never)Keyword$/]`,
+							forceRequireReturn: true,
+						},
+					],
+				},
+			],
 			'jsdoc/require-returns-check': ['error', { exemptAsync: false }],
 			'jsdoc/require-throws': 'error',
 			'jsdoc/require-throws-description': 'error',
@@ -237,7 +266,7 @@ export default defineConfig(
 						'ExportNamedDeclaration > FunctionDeclaration',
 						'ExportNamedDeclaration > VariableDeclaration > VariableDeclarator > :matches(ArrowFunctionExpression, FunctionExpression)',
 						'ExportNamedDeclaration > ClassDeclaration',
-						'ExportDefaultDeclaration > :matches(FunctionDeclaration, ClassDeclaration)',
+						'ExportDefaultDeclaration > :matches(FunctionDeclaration, ClassDeclaration, ArrowFunctionExpression, FunctionExpression)',
 					],
 				},
 			],
@@ -253,7 +282,9 @@ export default defineConfig(
 			'jsdoc/check-tag-names': ['error', { typed: false }],
 			// It wants a space before the closing `*/`, which unicorn removes.
 			'jsdoc/check-alignment': 'off',
-			'jsdoc/escape-inline-tags': ['error', { enableFixer: true, fixType: 'backticks' }],
+			// Without its fixer, which wraps a scoped package's name only up to the `/`, and indents the
+			// description's lines.
+			'jsdoc/escape-inline-tags': ['error', { enableFixer: false }],
 			'jsdoc/no-restricted-syntax': [
 				'error',
 				{
@@ -268,7 +299,7 @@ export default defineConfig(
 							// TypeScript reads braces straight after @throws as a type, so TypeDoc can't
 							// resolve a link there to a built-in error.
 							context: 'any',
-							comment: String.raw`JsdocBlock:has(JsdocTag[tag="throws"]:not([description=/^An? \{@link [^}]+\} /]))`,
+							comment: String.raw`JsdocBlock:has(JsdocTag[tag="throws"]:not([description=/^An? \{@link [^}]+\}(?:\s|[,.;:]|$)/]))`,
 							message:
 								'Name the error after an article: `@throws A {@link RangeError} when …`.',
 						},
