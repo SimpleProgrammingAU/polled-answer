@@ -116,12 +116,13 @@ describe('Markdown lint', () => {
 });
 
 describe('lint scoping', () => {
-	it('applies only Markdown rules, and the link and citation rules, to Markdown', async () => {
+	it('applies only Markdown rules, and the link, citation and glossary rules, to Markdown', async () => {
 		const rules = await rulesFor('docs/fixture.md');
 		expect(rules).toContain('markdown/no-html');
 		expect(rules.filter((rule) => !rule.startsWith('markdown/'))).toEqual([
 			'local/markdown-links',
 			'local/citations',
+			'local/avoided-terms',
 		]);
 	});
 
@@ -141,6 +142,7 @@ describe('lint scoping', () => {
 				'unicorn/no-null',
 				'local/license-header',
 				'local/citations',
+				'local/avoided-terms',
 			]),
 		);
 		expect(rules.filter((rule) => rule.startsWith('markdown/'))).toEqual([]);
