@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); and Markdown with @eslint/markdown's recommended rules and a few more. Prettier does the formatting.
+// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); Markdown with @eslint/markdown's recommended rules and a few more; and links and citations between them with two local rules (CONTRIBUTING.md, "Links and citations"). Prettier does the formatting.
 
 import path from 'node:path';
 
@@ -15,10 +15,12 @@ import { defineConfig, globalIgnores, includeIgnoreFile } from 'eslint/config';
 import globals from 'globals';
 import ts from 'typescript-eslint';
 
+import { citations } from './eslint/citations.ts';
 import { determinism } from './eslint/determinism.ts';
 import { enumTag } from './eslint/enum-tag.ts';
 import { inlineExports } from './eslint/inline-exports.ts';
 import { licenseHeader } from './eslint/license-header.ts';
+import { markdownLinks } from './eslint/markdown-links.ts';
 import { packageVersion, versionTags } from './eslint/version-tags.ts';
 import { workspacePackages } from './scripts/lib/packages.ts';
 
@@ -56,6 +58,8 @@ const local = {
 		'version-tags': versionTags,
 		'enum-tag': enumTag,
 		'inline-exports': inlineExports,
+		'markdown-links': markdownLinks(import.meta.dirname),
+		citations: citations(import.meta.dirname),
 	},
 };
 
@@ -181,6 +185,16 @@ export default defineConfig(
 		plugins: { local },
 		rules: {
 			'local/license-header': 'error',
+		},
+	},
+	{
+		// Comments and strings cite ADRs and doc sections that exist. An example's code is checked in
+		// its doc comment.
+		files: [code],
+		ignores: [example],
+		plugins: { local },
+		rules: {
+			'local/citations': 'error',
 		},
 	},
 	determinism,
@@ -332,6 +346,7 @@ export default defineConfig(
 		// Each ADR opens with YAML front matter, which would otherwise parse as a thematic break and a
 		// heading.
 		languageOptions: { frontmatter: 'yaml' },
+		plugins: { local },
 		rules: {
 			'markdown/no-bare-urls': 'error',
 			// Only among siblings, so a heading such as "Context" may repeat under different parents.
@@ -341,6 +356,9 @@ export default defineConfig(
 			// GitHub's heading ids are lowercase, and browsers match fragments exactly.
 			'markdown/no-missing-link-fragments': ['error', { ignoreCase: false }],
 			'markdown/table-column-count': ['error', { checkMissingCells: true }],
+			// Links to other files, and citations, lead to files and headings that exist.
+			'local/markdown-links': 'error',
+			'local/citations': 'error',
 		},
 	},
 );

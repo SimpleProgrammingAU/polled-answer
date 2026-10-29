@@ -4,11 +4,11 @@
 import type { Linter } from 'eslint';
 
 const clock =
-	'The engine and verifier read no clock: the same ballots and rules must give the same result at any time (roadmap §3).';
+	'The engine and verifier read no clock: the same ballots and rules must give the same result at any time (docs/roadmap.md, "3. Guiding principles").';
 const randomness =
-	'The engine and verifier use no randomness except a seed committed before the poll opens (roadmap §3).';
+	'The engine and verifier use no randomness except a seed committed before the poll opens (docs/roadmap.md, "3. Guiding principles").';
 const locale =
-	"The engine and verifier never depend on the machine's locale: comparisons must give the same order everywhere (roadmap §3).";
+	'The engine and verifier never depend on the machine\'s locale: comparisons must give the same order everywhere (docs/roadmap.md, "3. Guiding principles").';
 
 /** The rules `determinism` sets, for linting with only them (`ESLint`'s `ruleFilter`). */
 export const determinismRules: ReadonlySet<string> = new Set([

@@ -1,0 +1,160 @@
+// Copyright 2026 Sam Janda
+// SPDX-License-Identifier: Apache-2.0
+
+/* eslint-disable local/citations -- This spec's strings cite the fixture repository in eslint/fixtures/repository, not this one. */
+
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import markdown from '@eslint/markdown';
+import { Linter } from 'eslint';
+import { describe, expect, it, onTestFinished } from 'vitest';
+
+import { markdownLinks } from './markdown-links.ts';
+
+const fixture = path.join(import.meta.dirname, 'fixtures', 'repository');
+
+function source(...lines: string[]): string {
+	return `${lines.join('\n')}\n`;
+}
+
+// Lints Markdown as though it were `file` in the repository at `root`. The file needn't exist.
+function messageIds(text: string, file = 'docs/page.md', root = fixture): (string | undefined)[] {
+	const linter = new Linter({ cwd: root });
+	const config: Linter.Config[] = [
+		{
+			files: ['**/*.md'],
+			plugins: { markdown, local: { rules: { 'markdown-links': markdownLinks(root) } } },
+			language: 'markdown/gfm',
+			languageOptions: { frontmatter: 'yaml' },
+			rules: { 'local/markdown-links': 'error' },
+		},
+	];
+	return linter.verify(text, config, path.join(root, file)).map((message) => message.messageId);
+}
+
+describe('markdown-links', () => {
+	it.each([
+		['a file', '[Guide](guide.md)'],
+		['a directory', '[ADRs](adr/)'],
+		["a file that isn't Markdown, whose fragment it doesn't check", '[Data](../data.json#a)'],
+		['a file from the repository root', '[Guide](/docs/guide.md)'],
+		['a heading', '[Running](guide.md#running)'],
+		['a repeated heading, by its second id', '[Notes](guide.md#notes-1)'],
+		['a heading with code in it', '[Check](guide.md#the-check-script)'],
+		['a heading with its own id', '[Short](guide.md#short)'],
+		['the top of a file', '[Guide](guide.md#top)'],
+		['a percent-encoded path, with a query', '[Guide](guide%2Emd?plain=1#running)'],
+		['an image', '![Data](../data.json)'],
+		['a definition', source('[the guide][guide]', '', '[guide]: guide.md#running')],
+		['a link to an ADR that cites it', '[ADR 0001](adr/0001-first-decision.md)'],
+		['a link to a section that cites it', '[roadmap §2](roadmap.md#2-phases)'],
+		['a link to the threat model', '[threat model §1](threat-model.md#1-scope)'],
+		[
+			'a reference that cites what it leads to',
+			source('[ADR 0002][]', '', '[ADR 0002]: adr/0002-second-decision.md'),
+		],
+		['a citation with more words than it', '[see ADR 0002](adr/0001-first-decision.md)'],
+		['a list of citations', '[ADRs 0001 and 0002](adr/0001-first-decision.md)'],
+		['a section citation with more words than it', '[see roadmap §2](roadmap.md#1-goals)'],
+		['a heading citation', '[docs/guide.md, "Running"](roadmap.md)'],
+		['an image as its text', '[![Guide](guide.md)](adr/0001-first-decision.md)'],
+	])('accepts a link to %s', (_description, text) => {
+		expect(messageIds(text)).toEqual([]);
+	});
+
+	it.each([
+		['an https URL', '[Example](https://example.invalid/missing.md#gone)'],
+		['a mailto URL', '[Mail](mailto:nobody@example.invalid)'],
+		['a protocol-relative URL', '[Example](//example.invalid/missing.md)'],
+	])("doesn't fetch %s", (_description, text) => {
+		expect(messageIds(text)).toEqual([]);
+	});
+
+	it('leaves a link within the file, and an empty one, alone', () => {
+		expect(messageIds(source('[Below](#missing)', '', '[Nothing]()'))).toEqual([]);
+	});
+
+	it('reads a link up a directory from where the file is', () => {
+		expect(messageIds('[Guide](../guide.md#running)', 'docs/sub/page.md')).toEqual([]);
+	});
+
+	it.each([
+		['a missing file', '[Gone](gone.md)', 'missingFile'],
+		['a malformed escape', '[Gone](gone%E0%A4%A.md)', 'missingFile'],
+		['an image of a missing file', '![Gone](gone.png)', 'missingFile'],
+		[
+			'a definition of a missing file',
+			source('[gone][]', '', '[gone]: gone.md'),
+			'missingFile',
+		],
+		['a file outside the repository', '[Out](../../outside.md)', 'outside'],
+		["the repository's parent", '[Up](../..)', 'outside'],
+		['a file above the root', '[Out](/../outside.md)', 'outside'],
+		['a missing heading', '[Gone](guide.md#gone)', 'missingHeading'],
+		['a heading in the wrong case', '[Running](guide.md#Running)', 'missingHeading'],
+		['a malformed fragment', '[Gone](guide.md#%E0%A4%A)', 'missingHeading'],
+		[
+			'front matter, which is not a heading',
+			'[Status](adr/0001-first-decision.md#status-accepted)',
+			'missingHeading',
+		],
+		['another ADR than it cites', '[ADR 0002](adr/0001-first-decision.md)', 'adr'],
+		['an ADR outside docs/adr', '[ADR 0001](guide.md)', 'adr'],
+		['an ADR elsewhere', '[ADR 0001](https://example.invalid/0001)', 'adr'],
+		['an ADR in HTML', '[<b>ADR 0002</b>](adr/0001-first-decision.md)', 'adr'],
+		['another section than it cites', '[roadmap §1](roadmap.md#2-phases)', 'section'],
+		['another doc than it cites', '[roadmap §1](guide.md#running)', 'section'],
+		['a section elsewhere', '[roadmap §1](https://example.invalid/roadmap)', 'section'],
+		[
+			'a reference to another ADR',
+			source('[ADR 0002][first]', '', '[first]: adr/0001-first-decision.md'),
+			'adr',
+		],
+	])('rejects a link to %s', (_description, text, messageId) => {
+		expect(messageIds(text)).toEqual([messageId]);
+	});
+
+	it('rejects a link to a section the doc lacks, and to its missing heading', () => {
+		expect(messageIds('[roadmap §9](roadmap.md#9-later)')).toEqual([
+			'missingHeading',
+			'missingSection',
+		]);
+	});
+
+	it.each([
+		['accepts', '[§1](#1-goals)', []],
+		['rejects another heading than', '[§1](#2-phases)', ['section']],
+		['rejects a section the doc lacks for', '[§3](#3-later)', ['missingSection']],
+	])('%s a section of the same doc', (_description, link, expected) => {
+		const text = source('# Roadmap', '', '## 1. Goals', '', '## 2. Phases', '', link);
+		expect(messageIds(text, 'docs/roadmap.md')).toEqual(expected);
+	});
+
+	it('rejects a link to a section of a doc that is missing', () => {
+		const root = mkdtempSync(path.join(tmpdir(), 'markdown-links-'));
+		onTestFinished(() => {
+			rmSync(root, { recursive: true });
+		});
+		cpSync(fixture, root, { recursive: true });
+		rmSync(path.join(root, 'docs', 'threat-model.md'));
+		expect(
+			messageIds('[threat model §1](threat-model.md#1-scope)', 'docs/page.md', root),
+		).toEqual(['missingFile', 'missingSection']);
+	});
+
+	it('reads the target as it is when linting, so a renamed heading fails', () => {
+		const root = mkdtempSync(path.join(tmpdir(), 'markdown-links-'));
+		onTestFinished(() => {
+			rmSync(root, { recursive: true });
+		});
+		cpSync(fixture, root, { recursive: true });
+		const link = '[Running](guide.md#running)';
+		expect(messageIds(link, 'docs/page.md', root)).toEqual([]);
+
+		const guide = path.join(root, 'docs', 'guide.md');
+		writeFileSync(guide, readFileSync(guide, 'utf8').replace('## Running', '## Run'));
+		expect(messageIds(link, 'docs/page.md', root)).toEqual(['missingHeading']);
+	});
+});

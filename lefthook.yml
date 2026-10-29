@@ -10,3 +10,8 @@ pre-commit:
       glob: '*.{js,mjs,cjs,ts,mts,cts,css,json,md,yml,yaml,html}'
       run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
+    # Renaming or deleting a doc or a heading breaks links and citations in files that weren't staged,
+    # so a Markdown change checks them across the repository. A condition rather than `glob` or
+    # `files`, which drop a deleted file.
+    - name: links
+      run: git diff --cached --quiet -- '*.md' || pnpm check:links
