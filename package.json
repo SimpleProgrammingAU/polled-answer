@@ -14,6 +14,7 @@
 		"check": "pnpm -r check && tsc -p tsconfig.json && pnpm check:dependencies && pnpm lint && pnpm check:docs && pnpm format:check && pnpm test",
 		"check:dependencies": "node scripts/check-dependencies.ts",
 		"check:docs": "typedoc --emit none",
+		"check:links": "node scripts/check-links.ts",
 		"docs": "typedoc",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
