@@ -96,3 +96,27 @@ export type ErrorBody = Static<typeof ErrorBody>;
 - an undocumented export or member, including a property of an exported object or schema, which takes a doc comment in the object literal;
 - a link that doesn't resolve;
 - an export whose type refers to something unexported.
+
+## Links and citations
+
+Docs and comments point at each other, and lint checks that what they point at exists. Renaming a file or a heading, or mistyping an ADR's number, fails lint wherever it's linked or cited. Two local rules do this, [`markdown-links`](eslint/markdown-links.ts) and [`citations`](eslint/citations.ts).
+
+### Links
+
+A relative link in Markdown, an image's included, must lead to a file or directory in the repository. One that starts with `/` starts from the repository's root. Its fragment, on a link to a Markdown file, must name a heading there by the id GitHub gives it: lowercase, with spaces as hyphens and most punctuation dropped, so `## 3. Guiding principles` is `#3-guiding-principles`. A repeated heading's id gains `-1`, `-2` and so on. The ids are GitHub's because the roadmap publishes the repository there, and editors follow GitHub's; Bitbucket's web view makes its own.
+
+External links aren't fetched, so lint stays offline and gives the same result every time.
+
+### Citations
+
+Comments, strings and Markdown text cite in these forms:
+
+| Form                      | Example                                              | Must name                                                                                 |
+| ------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| An ADR                    | `ADR 0009`, `ADRs 0009 and 0010`                     | An ADR in `docs/adr`, by its four-digit number.                                           |
+| A section, by its heading | `docs/api-conventions.md, "Errors"`                  | A file, from the repository's root, and a heading in it, exactly. Backticks are optional. |
+| A numbered section        | `[roadmap §3](docs/roadmap.md#3-guiding-principles)` | Only as a link's text. The link must lead to the heading that starts with that number.    |
+
+A numbered section is in `roadmap` or `threat model`, or, with no name, as in `§6`, in the doc it's in. Its number changes when a section is added before it, and plain text would then cite another section without failing. A link names the heading in its fragment, so it fails instead. In code, cite the heading, as in `docs/roadmap.md, "3. Guiding principles"`.
+
+A link whose whole text is a citation, as in `[ADR 0009](adr/0009-json-schema-2020-12.md)`, must lead to what it cites. A citation in a code span, as in `` `ADR NNNN` ``, quotes the form rather than citing, and isn't checked. Nor is a path on its own, such as `docs/api-conventions.md`.
