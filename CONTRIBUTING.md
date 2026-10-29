@@ -119,6 +119,28 @@ Comments, strings and Markdown text cite in these forms:
 
 A numbered section is in `roadmap` or `threat model`, or, with no name, as in `§6`, in the doc it's in. Its number changes when a section is added before it, and plain text would then cite another section without failing. A link names the heading in its fragment, so it fails instead. In code, cite the heading, as in `docs/roadmap.md, "3. Guiding principles"`.
 
-A link whose whole text is a citation, as in `[ADR 0009](adr/0009-json-schema-2020-12.md)`, must lead to what it cites. A citation in a code span, as in `` `ADR NNNN` ``, quotes the form rather than citing, and isn't checked. Nor is a path on its own, such as `docs/api-conventions.md`.
+A link whose whole text is a citation, as in `[ADR 0009](adr/0009-json-schema-2020-12.md)`, must lead to what it cites. A citation in a code span, as in `` `ADR NNNN` ``, quotes the form rather than citing, and isn't checked. Nor is a path on its own, such as `docs/api-conventions.md`. A list of ADRs may wrap a line, in a run of `//` comments as in Markdown.
 
 The pre-commit hook lints only the files being committed, but renaming or deleting a doc or a heading breaks links and citations in others. So when a commit changes Markdown, the hook also runs `pnpm check:links`: these two rules across the whole repository, without type information, in a few seconds.
+
+## Glossary terms
+
+[`GLOSSARY.md`](GLOSSARY.md) names the words to avoid for each term. Most of them are ordinary words elsewhere, such as `vote` and `key`, so lint flags only a short list of those that are almost never right here, kept in [`eslint.config.js`](eslint.config.js). The local rule [`avoided-terms`](eslint/avoided-terms.ts) reports each one in comments, strings and Markdown text, alt text and titles included, and names the glossary's term to use instead.
+
+A word matches whole, in any case, and with `-s` or `-es` on any of its words, so `surveys` and `proofs of vote` match but `surveyor` doesn't. A phrase may wrap a line, in a run of `//` comments as in Markdown. These aren't checked:
+
+- code spans and code blocks, an `@example`'s code included;
+- ESLint directives and HTML comments, so a reason can name the word it excuses;
+- `GLOSSARY.md` itself, which names the words.
+
+There's no fix, because swapping a word can need the sentence reworded, and the pre-commit hook runs lint's fixes on staged files, which would rewrite prose unseen. Where a word is right, such as in a quoted name, excuse it with a directive that gives the reason:
+
+```ts
+// eslint-disable-next-line local/avoided-terms -- Quotes the vendor's product name.
+```
+
+```md
+<!-- eslint-disable-next-line local/avoided-terms -- Quotes the vendor's product name. -->
+```
+
+To flag another word, add it to the list. It must be an _Avoid_ term in `GLOSSARY.md`, or lint fails on the glossary, as it does when an edit to the glossary drops a listed word.

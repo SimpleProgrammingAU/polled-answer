@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); Markdown with @eslint/markdown's recommended rules and a few more; and links and citations between them with two local rules (CONTRIBUTING.md, "Links and citations"). Prettier does the formatting.
+// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); Markdown with @eslint/markdown's recommended rules and a few more; links and citations between them with two local rules (CONTRIBUTING.md, "Links and citations"); and the glossary's terms in both with another (CONTRIBUTING.md, "Glossary terms"). Prettier does the formatting.
 
 import path from 'node:path';
 
@@ -15,6 +15,7 @@ import { defineConfig, globalIgnores, includeIgnoreFile } from 'eslint/config';
 import globals from 'globals';
 import ts from 'typescript-eslint';
 
+import { avoidedTerms } from './eslint/avoided-terms.ts';
 import { citations } from './eslint/citations.ts';
 import { determinism } from './eslint/determinism.ts';
 import { enumTag } from './eslint/enum-tag.ts';
@@ -52,6 +53,24 @@ const documented = documentedFiles.flatMap(({ files }) => files);
 const example = '**/*_jsdoc-example.ts';
 const undocumented = [`**/*.spec.${extensions}`, example];
 
+// The words GLOSSARY.md avoids that lint flags (CONTRIBUTING.md, "Glossary terms"): only those
+// almost never right here. Most, such as `vote` and `key`, are ordinary words elsewhere.
+/* eslint-disable local/avoided-terms -- The list names the words it flags. */
+const avoided = [
+	'survey',
+	'referendum',
+	'pollster',
+	'respondent',
+	'electoral system',
+	'tally method',
+	'audit trail',
+	'ledger',
+	'returning officer',
+	'proof of vote',
+	'magic link',
+];
+/* eslint-enable local/avoided-terms */
+
 const local = {
 	rules: {
 		'license-header': licenseHeader(Temporal.Now.plainDateISO().year),
@@ -60,6 +79,7 @@ const local = {
 		'inline-exports': inlineExports,
 		'markdown-links': markdownLinks(import.meta.dirname),
 		citations: citations(import.meta.dirname),
+		'avoided-terms': avoidedTerms(import.meta.dirname, avoided),
 	},
 };
 
@@ -195,6 +215,16 @@ export default defineConfig(
 		plugins: { local },
 		rules: {
 			'local/citations': 'error',
+		},
+	},
+	{
+		// Comments and strings use the glossary's terms, not the words it avoids. An example's code is
+		// in a fence, which isn't checked.
+		files: [code],
+		ignores: [example],
+		plugins: { local },
+		rules: {
+			'local/avoided-terms': 'error',
 		},
 	},
 	determinism,
@@ -359,6 +389,8 @@ export default defineConfig(
 			// Links to other files, and citations, lead to files and headings that exist.
 			'local/markdown-links': 'error',
 			'local/citations': 'error',
+			// Text uses the glossary's terms, not the words it avoids.
+			'local/avoided-terms': 'error',
 		},
 	},
 );

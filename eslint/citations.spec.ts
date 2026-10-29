@@ -81,6 +81,10 @@ describe('citations in code', () => {
 		expect(messageIds('// See docs/gone.md.')).toEqual([]);
 	});
 
+	it("doesn't join comments a blank line apart", () => {
+		expect(messageIds('// See ADRs 0001\n\n// and 0003.')).toEqual([]);
+	});
+
 	it.each([
 		['a missing ADR', '// ADR 0003', ['missingAdr']],
 		['a missing ADR in a list', '// ADRs 0001 and 0003', ['missingAdr']],
@@ -97,6 +101,16 @@ describe('citations in code', () => {
 		['a missing ADR in a template literal', 'const a = `ADR 0003 ${b}`;', ['missingAdr']],
 		['a missing ADR after an expression', 'const a = `${b} ADR 0003`;', ['missingAdr']],
 		['a heading partly in a code span', '// `docs/guide.md`, "Gone"', ['missingHeading']],
+		[
+			'a missing ADR in a list that wraps a line',
+			'// See ADRs 0001\n// and 0003.',
+			['missingAdr'],
+		],
+		[
+			"a missing ADR in a directive's reason",
+			'// eslint-disable-next-line local/citations -- See ADR 0003.\n// ADR 0004',
+			['missingAdr'],
+		],
 	])('rejects %s', (_description, text, expected) => {
 		expect(messageIds(text)).toEqual(expected);
 	});
@@ -104,6 +118,12 @@ describe('citations in code', () => {
 	it('reports where the citation is', () => {
 		expect(messages('const a = 1;\n// See ADRs 0001 and 0003.')).toMatchObject([
 			{ line: 2, column: 22, endLine: 2, endColumn: 26 },
+		]);
+	});
+
+	it('reports where the citation is in a list that wraps a line', () => {
+		expect(messages('// See ADRs 0001\n\t// and 0003.')).toMatchObject([
+			{ line: 2, column: 9, endLine: 2, endColumn: 13 },
 		]);
 	});
 });
