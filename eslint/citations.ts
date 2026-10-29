@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { Rule, SourceCode } from 'eslint';
 
 import { adrNumbers, citationsIn, headingsOf, type Citation } from './cross-references.ts';
+import { outsideCodeSpans, proseIn } from './prose.ts';
 
 /** A problem with a citation: its message and the data the message names. */
 interface Problem {
@@ -13,29 +14,14 @@ interface Problem {
 	readonly data?: Record<string, string>;
 }
 
-// A code span, as Markdown writes one: a run of backticks, closed by a run as long. A citation
-// wholly inside one is quoted, as in `ADR NNNN`, not made, just as Markdown's own code spans aren't
-// text. A heading cited with a code span in it, as in ``docs/x.md, "The `check` script"``, is still
-// cited.
-const codeSpans = /(?<!`)(?<ticks>`+)(?!`)[\s\S]*?(?<!`)\k<ticks>(?!`)/gv;
-
-// The delimiters around a part of a template literal: a backtick, or the `}` that closes an
-// expression, before it; and a backtick, or the `${` that opens an expression, after it.
-const templateDelimiters = /^[`\}]|(?:`|\$\{)$/gv;
-
 /**
-Finds the citations in some text that aren't quoted in a code span.
+Finds the citations in some text that aren't quoted in a code span. A heading cited with a code
+span in it, such as one that names the `check` script, is still cited.
 @param text - A comment, string or Markdown text.
 @returns The citations it makes.
 */
 function citationsMadeIn(text: string): Citation[] {
-	const quotes = text
-		.matchAll(codeSpans)
-		.map((span) => ({ start: span.index, end: span.index + span[0].length }))
-		.toArray();
-	return citationsIn(text).filter(({ index, length }) =>
-		quotes.every(({ start, end }) => index < start || index + length > end),
-	);
+	return outsideCodeSpans(text, citationsIn(text));
 }
 
 /**
@@ -146,20 +132,8 @@ export function citations(root: string): Rule.RuleModule {
 			// own.
 			return {
 				Program() {
-					for (const comment of sourceCode.getAllComments()) {
-						const [start, end] = sourceCode.getRange(comment);
-						scan(start, sourceCode.text.slice(start, end), false);
-					}
-					for (const token of sourceCode.ast.tokens) {
-						if (token.type === 'String') {
-							scan(token.range[0], token.value, false);
-						} else if (token.type === 'Template') {
-							// Blanked, so a delimiting backtick can't open a code span.
-							const text = token.value.replaceAll(templateDelimiters, (delimiter) =>
-								' '.repeat(delimiter.length),
-							);
-							scan(token.range[0], text, false);
-						}
+					for (const { start, text } of proseIn(sourceCode)) {
+						scan(start, text, false);
 					}
 				},
 				'link, linkReference'() {

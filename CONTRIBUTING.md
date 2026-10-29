@@ -119,6 +119,6 @@ Comments, strings and Markdown text cite in these forms:
 
 A numbered section is in `roadmap` or `threat model`, or, with no name, as in `§6`, in the doc it's in. Its number changes when a section is added before it, and plain text would then cite another section without failing. A link names the heading in its fragment, so it fails instead. In code, cite the heading, as in `docs/roadmap.md, "3. Guiding principles"`.
 
-A link whose whole text is a citation, as in `[ADR 0009](adr/0009-json-schema-2020-12.md)`, must lead to what it cites. A citation in a code span, as in `` `ADR NNNN` ``, quotes the form rather than citing, and isn't checked. Nor is a path on its own, such as `docs/api-conventions.md`.
+A link whose whole text is a citation, as in `[ADR 0009](adr/0009-json-schema-2020-12.md)`, must lead to what it cites. A citation in a code span, as in `` `ADR NNNN` ``, quotes the form rather than citing, and isn't checked. Nor is a path on its own, such as `docs/api-conventions.md`. A list of ADRs may wrap a line, in a run of `//` comments as in Markdown.
 
 The pre-commit hook lints only the files being committed, but renaming or deleting a doc or a heading breaks links and citations in others. So when a commit changes Markdown, the hook also runs `pnpm check:links`: these two rules across the whole repository, without type information, in a few seconds.
