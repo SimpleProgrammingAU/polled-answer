@@ -46,29 +46,32 @@ export const ErrorDetail = Type.Object({
 			'A JSON Pointer into the request, starting with the part that failed: `body`, `querystring`, `params` or `headers`.',
 	}),
 	/** What was wrong there, for a person to read. */
-	message: Type.String(),
+	message: Type.String({ description: 'What was wrong there, for a person to read.' }),
 });
 
 /** A value {@link ErrorDetail} accepts. */
 export type ErrorDetail = Static<typeof ErrorDetail>;
 
-const ErrorContent = Type.Object({
-	/** Which error it is, for the client to branch on: one of {@link ErrorCode}'s, for now. */
-	code: Type.String({
-		description:
-			"Stable and machine-readable, in snake_case. Clients branch on this, never on `message`, and treat a code they don't know by its HTTP status.",
-		examples: ErrorCode.enum,
-	}),
-	/** What went wrong, for a person to read. */
-	message: Type.String({ description: 'For a person to read. Free to change.' }),
-	/** Where the request failed its schema, on an `invalid_request`. */
-	details: Type.Optional(
-		Type.Array(ErrorDetail, {
+const ErrorContent = Type.Object(
+	{
+		/** Which error it is, for the client to branch on: one of {@link ErrorCode}'s, for now. */
+		code: Type.String({
 			description:
-				'Where the request failed its schema. Only on `invalid_request`, and for now only the first failure found.',
+				"Stable and machine-readable, in snake_case. Clients branch on this, never on `message`, and treat a code they don't know by its HTTP status.",
+			examples: ErrorCode.enum,
 		}),
-	),
-});
+		/** What went wrong, for a person to read. */
+		message: Type.String({ description: 'For a person to read. Free to change.' }),
+		/** Where the request failed its schema, on an `invalid_request`. */
+		details: Type.Optional(
+			Type.Array(ErrorDetail, {
+				description:
+					'Where the request failed its schema. Only on `invalid_request`, and for now only the first failure found.',
+			}),
+		),
+	},
+	{ description: 'What went wrong.' },
+);
 
 /** The body of every error response: `{ "error": { "code", "message", "details"? } }`. */
 export const ErrorBody = Type.Object(
@@ -76,7 +79,7 @@ export const ErrorBody = Type.Object(
 		/** The error itself. */
 		error: ErrorContent,
 	},
-	{ $id: 'ErrorBody' },
+	{ $id: 'ErrorBody', description: 'The body of every error response.' },
 );
 
 /** A value {@link ErrorBody} accepts. */

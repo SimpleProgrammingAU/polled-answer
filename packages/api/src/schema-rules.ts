@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The rules every schema the API registers follows, and the names shared schemas take in the OpenAPI document (docs/api-conventions.md, "Schemas and the OpenAPI document"; ADRs 0009 and 0010). buildApp checks them as Fastify compiles each route's schemas, and before the app is ready, so an app that breaks one never starts.
+// The rules every schema the API registers follows, the names shared schemas take in the OpenAPI document, and the descriptions the document needs (docs/api-conventions.md, "Schemas and the OpenAPI document"; ADRs 0009 and 0010). buildApp checks them as each route is added, as Fastify compiles each route's schemas, and before the app is ready, so an app that breaks one never starts.
 
 import { escapeToken, unescapeToken } from './json-pointer.ts';
 
@@ -74,6 +74,9 @@ const valueMapKeywords = ['properties', 'patternProperties'] as const;
 // Subschemas that test a value, or refine what another subschema says it may be.
 const testKeywords = ['contains', 'propertyNames', 'not', 'if', 'then', 'else'] as const;
 
+// A path parameter in Fastify's URL syntax: `:name`, but not the `::` that stands for a colon, or the `*` wildcard. The OpenAPI document makes each a parameter.
+const pathParameter = /(?<!:):(?!:)|\*/v;
+
 // Without one of these, a schema in a request accepts any value.
 const constraints = ['type', 'const', 'enum', '$ref', 'anyOf', 'oneOf', 'allOf'] as const;
 
@@ -84,6 +87,18 @@ export type SharedSchemas = Readonly<Record<string, unknown>>;
 
 function isSchemaObject(value: unknown): value is SchemaObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// Whether a value is a string with more than white space in it, as a summary or a description must be.
+function isText(value: unknown): boolean {
+	return typeof value === 'string' && value.trim() !== '';
+}
+
+// Whether a schema has a description, or is a `$ref`. Nothing may sit beside a `$ref` (ADR 0009), so the schema it names carries the description.
+function isDescribed(schema: unknown): boolean {
+	return (
+		isSchemaObject(schema) && (typeof schema.$ref === 'string' || isText(schema.description))
+	);
 }
 
 function nameOf(id: string): string | undefined {
@@ -308,7 +323,14 @@ function walkChildren(walker: Walker, node: Node, schema: SchemaObject): void {
 		const map = schema[keyword];
 		if (isSchemaObject(map)) {
 			for (const [name, value] of Object.entries(map)) {
-				walk(walker, child(node, value, [keyword, name], isValue));
+				const property = child(node, value, [keyword, name], isValue);
+				// The OpenAPI document shows what a value is, so each property it lists says what it's for.
+				if (keyword === 'properties' && isValue && !isDescribed(value)) {
+					walker.violations.push(
+						`${where(property)} has no description. Describe every property, or make it a $ref to a schema that has one.`,
+					);
+				}
+				walk(walker, property);
 			}
 		}
 	}
@@ -398,6 +420,70 @@ export function partViolations(schema: unknown, part: RoutePart, shared: SharedS
 	return walker.violations;
 }
 
+/** A route, as Fastify adds it. */
+export interface Route {
+	/** Its method, or methods. */
+	readonly method: string | readonly string[];
+	/** Its URL, in Fastify's syntax, such as `/v1/polls/:id`. */
+	readonly url: string;
+	/** Its schemas, and what the OpenAPI document says about it, such as its `summary`. */
+	readonly schema?: unknown;
+}
+
+/**
+Checks what the OpenAPI document says about a route: its summary, its description, each response's description, and its path parameters', which only a params schema can give. A route the document doesn't show, because it's hidden or for HEAD, has nothing to check.
+@param route - The route, before the app adds the error responses, which are described already.
+@returns What's wrong, each a sentence about the route. Empty when nothing is.
+@example
+```ts
+routeViolations({ method: 'GET', url: '/v1/polls/:id', schema: { summary: 'Get a poll' } }); // ['It has no description.', 'Its path has parameters, but it has no params schema to describe them.']
+```
+*/
+export function routeViolations(route: Route): string[] {
+	const schema = isSchemaObject(route.schema) ? route.schema : {};
+	if (schema.hide === true || route.method === 'HEAD') {
+		return [];
+	}
+	const violations: string[] = [];
+	if (!isText(schema.summary)) {
+		violations.push('It has no summary.');
+	}
+	if (!isText(schema.description)) {
+		violations.push('It has no description.');
+	}
+	// A response is its schema, or a `{ description, content }` wrapper, and either has the description at its top. A `$ref` takes the description of the schema it names.
+	const responses = isSchemaObject(schema.response) ? Object.entries(schema.response) : [];
+	for (const [status, response] of responses) {
+		if (!isDescribed(response)) {
+			violations.push(`Its response ${status} has no description.`);
+		}
+	}
+	if (schema.params === undefined && pathParameter.test(route.url)) {
+		violations.push('Its path has parameters, but it has no params schema to describe them.');
+	}
+	return violations;
+}
+
+/**
+Finds the components a shared schema becomes in the OpenAPI document, itself and each of its `$defs`, that have no description.
+@param schema - The shared schema.
+@param id - Its `$id`.
+@returns What's wrong, one for each.
+*/
+function componentViolations(schema: SchemaObject, id: string): string[] {
+	const definitions = isSchemaObject(schema.$defs) ? Object.entries(schema.$defs) : [];
+	const components = [
+		[id, schema],
+		...definitions.map(([key, value]) => [`${id}#/$defs/${escapeToken(key)}`, value] as const),
+	] as const;
+	return components
+		.filter(([, component]) => !isDescribed(component))
+		.map(
+			([owner]) =>
+				`${owner} has no description, which its component in the OpenAPI document needs.`,
+		);
+}
+
 /**
 Checks the names one shared schema and its `$defs` take in the OpenAPI document, and its dialect.
 @param schema - The shared schema.
@@ -440,7 +526,7 @@ function namingViolations(
 export type SharedSchemaCheck = (schemas: SharedSchemas) => string[];
 
 /**
-Builds the check of one app's shared schemas. It checks that each has a name the OpenAPI document can use, and that no two in any of the app's contexts share one; that each with a URL `$id` declares its dialect; that each follows the rules for every schema; and that each of its `$ref`s names something that exists.
+Builds the check of one app's shared schemas. It checks that each has a name the OpenAPI document can use, and that no two in any of the app's contexts share one; that each, and each of its `$defs`, has a description; that each with a URL `$id` declares its dialect; that each follows the rules for every schema; and that each of its `$ref`s names something that exists.
 @returns The check. It remembers what it has checked, because each of the app's contexts holds its own copy of the schemas it inherits, and returns what's wrong with the schemas it hasn't seen before.
 @example
 ```ts
@@ -483,7 +569,10 @@ export function sharedSchemaCheck(): SharedSchemaCheck {
 			const previous = contents.get(id);
 			if (previous === undefined) {
 				contents.set(id, content);
-				violations.push(...namingViolations(schema, id, claim));
+				violations.push(
+					...namingViolations(schema, id, claim),
+					...componentViolations(schema, id),
+				);
 				walk(walker, {
 					schema,
 					resource: { label: id, id, root: schema },

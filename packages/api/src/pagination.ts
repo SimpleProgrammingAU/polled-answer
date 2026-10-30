@@ -43,7 +43,7 @@ export function pageOf<Item extends TSchema>(item: Item, description: string) {
 	return Type.Object(
 		{
 			/** The page's items, in order. */
-			items: Type.Array(item),
+			items: Type.Array(item, { description: "The page's items, in order." }),
 			/** The cursor for the next page, or `null` on the last page. */
 			nextCursor: Type.Union([Type.String(), Type.Null()], {
 				description: 'Pass as `?cursor=` for the next page. `null` on the last page.',
