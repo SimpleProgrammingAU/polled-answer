@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Spell-checks code, docs and config in Australian English: `pnpm check:spelling`, and the pre-commit hook on staged files.
+// Spell-checks code, docs and config in Australian English (CONTRIBUTING.md, "Spelling"), for `pnpm check:spelling` and the pre-commit hook.
 
 /** @type {import('cspell').CSpellUserSettings} */
 const config = {

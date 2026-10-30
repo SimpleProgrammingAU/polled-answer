@@ -123,6 +123,38 @@ A link whose whole text is a citation, as in `[ADR 0009](adr/0009-json-schema-20
 
 The pre-commit hook lints only the files being committed, but renaming or deleting a doc or a heading breaks links and citations in others. So when a commit changes Markdown, the hook also runs `pnpm check:links`: these two rules across the whole repository, without type information, in a few seconds.
 
+## Spelling
+
+The repository is written in Australian English, and [cspell](https://cspell.org) checks its spelling: identifiers, comments and strings in code, Markdown with the code in it, JSON and YAML. `pnpm check:spelling` runs it, and so does `pnpm check`. The pre-commit hook runs it on the files being committed, and on every file when [`cspell.config.js`](cspell.config.js), [`cspell-words.txt`](cspell-words.txt) or `pnpm-lock.yaml` changes, since those change what cspell knows everywhere.
+
+Only cspell's Australian English dictionary is on, so a US spelling in prose is an unknown word. Its dictionaries of code terms are on too, though, and they hold some US spellings. So the config's `flagWords` lists them: each word en-AU rejects whose Australian form, such as -ise for -ize or -our for -or, en-AU or the word list accepts. A dictionary update can add another, so add it to the list when one turns up. The spec fails on an entry no dictionary holds, because that word is already unknown.
+
+### Names
+
+The names we choose are Australian English, as in `serialiserFactory`. A library's own names keep its spelling, and the config allows each one by name, as with Fastify's `buildSerializer`, or by pattern, as with `.normalize(`.
+
+### Unknown words
+
+When cspell reports a word, it's one of these:
+
+- **A typo**: fix it.
+- **A word or name that's right here**: add it to `cspell-words.txt`, one per line, in order. Add each word on its own after checking it, never a whole report at once. The spec fails on a word cspell already knows, and on a list that's out of order.
+- **A word that's right in only one file**, such as a misspelling a test quotes: excuse it in that file with `cspell:ignore`. cspell reads every word after it as one to ignore, so the reason goes in a comment on the line above:
+
+    ```ts
+    // The field is misspelt on purpose.
+    // cspell:ignore nmae
+    ```
+
+These aren't checked:
+
+- `pnpm-lock.yaml` and `LICENSE`;
+- `packages/api/openapi.json`, which is built from strings in the API's code, where they're checked;
+- gitignored files;
+- the `_Avoid_:` lines in `GLOSSARY.md`, which name words not to use.
+
+cspell's editor extensions read `cspell.config.js`, so an editor reports the same words.
+
 ## Glossary terms
 
 [`GLOSSARY.md`](GLOSSARY.md) names the words to avoid for each term. Most of them are ordinary words elsewhere, such as `vote` and `key`, so lint flags only a short list of those that are almost never right here, kept in [`eslint.config.js`](eslint.config.js). The local rule [`avoided-terms`](eslint/avoided-terms.ts) reports each one in comments, strings and Markdown text, alt text and titles included, and names the glossary's term to use instead.

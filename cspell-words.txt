@@ -1,4 +1,4 @@
-# Words that are right here but cspell doesn't know, one per line, in order. See cspell.config.js.
+# Words that are right here but cspell doesn't know, one per line, in order (CONTRIBUTING.md, "Spelling").
 accessors
 actioned
 adrs
