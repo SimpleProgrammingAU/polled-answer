@@ -49,15 +49,18 @@
 											"description": "A JSON Pointer into the request, starting with the part that failed: `body`, `querystring`, `params` or `headers`."
 										},
 										"message": {
-											"type": "string"
+											"type": "string",
+											"description": "What was wrong there, for a person to read."
 										}
 									}
 								},
 								"description": "Where the request failed its schema. Only on `invalid_request`, and for now only the first failure found."
 							}
-						}
+						},
+						"description": "What went wrong."
 					}
-				}
+				},
+				"description": "The body of every error response."
 			}
 		}
 	},
@@ -105,7 +108,8 @@
 												"type": "object",
 												"properties": {},
 												"description": "A voting method, defined in phase 4."
-											}
+											},
+											"description": "The page's items, in order."
 										},
 										"nextCursor": {
 											"anyOf": [

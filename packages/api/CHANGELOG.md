@@ -8,3 +8,4 @@ Changes to the API, by `info.version`. Before 1.0.0, a breaking change can land 
 - The common error body, `{ "error": { "code", "message", "details"? } }`.
 - The OpenAPI document declares its JSON Schema dialect, 2020-12, in `jsonSchemaDialect`.
 - A query parameter a route doesn't list is an `invalid_request`, on every route under `/v1`.
+- Every route, parameter, response, property and shared schema in the OpenAPI document has a description.
