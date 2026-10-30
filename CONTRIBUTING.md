@@ -97,6 +97,8 @@ export type ErrorBody = Static<typeof ErrorBody>;
 - a link that doesn't resolve;
 - an export whose type refers to something unexported.
 
+An API schema's property also takes a `description`, for the OpenAPI document, and the app won't start without one ([API conventions](docs/api-conventions.md#schemas-and-the-openapi-document)). The doc comment is for whoever reads the code, and the description is for the API's clients, so the two can differ.
+
 ## Links and citations
 
 Docs and comments point at each other, and lint checks that what they point at exists. Renaming a file or a heading, or mistyping an ADR's number, fails lint wherever it's linked or cited. Two local rules do this, [`markdown-links`](eslint/markdown-links.ts) and [`citations`](eslint/citations.ts).

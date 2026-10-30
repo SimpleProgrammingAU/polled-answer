@@ -100,9 +100,18 @@ Writes that could do harm if repeated, such as casting a ballot, take an `Idempo
     A name OpenAPI doesn't allow, or two schemas that would share one, stops the app starting.
 
 - `@fastify/swagger` generates the OpenAPI 3.1 document from the same schemas. `pnpm --filter @polledanswer/api gen:openapi` writes it to [`packages/api/openapi.json`](../packages/api/openapi.json), which is committed.
+- Everything the document shows is described, and an app with a gap never starts:
+    - Each route has a `summary` and a `description`, unless `hide: true` leaves it out of the document.
+    - Each response has a description: in its schema, or in a `{ description, content }` wrapper around it, as the error responses have. A response that's a `$ref` takes the description of the schema it names.
+    - A route whose path has parameters, such as `/v1/polls/:id`, declares `params`. Without it, `@fastify/swagger` makes up the parameters, undescribed.
+    - Each property has a `description`, or is a `$ref` to a schema that has one. The properties of the query string, path and headers become the operation's parameters, with their descriptions. A request body needs none of its own, since the route's description covers it. An array's items and a map's values need none either, because the property holding them has one. Nor do the subschemas of `if`, `not` and the other keywords that test a value rather than say what it is.
+    - Each shared schema, and each of its `$defs`, has a `description`, for its component.
+
+    A description is text that isn't blank. The app checks that each is there, and review checks what it says.
+
 - The contract tests in `packages/api/src/app.spec.ts`:
     - fail when the committed document is stale;
-    - check that it's valid OpenAPI 3.1;
+    - check that it's valid OpenAPI 3.1, and that it describes everything it shows;
     - check real responses against it.
 
 ## Trace and record versions
