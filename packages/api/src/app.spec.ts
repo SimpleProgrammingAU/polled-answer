@@ -341,6 +341,8 @@ describe('a request body', () => {
 		expect(response.json()).toEqual(valid);
 	});
 
+	// The field is misspelt on purpose.
+	// cspell:ignore nmae
 	it("is rejected when it has a field its schema doesn't list, such as a misspelt one", async () => {
 		const response = await probe.inject({
 			method: 'POST',

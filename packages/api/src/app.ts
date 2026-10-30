@@ -56,7 +56,7 @@ type ValidatorFactory = (
 ) => (schema: AnySchema) => ValidateFunction;
 
 /** Fastify's factory for an app's response serialisers, which it calls with a context's shared schemas. */
-type SerializerFactory = ReturnType<typeof SerializerSelector>;
+type SerialiserFactory = ReturnType<typeof SerializerSelector>;
 
 function rulesBroken(heading: string, violations: readonly string[]): Error | undefined {
 	return violations.length === 0
@@ -178,12 +178,12 @@ Builds the factory for one app's response serialisers, which are Fastify's own, 
 @param checkShared - The app's check of its shared schemas.
 @returns The factory, for Fastify's `schemaController`.
 */
-function serializerFactory(checkShared: SharedSchemaCheck): SerializerFactory {
-	const buildSerializer = SerializerSelector();
+function serialiserFactory(checkShared: SharedSchemaCheck): SerialiserFactory {
+	const buildSerialiser = SerializerSelector();
 	return (externalSchemas, options) => {
 		const shared = externalSchemas as ExternalSchemas;
 		failOn(sharedRulesBroken, checkShared(shared));
-		const compile = buildSerializer(externalSchemas, options);
+		const compile = buildSerialiser(externalSchemas, options);
 		return (definition) => {
 			const part = { label: `response ${definition.httpStatus}`, kind: 'response' } as const;
 			failOn(routeRulesBroken(definition), partViolations(definition.schema, part, shared));
@@ -344,7 +344,7 @@ export async function buildApp(options: AppOptions = {}) {
 		schemaController: {
 			compilersFactory: {
 				buildValidator: validatorFactory(checkShared),
-				buildSerializer: serializerFactory(checkShared),
+				buildSerializer: serialiserFactory(checkShared),
 			},
 		},
 		frameworkErrors: sendError,
