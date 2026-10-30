@@ -12,7 +12,6 @@ import { PassThrough, Writable } from 'node:stream';
 import { Validator } from '@seriousme/openapi-schema-validator';
 import ajvFormats from 'ajv-formats';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import type { FastifySchema } from 'fastify';
 import { Type } from 'typebox';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -30,8 +29,15 @@ interface Document {
 				Record<
 					string,
 					{
-						readonly responses: object;
-						readonly parameters?: readonly { readonly name: string }[];
+						readonly summary?: string;
+						readonly description?: string;
+						readonly responses: Readonly<
+							Record<string, { readonly description?: string }>
+						>;
+						readonly parameters?: readonly {
+							readonly name: string;
+							readonly description?: string;
+						}[];
 					}
 				>
 			>
@@ -87,6 +93,66 @@ function methodsResponse(status: string): string[] {
 
 const errorBodySchema = ['components', 'schemas', 'ErrorBody'];
 
+function descriptionOf(value: unknown): unknown {
+	return typeof value === 'object' && value !== null && 'description' in value
+		? value.description
+		: undefined;
+}
+
+function isReference(value: unknown): boolean {
+	return typeof value === 'object' && value !== null && '$ref' in value;
+}
+
+/** Finds what an OpenAPI document shows without describing it, by where it is. */
+function undescribed(of: Document): string[] {
+	const found: string[] = [];
+	// @fastify/swagger says "Default Response" for a response it has no description for.
+	const need = (text: unknown, where: string): void => {
+		if (text === 'Default Response' || typeof text !== 'string' || text.trim() === '') {
+			found.push(where);
+		}
+	};
+	for (const [url, pathItem] of Object.entries(of.paths)) {
+		for (const [method, operation] of Object.entries(pathItem)) {
+			const at = `${method.toUpperCase()} ${url}`;
+			need(operation.summary, `${at} summary`);
+			need(operation.description, `${at} description`);
+			if (operation.parameters !== undefined) {
+				for (const parameter of operation.parameters) {
+					need(parameter.description, `${at} parameter ${parameter.name}`);
+				}
+			}
+			for (const [status, response] of Object.entries(operation.responses)) {
+				need(response.description, `${at} response ${status}`);
+			}
+		}
+	}
+	for (const [name, schema] of Object.entries(of.components.schemas)) {
+		need(descriptionOf(schema), `component ${name}`);
+	}
+	// Every property, wherever the document lists one.
+	const walk = (value: unknown, at: string): void => {
+		if (typeof value !== 'object' || value === null) {
+			return;
+		}
+		for (const [key, child] of Object.entries(value as Readonly<Record<string, unknown>>)) {
+			const childAt = `${at}/${escapeToken(key)}`;
+			if (key === 'properties' && typeof child === 'object' && child !== null) {
+				for (const [name, property] of Object.entries(
+					child as Readonly<Record<string, unknown>>,
+				)) {
+					if (!isReference(property)) {
+						need(descriptionOf(property), `${childAt}/${escapeToken(name)}`);
+					}
+				}
+			}
+			walk(child, childAt);
+		}
+	};
+	walk(of, '#');
+	return found;
+}
+
 /** Builds the app with its info-level logs collected. */
 async function buildLoggedApp(options: AppOptions = {}) {
 	const logged: string[] = [];
@@ -103,31 +169,48 @@ async function buildLoggedApp(options: AppOptions = {}) {
 const app = await buildApp();
 await app.ready();
 
+// What the OpenAPI document needs to say about each route the tests add (docs/api-conventions.md).
+const documented = { summary: 'A test route', description: 'A route the tests add.' } as const;
+
 const EchoBody = Type.Object(
 	{
-		count: Type.Integer(),
-		name: Type.String(),
-		tags: Type.Array(Type.String()),
-		note: Type.Union([Type.String(), Type.Null()]),
+		count: Type.Integer({ description: 'A count.' }),
+		name: Type.String({ description: 'A name.' }),
+		tags: Type.Array(Type.String(), { description: 'Some tags.' }),
+		note: Type.Union([Type.String(), Type.Null()], { description: 'A note, or null.' }),
 	},
-	{ additionalProperties: false },
+	{ additionalProperties: false, description: 'What the echo route sends back.' },
 );
 
-const IdempotencyKey = Type.Object({ 'Idempotency-Key': Type.String({ examples: ['k1'] }) });
-const Trace = Type.Object({ 'X-Trace': Type.Optional(Type.String()) });
+const IdempotencyKey = Type.Object({
+	'Idempotency-Key': Type.String({ examples: ['k1'], description: 'A key.' }),
+});
+const Trace = Type.Object({ 'X-Trace': Type.Optional(Type.String({ description: 'A trace.' })) });
+const ThingParameters = Type.Object(
+	{ id: Type.String({ description: "The thing's id." }) },
+	{ additionalProperties: false },
+);
 
 // Shared schemas with URL $ids, as trace and record schemas will have (ADR 0010).
 const Report = {
 	$id: 'https://polledanswer.com/schemas/test/1',
 	$schema: dialect,
+	description: 'A report of events.',
 	type: 'object',
-	properties: { events: { type: 'array', items: { $ref: '#/$defs/Event' } } },
+	properties: {
+		events: {
+			description: 'What happened, in order.',
+			type: 'array',
+			items: { $ref: '#/$defs/Event' },
+		},
+	},
 	required: ['events'],
 	additionalProperties: false,
 	$defs: {
 		Event: {
+			description: 'Something that happened.',
 			type: 'object',
-			properties: { kind: { type: 'string' } },
+			properties: { kind: { description: 'What kind of event it was.', type: 'string' } },
 			required: ['kind'],
 			additionalProperties: false,
 		},
@@ -135,19 +218,25 @@ const Report = {
 } as const;
 const reportFilterId = 'https://polledanswer.com/schemas/test/filter/1';
 const ReportFilter = Type.Object(
-	{ kind: Type.Optional(Type.String()) },
-	{ $id: reportFilterId, $schema: dialect, additionalProperties: false },
+	{ kind: Type.Optional(Type.String({ description: 'Only events of this kind.' })) },
+	{
+		$id: reportFilterId,
+		$schema: dialect,
+		additionalProperties: false,
+		description: 'Which events to report.',
+	},
 );
 
 // The app with routes of the kinds later phases add: with a body, a path parameter, a header and a streamed response. None lists the error responses.
 const probe = await buildApp();
-probe.post('/echo', { schema: { body: EchoBody } }, (request) => request.body);
+probe.post('/echo', { schema: { ...documented, body: EchoBody } }, (request) => request.body);
 probe.addSchema(Report);
 probe.addSchema(ReportFilter);
 probe.post(
 	'/reports',
 	{
 		schema: {
+			...documented,
 			querystring: Type.Ref(reportFilterId),
 			body: Type.Ref(Report.$id),
 			response: { 200: Type.Ref(Report.$id) },
@@ -157,25 +246,38 @@ probe.post(
 );
 probe.post(
 	'/empty',
-	{ schema: { body: Type.Object({}, { additionalProperties: false }) } },
+	{ schema: { ...documented, body: Type.Object({}, { additionalProperties: false }) } },
 	() => ({ isEmpty: true }),
 );
 // Fastify's other name for querystring, which its types don't list.
 const aliased = {
-	query: Type.Object({ a: Type.Optional(Type.String()) }, { additionalProperties: false }),
+	...documented,
+	query: Type.Object(
+		{ a: Type.Optional(Type.String({ description: 'A.' })) },
+		{ additionalProperties: false },
+	),
 };
-probe.get('/v1/aliased', { schema: aliased as FastifySchema }, () => ({ isAliased: true }));
-probe.get('/things/:id', (request) => request.params);
+probe.get('/v1/aliased', { schema: aliased }, () => ({ isAliased: true }));
+probe.get(
+	'/things/:id',
+	{ schema: { ...documented, params: ThingParameters } },
+	(request) => request.params,
+);
 // A route of the API's, which the conventions' defaults apply to.
-probe.get('/v1/things/:id', (request) => request.params);
-probe.get('/keyed', { schema: { headers: IdempotencyKey } }, () => ({ isKeyed: true }));
+probe.get(
+	'/v1/things/:id',
+	{ schema: { ...documented, params: ThingParameters } },
+	(request) => request.params,
+);
+const keyed = () => ({ isKeyed: true });
+probe.get('/keyed', { schema: { ...documented, headers: IdempotencyKey } }, keyed);
 probe.get(
 	'/keyed-and-traced',
-	{ schema: { headers: Type.Intersect([IdempotencyKey, Trace]) } },
-	() => ({ isKeyed: true }),
+	{ schema: { ...documented, headers: Type.Intersect([IdempotencyKey, Trace]) } },
+	keyed,
 );
 // Sends its first part, then never finishes.
-probe.get('/stream', (_request, reply) => {
+probe.get('/stream', { schema: documented }, (_request, reply) => {
 	const stream = new PassThrough();
 	stream.write('part1-');
 	return reply.type('text/plain').send(stream);
@@ -219,6 +321,13 @@ describe('openapi.json', () => {
 		const result = await validator.validate(structuredClone(of()) as Record<string, unknown>);
 		expect(result.errors).toBeUndefined();
 		expect(result.valid).toBe(true);
+	});
+
+	it.each([
+		['it', () => document],
+		["the probe's, with routes of every kind", () => probeDocument()],
+	])('describes everything it shows, as does %s', (_, of) => {
+		expect(undescribed(of())).toEqual([]);
 	});
 
 	it('gives every operation the error responses', () => {
@@ -496,7 +605,12 @@ describe('the schema rules (docs/api-conventions.md)', () => {
 			starting((building) => {
 				building.post(
 					'/open',
-					{ schema: { body: Type.Object({ name: Type.String() }) } },
+					{
+						schema: {
+							...documented,
+							body: Type.Object({ name: Type.String({ description: 'A name.' }) }),
+						},
+					},
 					() => ({}),
 				);
 			}),
@@ -508,17 +622,124 @@ describe('the schema rules (docs/api-conventions.md)', () => {
 	it('stop the app starting when a write of the API declares no body', async () => {
 		await expect(
 			starting((building) => {
-				building.post('/v1/bare', () => ({}));
+				building.post('/v1/bare', { schema: documented }, () => ({}));
 			}),
 		).rejects.toThrow(
 			'POST /v1/bare breaks the schema rules (docs/api-conventions.md):\n- It has no body schema. A write that takes nothing declares a closed {}.',
 		);
 	});
 
+	it('stop the app starting when a route the OpenAPI document shows has no summary, description or params', async () => {
+		await expect(
+			starting((building) => {
+				building.get('/v1/things/:id', () => ({}));
+			}),
+		).rejects.toThrow(
+			'GET /v1/things/:id breaks the schema rules (docs/api-conventions.md):\n- It has no summary.\n- It has no description.\n- Its path has parameters, but it has no params schema to describe them.',
+		);
+	});
+
+	it('stop the app starting when a response has no description', async () => {
+		await expect(
+			starting((building) => {
+				building.get(
+					'/told',
+					{ schema: { ...documented, response: { 200: Type.Object({}) } } },
+					() => ({}),
+				);
+			}),
+		).rejects.toThrow(
+			'GET /told breaks the schema rules (docs/api-conventions.md):\n- Its response 200 has no description.',
+		);
+	});
+
+	it('leave a hidden route to describe itself or not', async () => {
+		await expect(
+			starting((building) => {
+				building.get('/hidden/:id', { schema: { hide: true } }, () => ({}));
+			}),
+		).resolves.toBeUndefined();
+	});
+
+	it('stop the app starting when a property has no description', async () => {
+		await expect(
+			starting((building) => {
+				building.post(
+					'/vague',
+					{
+						schema: {
+							...documented,
+							body: Type.Object(
+								{ name: Type.String() },
+								{ additionalProperties: false },
+							),
+						},
+					},
+					() => ({}),
+				);
+			}),
+		).rejects.toThrow(
+			'POST /vague breaks the schema rules (docs/api-conventions.md):\n- body#/properties/name has no description. Describe every property, or make it a $ref to a schema that has one.',
+		);
+	});
+
+	it('let a property be a $ref, which takes its description from the schema it names', async () => {
+		await expect(
+			starting((building) => {
+				building.addSchema({ ...EchoBody, $id: 'Echo' });
+				building.post(
+					'/wrapped',
+					{
+						schema: {
+							...documented,
+							body: Type.Object(
+								{ echo: Type.Ref('Echo') },
+								{ additionalProperties: false },
+							),
+						},
+					},
+					() => ({}),
+				);
+			}),
+		).resolves.toBeUndefined();
+	});
+
+	it.each([
+		[
+			'has no description',
+			{ $id: 'Vague', type: 'string' },
+			'Vague has no description, which its component in the OpenAPI document needs.',
+		],
+		[
+			'has a property without one, which a body refers to',
+			{
+				$id: 'Vague',
+				description: 'A vague thing.',
+				type: 'object',
+				properties: { name: { type: 'string' } },
+				additionalProperties: false,
+			},
+			'Vague#/properties/name has no description. Describe every property, or make it a $ref to a schema that has one.',
+		],
+	])('stop the app starting when a shared schema %s', async (_, schema, violation) => {
+		await expect(
+			starting((building) => {
+				building.addSchema(schema);
+				building.post(
+					'/vague',
+					{ schema: { ...documented, body: Type.Ref('Vague') } },
+					() => ({}),
+				);
+			}),
+		).rejects.toThrow(
+			`The app's shared schemas break the schema rules (docs/api-conventions.md):\n- ${violation}`,
+		);
+	});
+
 	it('leave a write outside the API to declare its body or not', async () => {
 		await expect(
 			starting((building) => {
-				building.post('/hook', () => ({}));
+				building.post('/hook', { schema: documented }, () => ({}));
 			}),
 		).resolves.toBeUndefined();
 	});
@@ -528,7 +749,14 @@ describe('the schema rules (docs/api-conventions.md)', () => {
 			starting((building) => {
 				building.get(
 					'/pair',
-					{ schema: { response: { 200: Type.Tuple([Type.String()]) } } },
+					{
+						schema: {
+							...documented,
+							response: {
+								200: Type.Tuple([Type.String()], { description: 'A pair.' }),
+							},
+						},
+					},
 					(): [string] => ['a'],
 				);
 			}),
@@ -540,8 +768,16 @@ describe('the schema rules (docs/api-conventions.md)', () => {
 	it('stop the app starting when a header schema refers to a shared schema', async () => {
 		await expect(
 			starting((building) => {
-				building.addSchema({ ...IdempotencyKey, $id: 'Keyed' });
-				building.get('/keyed', { schema: { headers: Type.Ref('Keyed') } }, () => ({}));
+				building.addSchema({
+					...IdempotencyKey,
+					$id: 'Keyed',
+					description: 'A keyed request.',
+				});
+				building.get(
+					'/keyed',
+					{ schema: { ...documented, headers: Type.Ref('Keyed') } },
+					() => ({}),
+				);
 			}),
 		).rejects.toThrow(
 			"GET /keyed breaks the schema rules (docs/api-conventions.md):\n- headers refers to Keyed. A header schema is written in full, because its header names are lowercased before it's checked, which a $ref would escape.",
@@ -551,12 +787,21 @@ describe('the schema rules (docs/api-conventions.md)', () => {
 	it.each([
 		[
 			'a URL $id that declares no dialect',
-			{ $id: 'https://polledanswer.com/schemas/test/2', type: 'string' },
+			{
+				$id: 'https://polledanswer.com/schemas/test/2',
+				type: 'string',
+				description: 'A test.',
+			},
 			'https://polledanswer.com/schemas/test/2',
 		],
 		[
 			'another dialect, before Ajv refuses it',
-			{ $id: 'Old', $schema: 'https://json-schema.org/draft/2019-09/schema', type: 'string' },
+			{
+				$id: 'Old',
+				$schema: 'https://json-schema.org/draft/2019-09/schema',
+				type: 'string',
+				description: 'A test.',
+			},
 			'Old',
 		],
 	])('stop the app starting when a shared schema has %s', async (_, schema, id) => {
@@ -572,7 +817,11 @@ describe('the schema rules (docs/api-conventions.md)', () => {
 	it('let a route refer to a shared schema added after it', async () => {
 		await expect(
 			starting((building) => {
-				building.post('/later', { schema: { body: Type.Ref('Later') } }, () => ({}));
+				building.post(
+					'/later',
+					{ schema: { ...documented, body: Type.Ref('Later') } },
+					() => ({}),
+				);
 				building.addSchema({ ...EchoBody, $id: 'Later' });
 			}),
 		).resolves.toBeUndefined();
@@ -583,7 +832,7 @@ describe('the schema rules (docs/api-conventions.md)', () => {
 			starting((building) => {
 				for (const type of ['string', 'integer']) {
 					void building.register((plugin, _options, done) => {
-						plugin.addSchema({ $id: 'Thing', type });
+						plugin.addSchema({ $id: 'Thing', type, description: 'A thing.' });
 						done();
 					});
 				}
@@ -596,7 +845,11 @@ describe('the schema rules (docs/api-conventions.md)', () => {
 			starting((building) => {
 				void building.register((plugin, _options, done) => {
 					plugin.addSchema({ ...EchoBody, $id: 'Thing' });
-					plugin.post('/things', { schema: { body: Type.Ref('Thing') } }, () => ({}));
+					plugin.post(
+						'/things',
+						{ schema: { ...documented, body: Type.Ref('Thing') } },
+						() => ({}),
+					);
 					done();
 				});
 			}),
@@ -719,7 +972,7 @@ describe('closing', () => {
 	it('answers a request on a connection that is already open as usual, then closes the connection', async () => {
 		const closing = await buildApp();
 		const steps = new EventTarget();
-		closing.get('/slow', async () => {
+		closing.get('/slow', { schema: documented }, async () => {
 			await once(steps, 'finish');
 			return { isSlow: true };
 		});
@@ -778,7 +1031,7 @@ describe('logging', () => {
 
 	it('records an unexpected error in full, but tells the client nothing of it', async () => {
 		const { logging, logs } = await buildLoggedApp();
-		logging.get('/v1/boom', () => {
+		logging.get('/v1/boom', { schema: documented }, () => {
 			throw new Error('connection refused to 10.0.0.5');
 		});
 
@@ -796,7 +1049,11 @@ describe('logging', () => {
 
 	it('records a client that hangs up mid-request as a rejection, not a failure', async () => {
 		const { logging, logs } = await buildLoggedApp();
-		logging.post('/echo', { schema: { body: EchoBody } }, (request) => request.body);
+		logging.post(
+			'/echo',
+			{ schema: { ...documented, body: EchoBody } },
+			(request) => request.body,
+		);
 		await logging.listen({ host: '127.0.0.1', port: 0 });
 
 		const socket = connect(portOf(logging), '127.0.0.1');

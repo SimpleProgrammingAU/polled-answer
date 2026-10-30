@@ -35,6 +35,7 @@ import {
 	componentName,
 	dialect,
 	partViolations,
+	routeViolations,
 	sharedSchemaCheck,
 	type SharedSchemaCheck,
 } from './schema-rules.ts';
@@ -292,19 +293,22 @@ function withDialect<Document extends { readonly openapi?: string }>(document: D
 }
 
 /**
-Fills in a route's schemas as it registers (docs/api-conventions.md). Every route can answer with the error body, so no route has to remember to say so. A route of the API's that declares no query string gets a closed one, and one for a write must declare its body.
+Fills in a route's schemas as it registers (docs/api-conventions.md). Every route can answer with the error body, so no route has to remember to say so. A route of the API's that declares no query string gets a closed one, and one for a write must declare its body. A route the OpenAPI document shows must say what the document needs about it.
 @param route - The route's options, whose schema this replaces.
-@throws An {@link Error} when a route of the API's for a write declares no body.
+@throws An {@link Error} when a route of the API's for a write declares no body, or a route the OpenAPI document shows has no summary, no description, a response with no description, or path parameters with no params schema.
 */
 function fillInSchemas(route: Parameters<onRouteHookHandler>[0]): void {
 	const schema: FastifySchema & { readonly query?: unknown } = route.schema ?? {};
 	const methods = [route.method].flat();
 	const isContract = route.url.startsWith(contractPrefix);
-	if (isContract && schema.body === undefined && methods.some((method) => writes.has(method))) {
-		failOn(routeRulesBroken({ method: methods.join(', '), url: route.url }), [
-			'It has no body schema. A write that takes nothing declares a closed {}.',
-		]);
-	}
+	const isBodiless =
+		isContract && schema.body === undefined && methods.some((method) => writes.has(method));
+	failOn(routeRulesBroken({ method: methods.join(', '), url: route.url }), [
+		...(isBodiless
+			? ['It has no body schema. A write that takes nothing declares a closed {}.']
+			: []),
+		...routeViolations(route),
+	]);
 	const { response } = schema;
 	route.schema = {
 		...schema,
@@ -327,10 +331,10 @@ export type AppOptions = Omit<
 /**
 Builds the API, ready to `listen` or `inject` into.
 
-The app holds every route to the schema rules (docs/api-conventions.md): adding a route of the API's for a write with no body throws, and `ready` fails when any other rule is broken.
+The app holds every route to the schema rules (docs/api-conventions.md): adding a route throws when it's one of the API's for a write with no body, or the OpenAPI document shows it without a summary or another description it needs, and `ready` fails when any other rule is broken.
 @param options - Fastify's options, such as its logger.
 @returns The app, with its plugins loaded.
-@throws An {@link Error}, by rejecting, when one of the API's own routes is a write with no body schema, which only a bug in the API can cause. Any other broken schema rule fails `ready` instead, which `listen` and `inject` call.
+@throws An {@link Error}, by rejecting, when one of the API's own routes is a write with no body schema, or lacks a description the OpenAPI document needs, which only a bug in the API can cause. Any other broken schema rule fails `ready` instead, which `listen` and `inject` call.
 @example
 ```ts
 const app = await buildApp({ logger: true });
