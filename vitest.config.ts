@@ -9,7 +9,7 @@ export default defineConfig({
 	test: {
 		root: import.meta.dirname,
 		environment: 'node',
-		include: ['eslint/**/*.spec.ts', 'scripts/**/*.spec.ts'],
+		include: ['*.spec.ts', 'eslint/**/*.spec.ts', 'scripts/**/*.spec.ts'],
 		expect: { requireAssertions: true },
 		coverage: {
 			provider: 'v8',

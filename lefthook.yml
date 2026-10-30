@@ -10,6 +10,15 @@ pre-commit:
       glob: '*.{js,mjs,cjs,ts,mts,cts,css,json,md,yml,yaml,html}'
       run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
+    # cspell has no fixes, so nothing is staged back. A staged file the config ignores, such as
+    # `pnpm-lock.yaml`, leaves it no files to check, which isn't an error here.
+    - name: spelling
+      glob: '*.{js,mjs,cjs,ts,mts,cts,md,json,yml,yaml}'
+      run: pnpm exec cspell --no-progress --no-summary --no-must-find-files {staged_files}
+    # A change to the config, the word list or the dictionaries' versions can break files that weren't
+    # staged, so it checks the whole repository.
+    - name: spelling-all
+      run: git diff --cached --quiet -- cspell.config.js cspell-words.txt pnpm-lock.yaml || pnpm check:spelling
     # Renaming or deleting a doc or a heading breaks links and citations in files that weren't staged,
     # so a Markdown change checks them across the repository. A condition rather than `glob` or
     # `files`, which drop a deleted file.

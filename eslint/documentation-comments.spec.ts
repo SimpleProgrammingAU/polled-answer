@@ -337,6 +337,8 @@ describe('doc comment lint', () => {
 			`/**\n * Gives two.\n */\nexport const two = 2;`,
 			['jsdoc/require-asterisk-prefix'],
 		],
+		// A tag nothing defines, so it's no word either.
+		// cspell:ignore frobnicate
 		[
 			'an unknown tag',
 			`${comment('Gives the answer.', '@frobnicate')}\nexport const two = 2;`,
