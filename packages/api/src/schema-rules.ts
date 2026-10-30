@@ -106,12 +106,12 @@ componentName('https://polledanswer.com/schemas/trace/1'); // 'trace.1'
 export function componentName(id: string): string {
 	const name = nameOf(id);
 	if (name === undefined) {
-		throw new Error(unnamable(id));
+		throw new Error(unnameable(id));
 	}
 	return name;
 }
 
-function unnamable(id: string): string {
+function unnameable(id: string): string {
 	return `${id} can't name a component in the OpenAPI document. A shared schema's $id is a name made of letters, digits, '.', '-' and '_', or a URL under ${schemaIdPrefix} (ADR 0010).`;
 }
 
@@ -413,7 +413,7 @@ function namingViolations(
 	const violations: string[] = [];
 	const name = nameOf(id);
 	if (name === undefined) {
-		violations.push(unnamable(id));
+		violations.push(unnameable(id));
 	} else {
 		claim(name, id);
 		// The OpenAPI document hoists each of `$defs` into a component of its own, named after the schema.

@@ -8,7 +8,7 @@ Every record that is hashed or signed (the frozen poll config, the committed cre
 
 ## Considered Options
 
-- **EAS offchain attestations**: Ethereum-native and a natural fit for wallet credentials, but they don't match passkeys, the default credential, and are less familiar to auditors. An EAS export can be added later.
+- **EAS off-chain attestations**: Ethereum-native and a natural fit for wallet credentials, but they don't match passkeys, the default credential, and are less familiar to auditors. An EAS export can be added later.
 - **Deterministic CBOR with COSE signatures**: standard and compact, but not human-readable, and the education side needs to show the exact bytes being hashed.
 
 ## Consequences

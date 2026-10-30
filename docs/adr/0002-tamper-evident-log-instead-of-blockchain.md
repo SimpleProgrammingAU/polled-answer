@@ -9,7 +9,7 @@ The original plan was a Web3 application, but every blockchain option charged a 
 ## Considered Options
 
 - **Public blockchain**: rejected because of gas fees on every write.
-- **Ethereum keys + EAS offchain attestations + self-hosted IPFS with volunteer nodes**: rejected as the storage design. It still needs a server, so it doesn't remove running costs. IPFS guarantees neither ordering nor persistence, so a Merkle log would still be needed. Permanent public storage of signed ballots conflicts with secret polls and with the right to erasure. Voter-held keys and volunteer mirrors are evaluated separately.
+- **Ethereum keys + EAS off-chain attestations + self-hosted IPFS with volunteer nodes**: rejected as the storage design. It still needs a server, so it doesn't remove running costs. IPFS guarantees neither ordering nor persistence, so a Merkle log would still be needed. Permanent public storage of signed ballots conflicts with secret polls and with the right to erasure. Voter-held keys and volunteer mirrors are evaluated separately.
 
 ## Consequences
 

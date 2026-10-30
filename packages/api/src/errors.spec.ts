@@ -42,7 +42,7 @@ describe('ApiError', () => {
 });
 
 describe('toErrorResponse', () => {
-	const StatuslessError = createError('FST_TEST', 'No status.', 0);
+	const NoStatusError = createError('FST_TEST', 'No status.', 0);
 
 	// The table in docs/api-conventions.md, "Errors".
 	it.each<[ErrorCode, number]>([
@@ -168,7 +168,7 @@ describe('toErrorResponse', () => {
 			'a Fastify error with a server status',
 			new errorCodes.FST_ERR_FAILED_ERROR_SERIALIZATION('a', 'b'),
 		],
-		['a Fastify error with no status', new StatuslessError()],
+		['a Fastify error with no status', new NoStatusError()],
 		['something that is not an error', 'a string'],
 	])('answers %s with a generic 500', (_, error) => {
 		expect(toErrorResponse(error)).toEqual({
