@@ -50,7 +50,7 @@ errorBody('not_found', 'No such poll.'); // { error: { code: 'not_found', messag
 | `@since X.Y.Z`                 | From 1.0.0 (see [Versions](#versions)).                                                           |
 | `@deprecated …`                | From 1.0.0 (see [Versions](#versions)).                                                           |
 
-An arrow function in an exported constant counts as an exported function. A destructured parameter takes one `@param`, under any name. An abstract method and an overload's signature need `@param` and `@returns` too, going by the return type. `erasableSyntaxOnly` rules out TypeScript's `enum`s, so an `as const` object marked `@enum` is how an enumeration is written, and TypeDoc shows it as one.
+An arrow function in an exported constant counts as an exported function. A destructured parameter takes one `@param`, under any name. A function without a body, such as an interface's method, an abstract method, an overload's signature or a `declare`d function, needs `@param` too. It needs `@returns` unless its return type is `void`, `undefined` or `never`, or a `Promise` of one, in which case lint rejects `@returns`. `erasableSyntaxOnly` rules out TypeScript's `enum`s, so an `as const` object marked `@enum` is how an enumeration is written, and TypeDoc shows it as one.
 
 #### Errors
 
