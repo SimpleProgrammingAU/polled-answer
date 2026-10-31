@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
 
-import { workspacePackages } from './packages.ts';
+import { packageVersion, workspacePackages } from './packages.ts';
 
 describe('workspacePackages', () => {
 	it('lists the repository’s packages', () => {
@@ -31,5 +31,22 @@ describe('workspacePackages', () => {
 		writeFileSync(path.join(packages, 'api', 'package.json'), '{}');
 		writeFileSync(path.join(packages, '.DS_Store'), '');
 		expect(workspacePackages(root)).toEqual(['api', 'web']);
+	});
+});
+
+describe('packageVersion', () => {
+	it("reads a package's version from its package.json", () => {
+		expect(
+			packageVersion(path.resolve(import.meta.dirname, '..', '..', 'packages', 'api')),
+		).toMatch(/^\d+\.\d+\.\d+/v);
+	});
+
+	it.each(['{}', '{ "version": 1 }'])("reads '' from a package.json of %s", (manifest) => {
+		const directory = mkdtempSync(path.join(tmpdir(), 'version-'));
+		onTestFinished(() => {
+			rmSync(directory, { recursive: true });
+		});
+		writeFileSync(path.join(directory, 'package.json'), manifest);
+		expect(packageVersion(directory)).toBe('');
 	});
 });

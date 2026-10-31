@@ -8,8 +8,7 @@ import { ESLint, type Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
 import config from '../eslint.config.js';
-import { workspacePackages } from '../scripts/lib/packages.ts';
-import { packageVersion } from './version-tags.ts';
+import { packageVersion, workspacePackages } from '../scripts/lib/packages.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 
