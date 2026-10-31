@@ -11,7 +11,8 @@
 	},
 	"scripts": {
 		"prepare": "lefthook install",
-		"check": "pnpm -r check && tsc -p tsconfig.json && pnpm check:dependencies && pnpm lint && pnpm check:spelling && pnpm check:docs && pnpm format:check && pnpm test",
+		"check": "pnpm -r check && tsc -p tsconfig.json && pnpm check:dependencies && pnpm check:changelogs && pnpm lint && pnpm check:spelling && pnpm check:docs && pnpm format:check && pnpm test",
+		"check:changelogs": "node scripts/check-changelogs.ts",
 		"check:dependencies": "node scripts/check-dependencies.ts",
 		"check:docs": "typedoc --emit none",
 		"check:links": "node scripts/check-links.ts",
