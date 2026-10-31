@@ -462,23 +462,28 @@ describe('TSDoc config', () => {
 		},
 	);
 
-	it("lints an API file with its tsconfig, its tsdoc.json and its examples' code", async () => {
-		const typed = new ESLint({
-			cwd: root,
-			overrideConfigFile: true,
-			overrideConfig: config,
-			ruleFilter: ({ ruleId }) => ruleId === 'tsdoc/syntax' || ruleId === 'eqeqeq',
-		});
-		// An example is linted without type information: no tsconfig includes it, so the project
-		// service would fail to parse it.
-		const code = [
-			comment('Ways to go.', '@enum'),
-			"export const Direction = { up: 'up' } as const;",
-			double,
-		].join('\n');
-		const [result] = await typed.lintText(`${code}\n`, {
-			filePath: path.join(root, 'packages', 'api', 'src', 'port.ts'),
-		});
-		expect(result?.messages).toEqual([]);
-	});
+	// It builds a TypeScript program for the API, which has taken up to 6 s in CI.
+	it(
+		"lints an API file with its tsconfig, its tsdoc.json and its examples' code",
+		{ timeout: 15_000 },
+		async () => {
+			const typed = new ESLint({
+				cwd: root,
+				overrideConfigFile: true,
+				overrideConfig: config,
+				ruleFilter: ({ ruleId }) => ruleId === 'tsdoc/syntax' || ruleId === 'eqeqeq',
+			});
+			// An example is linted without type information: no tsconfig includes it, so the project
+			// service would fail to parse it.
+			const code = [
+				comment('Ways to go.', '@enum'),
+				"export const Direction = { up: 'up' } as const;",
+				double,
+			].join('\n');
+			const [result] = await typed.lintText(`${code}\n`, {
+				filePath: path.join(root, 'packages', 'api', 'src', 'port.ts'),
+			});
+			expect(result?.messages).toEqual([]);
+		},
+	);
 });
