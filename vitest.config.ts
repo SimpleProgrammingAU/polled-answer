@@ -8,9 +8,18 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
 	test: {
 		root: import.meta.dirname,
-		environment: 'node',
-		include: ['*.spec.ts', 'eslint/**/*.spec.ts', 'scripts/**/*.spec.ts'],
-		expect: { requireAssertions: true },
+		projects: [
+			{
+				test: {
+					name: 'tooling',
+					root: import.meta.dirname,
+					environment: 'node',
+					include: ['*.spec.ts', 'eslint/**/*.spec.ts', 'scripts/**/*.spec.ts'],
+					expect: { requireAssertions: true },
+				},
+			},
+		],
+		// Coverage applies to a whole run, not to one project, so it's set here.
 		coverage: {
 			provider: 'v8',
 			include: ['eslint/**/*.ts', 'scripts/lib/**/*.ts'],
