@@ -178,3 +178,15 @@ There's no fix, because swapping a word can need the sentence reworded, and the 
 ```
 
 To flag another word, add it to the list. It must be an _Avoid_ term in `GLOSSARY.md`, or lint fails on the glossary, as it does when an edit to the glossary drops a listed word.
+
+## Changelogs
+
+Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](packages/api/CHANGELOG.md) does. A package at 0.0.0 has never been released, so it needs none, though one it has is checked all the same. A changelog is `# Changelog`, an introduction, then a section for each version, newest first:
+
+- Each `##` heading is the version alone, written `X.Y.Z`, such as `## 0.1.0`, with no `v`, date or link.
+- Each section lists its changes as list items. `###` headings, such as `### Fixed`, may group them.
+- The package's version has a section, and no section is newer, so add a version's section when you bump the package to it. A prerelease, such as `1.1.0-rc.1`, has no section of its own: its changes go under the version it leads to, `1.1.0`.
+
+The package's version is the `version` in its `package.json`. It isn't the API's `/v1`, a voting method's spec version or a schema's version.
+
+`pnpm check:changelogs` checks every package's changelog, and so does `pnpm check`. [`scripts/lib/changelogs.ts`](scripts/lib/changelogs.ts) has the rules.

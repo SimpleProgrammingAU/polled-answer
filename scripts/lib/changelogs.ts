@@ -109,11 +109,11 @@ function orderViolations(
 }
 
 /**
-Checks that a package's changelog covers its version. A package at 0.0.0 has never been released, so
-it needs no changelog. Otherwise its `CHANGELOG.md` has a `## X.Y.Z` section for the package's
-version, ignoring any prerelease or build suffix. Every `##` heading names a version, written
-`X.Y.Z`, newest first and none newer than the package, and each version's section lists at least one
-change.
+Checks that a package's changelog covers its version (CONTRIBUTING.md, "Changelogs"). A package at
+0.0.0 has never been released, so it needs no changelog. Otherwise its `CHANGELOG.md` has a
+`## X.Y.Z` section for the package's version, ignoring any prerelease or build suffix. Every `##`
+heading names a version, written `X.Y.Z`, newest first and none newer than the package, and each
+version's section lists at least one change.
 @param directory - The package's directory, from the repository's root, such as `packages/api`.
 @param version - The version in its package.json, or nothing (`''`) when it has none.
 @param changelog - Its `CHANGELOG.md`, or nothing when it has none.

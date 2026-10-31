@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Fails when a package's changelog doesn't cover its version (scripts/lib/changelogs.ts).
+// Fails when a package's changelog doesn't cover its version (CONTRIBUTING.md, "Changelogs").
 
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
