@@ -43,14 +43,16 @@ errorBody('not_found', 'No such poll.'); // { error: { code: 'not_found', messag
 | ------------------------------ | ------------------------------------------------------------------------------------------------- |
 | `@param name - …`              | One for each parameter, named as in the code, with a hyphen and a description.                    |
 | `@typeParam Name - …`          | One for each type parameter, in the same way.                                                     |
-| `@returns …`                   | On every function that returns a value, and never on one that returns `void` or `Promise<void>`.  |
+| `@returns …`                   | On every function that returns a value, and never on one that doesn't (see below).                |
 | `@throws A {@link Error} when` | On every function whose body throws (see [Errors](#errors)).                                      |
 | `@example`                     | On every exported function and class, default exports included (see [Examples](#examples)).       |
 | `@enum`                        | On an exported `as const` object whose values are all strings or numbers, negative ones included. |
 | `@since X.Y.Z`                 | From 1.0.0 (see [Versions](#versions)).                                                           |
 | `@deprecated …`                | From 1.0.0 (see [Versions](#versions)).                                                           |
 
-An arrow function in an exported constant counts as an exported function. A destructured parameter takes one `@param`, under any name. An abstract method and an overload's signature need `@param` and `@returns` too, going by the return type. `erasableSyntaxOnly` rules out TypeScript's `enum`s, so an `as const` object marked `@enum` is how an enumeration is written, and TypeDoc shows it as one.
+An arrow function in an exported constant counts as an exported function. A destructured parameter takes one `@param`, under any name. `erasableSyntaxOnly` rules out TypeScript's `enum`s, so an `as const` object marked `@enum` is how an enumeration is written, and TypeDoc shows it as one.
+
+Lint decides whether a function returns a value from its `return` statements. So a function that returns a promise takes `@returns` unless it's `async` and returns nothing: write `async close(): Promise<void> { await … }`, not `close(): Promise<void> { return … }`. An interface's or object type's method, an abstract method, an overload's signature and a `declare`d function have no body, so lint goes by their return type instead. Each needs `@param` too, and `@returns` unless its return type is `void`, `undefined` or `never`, or a `Promise` of one, in which case lint rejects `@returns`. A getter takes `@returns` whatever its type, since what it returns is its property's value.
 
 #### Errors
 

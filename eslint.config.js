@@ -97,20 +97,29 @@ const exportedMembers = [
 	'ExportNamedDeclaration > TSInterfaceDeclaration > TSInterfaceBody > :matches(TSPropertySignature, TSMethodSignature)',
 ];
 
-// Every function with a doc comment, as the param and returns rules check by default, and each
-// method an interface declares.
-const functions = [
-	'ArrowFunctionExpression',
-	'FunctionDeclaration',
-	'FunctionExpression',
-	'TSDeclareFunction',
-	'TSMethodSignature',
-];
-// A method with no body: an abstract one, or an overload's signature. It's matched on the method, not
-// its function, because jsdoc reads an undocumented abstract method's function as documented by its
-// class's doc comment.
+// Every function with a body.
+const functions = ['ArrowFunctionExpression', 'FunctionDeclaration', 'FunctionExpression'];
+// A function with no body: an interface's or object type's method, an abstract method, an overload's
+// signature or a `declare`d function. A method is matched on itself, not its function, because jsdoc
+// reads an undocumented abstract method's function as documented by its class's doc comment.
 const bodiless =
-	':matches(TSAbstractMethodDefinition, MethodDefinition[value.type="TSEmptyBodyFunctionExpression"])';
+	':matches(TSMethodSignature, TSAbstractMethodDefinition, MethodDefinition[value.type="TSEmptyBodyFunctionExpression"], TSDeclareFunction)';
+// The return types that mean a function returns nothing.
+const nothing = '/^TS(?:Undefined|Void|Never)Keyword$/';
+
+/**
+Matches a function whose return type is `void`, `undefined` or `never`, or a `Promise` of one.
+@param {string} type - The path from the matched node to its return type's annotation.
+@returns {string} The selector.
+*/
+function returnsNothing(type) {
+	return `:matches([${type}.type=${nothing}], [${type}.typeName.name="Promise"][${type}.typeArguments.params.0.type=${nothing}])`;
+}
+
+// A function with no body that returns nothing, other than a getter, whose promise is its property's
+// value. An interface's method and a `declare`d function carry their own return type, and a class's
+// method carries its function's.
+const bodilessNothing = `${bodiless}:not([kind="get"]):matches(${returnsNothing('returnType.typeAnnotation')}, ${returnsNothing('value.returnType.typeAnnotation')})`;
 
 /**
 Gates `@since` and `@deprecated` on the version in `directory`'s package.json, read when lint runs.
@@ -288,9 +297,12 @@ export default defineConfig(
 				{
 					contexts: [
 						...functions,
-						// A method with no body has nothing to look in but its return type.
+						// A function with no body has nothing to look in but its return type, and jsdoc
+						// counts `Promise<void>` as a value. None is among the contexts above: jsdoc goes
+						// by the first context that matches, which would then not force a @returns. A
+						// setter has no return type, and `strict` rejects a missing one anywhere else.
 						{
-							context: `${bodiless}[value.returnType.typeAnnotation.type!=/^TS(?:Undefined|Void|Never)Keyword$/]`,
+							context: `${bodiless}:matches([returnType], [value.returnType]):not(${bodilessNothing})`,
 							forceRequireReturn: true,
 						},
 					],
@@ -346,6 +358,14 @@ export default defineConfig(
 							comment: String.raw`JsdocBlock:has(JsdocTag[tag="throws"]:not([description=/^An? \{@link [^}]+\}(?:\s|[,.;:]|$)/]))`,
 							message:
 								'Name the error after an article: `@throws A {@link RangeError} when …`.',
+						},
+						{
+							// require-returns-check goes by a function's body, so misses most functions
+							// without one. With an `any` context here, jsdoc matches an exported
+							// function's comment on its export, not on the function.
+							context: `:matches(${bodilessNothing}, :matches(ExportNamedDeclaration, ExportDefaultDeclaration)[declaration.type="TSDeclareFunction"]${returnsNothing('declaration.returnType.typeAnnotation')})`,
+							comment: 'JsdocBlock:has(JsdocTag[tag="returns"])',
+							message: 'Leave out @returns: the function returns nothing.',
 						},
 					],
 				},

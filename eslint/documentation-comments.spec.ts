@@ -71,6 +71,39 @@ const double = [
 	'}',
 ].join('\n');
 const doubler = comment('Doubles numbers.', '@example', '```ts', 'new Doubler();', '```');
+const forget = 'Forgets every number doubled so far.';
+const resetComment = comment(forget, '@example', '```ts', 'reset();', '```');
+
+// An overload's implementation. It fits each signature these tests give it, and returns nothing, so
+// it needs no @returns.
+const implementation = 'reset(): Promise<number | void> {\n\tawait Promise.resolve();\n}';
+
+// A function with no body, of each kind, returning `type`, with `tags` in its doc comment.
+const bodiless = {
+	"an interface's method": (type: string, ...tags: string[]) =>
+		`${comment('Loads things.')}\nexport interface Loader {\n${comment('Loads every thing.', ...tags)}\nload(): ${type};\n}`,
+	'an abstract method': (type: string, ...tags: string[]) =>
+		`${doubler}\nexport abstract class Doubler {\n${comment(forget, ...tags)}\nabstract reset(): ${type};\n}`,
+	"a method's overload signature": (type: string, ...tags: string[]) =>
+		`${doubler}\nexport class Doubler {\n${comment(forget, ...tags)}\nreset(): ${type};\n${comment(forget)}\nasync ${implementation}\n}`,
+	"an exported function's overload signature": (type: string, ...tags: string[]) =>
+		`${comment(forget, ...tags)}\nexport function reset(): ${type};\n${resetComment}\nexport async function ${implementation}`,
+	"a default export's overload signature": (type: string, ...tags: string[]) =>
+		`${comment(forget, ...tags)}\nexport default function reset(): ${type};\n${resetComment}\nexport default async function ${implementation}`,
+	"an unexported function's overload signature": (type: string, ...tags: string[]) =>
+		`${comment(forget, ...tags)}\nfunction reset(): ${type};\n${comment(forget)}\nasync function ${implementation}`,
+	'a declared function': (type: string, ...tags: string[]) =>
+		`${comment(forget, ...tags)}\nexport declare function reset(): ${type};`,
+};
+const kinds = Object.entries(bodiless);
+
+// A getter with no body, of each kind, returning a promise, with `tags` in its doc comment.
+const getters = {
+	"an interface's getter": (...tags: string[]) =>
+		`${comment('Loads things.')}\nexport interface Loader {\n${comment('Settles once loading can start.', ...tags)}\nget ready(): Promise<void>;\n}`,
+	'an abstract getter': (...tags: string[]) =>
+		`${doubler}\nexport abstract class Doubler {\n${comment('Settles once doubling can start.', ...tags)}\nabstract get ready(): Promise<void>;\n}`,
+};
 
 describe('doc comment lint', () => {
 	it('accepts a complete doc comment', async () => {
@@ -116,13 +149,56 @@ describe('doc comment lint', () => {
 		).toEqual([]);
 	});
 
-	it('accepts an abstract method that returns nothing without @returns', async () => {
-		expect(
-			await ruleIds(
-				`${doubler}\nexport abstract class Doubler {\n\t/** Forgets every number doubled so far. */\n\tabstract reset(): void;\n}`,
-			),
-		).toEqual([]);
+	it.each([
+		...kinds.map(([kind, fixture]) => [kind, 'Promise<void>', fixture] as const),
+		...['void', 'undefined', 'never', 'Promise<undefined>', 'Promise<never>'].map(
+			(type) => ["an interface's method", type, bodiless["an interface's method"]] as const,
+		),
+		['an abstract method', 'void', bodiless['an abstract method']] as const,
+	])('accepts %s that returns %s without @returns', async (_kind, type, fixture) => {
+		expect(await ruleIds(fixture(type))).toEqual([]);
 	});
+
+	it.each(kinds)(
+		'accepts %s that returns Promise<number> with @returns',
+		async (_kind, fixture) => {
+			expect(
+				await ruleIds(fixture('Promise<number>', '@returns A number, once known.')),
+			).toEqual([]);
+		},
+	);
+
+	it.each([
+		[
+			"an interface's setter",
+			`${comment('Holds a value.')}\nexport interface Box {\n${comment('Replaces the value.', '@param value - Any number.')}\nset value(value: number);\n}`,
+		],
+		[
+			"an object type's setter",
+			`${comment('Holds a value.')}\nexport type Box = {\n${comment('Replaces the value.', '@param value - Any number.')}\nset value(value: number);\n};`,
+		],
+		[
+			'an abstract setter',
+			`${doubler}\nexport abstract class Doubler {\n${comment('Replaces the factor.', '@param value - Any number.')}\nabstract set factor(value: number);\n}`,
+		],
+	])('accepts %s without @returns', async (_kind, code) => {
+		expect(await ruleIds(code)).toEqual([]);
+	});
+
+	// A getter's promise is its property's value, so it takes @returns even when it settles to nothing.
+	it.each(Object.entries(getters))(
+		'accepts %s that returns Promise<void> with @returns',
+		async (_kind, fixture) => {
+			expect(await ruleIds(fixture('@returns A promise that settles then.'))).toEqual([]);
+		},
+	);
+
+	it.each(Object.entries(getters))(
+		'rejects %s that returns Promise<void> without @returns',
+		async (_kind, fixture) => {
+			expect(await ruleIds(fixture())).toEqual(['jsdoc/require-returns']);
+		},
+	);
 
 	it.each([
 		['its next line', ['@throws An {@link Error}', 'when called.']],
@@ -184,6 +260,10 @@ describe('doc comment lint', () => {
 		[
 			'an undocumented abstract member',
 			`${doubler}\nexport abstract class Doubler {\n\tabstract double(): number;\n}`,
+		],
+		[
+			'an undocumented abstract method that returns a promise of nothing',
+			`${doubler}\nexport abstract class Doubler {\n\tabstract reset(): Promise<void>;\n}`,
 		],
 		[
 			'an undocumented member of a default export',
@@ -280,6 +360,12 @@ describe('doc comment lint', () => {
 			'@returns on an async void function',
 			`${comment('Does nothing.', '@returns Nothing at all.', ...example)}\nexport async function nothing(): Promise<void> {}`,
 			['jsdoc/require-returns-check'],
+		],
+		[
+			// A function with a body goes by its `return`s, whatever its return type.
+			'a missing @returns on a function that returns a promise without being async',
+			`${resetComment}\nexport function reset(): Promise<void> {\n\treturn Promise.resolve();\n}`,
+			['jsdoc/require-returns'],
 		],
 		[
 			'a throw without @throws',
@@ -397,6 +483,39 @@ describe('doc comment lint', () => {
 	])('rejects %s', async (_description, code, expected) => {
 		expect(await ruleIds(code)).toEqual(expected);
 	});
+
+	it.each([
+		...kinds.map(([kind, fixture]) => [kind, 'Promise<number>', fixture] as const),
+		[
+			"an interface's method",
+			'Promise<void | number>',
+			bodiless["an interface's method"],
+		] as const,
+	])('rejects %s that returns %s without @returns', async (_kind, type, fixture) => {
+		expect(await ruleIds(fixture(type))).toEqual(['jsdoc/require-returns']);
+	});
+
+	it.each([
+		...kinds.map(
+			([kind, fixture]) =>
+				[kind, 'Promise<void>', fixture, ['jsdoc/no-restricted-syntax']] as const,
+		),
+		[
+			"an interface's method",
+			'void',
+			bodiless["an interface's method"],
+			['jsdoc/no-restricted-syntax'],
+		] as const,
+		// require-returns-check also rejects it, going by the return type.
+		[
+			'a declared function',
+			'void',
+			bodiless['a declared function'],
+			['jsdoc/no-restricted-syntax', 'jsdoc/require-returns-check'],
+		] as const,
+	])('rejects @returns on %s that returns %s', async (_kind, type, fixture, expected) => {
+		expect(await ruleIds(fixture(type, '@returns Nothing.'))).toEqual(expected);
+	});
 });
 
 describe('doc comment scoping', () => {
@@ -462,23 +581,28 @@ describe('TSDoc config', () => {
 		},
 	);
 
-	it("lints an API file with its tsconfig, its tsdoc.json and its examples' code", async () => {
-		const typed = new ESLint({
-			cwd: root,
-			overrideConfigFile: true,
-			overrideConfig: config,
-			ruleFilter: ({ ruleId }) => ruleId === 'tsdoc/syntax' || ruleId === 'eqeqeq',
-		});
-		// An example is linted without type information: no tsconfig includes it, so the project
-		// service would fail to parse it.
-		const code = [
-			comment('Ways to go.', '@enum'),
-			"export const Direction = { up: 'up' } as const;",
-			double,
-		].join('\n');
-		const [result] = await typed.lintText(`${code}\n`, {
-			filePath: path.join(root, 'packages', 'api', 'src', 'port.ts'),
-		});
-		expect(result?.messages).toEqual([]);
-	});
+	// It builds a TypeScript program for the API, which has taken up to 6 s in CI.
+	it(
+		"lints an API file with its tsconfig, its tsdoc.json and its examples' code",
+		{ timeout: 15_000 },
+		async () => {
+			const typed = new ESLint({
+				cwd: root,
+				overrideConfigFile: true,
+				overrideConfig: config,
+				ruleFilter: ({ ruleId }) => ruleId === 'tsdoc/syntax' || ruleId === 'eqeqeq',
+			});
+			// An example is linted without type information: no tsconfig includes it, so the project
+			// service would fail to parse it.
+			const code = [
+				comment('Ways to go.', '@enum'),
+				"export const Direction = { up: 'up' } as const;",
+				double,
+			].join('\n');
+			const [result] = await typed.lintText(`${code}\n`, {
+				filePath: path.join(root, 'packages', 'api', 'src', 'port.ts'),
+			});
+			expect(result?.messages).toEqual([]);
+		},
+	);
 });
