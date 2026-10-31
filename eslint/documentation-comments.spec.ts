@@ -74,25 +74,36 @@ const doubler = comment('Doubles numbers.', '@example', '```ts', 'new Doubler();
 const forget = 'Forgets every number doubled so far.';
 const resetComment = comment(forget, '@example', '```ts', 'reset();', '```');
 
-// A function with no body, of each kind, returning `type`, with `tags` in its doc comment. An
-// overload's implementation has its own doc comment and an empty body, so it adds no errors.
+// An overload's implementation. It fits each signature these tests give it, and returns nothing, so
+// it needs no @returns.
+const implementation = 'reset(): Promise<number | void> {\n\tawait Promise.resolve();\n}';
+
+// A function with no body, of each kind, returning `type`, with `tags` in its doc comment.
 const bodiless = {
 	"an interface's method": (type: string, ...tags: string[]) =>
 		`${comment('Loads things.')}\nexport interface Loader {\n${comment('Loads every thing.', ...tags)}\nload(): ${type};\n}`,
 	'an abstract method': (type: string, ...tags: string[]) =>
 		`${doubler}\nexport abstract class Doubler {\n${comment(forget, ...tags)}\nabstract reset(): ${type};\n}`,
 	"a method's overload signature": (type: string, ...tags: string[]) =>
-		`${doubler}\nexport class Doubler {\n${comment(forget, ...tags)}\nreset(): ${type};\n${comment(forget)}\nreset(): ${type} {}\n}`,
+		`${doubler}\nexport class Doubler {\n${comment(forget, ...tags)}\nreset(): ${type};\n${comment(forget)}\nasync ${implementation}\n}`,
 	"an exported function's overload signature": (type: string, ...tags: string[]) =>
-		`${comment(forget, ...tags)}\nexport function reset(): ${type};\n${resetComment}\nexport function reset(): ${type} {}`,
+		`${comment(forget, ...tags)}\nexport function reset(): ${type};\n${resetComment}\nexport async function ${implementation}`,
 	"a default export's overload signature": (type: string, ...tags: string[]) =>
-		`${comment(forget, ...tags)}\nexport default function reset(): ${type};\n${resetComment}\nexport default function reset(): ${type} {}`,
+		`${comment(forget, ...tags)}\nexport default function reset(): ${type};\n${resetComment}\nexport default async function ${implementation}`,
 	"an unexported function's overload signature": (type: string, ...tags: string[]) =>
-		`${comment(forget, ...tags)}\nfunction reset(): ${type};\n${comment(forget)}\nfunction reset(): ${type} {}`,
+		`${comment(forget, ...tags)}\nfunction reset(): ${type};\n${comment(forget)}\nasync function ${implementation}`,
 	'a declared function': (type: string, ...tags: string[]) =>
 		`${comment(forget, ...tags)}\nexport declare function reset(): ${type};`,
 };
 const kinds = Object.entries(bodiless);
+
+// A getter with no body, of each kind, returning a promise, with `tags` in its doc comment.
+const getters = {
+	"an interface's getter": (...tags: string[]) =>
+		`${comment('Loads things.')}\nexport interface Loader {\n${comment('Settles once loading can start.', ...tags)}\nget ready(): Promise<void>;\n}`,
+	'an abstract getter': (...tags: string[]) =>
+		`${doubler}\nexport abstract class Doubler {\n${comment('Settles once doubling can start.', ...tags)}\nabstract get ready(): Promise<void>;\n}`,
+};
 
 describe('doc comment lint', () => {
 	it('accepts a complete doc comment', async () => {
@@ -154,6 +165,38 @@ describe('doc comment lint', () => {
 			expect(
 				await ruleIds(fixture('Promise<number>', '@returns A number, once known.')),
 			).toEqual([]);
+		},
+	);
+
+	it.each([
+		[
+			"an interface's setter",
+			`${comment('Holds a value.')}\nexport interface Box {\n${comment('Replaces the value.', '@param value - Any number.')}\nset value(value: number);\n}`,
+		],
+		[
+			"an object type's setter",
+			`${comment('Holds a value.')}\nexport type Box = {\n${comment('Replaces the value.', '@param value - Any number.')}\nset value(value: number);\n};`,
+		],
+		[
+			'an abstract setter',
+			`${doubler}\nexport abstract class Doubler {\n${comment('Replaces the factor.', '@param value - Any number.')}\nabstract set factor(value: number);\n}`,
+		],
+	])('accepts %s without @returns', async (_kind, code) => {
+		expect(await ruleIds(code)).toEqual([]);
+	});
+
+	// A getter's promise is its property's value, so it takes @returns even when it settles to nothing.
+	it.each(Object.entries(getters))(
+		'accepts %s that returns Promise<void> with @returns',
+		async (_kind, fixture) => {
+			expect(await ruleIds(fixture('@returns A promise that settles then.'))).toEqual([]);
+		},
+	);
+
+	it.each(Object.entries(getters))(
+		'rejects %s that returns Promise<void> without @returns',
+		async (_kind, fixture) => {
+			expect(await ruleIds(fixture())).toEqual(['jsdoc/require-returns']);
 		},
 	);
 
@@ -317,6 +360,12 @@ describe('doc comment lint', () => {
 			'@returns on an async void function',
 			`${comment('Does nothing.', '@returns Nothing at all.', ...example)}\nexport async function nothing(): Promise<void> {}`,
 			['jsdoc/require-returns-check'],
+		],
+		[
+			// A function with a body goes by its `return`s, whatever its return type.
+			'a missing @returns on a function that returns a promise without being async',
+			`${resetComment}\nexport function reset(): Promise<void> {\n\treturn Promise.resolve();\n}`,
+			['jsdoc/require-returns'],
 		],
 		[
 			'a throw without @throws',

@@ -99,9 +99,9 @@ const exportedMembers = [
 
 // Every function with a body.
 const functions = ['ArrowFunctionExpression', 'FunctionDeclaration', 'FunctionExpression'];
-// A function with no body: an interface's method, an abstract method, an overload's signature or a
-// `declare`d function. A method is matched on itself, not its function, because jsdoc reads an
-// undocumented abstract method's function as documented by its class's doc comment.
+// A function with no body: an interface's or object type's method, an abstract method, an overload's
+// signature or a `declare`d function. A method is matched on itself, not its function, because jsdoc
+// reads an undocumented abstract method's function as documented by its class's doc comment.
 const bodiless =
 	':matches(TSMethodSignature, TSAbstractMethodDefinition, MethodDefinition[value.type="TSEmptyBodyFunctionExpression"], TSDeclareFunction)';
 // The return types that mean a function returns nothing.
@@ -116,8 +116,10 @@ function returnsNothing(type) {
 	return `:matches([${type}.type=${nothing}], [${type}.typeName.name="Promise"][${type}.typeArguments.params.0.type=${nothing}])`;
 }
 
-// A function with no body that returns nothing. A method's return type is on its function.
-const bodilessNothing = `${bodiless}:matches(${returnsNothing('returnType.typeAnnotation')}, ${returnsNothing('value.returnType.typeAnnotation')})`;
+// A function with no body that returns nothing, other than a getter, whose promise is its property's
+// value. An interface's method and a `declare`d function carry their own return type, and a class's
+// method carries its function's.
+const bodilessNothing = `${bodiless}:not([kind="get"]):matches(${returnsNothing('returnType.typeAnnotation')}, ${returnsNothing('value.returnType.typeAnnotation')})`;
 
 /**
 Gates `@since` and `@deprecated` on the version in `directory`'s package.json, read when lint runs.
@@ -297,9 +299,10 @@ export default defineConfig(
 						...functions,
 						// A function with no body has nothing to look in but its return type, and jsdoc
 						// counts `Promise<void>` as a value. None is among the contexts above: jsdoc goes
-						// by the first context that matches, which would then not force a @returns.
+						// by the first context that matches, which would then not force a @returns. A
+						// setter has no return type, and `strict` rejects a missing one anywhere else.
 						{
-							context: `${bodiless}:not(${bodilessNothing})`,
+							context: `${bodiless}:matches([returnType], [value.returnType]):not(${bodilessNothing})`,
 							forceRequireReturn: true,
 						},
 					],
