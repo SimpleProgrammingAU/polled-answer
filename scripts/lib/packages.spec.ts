@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
 
-import { packageVersion, workspacePackages } from './packages.ts';
+import { documentedDirectories, packageVersion, workspacePackages } from './packages.ts';
 
 describe('workspacePackages', () => {
 	it('lists the repository’s packages', () => {
@@ -48,5 +48,25 @@ describe('packageVersion', () => {
 		});
 		writeFileSync(path.join(directory, 'package.json'), manifest);
 		expect(packageVersion(directory)).toBe('');
+	});
+});
+
+describe('documentedDirectories', () => {
+	it("lists the tooling's directories, then each package's", () => {
+		expect(documentedDirectories(path.resolve(import.meta.dirname, '..', '..'))).toEqual([
+			{ versionedBy: '.', directories: ['eslint', 'scripts'] },
+			{
+				versionedBy: 'packages/api',
+				directories: ['packages/api/src', 'packages/api/scripts'],
+			},
+			{
+				versionedBy: 'packages/engine',
+				directories: ['packages/engine/src', 'packages/engine/scripts'],
+			},
+			{
+				versionedBy: 'packages/verifier',
+				directories: ['packages/verifier/src', 'packages/verifier/scripts'],
+			},
+		]);
 	});
 });

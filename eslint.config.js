@@ -23,7 +23,7 @@ import { inlineExports } from './eslint/inline-exports.ts';
 import { licenseHeader } from './eslint/license-header.ts';
 import { markdownLinks } from './eslint/markdown-links.ts';
 import { versionTags } from './eslint/version-tags.ts';
-import { packageVersion, workspacePackages } from './scripts/lib/packages.ts';
+import { documentedDirectories, packageVersion } from './scripts/lib/packages.ts';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
@@ -31,21 +31,14 @@ const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 const extensions = '{js,mjs,cjs,ts,mts,cts}';
 const code = `**/*.${extensions}`;
 
-// Where doc comments are required and checked, with the directory whose package.json versions them:
-// each package's `src` and `scripts`, and the repository's own tooling. Config files are outside
-// them, so their default exports need none.
-const documentedFiles = [
-	{ versionedBy: '.', directories: ['eslint/**', 'scripts/**'] },
-	...workspacePackages(import.meta.dirname).map((name) => {
-		return {
-			versionedBy: `packages/${name}`,
-			directories: [`packages/${name}/src/**`, `packages/${name}/scripts/**`],
-		};
-	}),
-].map(({ versionedBy, directories }) => {
-	const files = directories.map((directory) => `${directory}/*.${extensions}`);
-	return { versionedBy, files };
-});
+// Where doc comments are required and checked, as globs, with the directory whose package.json
+// versions them. Config files are outside them, so their default exports need none.
+const documentedFiles = documentedDirectories(import.meta.dirname).map(
+	({ versionedBy, directories }) => {
+		const files = directories.map((directory) => `${directory}/**/*.${extensions}`);
+		return { versionedBy, files };
+	},
+);
 const documented = documentedFiles.flatMap(({ files }) => files);
 
 // Each @example's code, which the examples processor lints as a file of its own, named
