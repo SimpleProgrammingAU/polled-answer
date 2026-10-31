@@ -62,13 +62,21 @@ Lint only sees `throw` statements in a function's own body. Document the errors 
 
 #### Examples
 
-Each `@example` is one ` ```ts ` fence. It holds the call, with no imports (lint rejects one), and its result as a comment where there is one:
+Each `@example` is one ` ```ts ` fence. It holds the call, and its result as a comment where there is one:
 
 ```ts
 portFrom({ PORT: '8080' }); // 8080
 ```
 
-Lint checks the example as TypeScript, without type information. Each line must be a statement lint accepts, such as a call or a declaration. A bare `response.status;` fails `no-unused-expressions`, but `const { status } = response;` passes.
+`pnpm test` type-checks each example and runs it, from the repository's root ([`examples.spec.ts`](examples.spec.ts)). `pnpm vitest run --project examples` checks only the examples.
+
+- **What it can use.** Its module's exports are in scope, as though it imported them, and its package's tsconfig type-checks it. Anything else it imports from a package, such as `import { Type } from 'typebox';`, never by a relative path (lint rejects one). It builds what it uses, such as a `new Linter()`'s source code, rather than declaring it: the check rejects `declare`, so that every example can be copied as it is.
+- **Result comments.** A result comment ends a top-level statement's line, and holds the value that line produces, compared exactly (`toStrictEqual`). After a declaration of one name it's that name's value, as in `const { status } = response; // 404`. A `…` as an array's last element or an object's last property stands for the rest, as in `[{ text: 'Notes', … }, …]`. Any other comment, prose included, fails the check.
+- **No-run.** An example whose running would act outside the test, such as starting a server, or can't finish, such as a `throw`, has a ` ```ts no-run ` fence instead. It's type-checked but not run, so it has no result comments.
+
+A doc comment ends at its first `*/`, even inside an example's string, so write one there as `*\u{2F}`.
+
+Lint checks the example as TypeScript too, without type information. Each line must be a statement lint accepts, such as a call or a declaration. A bare `response.status;` fails `no-unused-expressions`, but `const { status } = response;` passes.
 
 #### Versions
 
