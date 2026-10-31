@@ -28,7 +28,7 @@ Reads a package's version from its package.json.
 @returns Its `version`, or nothing (`''`) when it has none.
 @example
 ```ts
-packageVersion('packages/api'); // '0.1.0'
+packageVersion('.'); // '0.0.0'
 ```
 */
 export function packageVersion(directory: string): string {

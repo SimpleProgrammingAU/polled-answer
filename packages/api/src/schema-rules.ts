@@ -400,7 +400,7 @@ Checks one part of a route against the rules.
 @returns What's wrong, each starting with where, such as `body#/properties/name`. Empty when nothing is.
 @example
 ```ts
-partViolations({ type: 'object' }, { label: 'body', kind: 'request' }, {}); // ['body is an object without additionalProperties: false, …']
+partViolations({ type: 'object' }, { label: 'body', kind: 'request' }, {}); // ["body is an object without additionalProperties: false, so it would accept fields it doesn't list."]
 ```
 */
 export function partViolations(schema: unknown, part: RoutePart, shared: SharedSchemas): string[] {

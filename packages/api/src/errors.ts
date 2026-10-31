@@ -118,7 +118,7 @@ A failure to report to the client, such as an unknown cursor.
 
 Its code decides its status, so the two always agree with the conventions. Anything thrown that isn't an `ApiError` is a bug, and the client only learns that something went wrong.
 @example
-```ts
+```ts no-run
 throw new ApiError('invalid_request', 'No such cursor.');
 ```
 */

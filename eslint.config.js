@@ -231,14 +231,14 @@ export default defineConfig(
 	},
 	determinism,
 	{
-		// Lints each @example's code as TypeScript, as a file of its own.
+		// Lints each @example's code as TypeScript, as a file of its own, no-run ones included.
 		files: documented,
 		ignores: undocumented,
 		plugins: {
 			examples: getJsdocProcessorPlugin({
 				parser: ts.parser,
 				matchingFileName: 'jsdoc-example.ts',
-				exampleCodeRegex: /^\s*```ts\n([\s\S]*?)\n```\s*$/v,
+				exampleCodeRegex: /^\s*```ts(?: no-run)?\n([\s\S]*?)\n```\s*$/v,
 			}),
 		},
 		processor: 'examples/examples',
@@ -341,8 +341,8 @@ export default defineConfig(
 						{
 							context: 'any',
 							comment:
-								'JsdocBlock:has(JsdocTag[tag="example"]:not([description=/^```ts\\n[\\s\\S]*\\n```$/]))',
-							message: 'Write each @example as one ```ts fence.',
+								'JsdocBlock:has(JsdocTag[tag="example"]:not([description=/^```ts(?: no-run)?\\n[\\s\\S]*\\n```$/]))',
+							message: 'Write each @example as one ```ts or ```ts no-run fence.',
 						},
 						{
 							// TypeScript reads braces straight after @throws as a type, so TypeDoc can't

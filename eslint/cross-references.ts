@@ -143,7 +143,7 @@ Reads a Markdown file's headings.
 @throws An {@link AssertionError} when the Markdown parser fails, which it does on no text.
 @example
 ```ts
-headingsOf('docs/roadmap.md'); // [{ text: 'Roadmap', id: 'roadmap' }, …]
+headingsOf('docs/roadmap.md'); // [{ text: 'Polled Answer: Development Roadmap', id: 'polled-answer-development-roadmap' }, …]
 ```
 */
 export function headingsOf(file: string): Heading[] | undefined {
@@ -209,7 +209,7 @@ Each number in a list of ADRs is a citation of its own.
 @returns The citations, in no particular order.
 @example
 ```ts
-const citations = citationsIn('See ADRs 0009 and 0010.'); // one for each ADR
+const citations = citationsIn('See ADRs 0009 and 0010.'); // [{ kind: 'adr', number: '0009', index: 9, length: 4 }, { kind: 'adr', number: '0010', index: 18, length: 4 }]
 ```
 */
 export function citationsIn(text: string): Citation[] {

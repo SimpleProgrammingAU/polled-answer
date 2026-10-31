@@ -105,12 +105,14 @@ const config = {
 		'virtualization',
 	],
 	// A library's own names keep its US spelling. Ours don't.
-	ignoreWords: ['buildSerializer', 'SerializerSelector'],
+	ignoreWords: ['buildSerializer', 'isParenthesizedExpression', 'SerializerSelector'],
 	ignoreRegExpList: [
 		// Fastify's error codes.
 		/\bFST_ERR_\w+/g,
 		// `path.normalize` and `String.prototype.normalize`.
 		/\.normalize\(/g,
+		// A TypeScript node's `initializer`.
+		/\.initializer\b/g,
 		// A skill's name.
 		/\bdomain-modeling\b/g,
 	],

@@ -336,7 +336,7 @@ The app holds every route to the schema rules (docs/api-conventions.md): adding 
 @returns The app, with its plugins loaded.
 @throws An {@link Error}, by rejecting, when one of the API's own routes is a write with no body schema, or lacks a description the OpenAPI document needs, which only a bug in the API can cause. Any other broken schema rule fails `ready` instead, which `listen` and `inject` call.
 @example
-```ts
+```ts no-run
 const app = await buildApp({ logger: true });
 await app.listen({ port: 3000 });
 ```

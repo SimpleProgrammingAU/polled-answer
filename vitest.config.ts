@@ -5,6 +5,8 @@
 
 import { configDefaults, defineConfig } from 'vitest/config';
 
+import { examplesPlugin } from './scripts/lib/examples.ts';
+
 export default defineConfig({
 	test: {
 		root: import.meta.dirname,
@@ -21,7 +23,9 @@ export default defineConfig({
 			},
 			{
 				// Each @example in the documented files, apart from the tooling's specs so that the code
-				// the examples run doesn't count toward their coverage.
+				// the examples run doesn't count toward their coverage. The plugin serves each example as
+				// a module that runs it.
+				plugins: [examplesPlugin()],
 				test: {
 					name: 'examples',
 					root: import.meta.dirname,

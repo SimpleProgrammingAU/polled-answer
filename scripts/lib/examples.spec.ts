@@ -12,7 +12,10 @@ import {
 	exampleModule,
 	exampleProblems,
 	examplesIn,
+	examplesPlugin,
 	exportsOf,
+	resultMatchers,
+	runModule,
 	typeErrors,
 } from './examples.ts';
 
@@ -71,9 +74,9 @@ describe('examplesIn', () => {
 					'\t/**',
 					'\tGives them all.',
 					'\t@example',
-					'```ts',
+					'```ts no-run',
 					'const answers = new Answers();',
-					'answers.all(); // [42]',
+					'answers.all();',
 					'```',
 					'\t*/',
 					'\tall(): number[] { return [42]; }',
@@ -81,13 +84,14 @@ describe('examplesIn', () => {
 				),
 			),
 		).toStrictEqual([
-			{ line: 5, code: 'answer(); // 42' },
-			{ line: 14, code: 'const answers = new Answers();\nanswers.all(); // [42]' },
+			{ line: 5, code: 'answer(); // 42', isRunnable: true },
+			{ line: 14, code: 'const answers = new Answers();\nanswers.all();', isRunnable: false },
 		]);
 	});
 
 	it.each([
 		['a fence in another language', '@example\n```js\nanswer();\n```'],
+		['a fence with another word after `ts`', '@example\n```ts ignore\nanswer();\n```'],
 		['a tag that doesn’t start its line', 'See @example\n```ts\nanswer();\n```'],
 		['no tag', '```ts\nanswer();\n```'],
 	])('finds none in %s', (_, text) => {
@@ -170,12 +174,17 @@ describe('exportsOf', () => {
 describe('exampleModule', () => {
 	it('imports every export, by kind, beside its module', () => {
 		expect(
-			exampleModule('/repo/src/poll.mts', 2, { line: 9, code: 'const poll = open();' }, [
-				{ name: 'open', isType: false, isDefault: false },
-				{ name: 'Poll', isType: true, isDefault: false },
-				{ name: 'close', isType: false, isDefault: true },
-				{ name: 'Options', isType: true, isDefault: true },
-			]),
+			exampleModule(
+				'/repo/src/poll.mts',
+				2,
+				{ line: 9, code: 'const poll = open();', isRunnable: true },
+				[
+					{ name: 'open', isType: false, isDefault: false },
+					{ name: 'Poll', isType: true, isDefault: false },
+					{ name: 'close', isType: false, isDefault: true },
+					{ name: 'Options', isType: true, isDefault: true },
+				],
+			),
 		).toStrictEqual({
 			path: '/repo/src/poll.example-2.ts',
 			text: "import { open, type Poll, default as close, type default as Options } from './poll.mts'; const poll = open();",
@@ -184,9 +193,14 @@ describe('exampleModule', () => {
 	});
 
 	it('imports nothing from a module without exports', () => {
-		expect(exampleModule('/repo/src/main.ts', 1, { line: 3, code: 'main();' }, []).text).toBe(
-			"import {  } from './main.ts'; main();",
-		);
+		expect(
+			exampleModule(
+				'/repo/src/main.ts',
+				1,
+				{ line: 3, code: 'main();', isRunnable: true },
+				[],
+			).text,
+		).toBe("import {  } from './main.ts'; main();");
 	});
 });
 
@@ -202,6 +216,7 @@ describe('exampleProblems', () => {
 					"declare module 'poll' {}",
 					'scan(String(poll));',
 				),
+				isRunnable: true,
 			}),
 		).toStrictEqual([
 			'line 11: An example declares nothing: build or import what it uses.',
@@ -210,10 +225,207 @@ describe('exampleProblems', () => {
 		]);
 	});
 
-	it('accepts an example that builds what it uses', () => {
+	it.each([
+		['the end of a top-level line', 'open(); // 1'],
+		['a declaration of one name', 'const { status } = open(); // 404'],
+		['a statement over several lines', 'open(\n\t1,\n); // 1'],
+		['an await', 'await open(); // undefined'],
+		['a … in a string', "open(); // 'and so on…'"],
+		['a … ending an array', 'open(); // [1, …]'],
+		['a … ending an object', "open(); // { title: 'Lunch', … }"],
+		['… ending nested arrays and objects', 'open(); // [{ options: [1, …], … }, …]'],
+		['… alone', 'open(); // […]'],
+	])('accepts a result comment at %s', (_, code) => {
+		expect(exampleProblems({ line: 1, code, isRunnable: true })).toStrictEqual([]);
+	});
+
+	it('accepts a no-run example without comments', () => {
+		expect(exampleProblems({ line: 1, code: 'open();', isRunnable: false })).toStrictEqual([]);
+	});
+
+	it("reports a comment that isn't a result", () => {
 		expect(
-			exampleProblems({ line: 3, code: 'const poll = { title: "Lunch" };\nopen(poll);' }),
-		).toStrictEqual([]);
+			exampleProblems({
+				line: 4,
+				code: lines(
+					'// Opens it.',
+					'open(); /* 1 */',
+					'if (poll) {',
+					'\topen(); // 1',
+					'}',
+					'open(\n\t// the poll\n\tpoll,\n);',
+				),
+				isRunnable: true,
+			}),
+		).toStrictEqual([
+			"line 4: A comment in an example is a result, at the end of a top-level statement's line.",
+			"line 5: A comment in an example is a result, at the end of a top-level statement's line.",
+			"line 7: A comment in an example is a result, at the end of a top-level statement's line.",
+			"line 10: A comment in an example is a result, at the end of a top-level statement's line.",
+		]);
+	});
+
+	it('reports a result on anything but an expression or a declaration of one name', () => {
+		expect(
+			exampleProblems({
+				line: 2,
+				code: "const { status, body } = open(); // 404\nif (poll) {} // true\nimport 'poll'; // 1",
+				isRunnable: true,
+			}),
+		).toStrictEqual([
+			'line 2: A result comment follows an expression, or a declaration of one name.',
+			'line 3: A result comment follows an expression, or a declaration of one name.',
+			'line 4: A result comment follows an expression, or a declaration of one name.',
+		]);
+	});
+
+	it("reports a result that isn't a value", () => {
+		expect(
+			exampleProblems({ line: 6, code: 'open(); // one for each ADR', isRunnable: true }),
+		).toStrictEqual([
+			"line 6: A result comment is a JavaScript value, and this isn't one: ')' expected.",
+		]);
+	});
+
+	it.each([
+		['before the end of an array', '[…, 1]'],
+		['as a property’s value', '{ title: … }'],
+		['as a property’s name', '{ …: 1 }'],
+		['in a call', 'new Set([1, …])'],
+	])('reports a … %s', (_, value) => {
+		expect(
+			exampleProblems({ line: 3, code: `open(); // ${value}`, isRunnable: true }),
+		).toStrictEqual([
+			'line 3: A `…` stands for the rest of an array or an object, as its last element or property.',
+		]);
+	});
+
+	it('reports each comment in a no-run example', () => {
+		expect(
+			exampleProblems({ line: 8, code: '// Opens it.\nopen(); // 1', isRunnable: false }),
+		).toStrictEqual([
+			'line 8: A no-run example has no result comments, since nothing would check them.',
+			'line 9: A no-run example has no result comments, since nothing would check them.',
+		]);
+	});
+});
+
+describe('runModule', () => {
+	const exports = [{ name: 'open', isType: false, isDefault: false }];
+
+	it('checks each result with expect, keeping lines', () => {
+		expect(
+			runModule(
+				'/repo/src/poll.ts',
+				1,
+				{
+					line: 5,
+					code: lines(
+						'const poll = open();',
+						'open(); // 1',
+						'const { status } = open(\n\t2,\n); // 404',
+						"await open(); // ['a…', …]",
+						"poll; // { title: 'Lunch', options: [1, …], … }",
+						'poll.options; // [{ id: 1, votes: [2, …] }, [3]]',
+					),
+					isRunnable: true,
+				},
+				exports,
+			),
+		).toBe(
+			lines(
+				"import { expect as expectResult } from 'vitest'; import { open } from './poll.ts'; const poll = open();",
+				"expectResult(open(), 'line 6').toStrictEqual(1); // 1",
+				"const { status } = open(\n\t2,\n); expectResult(status, 'line 9').toStrictEqual(404); // 404",
+				"expectResult(await open(), 'line 10').toStrictEqual(expectResult.toStartWith(['a…'])); // ['a…', …]",
+				"expectResult(poll, 'line 11').toStrictEqual(expectResult.objectContaining({ title: 'Lunch', options: expectResult.toStartWith([1]) })); // { title: 'Lunch', options: [1, …], … }",
+				"expectResult(poll.options, 'line 12').toStrictEqual([{ id: 1, votes: expectResult.toStartWith([2]) }, [3]]); // [{ id: 1, votes: [2, …] }, [3]]",
+			),
+		);
+	});
+
+	it('leaves out the checks it can’t make', () => {
+		expect(
+			runModule(
+				'/repo/src/poll.ts',
+				1,
+				{ line: 1, code: 'open(); // […, 1]', isRunnable: true },
+				exports,
+			),
+		).toBe(
+			"import { expect as expectResult } from 'vitest'; import { open } from './poll.ts'; open(); // […, 1]",
+		);
+	});
+});
+
+// What expect.extend(resultMatchers) adds, which Vitest's types don't declare.
+interface ResultMatchers {
+	toStartWith: (prefix: readonly unknown[]) => unknown;
+}
+
+describe('resultMatchers', () => {
+	expect.extend(resultMatchers);
+	const asymmetric = expect as unknown as ResultMatchers;
+
+	it.each([
+		['an array that starts with the values', [1, 2, 3], [1, 2]],
+		['the same array', [1, 2], [1, 2]],
+		['any array, for no values', [], []],
+	])('matches %s', (_, received, prefix) => {
+		expect(received).toStrictEqual(asymmetric.toStartWith(prefix));
+	});
+
+	it.each([
+		['a shorter array', [1], [1, 2]],
+		['an array that starts differently', [2, 1], [1, 2]],
+		['an array whose start is only loosely equal', [{ title: undefined }], [{}]],
+		['something else', '12', ['1', '2']],
+	])("doesn't match %s", (_, received, prefix) => {
+		expect(received).not.toStrictEqual(asymmetric.toStartWith(prefix));
+	});
+
+	it('says what it expected', () => {
+		expect(() => {
+			(expect([2]) as unknown as ResultMatchers).toStartWith([1]);
+		}).toThrow(/^expected .+ to start with .+$/sv);
+	});
+});
+
+describe('examplesPlugin', () => {
+	const { load } = examplesPlugin();
+
+	it.each(['/repo/src/poll.ts', '/repo/src/poll.ts?example=0', '/repo/src/poll.ts?example=a'])(
+		'leaves %s to Vite',
+		(id) => {
+			expect(load(id)).toBeUndefined();
+		},
+	);
+
+	it("serves a file's example as the module that runs it", () => {
+		const directory = folder({
+			'poll.ts': lines(
+				'/**',
+				'@example',
+				'```ts',
+				'open();',
+				'```',
+				'@example',
+				'```ts',
+				'open(); // 1',
+				'```',
+				'*/',
+				'export function open() { return 1; }',
+			),
+		});
+		expect(load(`${path.join(directory, 'poll.ts')}?example=2`)).toBe(
+			"import { expect as expectResult } from 'vitest'; import { open } from './poll.ts'; expectResult(open(), 'line 8').toStrictEqual(1); // 1",
+		);
+	});
+
+	it('throws for an example the file lacks', () => {
+		const directory = folder({ 'poll.ts': 'export function open() {}' });
+		const file = path.join(directory, 'poll.ts');
+		expect(() => load(`${file}?example=1`)).toThrow(`${file} has no example 1.`);
 	});
 });
 
@@ -225,8 +437,12 @@ describe('typeErrors', () => {
 				'export function answer(question: string): number { return question.length; }',
 		});
 		const modules = [
-			{ line: 5, code: "answer('Why?'); // 4" },
-			{ line: 20, code: "const length = answer('Why?');\nanswer(length);\nmissing();" },
+			{ line: 5, code: "answer('Why?'); // 4", isRunnable: true },
+			{
+				line: 20,
+				code: "const length = answer('Why?');\nanswer(length);\nmissing();",
+				isRunnable: true,
+			},
 		].map((example, index) => {
 			return exampleModule(
 				path.join(directory, 'answer.ts'),
@@ -249,7 +465,7 @@ describe('typeErrors', () => {
 		const module = exampleModule(
 			path.join(directory, 'answer.ts'),
 			1,
-			{ line: 4, code: 'const poll = ;' },
+			{ line: 4, code: 'const poll = ;', isRunnable: true },
 			[],
 		);
 		expect(typeErrors(path.join(directory, 'tsconfig.json'), [module])).toStrictEqual([
@@ -265,7 +481,7 @@ describe('typeErrors', () => {
 		const module = exampleModule(
 			path.join(directory, 'answer.ts'),
 			1,
-			{ line: 7, code: 'process.exit(answer);' },
+			{ line: 7, code: 'process.exit(answer);', isRunnable: true },
 			exportsOf('export const answer = 42;\nexport const question = "Why?";'),
 		);
 		expect(typeErrors(path.join(directory, 'tsconfig.json'), [module])).toStrictEqual([
@@ -287,6 +503,8 @@ describe('documentedExamples', () => {
 		const examples = documentedExamples(root);
 		const port = examples.find(({ name }) => name.startsWith('packages/api/src/port.ts:'));
 		const versions = examples.find(({ name }) => name.startsWith('scripts/lib/versions.ts:'));
+		expect(port?.file).toBe(path.join(root, 'packages/api/src/port.ts'));
+		expect(port?.number).toBe(1);
 		expect(port?.tsconfig).toBe(path.join(root, 'packages/api/tsconfig.json'));
 		expect(port?.module.path).toBe(path.join(root, 'packages/api/src/port.example-1.ts'));
 		expect(versions?.tsconfig).toBe(path.join(root, 'tsconfig.json'));
