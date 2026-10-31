@@ -16,6 +16,8 @@ import { pageOf, PageQuery } from './pagination.ts';
 @param done - Called once the route is added.
 @example
 ```ts
+import Fastify from 'fastify';
+const app = Fastify();
 await app.register(methods, { prefix: '/v1' });
 ```
 */

@@ -22,7 +22,7 @@
 		"lint:fix": "eslint . --fix",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
-		"test": "pnpm -r test && vitest run --coverage --project tooling"
+		"test": "pnpm -r test && vitest run --coverage --project tooling && vitest run --project examples"
 	},
 	"devDependencies": {
 		"@cspell/dict-en-au": "^1.1.31",

@@ -3,7 +3,7 @@
 
 // Tests the repository's own tooling. Each package runs its own tests.
 
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
 	test: {
@@ -15,6 +15,18 @@ export default defineConfig({
 					root: import.meta.dirname,
 					environment: 'node',
 					include: ['*.spec.ts', 'eslint/**/*.spec.ts', 'scripts/**/*.spec.ts'],
+					exclude: [...configDefaults.exclude, 'examples.spec.ts'],
+					expect: { requireAssertions: true },
+				},
+			},
+			{
+				// Each @example in the documented files, apart from the tooling's specs so that the code
+				// the examples run doesn't count toward their coverage.
+				test: {
+					name: 'examples',
+					root: import.meta.dirname,
+					environment: 'node',
+					include: ['examples.spec.ts'],
 					expect: { requireAssertions: true },
 				},
 			},

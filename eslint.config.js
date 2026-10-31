@@ -374,10 +374,19 @@ export default defineConfig(
 			'@typescript-eslint/no-unused-vars': 'off',
 			'no-console': 'off',
 			'unicorn/filename-case': 'off',
-			// An example shows the call alone (CONTRIBUTING.md, "Examples").
+			// An example's module's exports are in scope, so it imports only from packages
+			// (CONTRIBUTING.md, "Examples").
 			'@typescript-eslint/no-restricted-imports': [
 				'error',
-				{ patterns: [{ regex: '.', message: 'An example has no imports.' }] },
+				{
+					patterns: [
+						{
+							regex: '^[./]',
+							message:
+								"An example imports only from packages: its module's exports are already in scope.",
+						},
+					],
+				},
 			],
 		},
 	},

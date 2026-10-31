@@ -26,7 +26,7 @@ Whether a comment is a doc comment.
 @returns Whether it's a block comment that starts `/**`.
 @example
 ```ts
-const comments = sourceCode.getAllComments().filter((comment) => isDocumentationComment(comment));
+isDocumentationComment({ type: 'Block', value: '* A poll. ', loc: { start: { line: 1, column: 0 }, end: { line: 1, column: 14 } } }); // true
 ```
 */
 export function isDocumentationComment(comment: Comment): comment is DocumentationComment {
@@ -46,7 +46,11 @@ between them, such as an `eslint-disable-next-line`.
 @returns The doc comment, or nothing when there's none above it.
 @example
 ```ts
-documentationCommentOf(context.sourceCode, node);
+import { Linter, type Rule } from 'eslint';
+const linter = new Linter();
+linter.verify('/** A poll. *\u{2F}\n// eslint-disable-next-line\nexport const poll = 1;', {});
+const sourceCode = linter.getSourceCode();
+documentationCommentOf(sourceCode, sourceCode.ast.body[0] as Rule.Node); // { type: 'Block', value: '* A poll. ', … }
 ```
 */
 export function documentationCommentOf(
@@ -63,7 +67,7 @@ tag. Lines inside a code fence never start one.
 @returns Its tags, in order.
 @example
 ```ts
-const isEnumeration = tagsOf(comment).some((tag) => tag.name === 'enum');
+tagsOf({ type: 'Block', value: '*\nAn answer.\n@enum\n@since 1.2.0\n', loc: { start: { line: 1, column: 0 }, end: { line: 5, column: 2 } } }); // [{ name: 'enum', text: '', line: 3 }, { name: 'since', text: '1.2.0', line: 4 }]
 ```
 */
 export function tagsOf(comment: DocumentationComment): Tag[] {

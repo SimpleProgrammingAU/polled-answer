@@ -36,6 +36,7 @@ The body of one page of a list.
 @returns `{ items, nextCursor }`.
 @example
 ```ts
+import { Type } from 'typebox';
 const MethodPage = pageOf(Type.Object({}), 'One page of voting methods.');
 ```
 */

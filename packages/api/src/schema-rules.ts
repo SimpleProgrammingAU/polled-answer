@@ -530,8 +530,9 @@ Builds the check of one app's shared schemas. It checks that each has a name the
 @returns The check. It remembers what it has checked, because each of the app's contexts holds its own copy of the schemas it inherits, and returns what's wrong with the schemas it hasn't seen before.
 @example
 ```ts
+import Fastify from 'fastify';
 const check = sharedSchemaCheck();
-check(app.getSchemas()); // [] when every shared schema follows the rules
+check(Fastify().getSchemas()); // []
 ```
 */
 export function sharedSchemaCheck(): SharedSchemaCheck {

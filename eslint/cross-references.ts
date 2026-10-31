@@ -93,7 +93,7 @@ value under it except raw HTML's.
 @returns What a reader sees of it, without its formatting.
 @example
 ```ts
-textOf(link); // 'ADR 0009'
+textOf({ type: 'link', url: 'docs/adr/0009-json-schema-2020-12.md', children: [{ type: 'text', value: 'ADR 0009' }] }); // 'ADR 0009'
 ```
 */
 export function textOf(node: Nodes): string {
@@ -114,7 +114,9 @@ markdown/no-missing-link-fragments honours too.
 @returns The headings, in order.
 @example
 ```ts
-headingsIn(tree); // [{ text: 'Notes', id: 'notes' }, { text: 'Notes', id: 'notes-1' }]
+import type { RootContent } from 'mdast';
+const notes: RootContent = { type: 'heading', depth: 2, children: [{ type: 'text', value: 'Notes' }] };
+headingsIn({ type: 'root', children: [notes, notes] }); // [{ text: 'Notes', id: 'notes' }, { text: 'Notes', id: 'notes-1' }]
 ```
 */
 export function headingsIn(tree: Root): Heading[] {
