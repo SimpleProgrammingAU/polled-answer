@@ -71,6 +71,28 @@ const double = [
 	'}',
 ].join('\n');
 const doubler = comment('Doubles numbers.', '@example', '```ts', 'new Doubler();', '```');
+const forget = 'Forgets every number doubled so far.';
+const resetComment = comment(forget, '@example', '```ts', 'reset();', '```');
+
+// A function with no body, of each kind, returning `type`, with `tags` in its doc comment. An
+// overload's implementation has its own doc comment and an empty body, so it adds no errors.
+const bodiless = {
+	"an interface's method": (type: string, ...tags: string[]) =>
+		`${comment('Loads things.')}\nexport interface Loader {\n${comment('Loads every thing.', ...tags)}\nload(): ${type};\n}`,
+	'an abstract method': (type: string, ...tags: string[]) =>
+		`${doubler}\nexport abstract class Doubler {\n${comment(forget, ...tags)}\nabstract reset(): ${type};\n}`,
+	"a method's overload signature": (type: string, ...tags: string[]) =>
+		`${doubler}\nexport class Doubler {\n${comment(forget, ...tags)}\nreset(): ${type};\n${comment(forget)}\nreset(): ${type} {}\n}`,
+	"an exported function's overload signature": (type: string, ...tags: string[]) =>
+		`${comment(forget, ...tags)}\nexport function reset(): ${type};\n${resetComment}\nexport function reset(): ${type} {}`,
+	"a default export's overload signature": (type: string, ...tags: string[]) =>
+		`${comment(forget, ...tags)}\nexport default function reset(): ${type};\n${resetComment}\nexport default function reset(): ${type} {}`,
+	"an unexported function's overload signature": (type: string, ...tags: string[]) =>
+		`${comment(forget, ...tags)}\nfunction reset(): ${type};\n${comment(forget)}\nfunction reset(): ${type} {}`,
+	'a declared function': (type: string, ...tags: string[]) =>
+		`${comment(forget, ...tags)}\nexport declare function reset(): ${type};`,
+};
+const kinds = Object.entries(bodiless);
 
 describe('doc comment lint', () => {
 	it('accepts a complete doc comment', async () => {
@@ -116,13 +138,24 @@ describe('doc comment lint', () => {
 		).toEqual([]);
 	});
 
-	it('accepts an abstract method that returns nothing without @returns', async () => {
-		expect(
-			await ruleIds(
-				`${doubler}\nexport abstract class Doubler {\n\t/** Forgets every number doubled so far. */\n\tabstract reset(): void;\n}`,
-			),
-		).toEqual([]);
+	it.each([
+		...kinds.map(([kind, fixture]) => [kind, 'Promise<void>', fixture] as const),
+		...['void', 'undefined', 'never', 'Promise<undefined>', 'Promise<never>'].map(
+			(type) => ["an interface's method", type, bodiless["an interface's method"]] as const,
+		),
+		['an abstract method', 'void', bodiless['an abstract method']] as const,
+	])('accepts %s that returns %s without @returns', async (_kind, type, fixture) => {
+		expect(await ruleIds(fixture(type))).toEqual([]);
 	});
+
+	it.each(kinds)(
+		'accepts %s that returns Promise<number> with @returns',
+		async (_kind, fixture) => {
+			expect(
+				await ruleIds(fixture('Promise<number>', '@returns A number, once known.')),
+			).toEqual([]);
+		},
+	);
 
 	it.each([
 		['its next line', ['@throws An {@link Error}', 'when called.']],
@@ -184,6 +217,10 @@ describe('doc comment lint', () => {
 		[
 			'an undocumented abstract member',
 			`${doubler}\nexport abstract class Doubler {\n\tabstract double(): number;\n}`,
+		],
+		[
+			'an undocumented abstract method that returns a promise of nothing',
+			`${doubler}\nexport abstract class Doubler {\n\tabstract reset(): Promise<void>;\n}`,
 		],
 		[
 			'an undocumented member of a default export',
@@ -396,6 +433,17 @@ describe('doc comment lint', () => {
 		],
 	])('rejects %s', async (_description, code, expected) => {
 		expect(await ruleIds(code)).toEqual(expected);
+	});
+
+	it.each([
+		...kinds.map(([kind, fixture]) => [kind, 'Promise<number>', fixture] as const),
+		[
+			"an interface's method",
+			'Promise<void | number>',
+			bodiless["an interface's method"],
+		] as const,
+	])('rejects %s that returns %s without @returns', async (_kind, type, fixture) => {
+		expect(await ruleIds(fixture(type))).toEqual(['jsdoc/require-returns']);
 	});
 });
 
