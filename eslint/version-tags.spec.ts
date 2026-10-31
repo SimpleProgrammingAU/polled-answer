@@ -7,7 +7,8 @@ import { Linter } from 'eslint';
 import ts from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 
-import { packageVersion, versionTags } from './version-tags.ts';
+import { packageVersion } from '../scripts/lib/packages.ts';
+import { versionTags } from './version-tags.ts';
 
 const linter = new Linter();
 
@@ -109,7 +110,7 @@ describe('version-tags from 1.0.0', () => {
 		).toEqual(['futureSince']);
 	});
 
-	it.each(['1.2', '1.2.0-beta', 'v1.2.0', ''])('rejects @since %j', (since) => {
+	it.each(['1.2', '1.2.0-beta', 'v1.2.0', '01.2.0', ''])('rejects @since %j', (since) => {
 		expect(
 			messageIds('1.2.0', '/**', 'Doubles.', `@since ${since}`, '*/', 'export const a = 2;'),
 		).toEqual(['invalidSince']);
@@ -483,9 +484,12 @@ describe('version-tags and other comments', () => {
 });
 
 describe('version-tags configuration', () => {
-	it.each(['1.2', 'latest', '1.2.3.4', ''])('reports a package version of %j', (version) => {
-		expect(messageIds(version, 'export const double = 2;')).toEqual(['invalidVersion']);
-	});
+	it.each(['1.2', 'latest', '1.2.3.4', '01.2.0', ''])(
+		'reports a package version of %j',
+		(version) => {
+			expect(messageIds(version, 'export const double = 2;')).toEqual(['invalidVersion']);
+		},
+	);
 
 	it("reads a package.json without a version as '', which the rule reports as none", () => {
 		const version = packageVersion(path.join(import.meta.dirname, 'fixtures', 'unversioned'));
@@ -524,11 +528,5 @@ describe('version-tags configuration', () => {
 				'export const a = 2;',
 			),
 		).toEqual(['deprecatedReason']);
-	});
-
-	it("reads a package's version from its package.json", () => {
-		expect(packageVersion(path.resolve(import.meta.dirname, '..', 'packages', 'api'))).toMatch(
-			/^\d+\.\d+\.\d+/v,
-		);
 	});
 });

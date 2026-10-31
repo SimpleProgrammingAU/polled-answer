@@ -1,20 +1,20 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
 import type { Rule } from 'eslint';
 
+import {
+	compareVersions,
+	exactVersion,
+	releaseVersion,
+	type Version,
+} from '../scripts/lib/versions.ts';
 import {
 	documentationCommentOf,
 	isDocumentationComment,
 	tagsOf,
 	type DocumentationComment,
 } from './api-comments.ts';
-
-/** A version's major, minor and patch numbers. */
-type Version = readonly [number, number, number];
 
 /**
 What a doc comment documents, when that's part of the package's API. A member is a class's or
@@ -61,33 +61,6 @@ const memberBoundaries: ReadonlySet<string> = new Set([
 	'FunctionExpression',
 	'ClassBody',
 ]);
-
-// What `@since` takes.
-const exactVersion = /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$/v;
-
-// A package's version, whose prerelease or build suffix the gate ignores.
-const releaseVersion = /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:[\-+]\S*)?$/v;
-
-/**
-Reads a version's numbers.
-@param text - The version, such as `1.2.0`.
-@param pattern - What the version must match, with `major`, `minor` and `patch` groups.
-@returns The numbers, or nothing when `text` doesn't match.
-*/
-function parseVersion(text: string, pattern: RegExp): Version | undefined {
-	const groups = pattern.exec(text)?.groups;
-	return groups && [Number(groups.major), Number(groups.minor), Number(groups.patch)];
-}
-
-/**
-Compares two versions.
-@param a - One version.
-@param b - The other.
-@returns Negative when `a` is older, positive when it's newer, and 0 when they're the same.
-*/
-function compare(a: Version, b: Version): number {
-	return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
-}
 
 // Every class or interface member is API except a `private` or `#name` one, and a static block,
 // which has no name.
@@ -159,7 +132,7 @@ export const versionTags: Rule.RuleModule = {
 	create: (context) => {
 		const { sourceCode } = context;
 		const [{ version: configuredVersion }] = context.options as [{ version: string }];
-		const version = parseVersion(configuredVersion, releaseVersion);
+		const version = releaseVersion(configuredVersion);
 		if (version === undefined) {
 			return {
 				Program(node) {
@@ -180,7 +153,7 @@ export const versionTags: Rule.RuleModule = {
 
 		const sinceOf = (comment: DocumentationComment | undefined): Version | undefined => {
 			const since = comment && tagsOf(comment).find((tag) => tag.name === 'since');
-			return since && parseVersion(since.text, exactVersion);
+			return since && exactVersion(since.text);
 		};
 
 		/**
@@ -256,7 +229,7 @@ export const versionTags: Rule.RuleModule = {
 						data: { tag: tag.name, version: configuredVersion, ...data },
 					});
 				};
-				const since = parseVersion(tag.text, exactVersion);
+				const since = exactVersion(tag.text);
 				if (role === undefined) {
 					report('notApi');
 				} else if (!isStable) {
@@ -267,11 +240,11 @@ export const versionTags: Rule.RuleModule = {
 					}
 				} else if (since === undefined) {
 					report('invalidSince');
-				} else if (compare(since, version) > 0) {
+				} else if (compareVersions(since, version) > 0) {
 					report('futureSince', { since: tag.text });
 				} else if (
 					role.declarationSince !== undefined &&
-					compare(since, role.declarationSince) <= 0
+					compareVersions(since, role.declarationSince) <= 0
 				) {
 					report('memberSince', { declaration: role.declarationSince.join('.') });
 				}
@@ -317,18 +290,3 @@ export const versionTags: Rule.RuleModule = {
 		};
 	},
 };
-
-/**
-Reads a package's version, which configures the rule for that package's files.
-@param directory - Where the package's package.json is, such as `packages/api`.
-@returns Its `version`, or nothing (`''`) when it has none, which the rule reports.
-@example
-```ts
-packageVersion('packages/api'); // '0.1.0'
-```
-*/
-export function packageVersion(directory: string): string {
-	const manifest = readFileSync(path.join(directory, 'package.json'), 'utf8');
-	const { version } = JSON.parse(manifest) as { readonly version?: unknown };
-	return typeof version === 'string' ? version : '';
-}

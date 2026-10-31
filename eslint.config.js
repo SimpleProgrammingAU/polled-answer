@@ -22,8 +22,8 @@ import { enumTag } from './eslint/enum-tag.ts';
 import { inlineExports } from './eslint/inline-exports.ts';
 import { licenseHeader } from './eslint/license-header.ts';
 import { markdownLinks } from './eslint/markdown-links.ts';
-import { packageVersion, versionTags } from './eslint/version-tags.ts';
-import { workspacePackages } from './scripts/lib/packages.ts';
+import { versionTags } from './eslint/version-tags.ts';
+import { packageVersion, workspacePackages } from './scripts/lib/packages.ts';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
