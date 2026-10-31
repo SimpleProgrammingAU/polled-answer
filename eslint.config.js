@@ -356,6 +356,14 @@ export default defineConfig(
 							message:
 								'Name the error after an article: `@throws A {@link RangeError} when …`.',
 						},
+						{
+							// require-returns-check goes by a function's body, so misses most functions
+							// without one. With an `any` context here, jsdoc matches an exported
+							// function's comment on its export, not on the function.
+							context: `:matches(${bodilessNothing}, :matches(ExportNamedDeclaration, ExportDefaultDeclaration)[declaration.type="TSDeclareFunction"]${returnsNothing('declaration.returnType.typeAnnotation')})`,
+							comment: 'JsdocBlock:has(JsdocTag[tag="returns"])',
+							message: 'Leave out @returns: the function returns nothing.',
+						},
 					],
 				},
 			],

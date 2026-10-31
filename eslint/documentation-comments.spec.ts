@@ -445,6 +445,28 @@ describe('doc comment lint', () => {
 	])('rejects %s that returns %s without @returns', async (_kind, type, fixture) => {
 		expect(await ruleIds(fixture(type))).toEqual(['jsdoc/require-returns']);
 	});
+
+	it.each([
+		...kinds.map(
+			([kind, fixture]) =>
+				[kind, 'Promise<void>', fixture, ['jsdoc/no-restricted-syntax']] as const,
+		),
+		[
+			"an interface's method",
+			'void',
+			bodiless["an interface's method"],
+			['jsdoc/no-restricted-syntax'],
+		] as const,
+		// require-returns-check also rejects it, going by the return type.
+		[
+			'a declared function',
+			'void',
+			bodiless['a declared function'],
+			['jsdoc/no-restricted-syntax', 'jsdoc/require-returns-check'],
+		] as const,
+	])('rejects @returns on %s that returns %s', async (_kind, type, fixture, expected) => {
+		expect(await ruleIds(fixture(type, '@returns Nothing.'))).toEqual(expected);
+	});
 });
 
 describe('doc comment scoping', () => {
