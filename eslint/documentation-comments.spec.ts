@@ -110,25 +110,10 @@ describe('doc comment lint', () => {
 		expect(await ruleIds(double)).toEqual([]);
 	});
 
-	it('accepts undocumented private members', async () => {
-		expect(
-			await ruleIds(
-				[
-					doubler,
-					'export class Doubler {',
-					'	private readonly a = 1;',
-					'	readonly #b = 2;',
-					'	private double(): void {}',
-					'}',
-				].join('\n'),
-			),
-		).toEqual([]);
-	});
-
 	it('accepts an enumeration marked @enum', async () => {
 		expect(
 			await ruleIds(
-				`${comment('Ways to go.', '@enum')}\nexport const Direction = { up: 'up', down: 'down' } as const;`,
+				`${comment('Ways to go.', '@enum')}\nexport const Direction = {\n\t/** Toward the top. */\n\tup: 'up',\n\t/** Toward the bottom. */\n\tdown: 'down',\n} as const;`,
 			),
 		).toEqual([]);
 	});
@@ -247,58 +232,14 @@ describe('doc comment lint', () => {
 		);
 	});
 
-	it('accepts an undocumented helper', async () => {
+	// Which nodes need a doc comment is eslint/package-api.spec.ts's table. This guards the @returns
+	// rules, which mustn't add their own report to the missing comment.
+	it('rejects only the missing doc comment on an undocumented abstract method that returns a promise of nothing', async () => {
 		expect(
-			await ruleIds('function triple(value: number): number { return value * 3; }'),
-		).toEqual([]);
-	});
-
-	it.each([
-		['an undocumented function', 'export function answer(): number { return 42; }'],
-		['an undocumented class', 'export class Doubler {}'],
-		['an undocumented interface', 'export interface Doubled {}'],
-		['an undocumented type alias', 'export type Doubled = number;'],
-		['an undocumented constant', 'export const two = 2;'],
-		['an undocumented default export', 'export default { two: 2 };'],
-		[
-			'an undocumented property',
-			`${doubler}\nexport class Doubler {\n\treadonly factor = 2;\n}`,
-		],
-		['an undocumented method', `${doubler}\nexport class Doubler {\n\tdouble(): void {}\n}`],
-		[
-			'an undocumented constructor',
-			`${doubler}\nexport class Doubler {\n\tconstructor() {}\n}`,
-		],
-		[
-			'an undocumented protected member',
-			`${doubler}\nexport class Doubler {\n\tprotected readonly factor = 2;\n}`,
-		],
-		[
-			'an undocumented abstract member',
-			`${doubler}\nexport abstract class Doubler {\n\tabstract double(): number;\n}`,
-		],
-		[
-			'an undocumented abstract method that returns a promise of nothing',
-			`${doubler}\nexport abstract class Doubler {\n\tabstract reset(): Promise<void>;\n}`,
-		],
-		[
-			'an undocumented member of a default export',
-			`${doubler}\nexport default class Doubler {\n\treadonly factor = 2;\n}`,
-		],
-		[
-			'an undocumented getter',
-			`${doubler}\nexport class Doubler {\n\tget factor(): number {\n\t\treturn 2;\n\t}\n}`,
-		],
-		[
-			'an undocumented interface property',
-			`${comment('Doubles.')}\nexport interface Doubled {\n\treadonly factor: number;\n}`,
-		],
-		[
-			'an undocumented interface method',
-			`${comment('Doubles.')}\nexport interface Doubled {\n\tdouble(): number;\n}`,
-		],
-	])('rejects %s', async (_description, code) => {
-		expect(await ruleIds(code)).toEqual(['jsdoc/require-jsdoc']);
+			await ruleIds(
+				`${doubler}\nexport abstract class Doubler {\n\tabstract reset(): Promise<void>;\n}`,
+			),
+		).toEqual(['jsdoc/require-jsdoc']);
 	});
 
 	it.each([
@@ -468,7 +409,7 @@ describe('doc comment lint', () => {
 		['invalid TSDoc', `${comment('Gives {two}.')}\nexport const two = 2;`, ['tsdoc/syntax']],
 		[
 			'an enumeration without @enum',
-			`${comment('Ways to go.')}\nexport const Direction = { up: 'up', down: 'down' } as const;`,
+			`${comment('Ways to go.')}\nexport const Direction = {\n\t/** Toward the top. */\n\tup: 'up',\n\t/** Toward the bottom. */\n\tdown: 'down',\n} as const;`,
 			['local/enum-tag'],
 		],
 		[

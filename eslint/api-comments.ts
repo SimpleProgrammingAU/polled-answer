@@ -8,7 +8,10 @@ import type { Rule, SourceCode } from 'eslint';
 type Comment = ReturnType<SourceCode['getAllComments']>[number];
 
 /** A doc comment, which ESLint always gives a location. */
-export type DocumentationComment = Comment & { readonly loc: NonNullable<Comment['loc']> };
+export type DocumentationComment = Comment & {
+	/** Where the comment starts and ends. */
+	readonly loc: NonNullable<Comment['loc']>;
+};
 
 /** A block tag in a doc comment, such as `@since 1.2.0`, with the text up to the next tag. */
 export interface Tag {
