@@ -22,6 +22,7 @@ import { enumTag } from './eslint/enum-tag.ts';
 import { inlineExports } from './eslint/inline-exports.ts';
 import { licenseHeader } from './eslint/license-header.ts';
 import { markdownLinks } from './eslint/markdown-links.ts';
+import { apiDeclarations, apiFunctionsAndClasses, apiMembers } from './eslint/package-api.ts';
 import { versionTags } from './eslint/version-tags.ts';
 import {
 	codeExtensions,
@@ -82,27 +83,14 @@ const local = {
 	},
 };
 
-// What an export statement declares, and the members of those that are API: all but `private` and
-// `#name` ones. Lint looks for an export where it's declared, so local/inline-exports requires
-// exports to be written there.
-const exportedDeclarations = [
-	'ExportNamedDeclaration > :matches(FunctionDeclaration, TSDeclareFunction, ClassDeclaration, TSInterfaceDeclaration, TSTypeAliasDeclaration)',
-	// A variable's doc comment sits above the `export`, where jsdoc only looks from the statement.
-	'ExportNamedDeclaration[declaration.type="VariableDeclaration"]',
-	'ExportDefaultDeclaration',
-];
-const exportedMembers = [
-	':matches(ExportNamedDeclaration, ExportDefaultDeclaration) > ClassDeclaration > ClassBody > :matches(PropertyDefinition, MethodDefinition, AccessorProperty, TSAbstractPropertyDefinition, TSAbstractMethodDefinition):not([accessibility="private"], [key.type="PrivateIdentifier"])',
-	'ExportNamedDeclaration > TSInterfaceDeclaration > TSInterfaceBody > :matches(TSPropertySignature, TSMethodSignature)',
-];
-
 // Every function with a body.
 const functions = ['ArrowFunctionExpression', 'FunctionDeclaration', 'FunctionExpression'];
-// A function with no body: an interface's or object type's method, an abstract method, an overload's
-// signature or a `declare`d function. A method is matched on itself, not its function, because jsdoc
-// reads an undocumented abstract method's function as documented by its class's doc comment.
+// A function with no body: an interface's or object type's method, call signature or construct
+// signature, an abstract method, an overload's signature or a `declare`d function. A method is matched
+// on itself, not its function, because jsdoc reads an undocumented abstract method's function as
+// documented by its class's doc comment.
 const bodiless =
-	':matches(TSMethodSignature, TSAbstractMethodDefinition, MethodDefinition[value.type="TSEmptyBodyFunctionExpression"], TSDeclareFunction)';
+	':matches(TSMethodSignature, TSCallSignatureDeclaration, TSConstructSignatureDeclaration, TSAbstractMethodDefinition, MethodDefinition[value.type="TSEmptyBodyFunctionExpression"], TSDeclareFunction)';
 // The return types that mean a function returns nothing.
 const nothing = '/^TS(?:Undefined|Void|Never)Keyword$/';
 
@@ -250,8 +238,8 @@ export default defineConfig(
 		processor: 'examples/examples',
 	},
 	{
-		// Doc comments: every export, and every member of one that isn't private, has one; every doc
-		// comment is complete and valid TSDoc. TypeDoc checks links (typedoc.config.js).
+		// Doc comments: a package's API has them (eslint/package-api.ts), and every doc comment is
+		// complete and valid TSDoc. TypeDoc checks links (typedoc.config.js).
 		files: documented,
 		ignores: undocumented,
 		extends: [jsdoc.configs['flat/recommended-tsdoc-error']],
@@ -271,8 +259,10 @@ export default defineConfig(
 				'error',
 				{
 					// Exact contexts rather than `publicOnly`, which would exempt `protected` members too.
+					// Lint looks for an export where it's declared, so local/inline-exports requires
+					// exports to be written there.
 					require: { FunctionDeclaration: false },
-					contexts: [...exportedDeclarations, ...exportedMembers],
+					contexts: [...apiDeclarations, ...apiMembers],
 					// Its fix inserts an empty block with `*` prefixes.
 					enableFixer: false,
 					exemptEmptyConstructors: false,
@@ -315,15 +305,7 @@ export default defineConfig(
 			'jsdoc/check-template-names': 'error',
 			'jsdoc/require-example': [
 				'error',
-				{
-					enableFixer: false,
-					contexts: [
-						'ExportNamedDeclaration > FunctionDeclaration',
-						'ExportNamedDeclaration > VariableDeclaration > VariableDeclarator > :matches(ArrowFunctionExpression, FunctionExpression)',
-						'ExportNamedDeclaration > ClassDeclaration',
-						'ExportDefaultDeclaration > :matches(FunctionDeclaration, ClassDeclaration, ArrowFunctionExpression, FunctionExpression)',
-					],
-				},
+				{ enableFixer: false, contexts: [...apiFunctionsAndClasses] },
 			],
 			'jsdoc/no-bad-blocks': 'error',
 			// The house style: no `*` prefixes, and a hyphen before each description.

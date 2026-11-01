@@ -92,6 +92,10 @@ const bodiless = {
 		`${comment(forget, ...tags)}\nexport default function reset(): ${type};\n${resetComment}\nexport default async function ${implementation}`,
 	"an unexported function's overload signature": (type: string, ...tags: string[]) =>
 		`${comment(forget, ...tags)}\nfunction reset(): ${type};\n${comment(forget)}\nasync function ${implementation}`,
+	"an interface's call signature": (type: string, ...tags: string[]) =>
+		`${comment('Loads things.')}\nexport interface Loader {\n${comment('Loads every thing.', ...tags)}\n(): ${type};\n}`,
+	"an object type's construct signature": (type: string, ...tags: string[]) =>
+		`${comment('Makes loaders.')}\nexport type Loaders = {\n${comment('Makes a loader.', ...tags)}\nnew (): ${type};\n};`,
 	'a declared function': (type: string, ...tags: string[]) =>
 		`${comment(forget, ...tags)}\nexport declare function reset(): ${type};`,
 };
@@ -110,25 +114,10 @@ describe('doc comment lint', () => {
 		expect(await ruleIds(double)).toEqual([]);
 	});
 
-	it('accepts undocumented private members', async () => {
-		expect(
-			await ruleIds(
-				[
-					doubler,
-					'export class Doubler {',
-					'	private readonly a = 1;',
-					'	readonly #b = 2;',
-					'	private double(): void {}',
-					'}',
-				].join('\n'),
-			),
-		).toEqual([]);
-	});
-
 	it('accepts an enumeration marked @enum', async () => {
 		expect(
 			await ruleIds(
-				`${comment('Ways to go.', '@enum')}\nexport const Direction = { up: 'up', down: 'down' } as const;`,
+				`${comment('Ways to go.', '@enum')}\nexport const Direction = {\n\t/** Toward the top. */\n\tup: 'up',\n\t/** Toward the bottom. */\n\tdown: 'down',\n} as const;`,
 			),
 		).toEqual([]);
 	});
@@ -247,58 +236,42 @@ describe('doc comment lint', () => {
 		);
 	});
 
-	it('accepts an undocumented helper', async () => {
-		expect(
-			await ruleIds('function triple(value: number): number { return value * 3; }'),
-		).toEqual([]);
-	});
-
+	// Which nodes need a doc comment is eslint/package-api.spec.ts's table. These guard the @returns
+	// rules, which mustn't add their own report to the missing comment, whether they'd force @returns
+	// or reject it.
 	it.each([
-		['an undocumented function', 'export function answer(): number { return 42; }'],
-		['an undocumented class', 'export class Doubler {}'],
-		['an undocumented interface', 'export interface Doubled {}'],
-		['an undocumented type alias', 'export type Doubled = number;'],
-		['an undocumented constant', 'export const two = 2;'],
-		['an undocumented default export', 'export default { two: 2 };'],
 		[
-			'an undocumented property',
-			`${doubler}\nexport class Doubler {\n\treadonly factor = 2;\n}`,
-		],
-		['an undocumented method', `${doubler}\nexport class Doubler {\n\tdouble(): void {}\n}`],
-		[
-			'an undocumented constructor',
-			`${doubler}\nexport class Doubler {\n\tconstructor() {}\n}`,
-		],
-		[
-			'an undocumented protected member',
-			`${doubler}\nexport class Doubler {\n\tprotected readonly factor = 2;\n}`,
-		],
-		[
-			'an undocumented abstract member',
+			'an abstract method that returns a value',
 			`${doubler}\nexport abstract class Doubler {\n\tabstract double(): number;\n}`,
 		],
 		[
-			'an undocumented abstract method that returns a promise of nothing',
-			`${doubler}\nexport abstract class Doubler {\n\tabstract reset(): Promise<void>;\n}`,
-		],
-		[
-			'an undocumented member of a default export',
-			`${doubler}\nexport default class Doubler {\n\treadonly factor = 2;\n}`,
-		],
-		[
-			'an undocumented getter',
-			`${doubler}\nexport class Doubler {\n\tget factor(): number {\n\t\treturn 2;\n\t}\n}`,
-		],
-		[
-			'an undocumented interface property',
-			`${comment('Doubles.')}\nexport interface Doubled {\n\treadonly factor: number;\n}`,
-		],
-		[
-			'an undocumented interface method',
+			"an interface's method that returns a value",
 			`${comment('Doubles.')}\nexport interface Doubled {\n\tdouble(): number;\n}`,
 		],
-	])('rejects %s', async (_description, code) => {
+		[
+			'an abstract method that returns a promise of nothing',
+			`${doubler}\nexport abstract class Doubler {\n\tabstract reset(): Promise<void>;\n}`,
+		],
+	])('rejects only the missing doc comment on an undocumented %s', async (_kind, code) => {
 		expect(await ruleIds(code)).toEqual(['jsdoc/require-jsdoc']);
+	});
+
+	// jsdoc looks past a named export's later overload signatures to the first's doc comment, but not a
+	// default export's.
+	it("accepts a named export's overloads documented on their first signature", async () => {
+		expect(
+			await ruleIds(
+				`${comment(forget)}\nexport function reset(): void;\nexport function reset(value: number): void;\nexport function reset(value?: number): void {}`,
+			),
+		).toEqual([]);
+	});
+
+	it("rejects a default export's overloads documented only on their first signature", async () => {
+		expect(
+			await ruleIds(
+				`${comment(forget)}\nexport default function reset(): void;\nexport default function reset(value: number): void;\nexport default function reset(value?: number): void {}`,
+			),
+		).toEqual(['jsdoc/require-jsdoc']);
 	});
 
 	it.each([
@@ -346,6 +319,21 @@ describe('doc comment lint', () => {
 			"a missing @param on an interface's method",
 			`${comment('Doubles.')}\nexport interface Doubled {\n\t/**\n\tDoubles a number.\n\t@returns Twice it.\n\t*/\n\tdouble(value: number): number;\n}`,
 			['jsdoc/require-param'],
+		],
+		[
+			"a missing @param on an interface's call signature",
+			`${comment('Doubles.')}\nexport interface Doubled {\n\t/**\n\tDoubles a number.\n\t@returns Twice it.\n\t*/\n\t(value: number): number;\n}`,
+			['jsdoc/require-param'],
+		],
+		[
+			"a missing @param and @returns on an interface's construct signature",
+			`${comment('Doubles.')}\nexport interface Doubled {\n\t/** Makes a doubler. */\n\tnew (factor: number): Doubled;\n}`,
+			['jsdoc/require-param', 'jsdoc/require-returns'],
+		],
+		[
+			"a function in an exported constant's later declarator without @example",
+			`${comment('Two, and doubling.', '@param value - Any number.', '@returns Twice `value`.')}\nexport const two = 2,\n\tdouble = (value: number): number => value * 2;`,
+			['jsdoc/require-example'],
 		],
 		[
 			"a missing @returns on an interface's method",
@@ -468,7 +456,7 @@ describe('doc comment lint', () => {
 		['invalid TSDoc', `${comment('Gives {two}.')}\nexport const two = 2;`, ['tsdoc/syntax']],
 		[
 			'an enumeration without @enum',
-			`${comment('Ways to go.')}\nexport const Direction = { up: 'up', down: 'down' } as const;`,
+			`${comment('Ways to go.')}\nexport const Direction = {\n\t/** Toward the top. */\n\tup: 'up',\n\t/** Toward the bottom. */\n\tdown: 'down',\n} as const;`,
 			['local/enum-tag'],
 		],
 		[

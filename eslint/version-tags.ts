@@ -15,37 +15,28 @@ import {
 	tagsOf,
 	type DocumentationComment,
 } from './api-comments.ts';
+import { apiDeclarations, apiMembers } from './package-api.ts';
 
 /**
-What a doc comment documents, when that's part of the package's API. A member is a class's or
-interface's, a property of an exported object, or an overloaded function's signature after its first.
+What a doc comment documents, when that's part of the package's API (`package-api.ts`). A member is
+any of it but an export statement, or an overloaded function's signature after its first.
 */
 interface ApiComment {
 	readonly kind: 'declaration' | 'member';
-	/** For a member, its declaration's `@since`, when that is valid. */
-	readonly declarationSince?: Version;
+	/**
+	For a member, the `@since` it would have from what it's in, the nearest export or member that
+	holds it, when that is valid.
+	*/
+	readonly heldSince?: Version;
 }
 
-/** A class or interface member: enough to tell whether it's public. */
-interface Member {
-	readonly type: string;
-	readonly key?: { readonly type: string };
-	readonly accessibility?: string;
+/** An export statement that declares something: enough to tell a function's name. */
+interface Export {
+	readonly declaration: {
+		readonly type: string;
+		readonly id?: { readonly name?: string } | null | undefined;
+	};
 }
-
-/** An exported declaration: enough to tell a function's name. */
-interface Declaration {
-	readonly type: string;
-	readonly id?: { readonly name?: string } | null | undefined;
-}
-
-/** A class or interface declaration, with its members. */
-interface Container {
-	readonly body: { readonly body: readonly Member[] };
-}
-
-// The declarations whose members are API too.
-const containers: ReadonlySet<string> = new Set(['ClassDeclaration', 'TSInterfaceDeclaration']);
 
 // A function declaration, or one signature of an overloaded one.
 const functionDeclarations: ReadonlySet<string> = new Set([
@@ -53,49 +44,16 @@ const functionDeclarations: ReadonlySet<string> = new Set([
 	'TSDeclareFunction',
 ]);
 
-// What an object's properties stop being an export's members inside: a function's body, or a class's,
-// whose members are counted on their own.
-const memberBoundaries: ReadonlySet<string> = new Set([
-	'ArrowFunctionExpression',
-	'FunctionDeclaration',
-	'FunctionExpression',
-	'ClassBody',
-]);
-
-// Every class or interface member is API except a `private` or `#name` one, and a static block,
-// which has no name.
-function isApi(member: Member): boolean {
-	return (
-		member.type !== 'StaticBlock' &&
-		member.key?.type !== 'PrivateIdentifier' &&
-		member.accessibility !== 'private'
-	);
-}
-
-/**
-Finds the export an object's property is a member of: the one whose value holds the object, outside
-any function.
-@param property - A property in an object literal.
-@returns The `export` statement, or nothing when the property isn't an export's member.
-*/
-function exportHolding(property: Rule.Node): Rule.Node | undefined {
-	for (let node = property.parent; node !== null; node = node.parent) {
-		if (memberBoundaries.has(node.type)) {
-			return undefined;
-		}
-		if (node.type === 'ExportNamedDeclaration' || node.type === 'ExportDefaultDeclaration') {
-			return node;
-		}
-	}
-	return undefined;
-}
+// The selectors as ESLint visitors take them: one list each.
+const declarations = apiDeclarations.join(', ');
+const members = apiMembers.join(', ');
 
 /**
 Gates `@since` and `@deprecated` on the package's version (CONTRIBUTING.md, "Doc comments"). Either
-tag may only document the package's API: an exported declaration, or a member of one: a property of
-an exported object, or a class's or interface's member that isn't `private` or `#name`. Below 1.0.0 neither may appear. From 1.0.0 every exported declaration carries
-`@since X.Y.Z`, no newer than the package; a member's own `@since` is newer than its declaration's;
-and `@deprecated` says what to use instead. Configured with the package's `version`.
+tag may only document the package's API, as `package-api.ts` selects it. Below 1.0.0 neither may
+appear. From 1.0.0 every exported declaration carries `@since X.Y.Z`, no newer than the package; a
+member's own `@since` is newer than the one it would have from the nearest export or member that
+holds it; and `@deprecated` says what to use instead. Configured with the package's `version`.
 */
 export const versionTags: Rule.RuleModule = {
 	meta: {
@@ -117,7 +75,7 @@ export const versionTags: Rule.RuleModule = {
 		messages: {
 			invalidVersion:
 				'Give the package a version written `X.Y.Z` in its package.json, so `@since` and `@deprecated` can be checked. It has {{version}}.',
-			notApi: "`@{{tag}}` documents the package's API, so it belongs only on an exported declaration or on a member of one that isn't private.",
+			notApi: '`@{{tag}}` documents the package\'s API (CONTRIBUTING.md, "Doc comments"), so it belongs only on what\'s listed there.',
 			beforeOne:
 				'The package is at {{version}}, and `@{{tag}}` starts at 1.0.0. Until then, change or delete code rather than marking it.',
 			missingSince:
@@ -125,7 +83,7 @@ export const versionTags: Rule.RuleModule = {
 			invalidSince: '`@since` takes a version written `X.Y.Z`, such as `1.2.0`.',
 			futureSince: '`@since {{since}}` is newer than the package, which is at {{version}}.',
 			memberSince:
-				"A member's own `@since` must be newer than its declaration's, {{declaration}}. Otherwise leave it out.",
+				"A member's own `@since` must be newer than the one it would have from what it's in, {{held}}. Otherwise leave it out.",
 			deprecatedReason: 'Say what to use instead after `@deprecated`.',
 		},
 	},
@@ -150,6 +108,9 @@ export const versionTags: Rule.RuleModule = {
 		const api = new Map<DocumentationComment, ApiComment>();
 		// Each exported function's `@since`, by name, which its later overload signatures go by.
 		const signatures = new Map<string, Version | undefined>();
+		// Each export's `@since`, and each member's, or for one without its own the one it has from what
+		// it's in. The members inside it go by it.
+		const added = new Map<object, Version | undefined>();
 
 		const sinceOf = (comment: DocumentationComment | undefined): Version | undefined => {
 			const since = comment && tagsOf(comment).find((tag) => tag.name === 'since');
@@ -159,26 +120,26 @@ export const versionTags: Rule.RuleModule = {
 		/**
 		Records a member's doc comment as the package's API.
 		@param comment - The member's doc comment, if it has one.
-		@param declarationSince - Its declaration's `@since`, if that's valid.
+		@param heldSince - The `@since` it would have from what it's in, if that's valid.
 		*/
 		const recordMember = (
 			comment: DocumentationComment | undefined,
-			declarationSince: Version | undefined,
+			heldSince: Version | undefined,
 		): void => {
 			if (comment !== undefined) {
-				api.set(comment, { kind: 'member', ...(declarationSince && { declarationSince }) });
+				api.set(comment, { kind: 'member', ...(heldSince && { heldSince }) });
 			}
 		};
 
 		/**
-		Records an exported declaration's doc comment, and its members', as the package's API, and
-		reports one with no doc comment from 1.0.0, since it needs `@since`. An overloaded function is
-		documented on its first signature, and each later one is a member of it.
-		@param statement - What the doc comment sits above: the `export`.
-		@param declaration - What it exports.
+		Records an export statement's doc comment as the package's API, and reports one with no doc
+		comment from 1.0.0, since it needs `@since`. An overloaded function is documented on its first
+		signature, and each later one is a member of it.
+		@param statement - The `export`, which the doc comment sits above.
 		*/
-		const recordExport = (statement: Rule.Node, declaration: Declaration): void => {
+		const recordExport = (statement: Rule.Node): void => {
 			const comment = documentationCommentOf(sourceCode, statement);
+			const { declaration } = statement as unknown as Export;
 			const name = functionDeclarations.has(declaration.type)
 				? declaration.id?.name
 				: undefined;
@@ -195,20 +156,10 @@ export const versionTags: Rule.RuleModule = {
 					data: { version: configuredVersion },
 				});
 			}
-			const declarationSince = sinceOf(comment);
+			const since = sinceOf(comment);
+			added.set(statement, since);
 			if (name !== undefined) {
-				signatures.set(name, declarationSince);
-			}
-			if (!containers.has(declaration.type)) {
-				return;
-			}
-			for (const member of (declaration as unknown as Container).body.body) {
-				if (isApi(member)) {
-					recordMember(
-						documentationCommentOf(sourceCode, member as unknown as Rule.Node),
-						declarationSince,
-					);
-				}
+				signatures.set(name, since);
 			}
 		};
 
@@ -243,10 +194,10 @@ export const versionTags: Rule.RuleModule = {
 				} else if (compareVersions(since, version) > 0) {
 					report('futureSince', { since: tag.text });
 				} else if (
-					role.declarationSince !== undefined &&
-					compareVersions(since, role.declarationSince) <= 0
+					role.heldSince !== undefined &&
+					compareVersions(since, role.heldSince) <= 0
 				) {
-					report('memberSince', { declaration: role.declarationSince.join('.') });
+					report('memberSince', { held: role.heldSince.join('.') });
 				}
 			}
 			if (
@@ -263,21 +214,14 @@ export const versionTags: Rule.RuleModule = {
 		};
 
 		return {
-			ExportNamedDeclaration(node) {
-				if (node.declaration) {
-					recordExport(node, node.declaration);
-				}
-			},
-			ExportDefaultDeclaration(node) {
-				recordExport(node, node.declaration);
-			},
-			Property(node) {
-				const exported = exportHolding(node);
-				if (exported === undefined) {
-					return;
-				}
-				const declarationSince = sinceOf(documentationCommentOf(sourceCode, exported));
-				recordMember(documentationCommentOf(sourceCode, node), declarationSince);
+			[declarations]: recordExport,
+			[members](member: Rule.Node) {
+				// What holds a member is visited before it, so it's recorded already.
+				const holder = sourceCode.getAncestors(member).findLast((node) => added.has(node));
+				const heldSince = holder && added.get(holder);
+				const comment = documentationCommentOf(sourceCode, member);
+				recordMember(comment, heldSince);
+				added.set(member, sinceOf(comment) ?? heldSince);
 			},
 			'Program:exit'() {
 				for (const comment of sourceCode.getAllComments()) {

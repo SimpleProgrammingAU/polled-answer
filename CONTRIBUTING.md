@@ -4,7 +4,16 @@ The conventions that lint and `pnpm check` hold the repository to. The [README](
 
 ## Doc comments
 
-Every export has a doc comment, and so does every member of an exported class or interface that isn't `private` or `#name`: its properties, methods, accessors and constructor, `protected` and `abstract` ones included. Specs, `eslint/fixtures/` and config files need none.
+Everything in a package's API has a doc comment. Its API is:
+
+- each top-level export that declares something, but not a `declare namespace`'s own exports. Each of an overloaded function's signatures is one, and so is its implementation. A named export's overloads need a doc comment only on their first signature, but a default export's need one on each;
+- each member of an exported class other than `private` and `#name` ones and static blocks: its properties, methods, accessors, constructor and index signatures, `protected` and `abstract` ones included;
+- each member of an exported interface: its properties and methods, and its index, call and construct signatures;
+- each property of an exported object literal, nested ones included, through `as const` and `satisfies`. An export with a type annotation, such as `export const rule: Rule.RuleModule = { … }`, has the annotation's type, so the literal's properties aren't part of it. Nor are a call's options, an array's objects, or what's in a function or a class;
+- each property of a TypeBox schema, in `Type.Object`'s first argument or `Type.Interface`'s second, wherever the schema is written, exported or not. They're the fields of the API's requests and responses (ADR 0007);
+- each member of a type literal that an exported type alias, interface member or class property is made of, through `|`, `&`, index signatures and nested type literals. A type literal in a function's parameters or return type, or in a generic's type arguments, isn't followed.
+
+[`package-api.ts`](eslint/package-api.ts) holds this list, as selectors that jsdoc's `require-jsdoc` and [`version-tags`](eslint/version-tags.ts) share, so what needs a doc comment is what may carry `@since`. Lint goes by what's written, not by types, so TypeDoc checks the rest (see [Generated docs](#generated-docs)). Specs, `eslint/fixtures/` and config files need none.
 
 These rules apply in `packages/*/src`, `packages/*/scripts`, `eslint` and `scripts`. There, every `/** … */` comment is checked as a doc comment, even on a helper that needn't have one. A note that isn't documentation is a `//` comment.
 
@@ -52,7 +61,7 @@ errorBody('not_found', 'No such poll.'); // { error: { code: 'not_found', messag
 
 An arrow function in an exported constant counts as an exported function. A destructured parameter takes one `@param`, under any name. `erasableSyntaxOnly` rules out TypeScript's `enum`s, so an `as const` object marked `@enum` is how an enumeration is written, and TypeDoc shows it as one.
 
-Lint decides whether a function returns a value from its `return` statements. So a function that returns a promise takes `@returns` unless it's `async` and returns nothing: write `async close(): Promise<void> { await … }`, not `close(): Promise<void> { return … }`. An interface's or object type's method, an abstract method, an overload's signature and a `declare`d function have no body, so lint goes by their return type instead. Each needs `@param` too, and `@returns` unless its return type is `void`, `undefined` or `never`, or a `Promise` of one, in which case lint rejects `@returns`. A getter takes `@returns` whatever its type, since what it returns is its property's value.
+Lint decides whether a function returns a value from its `return` statements. So a function that returns a promise takes `@returns` unless it's `async` and returns nothing: write `async close(): Promise<void> { await … }`, not `close(): Promise<void> { return … }`. An interface's or object type's method, call signature and construct signature, an abstract method, an overload's signature and a `declare`d function have no body, so lint goes by their return type instead. Each needs `@param` too, and `@returns` unless its return type is `void`, `undefined` or `never`, or a `Promise` of one, in which case lint rejects `@returns`. A getter takes `@returns` whatever its type, since what it returns is its property's value.
 
 #### Errors
 
@@ -83,10 +92,10 @@ Lint checks the example as TypeScript too, without type information. Each line m
 Below 1.0.0 a package's API can change freely, so lint rejects `@since` and `@deprecated`: change or delete the code instead. From 1.0.0:
 
 - every exported declaration carries `@since X.Y.Z`, the version that added it, which is no newer than the package's own;
-- a member added after its declaration carries its own `@since`, newer than its declaration's, and other members go by their declaration's. An overloaded function is documented on its first signature, and a signature added later is a member of it;
+- a member added after what holds it carries its own `@since`, newer than the one it would have from there, and other members go by what holds them: a nested property by the property it's in, and so on up to the export. An overloaded function is documented on its first signature, and a signature added later is a member of it;
 - `@deprecated` says what to use instead, and `@typescript-eslint/no-deprecated` flags each use of the declaration.
 
-Both tags document a package's API, so they belong only on exports and their members: an exported object's properties, an exported class's or interface's members that aren't private, and an overloaded function's later signatures. Lint reads each package's version from its `package.json`, and goes by the root's for `eslint` and `scripts`. So a package's bump to 1.0.0 fails lint until every export in it carries `@since 1.0.0`.
+Both tags document a package's API, so they belong only on what [Doc comments](#doc-comments) lists. A schema's property outside any export goes by the package's version alone. Lint reads each package's version from its `package.json`, and goes by the root's for `eslint` and `scripts`. So a package's bump to 1.0.0 fails lint until every export in it carries `@since 1.0.0`.
 
 #### Links
 
@@ -103,7 +112,7 @@ export type ErrorBody = Static<typeof ErrorBody>;
 
 `pnpm check` runs TypeDoc without output (`pnpm check:docs`). It fails on:
 
-- an undocumented export or member, including a property of an exported object or schema, which takes a doc comment in the object literal;
+- an undocumented export or member, including one that lint can't see because only a type shows it;
 - a link that doesn't resolve;
 - an export whose type refers to something unexported.
 
