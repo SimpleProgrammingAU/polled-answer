@@ -26,6 +26,7 @@ const options: ESLint.Options = {
 				'local/version-tags',
 				'local/enum-tag',
 				'local/inline-exports',
+				'local/returns-tag',
 				'eqeqeq',
 				'@typescript-eslint/no-restricted-imports',
 			].includes(ruleId)
@@ -72,26 +73,30 @@ const double = [
 ].join('\n');
 const doubler = comment('Doubles numbers.', '@example', '```ts', 'new Doubler();', '```');
 const forget = 'Forgets every number doubled so far.';
-const resetComment = comment(forget, '@example', '```ts', 'reset();', '```');
+const resetExample = ['@example', '```ts', 'reset();', '```'];
+const resetComment = comment(forget, ...resetExample);
 
-// An overload's implementation. It fits each signature these tests give it, and returns nothing, so
-// it needs no @returns.
-const implementation = 'reset(): Promise<number | void> {\n\tawait Promise.resolve();\n}';
+// An overload's implementation, with its signature's return type, and documented with its tags. It
+// returns a promise without being `async`, so jsdoc would want @returns on it, going by its
+// `return`, even where its signature takes none.
+const implementation = (type: string): string =>
+	`reset(): ${type} {\n\treturn Promise.resolve();\n}`;
 
-// A function with no body, of each kind, returning `type`, with `tags` in its doc comment.
+// A function with no body, of each kind, returning `type`, with `tags` in its doc comment. An
+// overload's signature comes with its implementation, which has the same.
 const bodiless = {
 	"an interface's method": (type: string, ...tags: string[]) =>
 		`${comment('Loads things.')}\nexport interface Loader {\n${comment('Loads every thing.', ...tags)}\nload(): ${type};\n}`,
 	'an abstract method': (type: string, ...tags: string[]) =>
 		`${doubler}\nexport abstract class Doubler {\n${comment(forget, ...tags)}\nabstract reset(): ${type};\n}`,
 	"a method's overload signature": (type: string, ...tags: string[]) =>
-		`${doubler}\nexport class Doubler {\n${comment(forget, ...tags)}\nreset(): ${type};\n${comment(forget)}\nasync ${implementation}\n}`,
+		`${doubler}\nexport class Doubler {\n${comment(forget, ...tags)}\nreset(): ${type};\n${comment(forget, ...tags)}\n${implementation(type)}\n}`,
 	"an exported function's overload signature": (type: string, ...tags: string[]) =>
-		`${comment(forget, ...tags)}\nexport function reset(): ${type};\n${resetComment}\nexport async function ${implementation}`,
+		`${comment(forget, ...tags)}\nexport function reset(): ${type};\n${comment(forget, ...tags, ...resetExample)}\nexport function ${implementation(type)}`,
 	"a default export's overload signature": (type: string, ...tags: string[]) =>
-		`${comment(forget, ...tags)}\nexport default function reset(): ${type};\n${resetComment}\nexport default async function ${implementation}`,
+		`${comment(forget, ...tags)}\nexport default function reset(): ${type};\n${comment(forget, ...tags, ...resetExample)}\nexport default function ${implementation(type)}`,
 	"an unexported function's overload signature": (type: string, ...tags: string[]) =>
-		`${comment(forget, ...tags)}\nfunction reset(): ${type};\n${comment(forget)}\nasync function ${implementation}`,
+		`${comment(forget, ...tags)}\nfunction reset(): ${type};\n${comment(forget, ...tags)}\nfunction ${implementation(type)}`,
 	"an interface's call signature": (type: string, ...tags: string[]) =>
 		`${comment('Loads things.')}\nexport interface Loader {\n${comment('Loads every thing.', ...tags)}\n(): ${type};\n}`,
 	"an object type's construct signature": (type: string, ...tags: string[]) =>
@@ -138,15 +143,13 @@ describe('doc comment lint', () => {
 		).toEqual([]);
 	});
 
-	it.each([
-		...kinds.map(([kind, fixture]) => [kind, 'Promise<void>', fixture] as const),
-		...['void', 'undefined', 'never', 'Promise<undefined>', 'Promise<never>'].map(
-			(type) => ["an interface's method", type, bodiless["an interface's method"]] as const,
-		),
-		['an abstract method', 'void', bodiless['an abstract method']] as const,
-	])('accepts %s that returns %s without @returns', async (_kind, type, fixture) => {
-		expect(await ruleIds(fixture(type))).toEqual([]);
-	});
+	// local/returns-tag's own spec covers each return type that means nothing comes back.
+	it.each(kinds)(
+		'accepts %s that returns Promise<void> without @returns',
+		async (_kind, fixture) => {
+			expect(await ruleIds(fixture('Promise<void>'))).toEqual([]);
+		},
+	);
 
 	it.each(kinds)(
 		'accepts %s that returns Promise<number> with @returns',
@@ -185,9 +188,38 @@ describe('doc comment lint', () => {
 	it.each(Object.entries(getters))(
 		'rejects %s that returns Promise<void> without @returns',
 		async (_kind, fixture) => {
-			expect(await ruleIds(fixture())).toEqual(['jsdoc/require-returns']);
+			expect(await ruleIds(fixture())).toEqual(['local/returns-tag']);
 		},
 	);
+
+	it('accepts a function that returns Promise<void> without being async, and without @returns', async () => {
+		expect(
+			await ruleIds(
+				`${resetComment}\nexport function reset(): Promise<void> {\n\treturn Promise.resolve();\n}`,
+			),
+		).toEqual([]);
+	});
+
+	it("accepts an interface's method and the class's that implements it without @returns", async () => {
+		expect(
+			await ruleIds(
+				[
+					comment('Loads things.'),
+					'export interface Loader {',
+					comment('Loads every thing.'),
+					'load(): Promise<void>;',
+					'}',
+					comment('Loads files.', '@example', '```ts', 'new FileLoader();', '```'),
+					'export class FileLoader implements Loader {',
+					comment('Loads every file.'),
+					'load(): Promise<void> {',
+					'\treturn Promise.resolve();',
+					'}',
+					'}',
+				].join('\n'),
+			),
+		).toEqual([]);
+	});
 
 	it.each([
 		['its next line', ['@throws An {@link Error}', 'when called.']],
@@ -328,7 +360,7 @@ describe('doc comment lint', () => {
 		[
 			"a missing @param and @returns on an interface's construct signature",
 			`${comment('Doubles.')}\nexport interface Doubled {\n\t/** Makes a doubler. */\n\tnew (factor: number): Doubled;\n}`,
-			['jsdoc/require-param', 'jsdoc/require-returns'],
+			['jsdoc/require-param', 'local/returns-tag'],
 		],
 		[
 			"a function in an exported constant's later declarator without @example",
@@ -338,7 +370,7 @@ describe('doc comment lint', () => {
 		[
 			"a missing @returns on an interface's method",
 			`${comment('Doubles.')}\nexport interface Doubled {\n\t/** Gives the answer. */\n\tanswer(): number;\n}`,
-			['jsdoc/require-returns'],
+			['local/returns-tag'],
 		],
 		[
 			'a missing @typeParam',
@@ -353,23 +385,39 @@ describe('doc comment lint', () => {
 		[
 			'a missing @returns',
 			`${comment('Gives the answer.', ...example)}\nexport function answer(): number { return 42; }`,
+			['local/returns-tag'],
+		],
+		[
+			// A function without a return type goes by its `return` statements.
+			'a missing @returns on a function without a return type',
+			`${comment('Gives the answer.', ...example)}\nexport function answer() { return 42; }`,
 			['jsdoc/require-returns'],
+		],
+		[
+			'@returns on a function without a return type that returns nothing',
+			`${comment('Does nothing.', '@returns Nothing at all.', ...example)}\nexport function nothing() {}`,
+			['jsdoc/require-returns-check'],
+		],
+		[
+			// local/returns-tag alone wants it, though jsdoc would go by the `return` too.
+			'a missing @returns on a getter without a return type',
+			`${doubler}\nexport class Doubler {\n\t/** The factor numbers are doubled by. */\n\tget factor() {\n\t\treturn 2;\n\t}\n}`,
+			['local/returns-tag'],
+		],
+		[
+			"@returns on an interface's setter",
+			`${comment('Holds a value.')}\nexport interface Box {\n${comment('Replaces the value.', '@param value - Any number.', '@returns Nothing.')}\nset value(value: number);\n}`,
+			['local/returns-tag'],
 		],
 		[
 			'@returns on a void function',
 			`${comment('Does nothing.', '@returns Nothing at all.', ...example)}\nexport function nothing(): void {}`,
-			['jsdoc/require-returns-check'],
+			['jsdoc/require-returns-check', 'local/returns-tag'],
 		],
 		[
 			'@returns on an async void function',
 			`${comment('Does nothing.', '@returns Nothing at all.', ...example)}\nexport async function nothing(): Promise<void> {}`,
-			['jsdoc/require-returns-check'],
-		],
-		[
-			// A function with a body goes by its `return`s, whatever its return type.
-			'a missing @returns on a function that returns a promise without being async',
-			`${resetComment}\nexport function reset(): Promise<void> {\n\treturn Promise.resolve();\n}`,
-			['jsdoc/require-returns'],
+			['jsdoc/require-returns-check', 'local/returns-tag'],
 		],
 		[
 			'a throw without @throws',
@@ -477,12 +525,12 @@ describe('doc comment lint', () => {
 		[
 			"an abstract method's missing @param and @returns",
 			`${doubler}\nexport abstract class Doubler {\n\t/** Doubles a number by its factor. */\n\tabstract double(value: number): number;\n}`,
-			['jsdoc/require-param', 'jsdoc/require-returns'],
+			['jsdoc/require-param', 'local/returns-tag'],
 		],
 		[
 			"an overload signature's missing @returns",
 			`${doubler}\nexport class Doubler {\n\t/**\n\tDoubles a number.\n\t@param value - Any number.\n\t*/\n\tdouble(value: number): number;\n\t/**\n\tDoubles a number or string.\n\t@param value - Any number or string.\n\t@returns Twice \`value\`.\n\t*/\n\tdouble(value: number | string): number | string {\n\t\treturn value;\n\t}\n}`,
-			['jsdoc/require-returns'],
+			['local/returns-tag'],
 		],
 		[
 			'a default arrow function without @example',
@@ -503,34 +551,23 @@ describe('doc comment lint', () => {
 		expect(await ruleIds(code)).toEqual(expected);
 	});
 
-	it.each([
-		...kinds.map(([kind, fixture]) => [kind, 'Promise<number>', fixture] as const),
-		[
-			"an interface's method",
-			'Promise<void | number>',
-			bodiless["an interface's method"],
-		] as const,
-	])('rejects %s that returns %s without @returns', async (_kind, type, fixture) => {
-		expect(await ruleIds(fixture(type))).toEqual(['jsdoc/require-returns']);
-	});
+	it.each(kinds)(
+		'rejects %s that returns Promise<number> without @returns',
+		async (_kind, fixture) => {
+			expect(await ruleIds(fixture('Promise<number>'))).toEqual(['local/returns-tag']);
+		},
+	);
 
 	it.each([
 		...kinds.map(
-			([kind, fixture]) =>
-				[kind, 'Promise<void>', fixture, ['jsdoc/no-restricted-syntax']] as const,
+			([kind, fixture]) => [kind, 'Promise<void>', fixture, ['local/returns-tag']] as const,
 		),
-		[
-			"an interface's method",
-			'void',
-			bodiless["an interface's method"],
-			['jsdoc/no-restricted-syntax'],
-		] as const,
 		// require-returns-check also rejects it, going by the return type.
 		[
 			'a declared function',
 			'void',
 			bodiless['a declared function'],
-			['jsdoc/no-restricted-syntax', 'jsdoc/require-returns-check'],
+			['jsdoc/require-returns-check', 'local/returns-tag'],
 		] as const,
 	])('rejects @returns on %s that returns %s', async (_kind, type, fixture, expected) => {
 		expect(await ruleIds(fixture(type, '@returns Nothing.'))).toEqual(expected);
@@ -554,6 +591,7 @@ describe('doc comment scoping', () => {
 				'local/version-tags',
 				'local/enum-tag',
 				'local/inline-exports',
+				'local/returns-tag',
 			]),
 		);
 	});
@@ -570,7 +608,7 @@ describe('doc comment scoping', () => {
 		const rules = Object.keys(await rulesFor(file));
 		expect(
 			rules.filter((rule) =>
-				/^(?:jsdoc|tsdoc)\/|^local\/(?:version|enum|inline)/v.test(rule),
+				/^(?:jsdoc|tsdoc)\/|^local\/(?:version|enum|inline|returns)/v.test(rule),
 			),
 		).toEqual([]);
 	});
