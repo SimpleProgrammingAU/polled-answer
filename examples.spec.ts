@@ -7,14 +7,7 @@ import path from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import {
-	documentedExamples,
-	exampleProblems,
-	resultMatchers,
-	typeErrors,
-} from './scripts/lib/examples.ts';
-
-expect.extend(resultMatchers);
+import { documentedExamples, exampleProblems, typeErrors } from './scripts/lib/examples.ts';
 
 const root = import.meta.dirname;
 const groups = Map.groupBy(documentedExamples(root), ({ tsconfig }) => tsconfig)
@@ -37,13 +30,13 @@ describe.each(groups)('examples checked by $name', ({ tsconfig, examples }) => {
 		);
 	});
 
-	it.each(examples)('$name', async ({ example, index, file, number }) => {
+	it.each(examples)('$name', async ({ example, module, index }) => {
 		expect({ problems: exampleProblems(example), errors: errors[index] }).toStrictEqual({
 			problems: [],
 			errors: [],
 		});
 		if (example.isRunnable) {
-			await import(/* @vite-ignore */ `${file}?example=${String(number)}`);
+			await import(/* @vite-ignore */ module.path);
 		}
 	});
 });

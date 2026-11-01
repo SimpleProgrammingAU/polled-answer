@@ -4,13 +4,12 @@
 // Finds each @example in the documented files, type-checks it against its module's exports, as though it imported them, and builds the module that runs it and checks its result comments (CONTRIBUTING.md, "Examples"). examples.spec.ts runs the checks.
 
 import assert from 'node:assert/strict';
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import ts from 'typescript';
-import type { MatcherResult, MatcherState } from 'vitest';
 
-import { documentedDirectories } from './packages.ts';
+import { documentedFilesIn } from './packages.ts';
 
 /** An `@example`'s code. */
 export interface Example {
@@ -46,10 +45,6 @@ export interface ExampleModule {
 export interface DocumentedExample {
 	/** Where it is, as `<file>:<line>`, from the repository's root. */
 	readonly name: string;
-	/** Its file. */
-	readonly file: string;
-	/** Which of its file's examples it is, from 1. */
-	readonly number: number;
 	/** The tsconfig that type-checks it: its package's, or the root's for the tooling. */
 	readonly tsconfig: string;
 	/** Its code. */
@@ -58,23 +53,29 @@ export interface DocumentedExample {
 	readonly module: ExampleModule;
 }
 
-// An @example and its fence. Lint holds each to one ```ts or ```ts no-run fence, whose lines start
-// their lines.
-const fencedExample = /^[\t ]*@example\n```ts(?<noRun> no-run)?\n(?<code>[\s\S]*?)\n```$/gmv;
-const closing = '\n```';
+// An @example tag, which starts its line.
+const exampleTag = /^[\t ]*@example\b/gmv;
+// A tag and its fence, from the start of the tag's line. Lint holds each example to one ```ts or
+// ```ts no-run fence whose lines start their lines, and lets blank lines and spaces surround it.
+const fencedExample =
+	/^[\t ]*@example[\t ]*\n(?:[\t ]*\n)*```ts(?<noRun> no-run)?\n(?<code>[\s\S]*?)\n```[\t ]*(?=\n|$)/v;
 
 // What a result comment's `…` becomes while it's parsed: a name no result uses.
 const rest = '__rest__';
 // What a module that runs an example calls Vitest's `expect`, a name no example uses.
 const expectResult = 'expectResult';
-
-// Every JavaScript and TypeScript extension, as in eslint.config.js.
-const extensions = '{js,mjs,cjs,ts,mts,cts}';
+// What it calls the value a statement with a result comment gives.
+const actualValue = '__actual__';
+// What it calls restOfArray and restOfObject, which it imports from this module.
+const restOfArrayName = '__restOfArray__';
+const restOfObjectName = '__restOfObject__';
 
 /**
-Finds the examples in a module: each `@example` tag at the start of a line, followed by its fence.
+Finds the examples in a module: each `@example` tag at the start of a line, and its fence.
 @param text - The module's code.
 @returns Each example's code, in order.
+@throws An {@link Error} naming the line of an `@example` that isn't one fence, so that no example
+goes unchecked.
 @example
 ```ts
 examplesIn('@example\n```ts\nanswer(); // 42\n```'); // [{ line: 3, code: 'answer(); // 42', isRunnable: true }]
@@ -82,13 +83,19 @@ examplesIn('@example\n```ts\nanswer(); // 42\n```'); // [{ line: 3, code: 'answe
 */
 export function examplesIn(text: string): Example[] {
 	return text
-		.matchAll(fencedExample)
-		.map((match) => {
-			const code = String(match.groups?.code);
-			const start = match.index + match[0].length - closing.length - code.length;
+		.matchAll(exampleTag)
+		.map(({ index }) => {
+			const match = fencedExample.exec(text.slice(index));
+			if (match === null) {
+				const line = text.slice(0, index).split('\n').length;
+				throw new Error(
+					`line ${String(line)}: Write each @example as one \`\`\`ts or \`\`\`ts no-run fence.`,
+				);
+			}
+			const start = index + match[0].indexOf('\n', match[0].indexOf('```ts')) + 1;
 			return {
 				line: text.slice(0, start).split('\n').length,
-				code,
+				code: String(match.groups?.code),
 				isRunnable: match.groups?.noRun === undefined,
 			};
 		})
@@ -110,14 +117,18 @@ function exportsIn(statement: ts.Statement): Export[] {
 			return [];
 		}
 		const names = ts.isNamedExports(clause) ? clause.elements : [clause];
-		return names.map((element) => {
-			return {
-				name: element.name.text,
-				isType:
-					statement.isTypeOnly || (ts.isExportSpecifier(element) && element.isTypeOnly),
-				isDefault: false,
-			};
-		});
+		// A re-exported default, or a name in quotes, has no name to import it by.
+		return names
+			.filter(({ name }) => ts.isIdentifier(name) && name.text !== 'default')
+			.map((element) => {
+				return {
+					name: element.name.text,
+					isType:
+						statement.isTypeOnly ||
+						(ts.isExportSpecifier(element) && element.isTypeOnly),
+					isDefault: false,
+				};
+			});
 	}
 	const modifiers = ts.canHaveModifiers(statement) ? (ts.getModifiers(statement) ?? []) : [];
 	if (modifiers.every(({ kind }) => kind !== ts.SyntaxKind.ExportKeyword)) {
@@ -180,10 +191,10 @@ Builds the module an example becomes: an import of every name its module exports
 @param number - Which of the file's examples it is, from 1.
 @param example - Its code, and the line that starts on.
 @param exports - What the file exports.
-@returns The module, beside its own.
+@returns The module, beside its own, and named after it with its extension, so that no two clash.
 @example
 ```ts
-exampleModule('/repo/src/answer.ts', 1, { line: 5, code: 'answer(); // 42', isRunnable: true }, [{ name: 'answer', isType: false, isDefault: false }]); // { path: '/repo/src/answer.example-1.ts', text: "import { answer } from './answer.ts'; answer(); // 42", line: 5 }
+exampleModule('/repo/src/answer.ts', 1, { line: 5, code: 'answer(); // 42', isRunnable: true }, [{ name: 'answer', isType: false, isDefault: false }]); // { path: '/repo/src/answer.ts.example-1.ts', text: "import { answer } from './answer.ts'; answer(); // 42", line: 5 }
 ```
 */
 export function exampleModule(
@@ -192,9 +203,8 @@ export function exampleModule(
 	example: Example,
 	exports: readonly Export[],
 ): ExampleModule {
-	const { dir: directory, name } = path.parse(file);
 	return {
-		path: path.join(directory, `${name}.example-${String(number)}.ts`),
+		path: `${file}.example-${String(number)}.ts`,
 		text: `${importOf(file, exports)} ${example.code}`,
 		line: example.line,
 	};
@@ -242,49 +252,79 @@ function hasRest(node: ts.Node, source: ts.SourceFile): boolean {
 	);
 }
 
-// The code for what a result comment's value matches: the value as written, but with an array or
-// object that ends in `…` matching any that starts with, or has, what's before it. Nothing when a
-// `…` is anywhere else.
-function matcherCode(node: ts.Node, source: ts.SourceFile): string | undefined {
-	if (!ts.isArrayLiteralExpression(node) && !ts.isObjectLiteralExpression(node)) {
-		return hasRest(node, source) ? undefined : node.getText(source);
-	}
-	const isArray = ts.isArrayLiteralExpression(node);
-	const items: readonly ts.Node[] = isArray ? node.elements : node.properties;
-	const isPartial = items.at(-1)?.getText(source) === rest;
-	const parts = (isPartial ? items.slice(0, -1) : items).map((item) => {
-		if (!ts.isPropertyAssignment(item)) {
-			return matcherCode(item, source);
-		}
-		const value = matcherCode(item.initializer, source);
-		return value === undefined || hasRest(item.name, source)
-			? undefined
-			: `${item.name.getText(source)}: ${value}`;
-	});
-	if (parts.includes(undefined)) {
-		return undefined;
-	}
-	const literal = isArray ? `[${parts.join(', ')}]` : `{ ${parts.join(', ')} }`;
-	if (!isPartial) {
-		return literal;
-	}
-	return `${expectResult}.${isArray ? 'toStartWith' : 'objectContaining'}(${literal})`;
+// A part of a result comment's value as it's written, with its `…`s, which can only be in literals.
+function writtenCode(node: ts.Node, source: ts.SourceFile): string | undefined {
+	return hasRest(node, source) ? undefined : node.getText(source).replaceAll(rest, '…');
 }
 
-// Reads a result comment's value, with each `…` that isn't in a string as a name.
-function valueOf(comment: string): { readonly code: string } | { readonly problem: string } {
-	const scanner = ts.createScanner(
-		ts.ScriptTarget.Latest,
-		false,
-		ts.LanguageVariant.Standard,
-		comment,
-	);
-	let text = '';
-	while (scanner.scan() !== ts.SyntaxKind.EndOfFileToken) {
-		const token = scanner.getTokenText();
-		text += token === '…' ? rest : token;
+// The code that reads a property, by its name in an object literal, from a value's code.
+function propertyOf(value: string, name: ts.PropertyName, source: ts.SourceFile): string {
+	if (ts.isIdentifier(name)) {
+		return `${value}[${JSON.stringify(name.text)}]`;
 	}
-	const statement = `(${text});`;
+	return ts.isComputedPropertyName(name)
+		? `${value}[${name.expression.getText(source)}]`
+		: `${value}[${name.getText(source)}]`;
+}
+
+// The code for the value a result comment expects. An array or an object that ends in `…` takes the
+// rest of its elements or properties from the actual value, which `actual` reads, so that the two
+// compare exactly. Nothing when a `…` is anywhere else, or comes after a spread, past which the
+// actual value's elements can't be lined up.
+function expectedCode(
+	node: ts.Node,
+	source: ts.SourceFile,
+	actual: string | undefined,
+): string | undefined {
+	if (ts.isArrayLiteralExpression(node)) {
+		const isPartial = node.elements.at(-1)?.getText(source) === rest;
+		const elements = isPartial ? node.elements.slice(0, -1) : node.elements;
+		const spread = elements.findIndex((element) => ts.isSpreadElement(element));
+		const parts = elements.map((element, index) => {
+			const isLinedUp = actual !== undefined && (spread === -1 || index < spread);
+			return expectedCode(
+				element,
+				source,
+				isLinedUp ? `${actual}[${String(index)}]` : undefined,
+			);
+		});
+		if (parts.includes(undefined) || (isPartial && (actual === undefined || spread !== -1))) {
+			return undefined;
+		}
+		const literal = `[${parts.join(', ')}]`;
+		return isPartial ? `${restOfArrayName}(${String(actual)}, ${literal})` : literal;
+	}
+	if (ts.isObjectLiteralExpression(node)) {
+		const isPartial = node.properties.at(-1)?.getText(source) === rest;
+		const properties = isPartial ? node.properties.slice(0, -1) : node.properties;
+		const parts = properties.map((property) => {
+			if (!ts.isPropertyAssignment(property)) {
+				return writtenCode(property, source);
+			}
+			const name = writtenCode(property.name, source);
+			const value = expectedCode(
+				property.initializer,
+				source,
+				actual === undefined ? undefined : propertyOf(actual, property.name, source),
+			);
+			return name === undefined || value === undefined ? undefined : `${name}: ${value}`;
+		});
+		if (parts.includes(undefined) || (isPartial && actual === undefined)) {
+			return undefined;
+		}
+		const literal = `{ ${parts.join(', ')} }`;
+		return isPartial ? `${restOfObjectName}(${String(actual)}, ${literal})` : literal;
+	}
+	return writtenCode(node, source);
+}
+
+// Reads a result comment's value, as the code that gives it, given the code that reads the actual
+// value.
+function valueOf(
+	comment: string,
+	actual: string,
+): { readonly code: string } | { readonly problem: string } {
+	const statement = `(${comment.replaceAll('…', () => rest)});`;
 	const syntaxError = ts.transpileModule(statement, { reportDiagnostics: true }).diagnostics?.[0];
 	if (syntaxError !== undefined) {
 		const message = ts.flattenDiagnosticMessageText(syntaxError.messageText, ' ');
@@ -300,11 +340,17 @@ function valueOf(comment: string): { readonly code: string } | { readonly proble
 			ts.isExpressionStatement(parsed) &&
 			ts.isParenthesizedExpression(parsed.expression),
 	);
-	const code = matcherCode(parsed.expression.expression, source);
+	const value = parsed.expression.expression;
+	if (ts.isBinaryExpression(value) && value.operatorToken.kind === ts.SyntaxKind.CommaToken) {
+		return {
+			problem: 'A result comment is one value: put a list in an array, as in `[1, 2]`.',
+		};
+	}
+	const code = expectedCode(value, source, actual);
 	return code === undefined
 		? {
 				problem:
-					'A `…` stands for the rest of an array or an object, as its last element or property.',
+					'A `…` stands for the rest of an array or an object, as its last element or property, and not after a spread.',
 			}
 		: { code };
 }
@@ -362,20 +408,20 @@ function readExample(example: Example): Reading {
 			);
 			continue;
 		}
-		const value = valueOf(source.text.slice(comment.pos + 2, comment.end));
+		const actual = ts.isExpressionStatement(statement) ? actualValue : String(names?.[0]);
+		const value = valueOf(source.text.slice(comment.pos + 2, comment.end), actual);
 		if ('problem' in value) {
 			problems.push(`line ${line}: ${value.problem}`);
 			continue;
 		}
-		const check = (actual: string): string =>
-			`${expectResult}(${actual}, 'line ${line}').toStrictEqual(${value.code});`;
+		const check = `${expectResult}(${actual}, 'line ${line}').toStrictEqual(${value.code});`;
 		const start = statement.getStart(source);
 		results.push({
 			start,
 			end: statement.end,
 			code: ts.isExpressionStatement(statement)
-				? check(statement.expression.getText(source))
-				: `${source.text.slice(start, statement.end)} ${check(String(names?.[0]))}`,
+				? `{ const ${actualValue} = (${statement.expression.getText(source)}); ${check} }`
+				: `${source.text.slice(start, statement.end)} ${check}`,
 		});
 	}
 	return { problems, results };
@@ -386,8 +432,8 @@ Finds what's wrong with an example that a type check wouldn't catch:
 - a `declare`, whose name has no value, so the example couldn't be copied as it is;
 - a comment that isn't a result, at the end of a top-level statement's line;
 - a result comment on anything but an expression, or a declaration of one name;
-- a result comment that isn't a JavaScript value, or has a `…` anywhere but at the end of an array
-  or an object;
+- a result comment that isn't one JavaScript value, or has a `…` anywhere but at the end of an
+  array or an object;
 - a result comment in a no-run example, since nothing would check it.
 @param example - Its code, the line that starts on, and whether it runs.
 @returns What's wrong, with the line of each, in its file.
@@ -402,8 +448,8 @@ export function exampleProblems(example: Example): string[] {
 
 /**
 Builds the module that runs an example: the module it becomes, with each statement that has a result
-comment checking its result with Vitest's `expect`. Lines match the example's, so a stack trace
-points into it. Run it through {@link examplesPlugin}, after `expect.extend(resultMatchers)`.
+comment checking its value with Vitest's `expect`. Lines match the example's, so a stack trace
+points into it. Run it through {@link examplesPlugin}.
 @param file - Where the example is written.
 @param number - Which of the file's examples it is, from 1.
 @param example - Its code, the line that starts on, and whether it runs.
@@ -411,7 +457,8 @@ points into it. Run it through {@link examplesPlugin}, after `expect.extend(resu
 @returns The module's code.
 @example
 ```ts
-runModule('/repo/src/answer.ts', 1, { line: 5, code: 'const answers = [answer()]; // [42, …]', isRunnable: true }, [{ name: 'answer', isType: false, isDefault: false }]); // "import { expect as expectResult } from 'vitest'; import { answer } from './answer.ts'; const answers = [answer()]; expectResult(answers, 'line 5').toStrictEqual(expectResult.toStartWith([42])); // [42, …]"
+const code = runModule('/repo/src/answer.ts', 1, { line: 5, code: 'answer(); // 42', isRunnable: true }, [{ name: 'answer', isType: false, isDefault: false }]);
+code.endsWith("{ const __actual__ = (answer()); expectResult(__actual__, 'line 5').toStrictEqual(42); } // 42"); // true
 ```
 */
 export function runModule(
@@ -424,28 +471,50 @@ export function runModule(
 	for (const { start, end, code: replacement } of readExample(example).results.toReversed()) {
 		code = `${code.slice(0, start)}${replacement}${code.slice(end)}`;
 	}
-	return `import { expect as ${expectResult} } from 'vitest'; ${importOf(file, exports)} ${code}`;
+	const rests = `import { restOfArray as ${restOfArrayName}, restOfObject as ${restOfObjectName} } from ${JSON.stringify(import.meta.filename)};`;
+	return `import { expect as ${expectResult} } from 'vitest'; ${rests} ${importOf(file, exports)} ${code}`;
 }
 
-/** The matchers beyond Vitest's own that a module that runs an example uses, for `expect.extend`. */
-export const resultMatchers = {
-	/**
-	Matches an array that starts with some values, as a result comment's `[42, …]` does.
-	@param received - The value the example's line gave.
-	@param prefix - The values it should start with.
-	@returns Whether it does, and a message for when it doesn't.
-	*/
-	toStartWith(this: MatcherState, received: unknown, prefix: readonly unknown[]): MatcherResult {
-		const isMatch =
-			Array.isArray(received) &&
-			this.equals(received.slice(0, prefix.length), prefix, [], true);
-		return {
-			pass: isMatch,
-			message: () =>
-				`expected ${this.utils.printReceived(received)} to start with ${this.utils.printExpected(prefix)}`,
-		};
-	},
-};
+/**
+Fills in a result comment's array that ends in `…` from the actual value, so that the two compare
+exactly: the values written, then the actual array's elements past them.
+@param actual - The value the example's line gives.
+@param values - The elements written before the `…`.
+@returns The array to compare the actual value with.
+@example
+```ts
+restOfArray([1, 2, 3], [1]); // [1, 2, 3]
+```
+*/
+export function restOfArray(actual: unknown, values: readonly unknown[]): unknown[] {
+	if (!Array.isArray(actual)) {
+		return [...values];
+	}
+	const elements: readonly unknown[] = actual;
+	return [...values, ...elements.slice(values.length)];
+}
+
+/**
+Fills in a result comment's object that ends in `…` from the actual value, so that the two compare
+exactly: an object of the actual value's class with its properties, then the properties written.
+@param actual - The value the example's line gives.
+@param properties - The properties written before the `…`.
+@returns The object to compare the actual value with.
+@example
+```ts
+restOfObject({ id: 1, title: 'Lunch' }, { id: 1 }); // { id: 1, title: 'Lunch' }
+```
+*/
+export function restOfObject(actual: unknown, properties: object): object {
+	if (typeof actual !== 'object' || actual === null) {
+		return { ...properties };
+	}
+	const prototype = Object.getPrototypeOf(actual) as object | null;
+	return Object.assign(Object.create(prototype) as object, actual, properties);
+}
+
+// The errors for a tsconfig whose `files` or `include` find nothing.
+const noInputs = new Set([18_002, 18_003]);
 
 /**
 Type-checks some example modules with one tsconfig, as files beside their modules that exist only
@@ -453,11 +522,12 @@ in memory.
 @param tsconfig - The tsconfig, whose options apply to every module.
 @param modules - Each example as a module, with the line its code starts on.
 @returns Each module's errors, in its order, with the line of each, in the example's file.
-@throws An {@link Error} when the tsconfig can't be read.
+@throws An {@link Error} when the tsconfig can't be read, or its options are wrong, such as an
+`extends` that's missing, rather than checking with the options it could read.
 @example
 ```ts
 import path from 'node:path';
-typeErrors('tsconfig.json', [{ path: path.resolve('scripts/lib/versions.example-1.ts'), text: "import { exactVersion } from './versions.ts'; exactVersion(1);", line: 24 }]); // [["line 24: TS2345 Argument of type 'number' is not assignable to parameter of type 'string'."]]
+typeErrors('tsconfig.json', [{ path: path.resolve('scripts/lib/versions.ts.example-1.ts'), text: "import { exactVersion } from './versions.ts'; exactVersion(1);", line: 24 }]); // [["line 24: TS2345 Argument of type 'number' is not assignable to parameter of type 'string'."]]
 ```
 */
 export function typeErrors(tsconfig: string, modules: readonly ExampleModule[]): string[][] {
@@ -467,7 +537,7 @@ export function typeErrors(tsconfig: string, modules: readonly ExampleModule[]):
 	}
 	const json: unknown = read.config;
 	// The import of every export leaves most of them unused.
-	const { options } = ts.parseJsonConfigFileContent(
+	const { options, errors } = ts.parseJsonConfigFileContent(
 		json,
 		ts.sys,
 		path.dirname(tsconfig),
@@ -490,6 +560,15 @@ export function typeErrors(tsconfig: string, modules: readonly ExampleModule[]):
 			},
 		},
 	});
+	// Its own files don't matter, since the examples are the program's files.
+	const [wrong] = [
+		...errors.filter(({ code }) => !noInputs.has(code)),
+		...program.getOptionsDiagnostics(),
+		...program.getGlobalDiagnostics(),
+	];
+	if (wrong !== undefined) {
+		throw new Error(`${tsconfig}: ${ts.flattenDiagnosticMessageText(wrong.messageText, ' ')}`);
+	}
 	return modules.map((module) => {
 		const source = program.getSourceFile(module.path);
 		// As tsc does: the semantic diagnostics repeat the syntax errors, so they wait for none.
@@ -515,51 +594,51 @@ function tsconfigFor(root: string, versionedBy: string, directory: string): stri
 		: path.join(root, versionedBy, 'tsconfig.json');
 }
 
+// Reads a file's examples, naming the file when one can't be read.
+function examplesOfFile(file: string, text: string): Example[] {
+	try {
+		return examplesIn(text);
+	} catch (error) {
+		throw new Error(`${file}: ${(error as Error).message}`, { cause: error });
+	}
+}
+
 /**
-Finds every example in the files whose doc comments are checked, leaving out specs.
+Finds every example in the files whose doc comments are checked: those lint checks, without specs.
 @param root - The repository's root.
 @returns Each example, by file and then by line, with its tsconfig and the module it becomes.
+@throws An {@link Error} when an `@example` isn't one fence, naming its file and line.
 @example
 ```ts
 const hasPortExample = documentedExamples('.').some(({ name }) => name.startsWith('packages/api/src/port.ts:')); // true
 ```
 */
 export function documentedExamples(root: string): DocumentedExample[] {
-	return documentedDirectories(root).flatMap(({ versionedBy, directories }) => {
-		return directories.flatMap((directory) => {
-			const tsconfig = tsconfigFor(root, versionedBy, directory);
-			return globSync(`${directory}/**/*.${extensions}`, {
-				cwd: root,
-				exclude: ['**/*.spec.*'],
-			})
-				.toSorted((a, b) => a.localeCompare(b))
-				.flatMap((file) => {
-					const absolute = path.resolve(root, file);
-					const text = readFileSync(absolute, 'utf8');
-					const exports = exportsOf(text);
-					return examplesIn(text).map((example, index) => {
-						return {
-							name: `${file}:${String(example.line)}`,
-							file: absolute,
-							number: index + 1,
-							tsconfig,
-							example,
-							module: exampleModule(absolute, index + 1, example, exports),
-						};
-					});
-				});
+	return documentedFilesIn(root).flatMap(({ file, directory, versionedBy }) => {
+		const absolute = path.resolve(root, file);
+		const text = readFileSync(absolute, 'utf8');
+		const exports = exportsOf(text);
+		const tsconfig = tsconfigFor(root, versionedBy, directory);
+		return examplesOfFile(file, text).map((example, index) => {
+			return {
+				name: `${file}:${String(example.line)}`,
+				tsconfig,
+				example,
+				module: exampleModule(absolute, index + 1, example, exports),
+			};
 		});
 	});
 }
 
-// The id of an example's run module: its file's path, with the example's number.
-const exampleId = /^(?<file>.+)\?example=(?<number>[1-9]\d*)$/v;
+// The path of an example's module: its file's path, then which of the file's examples it is.
+const examplePath = /^(?<file>.+)\.example-(?<number>[1-9]\d*)\.ts$/v;
 
 /**
-Makes the Vite plugin that serves each example's run module, at its file's path with
-`?example=<number>`, so that its imports resolve from its file's folder and Vite strips its types.
-@returns The plugin. Its `load` throws an {@link Error} when the file has no example with that
-number.
+Makes the Vite plugin that serves the module that runs each example, at its path from
+{@link exampleModule}: beside its file, so that its imports resolve from the file's folder, and
+ending in `.ts`, so that Vite strips its types whatever the file's extension.
+@returns The plugin. It goes before Vite's own resolver, which would look for the module on disk.
+Its `load` throws an {@link Error} when the file has no example with that number.
 @example
 ```ts
 import { defineConfig } from 'vitest/config';
@@ -568,12 +647,16 @@ const config = defineConfig({ plugins: [examplesPlugin()] });
 */
 export function examplesPlugin(): {
 	readonly name: string;
+	readonly enforce: 'pre';
+	readonly resolveId: (id: string) => string | undefined;
 	readonly load: (id: string) => string | undefined;
 } {
 	return {
 		name: 'examples',
+		enforce: 'pre',
+		resolveId: (id) => (examplePath.test(id) ? id : undefined),
 		load: (id) => {
-			const groups = exampleId.exec(id)?.groups;
+			const groups = examplePath.exec(id)?.groups;
 			if (groups === undefined) {
 				return;
 			}

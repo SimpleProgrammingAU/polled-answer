@@ -14,12 +14,16 @@ import {
 	examplesIn,
 	examplesPlugin,
 	exportsOf,
-	resultMatchers,
+	restOfArray,
+	restOfObject,
 	runModule,
 	typeErrors,
 } from './examples.ts';
 
 const root = path.resolve(import.meta.dirname, '..', '..');
+
+// What every module that runs an example starts with.
+const runHeader = `import { expect as expectResult } from 'vitest'; import { restOfArray as __restOfArray__, restOfObject as __restOfObject__ } from ${JSON.stringify(path.join(import.meta.dirname, 'examples.ts'))};`;
 
 function lines(...text: string[]): string {
 	return text.join('\n');
@@ -89,13 +93,30 @@ describe('examplesIn', () => {
 		]);
 	});
 
+	it('reads a fence with the blank lines and spaces lint allows around it', () => {
+		expect(examplesIn('@example \n\n\t\n```ts\nanswer(); // 42\n``` \nMore.')).toStrictEqual([
+			{ line: 5, code: 'answer(); // 42', isRunnable: true },
+		]);
+	});
+
 	it.each([
-		['a fence in another language', '@example\n```js\nanswer();\n```'],
-		['a fence with another word after `ts`', '@example\n```ts ignore\nanswer();\n```'],
 		['a tag that doesn’t start its line', 'See @example\n```ts\nanswer();\n```'],
+		['a longer tag', '@examples\n```ts\nanswer();\n```'],
 		['no tag', '```ts\nanswer();\n```'],
 	])('finds none in %s', (_, text) => {
 		expect(examplesIn(text)).toStrictEqual([]);
+	});
+
+	it.each([
+		['a fence in another language', '@example\n```js\nanswer();\n```'],
+		['a fence with another word after `ts`', '@example\n```ts ignore\nanswer();\n```'],
+		['text after the tag', '@example Answers.\n```ts\nanswer();\n```'],
+		['no fence', '@example\nanswer();'],
+		['a fence that isn’t closed', '@example\n```ts\nanswer();'],
+	])('throws, naming its line, for %s', (_, text) => {
+		expect(() => examplesIn(`/**\nGives the answer.\n${text}`)).toThrow(
+			'line 3: Write each @example as one ```ts or ```ts no-run fence.',
+		);
 	});
 });
 
@@ -160,6 +181,8 @@ describe('exportsOf', () => {
 			exportsOf(
 				lines(
 					"export * from './answer.ts';",
+					"export { default } from './app.ts';",
+					"export { start as default, start as 'the start' } from './start.ts';",
 					'export default function (): number { return 42; }',
 					'export enum Direction { Up }',
 					'function helper(): void {}',
@@ -186,7 +209,7 @@ describe('exampleModule', () => {
 				],
 			),
 		).toStrictEqual({
-			path: '/repo/src/poll.example-2.ts',
+			path: '/repo/src/poll.mts.example-2.ts',
 			text: "import { open, type Poll, default as close, type default as Options } from './poll.mts'; const poll = open();",
 			line: 9,
 		});
@@ -235,6 +258,14 @@ describe('exampleProblems', () => {
 		['a … ending an object', "open(); // { title: 'Lunch', … }"],
 		['… ending nested arrays and objects', 'open(); // [{ options: [1, …], … }, …]'],
 		['… alone', 'open(); // […]'],
+		[
+			'… under named, quoted and computed keys',
+			"open(); // { title: [1, …], 'a b': { id: 1, … }, [key]: [2, …], 3: [4, …] }",
+		],
+		['a spread with no … after it', 'open(); // [...first, 2, { id: 1 }]'],
+		['a spread property', "open(); // { ...poll, title: 'Lunch', … }"],
+		['… in a template or a regex', 'open(); // [`a${1}…`, /a…/]'],
+		['a comma expression', 'open(), 2; // 2'],
 	])('accepts a result comment at %s', (_, code) => {
 		expect(exampleProblems({ line: 1, code, isRunnable: true })).toStrictEqual([]);
 	});
@@ -287,16 +318,27 @@ describe('exampleProblems', () => {
 		]);
 	});
 
+	it('reports a result that’s more than one value', () => {
+		expect(
+			exampleProblems({ line: 2, code: 'open(); // 1, 2', isRunnable: true }),
+		).toStrictEqual([
+			'line 2: A result comment is one value: put a list in an array, as in `[1, 2]`.',
+		]);
+	});
+
 	it.each([
 		['before the end of an array', '[…, 1]'],
 		['as a property’s value', '{ title: … }'],
 		['as a property’s name', '{ …: 1 }'],
 		['in a call', 'new Set([1, …])'],
+		['after a spread', '[...first, …]'],
+		['in an array after a spread', '[...first, [1, …]]'],
+		['in an object after a spread', '[...first, { id: 1, … }]'],
 	])('reports a … %s', (_, value) => {
 		expect(
 			exampleProblems({ line: 3, code: `open(); // ${value}`, isRunnable: true }),
 		).toStrictEqual([
-			'line 3: A `…` stands for the rest of an array or an object, as its last element or property.',
+			'line 3: A `…` stands for the rest of an array or an object, as its last element or property, and not after a spread.',
 		]);
 	});
 
@@ -313,7 +355,7 @@ describe('exampleProblems', () => {
 describe('runModule', () => {
 	const exports = [{ name: 'open', isType: false, isDefault: false }];
 
-	it('checks each result with expect, keeping lines', () => {
+	it('checks each result with expect, filling in its … from the actual value, keeping lines', () => {
 		expect(
 			runModule(
 				'/repo/src/poll.ts',
@@ -322,7 +364,7 @@ describe('runModule', () => {
 					line: 5,
 					code: lines(
 						'const poll = open();',
-						'open(); // 1',
+						'open(), 1; // 1',
 						'const { status } = open(\n\t2,\n); // 404',
 						"await open(); // ['a…', …]",
 						"poll; // { title: 'Lunch', options: [1, …], … }",
@@ -334,13 +376,26 @@ describe('runModule', () => {
 			),
 		).toBe(
 			lines(
-				"import { expect as expectResult } from 'vitest'; import { open } from './poll.ts'; const poll = open();",
-				"expectResult(open(), 'line 6').toStrictEqual(1); // 1",
+				`${runHeader} import { open } from './poll.ts'; const poll = open();`,
+				"{ const __actual__ = (open(), 1); expectResult(__actual__, 'line 6').toStrictEqual(1); } // 1",
 				"const { status } = open(\n\t2,\n); expectResult(status, 'line 9').toStrictEqual(404); // 404",
-				"expectResult(await open(), 'line 10').toStrictEqual(expectResult.toStartWith(['a…'])); // ['a…', …]",
-				"expectResult(poll, 'line 11').toStrictEqual(expectResult.objectContaining({ title: 'Lunch', options: expectResult.toStartWith([1]) })); // { title: 'Lunch', options: [1, …], … }",
-				"expectResult(poll.options, 'line 12').toStrictEqual([{ id: 1, votes: expectResult.toStartWith([2]) }, [3]]); // [{ id: 1, votes: [2, …] }, [3]]",
+				"{ const __actual__ = (await open()); expectResult(__actual__, 'line 10').toStrictEqual(__restOfArray__(__actual__, ['a…'])); } // ['a…', …]",
+				`{ const __actual__ = (poll); expectResult(__actual__, 'line 11').toStrictEqual(__restOfObject__(__actual__, { title: 'Lunch', options: __restOfArray__(__actual__["options"], [1]) })); } // { title: 'Lunch', options: [1, …], … }`,
+				`{ const __actual__ = (poll.options); expectResult(__actual__, 'line 12').toStrictEqual([{ id: 1, votes: __restOfArray__(__actual__[0]["votes"], [2]) }, [3]]); } // [{ id: 1, votes: [2, …] }, [3]]`,
 			),
+		);
+	});
+
+	it('reads properties by quoted and computed keys', () => {
+		expect(
+			runModule(
+				'/repo/src/poll.ts',
+				1,
+				{ line: 1, code: "open(); // { 'a b': [1, …], [key]: [2, …] }", isRunnable: true },
+				exports,
+			),
+		).toBe(
+			`${runHeader} import { open } from './poll.ts'; { const __actual__ = (open()); expectResult(__actual__, 'line 1').toStrictEqual({ 'a b': __restOfArray__(__actual__['a b'], [1]), [key]: __restOfArray__(__actual__[key], [2]) }); } // { 'a b': [1, …], [key]: [2, …] }`,
 		);
 	});
 
@@ -352,58 +407,85 @@ describe('runModule', () => {
 				{ line: 1, code: 'open(); // […, 1]', isRunnable: true },
 				exports,
 			),
-		).toBe(
-			"import { expect as expectResult } from 'vitest'; import { open } from './poll.ts'; open(); // […, 1]",
-		);
+		).toBe(`${runHeader} import { open } from './poll.ts'; open(); // […, 1]`);
 	});
 });
 
-// What expect.extend(resultMatchers) adds, which Vitest's types don't declare.
-interface ResultMatchers {
-	toStartWith: (prefix: readonly unknown[]) => unknown;
+// A class whose instances a result comment can't write.
+class Poll {
+	readonly title = 'Lunch';
 }
 
-describe('resultMatchers', () => {
-	expect.extend(resultMatchers);
-	const asymmetric = expect as unknown as ResultMatchers;
-
+describe('restOfArray', () => {
 	it.each([
-		['an array that starts with the values', [1, 2, 3], [1, 2]],
-		['the same array', [1, 2], [1, 2]],
-		['any array, for no values', [], []],
-	])('matches %s', (_, received, prefix) => {
-		expect(received).toStrictEqual(asymmetric.toStartWith(prefix));
+		['the actual elements past those written', [1, 2, 3], [1], [1, 2, 3]],
+		['those written, for a shorter array', [1], [1, 2], [1, 2]],
+		['those written, for something else', '12', ['1', '2'], ['1', '2']],
+	])('takes %s', (_, actual, values, expected) => {
+		expect(restOfArray(actual, values)).toStrictEqual(expected);
 	});
 
 	it.each([
-		['a shorter array', [1], [1, 2]],
-		['an array that starts differently', [2, 1], [1, 2]],
-		['an array whose start is only loosely equal', [{ title: undefined }], [{}]],
-		['something else', '12', ['1', '2']],
-	])("doesn't match %s", (_, received, prefix) => {
-		expect(received).not.toStrictEqual(asymmetric.toStartWith(prefix));
+		['a Map', [new Map([[1, 3]])], [new Map([[1, 2]])]],
+		['a Set', [new Set([2])], [new Set([1])]],
+		['a class from a plain object', [new Poll()], [{ title: 'Lunch' }]],
+		['undefined from missing', [{ title: undefined }], [{}]],
+	])('lets toStrictEqual tell %s apart', (_, actual, values) => {
+		expect(actual).not.toStrictEqual(restOfArray(actual, values));
+	});
+});
+
+describe('restOfObject', () => {
+	it('takes the actual properties past those written, and its class', () => {
+		const poll = new Poll();
+		expect(poll).toStrictEqual(restOfObject(poll, {}));
+		expect(restOfObject({ id: 1, title: 'Lunch' }, { id: 2 })).toStrictEqual({
+			id: 2,
+			title: 'Lunch',
+		});
 	});
 
-	it('says what it expected', () => {
-		expect(() => {
-			(expect([2]) as unknown as ResultMatchers).toStartWith([1]);
-		}).toThrow(/^expected .+ to start with .+$/sv);
+	it('keeps an object without a prototype', () => {
+		const actual = Object.assign(Object.create(null) as object, { id: 1 });
+		expect(actual).toStrictEqual(restOfObject(actual, { id: 1 }));
+	});
+
+	it.each([
+		['something else', 'Lunch'],
+		// eslint-disable-next-line unicorn/no-null -- An example's line can give null, as JSON does.
+		['null', null],
+	])('takes those written, for %s', (_, actual) => {
+		expect(restOfObject(actual, { title: 'Lunch' })).toStrictEqual({ title: 'Lunch' });
+	});
+
+	it.each([
+		['undefined from missing', { a: { b: undefined }, c: 1 }, { a: {} }],
+		['a Map', { a: new Map([[1, 3]]) }, { a: new Map([[1, 2]]) }],
+	])('lets toStrictEqual tell %s apart', (_, actual, properties) => {
+		expect(actual).not.toStrictEqual(restOfObject(actual, properties));
 	});
 });
 
 describe('examplesPlugin', () => {
-	const { load } = examplesPlugin();
+	const plugin = examplesPlugin();
 
-	it.each(['/repo/src/poll.ts', '/repo/src/poll.ts?example=0', '/repo/src/poll.ts?example=a'])(
-		'leaves %s to Vite',
-		(id) => {
-			expect(load(id)).toBeUndefined();
-		},
-	);
+	it('goes before Vite’s resolver', () => {
+		expect(plugin.enforce).toBe('pre');
+	});
+
+	it.each([
+		'/repo/src/poll.ts',
+		'/repo/src/poll.ts.example-0.ts',
+		'/repo/src/poll.ts.example-1.js',
+		'/repo/src/poll.ts?example=1',
+	])('leaves %s to Vite', (id) => {
+		expect(plugin.resolveId(id)).toBeUndefined();
+		expect(plugin.load(id)).toBeUndefined();
+	});
 
 	it("serves a file's example as the module that runs it", () => {
 		const directory = folder({
-			'poll.ts': lines(
+			'poll.js': lines(
 				'/**',
 				'@example',
 				'```ts',
@@ -417,15 +499,17 @@ describe('examplesPlugin', () => {
 				'export function open() { return 1; }',
 			),
 		});
-		expect(load(`${path.join(directory, 'poll.ts')}?example=2`)).toBe(
-			"import { expect as expectResult } from 'vitest'; import { open } from './poll.ts'; expectResult(open(), 'line 8').toStrictEqual(1); // 1",
+		const id = `${path.join(directory, 'poll.js')}.example-2.ts`;
+		expect(plugin.resolveId(id)).toBe(id);
+		expect(plugin.load(id)).toBe(
+			`${runHeader} import { open } from './poll.js'; { const __actual__ = (open()); expectResult(__actual__, 'line 8').toStrictEqual(1); } // 1`,
 		);
 	});
 
 	it('throws for an example the file lacks', () => {
 		const directory = folder({ 'poll.ts': 'export function open() {}' });
 		const file = path.join(directory, 'poll.ts');
-		expect(() => load(`${file}?example=1`)).toThrow(`${file} has no example 1.`);
+		expect(() => plugin.load(`${file}.example-1.ts`)).toThrow(`${file} has no example 1.`);
 	});
 });
 
@@ -491,6 +575,34 @@ describe('typeErrors', () => {
 		]);
 	});
 
+	it.each([
+		['a missing extends', { extends: './missing.json' }, "missing.json'."],
+		[
+			'options that clash',
+			{ compilerOptions: { allowImportingTsExtensions: true } },
+			"Option 'allowImportingTsExtensions' can only be used when",
+		],
+	])('throws for %s', (_, config, message) => {
+		const directory = folder({ 'tsconfig.json': JSON.stringify(config) });
+		expect(() => typeErrors(path.join(directory, 'tsconfig.json'), [])).toThrow(message);
+	});
+
+	it('throws for a type package it can’t find', () => {
+		const directory = folder({
+			'tsconfig.json': tsconfig({ types: ['missing'] }),
+			'answer.ts': 'export const answer = 42;',
+		});
+		const module = exampleModule(
+			path.join(directory, 'answer.ts'),
+			1,
+			{ line: 3, code: 'answer;', isRunnable: true },
+			exportsOf('export const answer = 42;'),
+		);
+		expect(() => typeErrors(path.join(directory, 'tsconfig.json'), [module])).toThrow(
+			"Cannot find type definition file for 'missing'.",
+		);
+	});
+
 	it('throws when the tsconfig is missing', () => {
 		expect(() => typeErrors('/nowhere/tsconfig.json', [])).toThrow(
 			"Cannot read file '/nowhere/tsconfig.json'.",
@@ -503,10 +615,8 @@ describe('documentedExamples', () => {
 		const examples = documentedExamples(root);
 		const port = examples.find(({ name }) => name.startsWith('packages/api/src/port.ts:'));
 		const versions = examples.find(({ name }) => name.startsWith('scripts/lib/versions.ts:'));
-		expect(port?.file).toBe(path.join(root, 'packages/api/src/port.ts'));
-		expect(port?.number).toBe(1);
 		expect(port?.tsconfig).toBe(path.join(root, 'packages/api/tsconfig.json'));
-		expect(port?.module.path).toBe(path.join(root, 'packages/api/src/port.example-1.ts'));
+		expect(port?.module.path).toBe(path.join(root, 'packages/api/src/port.ts.example-1.ts'));
 		expect(versions?.tsconfig).toBe(path.join(root, 'tsconfig.json'));
 		expect(examples.filter(({ name }) => name.includes('.spec.'))).toStrictEqual([]);
 	});
@@ -533,22 +643,33 @@ describe('documentedExamples', () => {
 				];
 			}),
 		).toStrictEqual([
-			['scripts/answer.mts:5', 'tsconfig.json', 'scripts/answer.example-1.ts'],
+			['scripts/answer.mts:5', 'tsconfig.json', 'scripts/answer.mts.example-1.ts'],
 			[
 				'packages/api/src/answer.ts:5',
 				'packages/api/tsconfig.json',
-				'packages/api/src/answer.example-1.ts',
+				'packages/api/src/answer.ts.example-1.ts',
 			],
 			[
 				'packages/engine/src/answer.ts:5',
 				'packages/engine/tsconfig.src.json',
-				'packages/engine/src/answer.example-1.ts',
+				'packages/engine/src/answer.ts.example-1.ts',
 			],
 			[
 				'packages/engine/scripts/build.ts:5',
 				'packages/engine/tsconfig.json',
-				'packages/engine/scripts/build.example-1.ts',
+				'packages/engine/scripts/build.ts.example-1.ts',
 			],
 		]);
+	});
+
+	it('throws, naming the file and line, for an @example it can’t read', () => {
+		const directory = folder({
+			'packages/api/package.json': '{}',
+			'packages/api/src/answer.ts':
+				'/**\nGives the answer.\n@example answer();\n*/\nexport function answer() {}',
+		});
+		expect(() => documentedExamples(directory)).toThrow(
+			'packages/api/src/answer.ts: line 3: Write each @example as one ```ts or ```ts no-run fence.',
+		);
 	});
 });

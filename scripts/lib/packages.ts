@@ -1,8 +1,20 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+
+import { includeIgnoreFile } from 'eslint/config';
+
+/** Every JavaScript and TypeScript extension that ESLint and typescript-eslint lint by default, as a glob. */
+export const codeExtensions = '{js,mjs,cjs,ts,mts,cts}';
+
+/** Specs, as a glob from the root: code that needs no doc comments. */
+export const specs = `**/*.spec.${codeExtensions}`;
+
+/** Lint's fixtures, as a glob from the root: code that breaks its rules on purpose, so nothing checks it. */
+export const lintFixtures = 'eslint/fixtures/**';
 
 /**
 Lists the workspace's packages: each folder in `packages` that holds a package.json. Anything else
@@ -65,4 +77,55 @@ export function documentedDirectories(root: string): DocumentedDirectories[] {
 			};
 		}),
 	];
+}
+
+/** A file whose doc comments are checked. */
+export interface DocumentedFile {
+	/** The file, from the root. */
+	readonly file: string;
+	/** The documented directory it's in, such as `packages/api/src`. */
+	readonly directory: string;
+	/** The directory whose package.json versions it, such as `packages/api`, or `.` for the root. */
+	readonly versionedBy: string;
+}
+
+// Whether ignore globs, as ESLint reads them from .gitignore, leave out a file: the last one that
+// matches it or a folder it's in decides, and a `!` one brings it back.
+function isIgnored(file: string, ignores: readonly string[]): boolean {
+	let isLeftOut = false;
+	for (const ignore of ignores) {
+		const glob = ignore.replace(/^!/v, '');
+		if (path.matchesGlob(file, glob) || path.matchesGlob(file, `${glob}/**`)) {
+			isLeftOut = !ignore.startsWith('!');
+		}
+	}
+	return isLeftOut;
+}
+
+/**
+Lists the files whose doc comments are checked, as lint finds them: the code in each documented
+directory, leaving out specs, lint's fixtures and what the root's .gitignore ignores.
+@param root - The repository's root.
+@returns Each file, by directory and then by name, with its directory and what versions it.
+@example
+```ts
+const hasPort = documentedFilesIn('.').some(({ file }) => file === 'packages/api/src/port.ts'); // true
+```
+*/
+export function documentedFilesIn(root: string): DocumentedFile[] {
+	const gitignore = path.resolve(root, '.gitignore');
+	const ignores = [specs, lintFixtures];
+	if (existsSync(gitignore)) {
+		const imported = includeIgnoreFile(gitignore).ignores;
+		assert.ok(imported !== undefined);
+		ignores.push(...imported);
+	}
+	return documentedDirectories(root).flatMap(({ versionedBy, directories }) => {
+		return directories.flatMap((directory) => {
+			return globSync(`${directory}/**/*.${codeExtensions}`, { cwd: root })
+				.filter((file) => !isIgnored(file, ignores))
+				.toSorted((a, b) => a.localeCompare(b))
+				.map((file) => ({ file, directory, versionedBy }));
+		});
+	});
 }

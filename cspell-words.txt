@@ -20,7 +20,6 @@ IPFS
 Janda
 Laguë
 lefthook
-matchers
 mattpocock
 misspelt
 mixnet
