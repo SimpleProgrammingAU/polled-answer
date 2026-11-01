@@ -60,10 +60,11 @@ interface Reading {
 	readonly exported: readonly string[];
 }
 
-// Every node a doc comment could document: a statement, a class's or interface's member, a type
-// literal's member, or an object literal's property.
+// Every node a doc comment could document: a statement, a namespace's statement, a class's or
+// interface's member, a type literal's member, or an object literal's property.
 const candidate = [
 	'Program > *',
+	'TSModuleBlock > *',
 	'ClassBody > *',
 	'TSInterfaceBody > *',
 	'TSTypeLiteral > *',
@@ -106,6 +107,7 @@ function isCandidate(node: Node): boolean {
 	const parent = node.parent?.type;
 	return (
 		parent === 'Program' ||
+		parent === 'TSModuleBlock' ||
 		parent === 'ClassBody' ||
 		parent === 'TSInterfaceBody' ||
 		parent === 'TSTypeLiteral' ||
@@ -128,6 +130,9 @@ function nameOf(node: Node): string {
 		owner = owner.parent;
 	}
 	const ownerName = owner ? nameOf(owner) : '?';
+	if (node.parent?.type === 'TSModuleBlock') {
+		return `${ownerName}.${statementName(node)}`;
+	}
 	switch (node.type) {
 		case 'TSIndexSignature': {
 			return `${ownerName}[index]`;
@@ -394,6 +399,11 @@ const table: [description: string, code: string, api: string[]][] = [
 		['Box', 'Box.size', 'Box.size.width', 'Box.size.height'],
 	],
 	[
+		"a type literal in an index signature's type",
+		'export interface Box { readonly [name: string]: { readonly width: number }; }',
+		['Box', 'Box[index]', 'Box[index].width'],
+	],
+	[
 		"a type literal in a class property's type",
 		lines(
 			'export class Box {',
@@ -449,8 +459,14 @@ function deprecated(
 	return { text, tagged };
 }
 
-describe.each(table)("a package's API: %s", (_description, code, expected) => {
-	const { candidates, api: matched, exported } = read(code);
+/**
+Checks that a fixture's API is what the module's selectors match, what jsdoc/require-jsdoc reports
+undocumented, and where local/version-tags accepts a version tag.
+@param code - The fixture.
+@param expected - The names of its nodes that are API.
+*/
+function itAgrees(code: string, expected: readonly string[]): void {
+	const { candidates, api: matched } = read(code);
 
 	it('is what the selectors match', () => {
 		expect(matched).toEqual(expected);
@@ -499,8 +515,20 @@ describe.each(table)("a package's API: %s", (_description, code, expected) => {
 		);
 		expect(messages).toHaveLength(candidates.length);
 	});
+}
+
+describe.each(table)("a package's API: %s", (_description, code, expected) => {
+	itAgrees(code, expected);
 
 	it('names the declarations exportsOf finds, and the names export lists export', () => {
-		expect(exportsOf(code).map(({ name }) => name)).toEqual(exported);
+		expect(exportsOf(code).map(({ name }) => name)).toEqual(read(code).exported);
 	});
+});
+
+// Outside the table, because exportsOf doesn't read namespaces, which nothing here declares.
+describe("a package's API: a declared namespace's own exports", () => {
+	itAgrees(
+		'export declare namespace Shapes { export interface Box { readonly width: number } }',
+		['Shapes'],
+	);
 });

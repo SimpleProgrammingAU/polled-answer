@@ -1,10 +1,11 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Which nodes are a package's API (CONTRIBUTING.md, "Doc comments"), as selectors that jsdoc/require-jsdoc takes as contexts and local/version-tags as visitors, so the nodes that need a doc comment are the nodes that may carry `@since`. Each selector matches the node a doc comment sits above: an export statement, or a member. Lint reads no types, so it goes by what's written: TypeDoc checks what's reached through types, in each package with a `src`.
+// Which nodes are a package's API (CONTRIBUTING.md, "Doc comments"), as selectors that jsdoc/require-jsdoc takes as contexts and local/version-tags as visitors, so the nodes that need a doc comment are the nodes that may carry `@since`. Each of those selectors matches the node a doc comment sits above: an export statement, or a member. Lint reads no types, so it goes by what's written: TypeDoc checks what's reached through types, in each package with a `src`.
 
-// An export statement that declares what it exports, rather than listing names declared elsewhere. Exports are always at the top level.
-const exported = ':matches(ExportNamedDeclaration[declaration], ExportDefaultDeclaration)';
+// A top-level export statement that declares what it exports, rather than listing names declared elsewhere. Exports inside a `declare namespace` are the namespace's, not the package's.
+const exported =
+	'Program > :matches(ExportNamedDeclaration[declaration], ExportDefaultDeclaration)';
 
 // What an exported object literal's own type shows through: a binding without a type annotation, `as const`, `satisfies`, and the literals it's nested in. Anything else, such as a call, an array, a function or an annotation, gives what's inside it a type of its own.
 const objectPath = [
@@ -22,7 +23,7 @@ const objectPath = [
 // A class member that isn't `private` or `#name`.
 const notPrivate = ':not([accessibility="private"], [key.type="PrivateIdentifier"])';
 
-// What an exported type alias, interface member or class property shows a type literal's members through: unions, intersections, and the type literals they're nested in. Anything else, such as a function's parameters or return type, or a generic's type arguments, isn't followed.
+// What an exported type alias, interface member or class property shows a type literal's members through: unions, intersections, index signatures' values, and the type literals they're nested in. Anything else, such as a function's parameters or return type, or a generic's type arguments, isn't followed.
 const typePath = [
 	'Program',
 	'ExportNamedDeclaration',
@@ -31,6 +32,7 @@ const typePath = [
 	'TSInterfaceDeclaration',
 	'TSInterfaceBody',
 	'TSPropertySignature',
+	'TSIndexSignature',
 	'ClassDeclaration',
 	'ClassBody',
 	`:matches(PropertyDefinition, AccessorProperty, TSAbstractPropertyDefinition, TSAbstractAccessorProperty)${notPrivate}`,
@@ -41,13 +43,14 @@ const typePath = [
 ].join(', ');
 
 /**
-The declarations that are a package's API: every export statement that declares something, so each
-overload signature and its implementation. An export list is left to local/inline-exports, which
-rejects it, and a re-export is documented in the module it comes from.
+The declarations that are a package's API: every top-level export statement that declares
+something, so each overload signature and its implementation, though jsdoc/require-jsdoc asks a
+named export's overloads for a doc comment only on the first. An export list is left to
+local/inline-exports, which rejects it, and a re-export is documented in the module it comes from.
 */
 export const apiDeclarations: readonly string[] = [
-	'ExportNamedDeclaration[declaration]',
-	'ExportDefaultDeclaration',
+	'Program > ExportNamedDeclaration[declaration]',
+	'Program > ExportDefaultDeclaration',
 ];
 
 /**
@@ -70,10 +73,11 @@ export const apiMembers: readonly string[] = [
 ];
 
 /**
-The exported functions and classes, which take `@example`: an exported constant holding a function
+The exported functions and classes, which take `@example`, matched on the function or class: jsdoc
+follows each up to its export's doc comment. A function in any of an exported constant's declarators
 counts, and an overload's signatures don't, though its implementation does.
 */
 export const apiFunctionsAndClasses: readonly string[] = [
-	'ExportNamedDeclaration:matches([declaration.type=/^(?:FunctionDeclaration|ClassDeclaration)$/], [declaration.declarations.0.init.type=/^(?:ArrowFunctionExpression|FunctionExpression)$/])',
-	'ExportDefaultDeclaration[declaration.type=/^(?:FunctionDeclaration|ClassDeclaration|ArrowFunctionExpression|FunctionExpression)$/]',
+	`${exported} > :matches(FunctionDeclaration, ClassDeclaration, ArrowFunctionExpression, FunctionExpression)`,
+	`${exported} > VariableDeclaration > VariableDeclarator > :matches(ArrowFunctionExpression, FunctionExpression)`,
 ];

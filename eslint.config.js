@@ -85,11 +85,12 @@ const local = {
 
 // Every function with a body.
 const functions = ['ArrowFunctionExpression', 'FunctionDeclaration', 'FunctionExpression'];
-// A function with no body: an interface's or object type's method, an abstract method, an overload's
-// signature or a `declare`d function. A method is matched on itself, not its function, because jsdoc
-// reads an undocumented abstract method's function as documented by its class's doc comment.
+// A function with no body: an interface's or object type's method, call signature or construct
+// signature, an abstract method, an overload's signature or a `declare`d function. A method is matched
+// on itself, not its function, because jsdoc reads an undocumented abstract method's function as
+// documented by its class's doc comment.
 const bodiless =
-	':matches(TSMethodSignature, TSAbstractMethodDefinition, MethodDefinition[value.type="TSEmptyBodyFunctionExpression"], TSDeclareFunction)';
+	':matches(TSMethodSignature, TSCallSignatureDeclaration, TSConstructSignatureDeclaration, TSAbstractMethodDefinition, MethodDefinition[value.type="TSEmptyBodyFunctionExpression"], TSDeclareFunction)';
 // The return types that mean a function returns nothing.
 const nothing = '/^TS(?:Undefined|Void|Never)Keyword$/';
 
@@ -237,8 +238,8 @@ export default defineConfig(
 		processor: 'examples/examples',
 	},
 	{
-		// Doc comments: every export, and every member of one that isn't private, has one; every doc
-		// comment is complete and valid TSDoc. TypeDoc checks links (typedoc.config.js).
+		// Doc comments: a package's API has them (eslint/package-api.ts), and every doc comment is
+		// complete and valid TSDoc. TypeDoc checks links (typedoc.config.js).
 		files: documented,
 		ignores: undocumented,
 		extends: [jsdoc.configs['flat/recommended-tsdoc-error']],

@@ -423,6 +423,73 @@ describe("version-tags on an exported object's properties", () => {
 	});
 });
 
+function nested(pageSince: string | undefined, mostSince: string): (string | undefined)[] {
+	return messageIds(
+		'1.2.0',
+		'/**',
+		'Limits.',
+		'@since 1.0.0',
+		'*/',
+		'export const limits = {',
+		...(pageSince === undefined
+			? ['	/** Each page. */']
+			: ['	/**', '	Each page.', `	@since ${pageSince}`, '	*/']),
+		'	page: {',
+		'		/**',
+		'		The most.',
+		`		@since ${mostSince}`,
+		'		*/',
+		'		most: 100,',
+		'	},',
+		'};',
+	);
+}
+
+describe('version-tags on nested members', () => {
+	it("accepts a nested member's @since newer than the member holding it", () => {
+		expect(nested('1.1.0', '1.2.0')).toEqual([]);
+	});
+
+	it("rejects a nested member's @since not newer than the member holding it", () => {
+		expect(nested('1.2.0', '1.1.0')).toEqual(['memberSince']);
+	});
+
+	it.each([
+		['1.0.0', ['memberSince']],
+		['1.1.0', []],
+	])(
+		"compares a nested member's @since %s with the export's when the member holding it has none",
+		(since, expected) => {
+			expect(nested(undefined, since)).toEqual(expected);
+		},
+	);
+
+	it("rejects a type literal member's @since not newer than the interface member holding it", () => {
+		expect(
+			messageIds(
+				'1.2.0',
+				'/**',
+				'A box.',
+				'@since 1.0.0',
+				'*/',
+				'export interface Box {',
+				'	/**',
+				'	Its size.',
+				'	@since 1.2.0',
+				'	*/',
+				'	readonly size: {',
+				'		/**',
+				'		Its width.',
+				'		@since 1.1.0',
+				'		*/',
+				'		readonly width: number;',
+				'	};',
+				'}',
+			),
+		).toEqual(['memberSince']);
+	});
+});
+
 function overloads(laterSince?: string): (string | undefined)[] {
 	return messageIds(
 		'1.2.0',

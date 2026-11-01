@@ -23,8 +23,11 @@ any of it but an export statement, or an overloaded function's signature after i
 */
 interface ApiComment {
 	readonly kind: 'declaration' | 'member';
-	/** For a member, its declaration's `@since`, when that is valid. */
-	readonly declarationSince?: Version;
+	/**
+	For a member, the `@since` it would have from what it's in, the nearest export or member that
+	holds it, when that is valid.
+	*/
+	readonly heldSince?: Version;
 }
 
 /** An export statement that declares something: enough to tell a function's name. */
@@ -41,12 +44,6 @@ const functionDeclarations: ReadonlySet<string> = new Set([
 	'TSDeclareFunction',
 ]);
 
-// What a member's declaration is, when it has one.
-const exportStatements: ReadonlySet<string> = new Set([
-	'ExportNamedDeclaration',
-	'ExportDefaultDeclaration',
-]);
-
 // The selectors as ESLint visitors take them: one list each.
 const declarations = apiDeclarations.join(', ');
 const members = apiMembers.join(', ');
@@ -55,8 +52,8 @@ const members = apiMembers.join(', ');
 Gates `@since` and `@deprecated` on the package's version (CONTRIBUTING.md, "Doc comments"). Either
 tag may only document the package's API, as `package-api.ts` selects it. Below 1.0.0 neither may
 appear. From 1.0.0 every exported declaration carries `@since X.Y.Z`, no newer than the package; a
-member's own `@since` is newer than its declaration's, the export it's written in; and `@deprecated`
-says what to use instead. Configured with the package's `version`.
+member's own `@since` is newer than the one it would have from the nearest export or member that
+holds it; and `@deprecated` says what to use instead. Configured with the package's `version`.
 */
 export const versionTags: Rule.RuleModule = {
 	meta: {
@@ -86,7 +83,7 @@ export const versionTags: Rule.RuleModule = {
 			invalidSince: '`@since` takes a version written `X.Y.Z`, such as `1.2.0`.',
 			futureSince: '`@since {{since}}` is newer than the package, which is at {{version}}.',
 			memberSince:
-				"A member's own `@since` must be newer than its declaration's, {{declaration}}. Otherwise leave it out.",
+				"A member's own `@since` must be newer than the one it would have from what it's in, {{held}}. Otherwise leave it out.",
 			deprecatedReason: 'Say what to use instead after `@deprecated`.',
 		},
 	},
@@ -111,6 +108,9 @@ export const versionTags: Rule.RuleModule = {
 		const api = new Map<DocumentationComment, ApiComment>();
 		// Each exported function's `@since`, by name, which its later overload signatures go by.
 		const signatures = new Map<string, Version | undefined>();
+		// Each export's `@since`, and each member's, or for one without its own the one it has from what
+		// it's in. The members inside it go by it.
+		const added = new Map<object, Version | undefined>();
 
 		const sinceOf = (comment: DocumentationComment | undefined): Version | undefined => {
 			const since = comment && tagsOf(comment).find((tag) => tag.name === 'since');
@@ -120,14 +120,14 @@ export const versionTags: Rule.RuleModule = {
 		/**
 		Records a member's doc comment as the package's API.
 		@param comment - The member's doc comment, if it has one.
-		@param declarationSince - Its declaration's `@since`, if that's valid.
+		@param heldSince - The `@since` it would have from what it's in, if that's valid.
 		*/
 		const recordMember = (
 			comment: DocumentationComment | undefined,
-			declarationSince: Version | undefined,
+			heldSince: Version | undefined,
 		): void => {
 			if (comment !== undefined) {
-				api.set(comment, { kind: 'member', ...(declarationSince && { declarationSince }) });
+				api.set(comment, { kind: 'member', ...(heldSince && { heldSince }) });
 			}
 		};
 
@@ -156,8 +156,10 @@ export const versionTags: Rule.RuleModule = {
 					data: { version: configuredVersion },
 				});
 			}
+			const since = sinceOf(comment);
+			added.set(statement, since);
 			if (name !== undefined) {
-				signatures.set(name, sinceOf(comment));
+				signatures.set(name, since);
 			}
 		};
 
@@ -192,10 +194,10 @@ export const versionTags: Rule.RuleModule = {
 				} else if (compareVersions(since, version) > 0) {
 					report('futureSince', { since: tag.text });
 				} else if (
-					role.declarationSince !== undefined &&
-					compareVersions(since, role.declarationSince) <= 0
+					role.heldSince !== undefined &&
+					compareVersions(since, role.heldSince) <= 0
 				) {
-					report('memberSince', { declaration: role.declarationSince.join('.') });
+					report('memberSince', { held: role.heldSince.join('.') });
 				}
 			}
 			if (
@@ -214,14 +216,12 @@ export const versionTags: Rule.RuleModule = {
 		return {
 			[declarations]: recordExport,
 			[members](member: Rule.Node) {
-				// Exports are at the top level, so a member's is among its ancestors, when it has one.
-				const exported = sourceCode
-					.getAncestors(member)
-					.find((node): node is Rule.Node => exportStatements.has(node.type));
-				recordMember(
-					documentationCommentOf(sourceCode, member),
-					sinceOf(exported && documentationCommentOf(sourceCode, exported)),
-				);
+				// What holds a member is visited before it, so it's recorded already.
+				const holder = sourceCode.getAncestors(member).findLast((node) => added.has(node));
+				const heldSince = holder && added.get(holder);
+				const comment = documentationCommentOf(sourceCode, member);
+				recordMember(comment, heldSince);
+				added.set(member, sinceOf(comment) ?? heldSince);
 			},
 			'Program:exit'() {
 				for (const comment of sourceCode.getAllComments()) {

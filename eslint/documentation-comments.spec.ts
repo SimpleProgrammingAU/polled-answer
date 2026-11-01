@@ -92,6 +92,10 @@ const bodiless = {
 		`${comment(forget, ...tags)}\nexport default function reset(): ${type};\n${resetComment}\nexport default async function ${implementation}`,
 	"an unexported function's overload signature": (type: string, ...tags: string[]) =>
 		`${comment(forget, ...tags)}\nfunction reset(): ${type};\n${comment(forget)}\nasync function ${implementation}`,
+	"an interface's call signature": (type: string, ...tags: string[]) =>
+		`${comment('Loads things.')}\nexport interface Loader {\n${comment('Loads every thing.', ...tags)}\n(): ${type};\n}`,
+	"an object type's construct signature": (type: string, ...tags: string[]) =>
+		`${comment('Makes loaders.')}\nexport type Loaders = {\n${comment('Makes a loader.', ...tags)}\nnew (): ${type};\n};`,
 	'a declared function': (type: string, ...tags: string[]) =>
 		`${comment(forget, ...tags)}\nexport declare function reset(): ${type};`,
 };
@@ -232,12 +236,40 @@ describe('doc comment lint', () => {
 		);
 	});
 
-	// Which nodes need a doc comment is eslint/package-api.spec.ts's table. This guards the @returns
-	// rules, which mustn't add their own report to the missing comment.
-	it('rejects only the missing doc comment on an undocumented abstract method that returns a promise of nothing', async () => {
+	// Which nodes need a doc comment is eslint/package-api.spec.ts's table. These guard the @returns
+	// rules, which mustn't add their own report to the missing comment, whether they'd force @returns
+	// or reject it.
+	it.each([
+		[
+			'an abstract method that returns a value',
+			`${doubler}\nexport abstract class Doubler {\n\tabstract double(): number;\n}`,
+		],
+		[
+			"an interface's method that returns a value",
+			`${comment('Doubles.')}\nexport interface Doubled {\n\tdouble(): number;\n}`,
+		],
+		[
+			'an abstract method that returns a promise of nothing',
+			`${doubler}\nexport abstract class Doubler {\n\tabstract reset(): Promise<void>;\n}`,
+		],
+	])('rejects only the missing doc comment on an undocumented %s', async (_kind, code) => {
+		expect(await ruleIds(code)).toEqual(['jsdoc/require-jsdoc']);
+	});
+
+	// jsdoc looks past a named export's later overload signatures to the first's doc comment, but not a
+	// default export's.
+	it("accepts a named export's overloads documented on their first signature", async () => {
 		expect(
 			await ruleIds(
-				`${doubler}\nexport abstract class Doubler {\n\tabstract reset(): Promise<void>;\n}`,
+				`${comment(forget)}\nexport function reset(): void;\nexport function reset(value: number): void;\nexport function reset(value?: number): void {}`,
+			),
+		).toEqual([]);
+	});
+
+	it("rejects a default export's overloads documented only on their first signature", async () => {
+		expect(
+			await ruleIds(
+				`${comment(forget)}\nexport default function reset(): void;\nexport default function reset(value: number): void;\nexport default function reset(value?: number): void {}`,
 			),
 		).toEqual(['jsdoc/require-jsdoc']);
 	});
@@ -287,6 +319,21 @@ describe('doc comment lint', () => {
 			"a missing @param on an interface's method",
 			`${comment('Doubles.')}\nexport interface Doubled {\n\t/**\n\tDoubles a number.\n\t@returns Twice it.\n\t*/\n\tdouble(value: number): number;\n}`,
 			['jsdoc/require-param'],
+		],
+		[
+			"a missing @param on an interface's call signature",
+			`${comment('Doubles.')}\nexport interface Doubled {\n\t/**\n\tDoubles a number.\n\t@returns Twice it.\n\t*/\n\t(value: number): number;\n}`,
+			['jsdoc/require-param'],
+		],
+		[
+			"a missing @param and @returns on an interface's construct signature",
+			`${comment('Doubles.')}\nexport interface Doubled {\n\t/** Makes a doubler. */\n\tnew (factor: number): Doubled;\n}`,
+			['jsdoc/require-param', 'jsdoc/require-returns'],
+		],
+		[
+			"a function in an exported constant's later declarator without @example",
+			`${comment('Two, and doubling.', '@param value - Any number.', '@returns Twice `value`.')}\nexport const two = 2,\n\tdouble = (value: number): number => value * 2;`,
+			['jsdoc/require-example'],
 		],
 		[
 			"a missing @returns on an interface's method",
