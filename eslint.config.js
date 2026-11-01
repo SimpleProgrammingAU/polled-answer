@@ -23,35 +23,34 @@ import { inlineExports } from './eslint/inline-exports.ts';
 import { licenseHeader } from './eslint/license-header.ts';
 import { markdownLinks } from './eslint/markdown-links.ts';
 import { versionTags } from './eslint/version-tags.ts';
-import { packageVersion, workspacePackages } from './scripts/lib/packages.ts';
+import {
+	codeExtensions,
+	documentedDirectories,
+	lintFixtures,
+	packageVersion,
+	specs,
+} from './scripts/lib/packages.ts';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
-// Every JavaScript and TypeScript extension that ESLint and typescript-eslint lint by default.
-const extensions = '{js,mjs,cjs,ts,mts,cts}';
-const code = `**/*.${extensions}`;
+// Every JavaScript and TypeScript file (scripts/lib/packages.ts).
+const code = `**/*.${codeExtensions}`;
 
-// Where doc comments are required and checked, with the directory whose package.json versions them:
-// each package's `src` and `scripts`, and the repository's own tooling. Config files are outside
-// them, so their default exports need none.
-const documentedFiles = [
-	{ versionedBy: '.', directories: ['eslint/**', 'scripts/**'] },
-	...workspacePackages(import.meta.dirname).map((name) => {
-		return {
-			versionedBy: `packages/${name}`,
-			directories: [`packages/${name}/src/**`, `packages/${name}/scripts/**`],
-		};
-	}),
-].map(({ versionedBy, directories }) => {
-	const files = directories.map((directory) => `${directory}/*.${extensions}`);
-	return { versionedBy, files };
-});
+// Where doc comments are required and checked, as globs, with the directory whose package.json
+// versions them. Config files are outside them, so their default exports need none. The examples
+// check lists the same files (`documentedFilesIn` in scripts/lib/packages.ts).
+const documentedFiles = documentedDirectories(import.meta.dirname).map(
+	({ versionedBy, directories }) => {
+		const files = directories.map((directory) => `${directory}/**/*.${codeExtensions}`);
+		return { versionedBy, files };
+	},
+);
 const documented = documentedFiles.flatMap(({ files }) => files);
 
 // Each @example's code, which the examples processor lints as a file of its own, named
 // `<file>/<n>_jsdoc-example.ts`.
 const example = '**/*_jsdoc-example.ts';
-const undocumented = [`**/*.spec.${extensions}`, example];
+const undocumented = [specs, example];
 
 // The words GLOSSARY.md avoids that lint flags (CONTRIBUTING.md, "Glossary terms"): only those
 // almost never right here. Most, such as `vote` and `key`, are ordinary words elsewhere.
@@ -139,7 +138,7 @@ function versionTagsFor(directory, files) {
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
 	// Deliberately breaks the determinism rules, for eslint/determinism.spec.ts to lint.
-	globalIgnores(['eslint/fixtures/**']),
+	globalIgnores([lintFixtures]),
 	{
 		files: [code],
 		extends: [
@@ -238,14 +237,14 @@ export default defineConfig(
 	},
 	determinism,
 	{
-		// Lints each @example's code as TypeScript, as a file of its own.
+		// Lints each @example's code as TypeScript, as a file of its own, no-run ones included.
 		files: documented,
 		ignores: undocumented,
 		plugins: {
 			examples: getJsdocProcessorPlugin({
 				parser: ts.parser,
 				matchingFileName: 'jsdoc-example.ts',
-				exampleCodeRegex: /^\s*```ts\n([\s\S]*?)\n```\s*$/v,
+				exampleCodeRegex: /^\s*```ts(?: no-run)?\n([\s\S]*?)\n```\s*$/v,
 			}),
 		},
 		processor: 'examples/examples',
@@ -348,8 +347,8 @@ export default defineConfig(
 						{
 							context: 'any',
 							comment:
-								'JsdocBlock:has(JsdocTag[tag="example"]:not([description=/^```ts\\n[\\s\\S]*\\n```$/]))',
-							message: 'Write each @example as one ```ts fence.',
+								'JsdocBlock:has(JsdocTag[tag="example"]:not([description=/^```ts(?: no-run)?\\n[\\s\\S]*\\n```$/]))',
+							message: 'Write each @example as one ```ts or ```ts no-run fence.',
 						},
 						{
 							// TypeScript reads braces straight after @throws as a type, so TypeDoc can't
@@ -381,10 +380,19 @@ export default defineConfig(
 			'@typescript-eslint/no-unused-vars': 'off',
 			'no-console': 'off',
 			'unicorn/filename-case': 'off',
-			// An example shows the call alone (CONTRIBUTING.md, "Examples").
+			// An example's module's exports are in scope, so it imports only from packages
+			// (CONTRIBUTING.md, "Examples").
 			'@typescript-eslint/no-restricted-imports': [
 				'error',
-				{ patterns: [{ regex: '.', message: 'An example has no imports.' }] },
+				{
+					patterns: [
+						{
+							regex: '^[./]',
+							message:
+								"An example imports only from packages: its module's exports are already in scope.",
+						},
+					],
+				},
 			],
 		},
 	},

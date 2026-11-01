@@ -219,6 +219,22 @@ describe('doc comment lint', () => {
 		).toEqual([]);
 	});
 
+	it('accepts a no-run example', async () => {
+		expect(
+			await ruleIds(
+				`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts no-run', 'answer();', '```')}\nexport function answer(): number { return 42; }`,
+			),
+		).toEqual([]);
+	});
+
+	it('accepts an example that imports from a package', async () => {
+		expect(
+			await ruleIds(
+				`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts', "import assert from 'node:assert/strict';", 'assert.equal(answer(), 42);', '```')}\nexport function answer(): number { return 42; }`,
+			),
+		).toEqual([]);
+	});
+
 	it('reports an unescaped tag in prose without rewriting it', async () => {
 		const fixing = new ESLint({ ...options, fix: true });
 		const [result] = await fixing.lintText(
@@ -408,13 +424,28 @@ describe('doc comment lint', () => {
 			['eqeqeq'],
 		],
 		[
-			'an example with an import',
+			'a no-run example whose code fails lint',
+			`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts no-run', 'answer() == 42;', '```')}\nexport function answer(): number { return 42; }`,
+			['eqeqeq'],
+		],
+		[
+			'an example with a relative import',
 			`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts', "import { answer } from './answer.ts';", 'answer(); // 42', '```')}\nexport function answer(): number { return 42; }`,
+			['@typescript-eslint/no-restricted-imports'],
+		],
+		[
+			'an example with an absolute import',
+			`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts', "import { answer } from '/repo/answer.ts';", 'answer(); // 42', '```')}\nexport function answer(): number { return 42; }`,
 			['@typescript-eslint/no-restricted-imports'],
 		],
 		[
 			'an example outside a ts fence',
 			`${comment('Gives the answer.', '@returns Forty-two.', '@example', 'answer(); // 42')}\nexport function answer(): number { return 42; }`,
+			['jsdoc/no-restricted-syntax'],
+		],
+		[
+			'an example in a fence with another word after ts',
+			`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts ignore', 'answer();', '```')}\nexport function answer(): number { return 42; }`,
 			['jsdoc/no-restricted-syntax'],
 		],
 		[

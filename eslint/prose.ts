@@ -52,9 +52,10 @@ wraps a line is read whole. A directive is a stretch of its own.
 @returns The stretches, in order: comments first, then strings and templates.
 @example
 ```ts
-for (const { start, text } of proseIn(context.sourceCode)) {
-	scan(start, text);
-}
+import { Linter } from 'eslint';
+const linter = new Linter();
+linter.verify("// A poll.\nconst title = 'Results';", {});
+proseIn(linter.getSourceCode()); // [{ start: 0, text: '   A poll.', isDirective: false }, { start: 25, text: "'Results'", isDirective: false }]
 ```
 */
 export function proseIn(sourceCode: SourceCode): Stretch[] {
@@ -110,7 +111,7 @@ writing them. A match only partly inside one is kept.
 @returns The matches outside code spans, in their order.
 @example
 ```ts
-outsideCodeSpans(text, citationsIn(text)); // the citations that aren't quoted
+outsideCodeSpans('`ADR 0009` and ADR 0010', [{ index: 1, length: 8 }, { index: 15, length: 8 }]); // [{ index: 15, length: 8 }]
 ```
 */
 export function outsideCodeSpans<Match extends { readonly index: number; readonly length: number }>(
