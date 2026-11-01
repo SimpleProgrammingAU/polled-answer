@@ -68,7 +68,9 @@ An arrow function in an exported constant counts as an exported function. A dest
 - a union of them, such as `void | Promise<void>`;
 - an assertion signature, such as `asserts value is string`.
 
-Lint reads the type as it's written, so an alias of `void` or a thenable of your own counts as a value, and so do `null` and `Promise<void | number>`. A getter takes `@returns` whatever its type, since what it returns is its property's value, and a setter never does. A function without a return type goes by its `return` statements instead. `@param` is checked on every function in the same way, with a body or without.
+Lint reads the type as it's written, so an alias of `void` or a thenable of your own counts as a value, and so do `null`, `Promise<void | number>` and a generator's `Generator<T>`, which is its iterator. A getter takes `@returns` whatever its type, since what it returns is its property's value, and a setter and a constructor never do. A function without a return type goes by its `return` statements instead. `@param` is checked on every function in the same way, with a body or without.
+
+Give a function with a body the return type it has. Lint also rejects `@returns` where the body returns no value, so one typed as a value that never returns one fails with `@returns` or without: type one that only throws `never`, and one that returns nothing `void`.
 
 #### Errors
 

@@ -410,6 +410,21 @@ describe('doc comment lint', () => {
 			['local/returns-tag'],
 		],
 		[
+			'@returns on a constructor',
+			`${doubler}\nexport class Doubler {\n${comment('Starts with a factor of two.', '@returns One ready to use.')}\nconstructor() {}\n}`,
+			['local/returns-tag'],
+		],
+		[
+			"a second @returns on an interface's method",
+			`${comment('Doubles.')}\nexport interface Doubled {\n${comment('Gives the answer.', '@returns Forty-two.', '@returns Still forty-two.')}\nanswer(): number;\n}`,
+			['local/returns-tag'],
+		],
+		[
+			'a missing @returns on an arrow function with `satisfies`',
+			`${comment('Gives the answer.')}\nexport const answer = ((): number => 42) satisfies (() => number);`,
+			['local/returns-tag'],
+		],
+		[
 			'@returns on a void function',
 			`${comment('Does nothing.', '@returns Nothing at all.', ...example)}\nexport function nothing(): void {}`,
 			['jsdoc/require-returns-check', 'local/returns-tag'],

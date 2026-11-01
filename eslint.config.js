@@ -259,15 +259,16 @@ export default defineConfig(
 				},
 			],
 			'jsdoc/check-param-names': ['error', { checkDestructured: false }],
-			// local/returns-tag decides @returns by a function's return type, and a getter's and a
-			// setter's by their kind. It leaves a function without a return type to jsdoc, which goes by
-			// its `return` statements.
+			// local/returns-tag decides @returns by a function's return type, and an accessor's or a
+			// constructor's by its kind. It leaves a function without a return type to jsdoc, which goes
+			// by its `return` statements.
 			'jsdoc/require-returns': [
 				'error',
 				{ contexts: [...untypedFunctions], checkGetters: false },
 			],
-			// It has no contexts to narrow it to those, so it checks every function's body. A typed one
-			// that returns no value is one local/returns-tag rejects @returns on too.
+			// It has no contexts to narrow it to those, so it checks every function's body, and rejects
+			// @returns where none returns a value. So a function typed as a value that never returns one,
+			// such as `(): number { throw … }`, fails one rule or the other: its type should be `never`.
 			'jsdoc/require-returns-check': ['error', { exemptAsync: false }],
 			'jsdoc/require-throws': 'error',
 			'jsdoc/require-throws-description': 'error',

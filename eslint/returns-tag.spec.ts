@@ -38,28 +38,39 @@ function comment(...lines: string[]): string {
 const loads = (...tags: string[]): string => comment('Loads the things.', ...tags);
 
 // A function of each kind, returning `type`, with `tags` in its doc comment. Only that function is
-// documented, so it's the only one judged.
+// documented, so it's the only one judged. A body returns a value, so jsdoc/require-returns-check,
+// which goes by it, never disagrees.
 const kinds = {
 	'a function': (type: string, ...tags: string[]) =>
-		`${loads(...tags)}\nfunction load(): ${type} {}`,
+		`${loads(...tags)}\nfunction load(): ${type} {\n\treturn things;\n}`,
 	'an exported function': (type: string, ...tags: string[]) =>
-		`${loads(...tags)}\nexport function load(): ${type} {}`,
+		`${loads(...tags)}\nexport function load(): ${type} {\n\treturn things;\n}`,
 	'a default export': (type: string, ...tags: string[]) =>
-		`${loads(...tags)}\nexport default function (): ${type} {}`,
+		`${loads(...tags)}\nexport default function (): ${type} {\n\treturn things;\n}`,
 	'a default arrow function': (type: string, ...tags: string[]) =>
 		`${loads(...tags)}\nexport default (): ${type} => things;`,
 	"a constant's arrow function": (type: string, ...tags: string[]) =>
 		`${loads(...tags)}\nexport const load = (): ${type} => things;`,
 	"a later declarator's arrow function": (type: string, ...tags: string[]) =>
 		`${loads(...tags)}\nexport const two = 2,\n\tload = (): ${type} => things;`,
+	"a later declarator's own": (type: string, ...tags: string[]) =>
+		`export const two = 2,\n${loads(...tags)}\nload = (): ${type} => things;`,
+	'an arrow function with `satisfies`': (type: string, ...tags: string[]) =>
+		`${loads(...tags)}\nexport const load = ((): ${type} => things) satisfies Load;`,
+	'an arrow function with `as`': (type: string, ...tags: string[]) =>
+		`${loads(...tags)}\nexport const load = ((): ${type} => things) as Load;`,
+	"a ternary's arrow function": (type: string, ...tags: string[]) =>
+		`${loads(...tags)}\nexport const load = ready ? (): ${type} => things : undefined;`,
+	'an assigned function': (type: string, ...tags: string[]) =>
+		`${loads(...tags)}\nLoader.prototype.load = function (): ${type} {\n\treturn things;\n};`,
 	'a function expression': (type: string, ...tags: string[]) =>
-		`${loads(...tags)}\nexport const load = function (): ${type} {};`,
+		`${loads(...tags)}\nexport const load = function (): ${type} {\n\treturn things;\n};`,
 	"an object's method": (type: string, ...tags: string[]) =>
-		`export const loader = {\n${loads(...tags)}\nload(): ${type} {},\n};`,
+		`export const loader = {\n${loads(...tags)}\nload(): ${type} {\n\treturn things;\n},\n};`,
 	"an object's arrow function": (type: string, ...tags: string[]) =>
 		`export const loader = {\n${loads(...tags)}\nload: (): ${type} => things,\n};`,
 	"a class's method": (type: string, ...tags: string[]) =>
-		`export class Loader {\n${loads(...tags)}\nload(): ${type} {}\n}`,
+		`export class Loader {\n${loads(...tags)}\nload(): ${type} {\n\treturn things;\n}\n}`,
 	"a class's arrow function": (type: string, ...tags: string[]) =>
 		`export class Loader {\n${loads(...tags)}\nload = (): ${type} => things;\n}`,
 	"a class's accessor arrow function": (type: string, ...tags: string[]) =>
@@ -67,9 +78,9 @@ const kinds = {
 	'an abstract method': (type: string, ...tags: string[]) =>
 		`export abstract class Loader {\n${loads(...tags)}\nabstract load(): ${type};\n}`,
 	"a method's overload signature": (type: string, ...tags: string[]) =>
-		`export class Loader {\n${loads(...tags)}\nload(): ${type};\nload(): unknown {}\n}`,
+		`export class Loader {\n${loads(...tags)}\nload(): ${type};\nload(): unknown {\n\treturn things;\n}\n}`,
 	"a function's overload signature": (type: string, ...tags: string[]) =>
-		`${loads(...tags)}\nexport function load(): ${type};\nexport function load(): unknown {}`,
+		`${loads(...tags)}\nexport function load(): ${type};\nexport function load(): unknown {\n\treturn things;\n}`,
 	'a declared function': (type: string, ...tags: string[]) =>
 		`${loads(...tags)}\nexport declare function load(): ${type};`,
 	"an interface's method": (type: string, ...tags: string[]) =>
@@ -124,6 +135,8 @@ describe('returns-tag', () => {
 		'Promise<void | number>',
 		'void | number',
 		'Promise<void>[]',
+		'Generator<number>',
+		'AsyncGenerator<void>',
 		'Thenable<void>',
 		'Nothing',
 		'other.Promise<void>',
@@ -205,10 +218,61 @@ describe('returns-tag', () => {
 	it.each([
 		['a function without a return type', 'export function load() {\n\treturn things;\n}'],
 		['an arrow function without a return type', 'export const load = () => things;'],
-		['a constructor', 'export class Loader {\n/** Makes a loader. */\nconstructor() {}\n}'],
 	])('leaves %s to jsdoc', (_kind, code) => {
 		expect(messageIds(`${loads()}\n${code}`)).toEqual([]);
 		expect(messageIds(`${loads('@returns The things.')}\n${code}`)).toEqual([]);
+	});
+
+	it.each([
+		['a constructor', 'constructor() {}'],
+		["a constructor's overload signature", 'constructor();\nconstructor(value?: number) {}'],
+	])('rejects @returns on %s', (_kind, constructor) => {
+		const fixture = (...tags: string[]): string =>
+			`export class Box {\n${comment('Makes a box.', ...tags)}\n${constructor}\n}`;
+		expect(messageIds(fixture('@returns The box.'))).toEqual(['constructor']);
+		expect(messageIds(fixture())).toEqual([]);
+	});
+
+	it('says why a constructor takes no @returns', () => {
+		const [problem] = problems(
+			`export class Box {\n${comment('Makes a box.', '@returns The box.')}\nconstructor() {}\n}`,
+		);
+		expect(problem?.message).toBe(
+			"Leave out `@returns`: a constructor's class documents what it makes.",
+		);
+	});
+
+	// jsdoc/require-returns-check reports a second @returns on a function with a body, and on a
+	// `declare`d one.
+	it.each([
+		["an interface's method", method('number', '@returns One.', '@returns Two.'), ['extra']],
+		[
+			'an abstract method',
+			kinds['an abstract method']('number', '@returns One.', '@returns Two.'),
+			['extra'],
+		],
+		[
+			"an interface's getter",
+			`export interface Box {\n${comment('The value.', '@returns One.', '@returns Two.', '@returns Three.')}\nget value(): number;\n}`,
+			['extra', 'extra'],
+		],
+		[
+			'a function with a body',
+			kinds['an exported function']('number', '@returns One.', '@returns Two.'),
+			[],
+		],
+		[
+			'a declared function',
+			kinds['a declared function']('number', '@returns One.', '@returns Two.'),
+			[],
+		],
+	])('reports each @returns after the first on %s', (_kind, code, expected) => {
+		expect(messageIds(code)).toEqual(expected);
+	});
+
+	it('reports a second @returns at its line', () => {
+		const [problem] = problems(method('number', '@returns One.', '@returns Two.'));
+		expect(problem).toMatchObject({ line: 5, message: 'Write `@returns` once.' });
 	});
 
 	it.each([
@@ -246,7 +310,7 @@ describe('returns-tag', () => {
 	it('reads @returns behind `*` prefixes', () => {
 		expect(
 			messageIds(
-				'/**\n * Loads one.\n * @returns One.\n */\nexport function load(): number {}',
+				'/**\n * Loads one.\n * @returns One.\n */\nexport function load(): number {\n\treturn 1;\n}',
 			),
 		).toEqual([]);
 	});
@@ -262,7 +326,7 @@ describe('returns-tag', () => {
 
 	it('reports each unwanted @returns at its line, naming the type', () => {
 		const reported = problems(
-			`${loads('@returns Nothing.', '@returns Still nothing.')}\nexport function load(): Promise<void> {}`,
+			`${loads('@returns Nothing.', '@returns Still nothing.')}\nexport function load(): Promise<void> {\n\treturn things;\n}`,
 		);
 		expect(reported.map(({ line, message }) => ({ line, message }))).toEqual([
 			{
