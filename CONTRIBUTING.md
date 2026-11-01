@@ -19,7 +19,7 @@ These rules apply in `packages/*/src`, `packages/*/scripts`, `eslint` and `scrip
 
 Export a declaration where it's written, as in `export function` or `export const`. That's where lint looks for exports, so [`inline-exports`](eslint/inline-exports.ts) rejects an `export { … }` list and `export default` of a name. A re-export (`export … from`) is documented in the module it comes from.
 
-[`eslint.config.js`](eslint.config.js) sets the rules: eslint-plugin-jsdoc's, eslint-plugin-tsdoc's, and three local ones, [`version-tags`](eslint/version-tags.ts), [`enum-tag`](eslint/enum-tag.ts) and `inline-exports`. TypeDoc checks what lint can't (see [Generated docs](#generated-docs)).
+[`eslint.config.js`](eslint.config.js) sets the rules: eslint-plugin-jsdoc's, eslint-plugin-tsdoc's, and four local ones, [`version-tags`](eslint/version-tags.ts), [`enum-tag`](eslint/enum-tag.ts), [`returns-tag`](eslint/returns-tag.ts) and `inline-exports`. TypeDoc checks what lint can't (see [Generated docs](#generated-docs)).
 
 ### Layout
 
@@ -61,7 +61,14 @@ errorBody('not_found', 'No such poll.'); // { error: { code: 'not_found', messag
 
 An arrow function in an exported constant counts as an exported function. A destructured parameter takes one `@param`, under any name. `erasableSyntaxOnly` rules out TypeScript's `enum`s, so an `as const` object marked `@enum` is how an enumeration is written, and TypeDoc shows it as one.
 
-Lint decides whether a function returns a value from its `return` statements. So a function that returns a promise takes `@returns` unless it's `async` and returns nothing: write `async close(): Promise<void> { await … }`, not `close(): Promise<void> { return … }`. An interface's or object type's method, call signature and construct signature, an abstract method, an overload's signature and a `declare`d function have no body, so lint goes by their return type instead. Each needs `@param` too, and `@returns` unless its return type is `void`, `undefined` or `never`, or a `Promise` of one, in which case lint rejects `@returns`. A getter takes `@returns` whatever its type, since what it returns is its property's value.
+[`returns-tag`](eslint/returns-tag.ts) decides `@returns` from a function's return type, with a body or without, so an overload's signatures and its implementation agree, and so do an interface's method and the class method that implements it. It requires `@returns` unless the type means nothing comes back, and then it rejects it. The types that mean nothing are:
+
+- `void`, `undefined` and `never`;
+- a `Promise` or `PromiseLike` of one, `globalThis.Promise` included, such as `Promise<void>`;
+- a union of them, such as `void | Promise<void>`;
+- an assertion signature, such as `asserts value is string`.
+
+Lint reads the type as it's written, so an alias of `void` or a thenable of your own counts as a value, and so do `null` and `Promise<void | number>`. A getter takes `@returns` whatever its type, since what it returns is its property's value, and a setter never does. A function without a return type goes by its `return` statements instead. `@param` is checked on every function in the same way, with a body or without.
 
 #### Errors
 
