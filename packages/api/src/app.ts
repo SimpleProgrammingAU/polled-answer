@@ -2,13 +2,22 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import swagger from '@fastify/swagger';
-import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
+import type {
+	FastifyPluginCallbackTypebox,
+	TypeBoxTypeProvider,
+} from '@fastify/type-provider-typebox';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 
 import manifest from '../package.json' with { type: 'json' };
 import { errorHandlers, errorOptions } from './errors.ts';
 import { methods } from './methods.ts';
-import { componentName, dialect, schemaRuleOptions, schemaRules } from './schema-rules.ts';
+import {
+	componentName,
+	contractPath,
+	dialect,
+	schemaRuleOptions,
+	schemaRules,
+} from './schema-rules.ts';
 
 /**
 Declares the document's dialect after its OpenAPI version. `@fastify/swagger` drops `jsonSchemaDialect` from its `openapi` option.
@@ -20,6 +29,9 @@ function withDialect<Document extends { readonly openapi?: string }>(document: D
 	return { openapi: document.openapi, jsonSchemaDialect: dialect, ...document };
 }
 
+// The API's routes, which buildApp registers under /v1. A new route is a module of its own, listed here.
+const routes: readonly FastifyPluginCallbackTypebox[] = [methods];
+
 /** Fastify's options that callers may set. The rest decide how requests are validated, errors answered and the app closed, which the conventions fix. */
 export type AppOptions = Omit<
 	FastifyServerOptions,
@@ -27,7 +39,7 @@ export type AppOptions = Omit<
 >;
 
 /**
-Builds the API, ready to `listen` or `inject` into.
+Builds the API, ready to `listen` or `inject` into, with each of its routes registered under `/v1`.
 
 The app holds every route to the schema rules (docs/api-conventions.md): `ready`, which `listen` and `inject` call, rejects when one is broken, naming what broke it.
 @param options - Fastify's options, such as its logger.
@@ -71,7 +83,9 @@ export async function buildApp(options: AppOptions = {}) {
 	await app.register(errorHandlers);
 
 	app.get('/health', { schema: { hide: true } }, () => ({ status: 'ok' }));
-	await app.register(methods, { prefix: '/v1' });
+	for (const route of routes) {
+		await app.register(route, { prefix: contractPath });
+	}
 
 	return app;
 }
