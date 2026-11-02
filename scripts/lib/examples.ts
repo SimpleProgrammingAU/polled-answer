@@ -1,25 +1,32 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Finds each @example in the documented files, type-checks it against its module's exports, as though it imported them, and builds the module that runs it and checks its result comments (CONTRIBUTING.md, "Examples"). examples.spec.ts runs the checks.
+// Checks each @example in the documented files (CONTRIBUTING.md, "Examples"), from its fence to its verdict: it reads each one as lint does, with the same fence grammar (eslint/examples.ts), type-checks it against its module's exports, as though it imported them, and runs it, checking its result comments. examples.spec.ts runs each verdict.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { parseComment } from 'eslint-plugin-jsdoc/iterateJsdoc.js';
 import ts from 'typescript';
 
-import { documentedFilesIn } from './workspace.ts';
+import { documentedFilesIn, exampleFileName } from './workspace.ts';
 
-/** An `@example`'s code. */
-export interface Example {
-	/** The line its code starts on, in its file. */
-	readonly line: number;
-	/** Its code, without the fence. */
-	readonly code: string;
-	/** Whether it runs. It's only type-checked when its fence says `no-run` after the `ts`. */
-	readonly isRunnable: boolean;
-}
+/**
+An `@example` tag's text, as lint reads it, when it's one fence: a `ts` fence, or a `ts no-run` one
+for an example that's only type-checked, with blank lines and spaces around it. Its first group is
+the example's code, no line of which starts a fence. Lint's examples processor takes the code with
+it, lint's selector rejects a tag it doesn't match (eslint/examples.ts), and the check reads each tag
+with it.
+@example
+```ts
+const [, code] = exampleFence.exec('\n```ts\nanswer(); // 42\n```') ?? []; // 'answer(); // 42'
+```
+*/
+export const exampleFence = /^\s*```ts(?: no-run)?\n((?:(?!```)[^\n]*\n)*(?!```)[^\n]*)\n```\s*$/v;
+
+/** What lint and the check say of an `@example` whose text {@link exampleFence} doesn't match. */
+export const fenceProblem = 'Write each @example as one ```ts or ```ts no-run fence.';
 
 /** A name a module exports. */
 export interface Export {
@@ -31,34 +38,50 @@ export interface Export {
 	readonly isDefault: boolean;
 }
 
-/** The module an example becomes: its module's exports imported, then its code. */
-export interface ExampleModule {
-	/** Where it would be: beside its module, so its imports resolve from the same folder. */
+/** What the check found for one `@example`. */
+export interface Verdict {
+	/**
+	Where it is, as `<file>:<line>`, from the repository's root: the line its code starts on, or its
+	tag's line when its text isn't one fence.
+	*/
+	readonly name: string;
+	/**
+	What's wrong with it, each with its line in its file: its fence, then what a type check wouldn't
+	catch, then its type errors. None when it passes.
+	*/
+	readonly problems: readonly string[];
+	/**
+	Runs it, checking each result comment with Vitest's `expect`, through {@link examplesPlugin}.
+	Nothing for a no-run example. It rejects without running when there are problems, since a result
+	comment might then go unchecked.
+	*/
+	readonly run: (() => Promise<void>) | undefined;
+}
+
+// An @example's code, as its file has it.
+interface Example {
+	// The line its code starts on, in its file.
+	readonly line: number;
+	// Its code, without the fence.
+	readonly code: string;
+	// Whether it runs. It's only type-checked when its fence says `no-run` after the `ts`.
+	readonly isRunnable: boolean;
+}
+
+// An @example tag whose text isn't one fence, with the line it's on.
+interface Unfenced {
+	readonly tagLine: number;
+}
+
+// The module an example becomes: its module's exports imported, then its code.
+interface ExampleModule {
+	// Where it is: `<file>/<n>_jsdoc-example.ts`, under its file, as lint names its code.
 	readonly path: string;
-	/** Its code. Its first line holds the import and the example's first line, so lines match. */
+	// Its code. Its first line holds the import and the example's first line, so lines match.
 	readonly text: string;
-	/** The line the example's code starts on, in its file. */
+	// The line the example's code starts on, in its file.
 	readonly line: number;
 }
-
-/** An example in the documented files, with what checks it. */
-export interface DocumentedExample {
-	/** Where it is, as `<file>:<line>`, from the repository's root. */
-	readonly name: string;
-	/** The tsconfig that type-checks it: its package's, or the root's for the tooling. */
-	readonly tsconfig: string;
-	/** Its code. */
-	readonly example: Example;
-	/** The module it becomes. */
-	readonly module: ExampleModule;
-}
-
-// An @example tag, which starts its line.
-const exampleTag = /^[\t ]*@example\b/gmv;
-// A tag and its fence, from the start of the tag's line. Lint holds each example to one ```ts or
-// ```ts no-run fence whose lines start their lines, and lets blank lines and spaces surround it.
-const fencedExample =
-	/^[\t ]*@example[\t ]*\n(?:[\t ]*\n)*```ts(?<noRun> no-run)?\n(?<code>[\s\S]*?)\n```[\t ]*(?=\n|$)/v;
 
 // What a result comment's `…` becomes while it's parsed: a name no result uses.
 const rest = '__rest__';
@@ -69,38 +92,6 @@ const actualValue = '__actual__';
 // What it calls restOfArray and restOfObject, which it imports from this module.
 const restOfArrayName = '__restOfArray__';
 const restOfObjectName = '__restOfObject__';
-
-/**
-Finds the examples in a module: each `@example` tag at the start of a line, and its fence.
-@param text - The module's code.
-@returns Each example's code, in order.
-@throws An {@link Error} naming the line of an `@example` that isn't one fence, so that no example
-goes unchecked.
-@example
-```ts
-examplesIn('@example\n```ts\nanswer(); // 42\n```'); // [{ line: 3, code: 'answer(); // 42', isRunnable: true }]
-```
-*/
-export function examplesIn(text: string): Example[] {
-	return text
-		.matchAll(exampleTag)
-		.map(({ index }) => {
-			const match = fencedExample.exec(text.slice(index));
-			if (match === null) {
-				const line = text.slice(0, index).split('\n').length;
-				throw new Error(
-					`line ${String(line)}: Write each @example as one \`\`\`ts or \`\`\`ts no-run fence.`,
-				);
-			}
-			const start = index + match[0].indexOf('\n', match[0].indexOf('```ts')) + 1;
-			return {
-				line: text.slice(0, start).split('\n').length,
-				code: String(match.groups?.code),
-				isRunnable: match.groups?.noRun === undefined,
-			};
-		})
-		.toArray();
-}
 
 function bindingNames(name: ts.BindingName): string[] {
 	return ts.isIdentifier(name)
@@ -163,7 +154,10 @@ exportsOf('export const answer = 42;\nexport interface Poll { readonly title: st
 ```
 */
 export function exportsOf(text: string): Export[] {
-	const source = ts.createSourceFile('module.ts', text, ts.ScriptTarget.Latest);
+	return exportsFrom(sourceOf('module.ts', text));
+}
+
+function exportsFrom(source: ts.SourceFile): Export[] {
 	const found = source.statements.flatMap((statement) => exportsIn(statement));
 	const exports = new Map<string, Export>();
 	for (const exported of found) {
@@ -176,38 +170,13 @@ export function exportsOf(text: string): Export[] {
 	return exports.values().toArray();
 }
 
-// An import of every name a module exports, from beside it.
+// An import of every name a module exports, from a module under it.
 function importOf(file: string, exports: readonly Export[]): string {
 	const names = exports.map(
 		({ name, isType, isDefault }) =>
 			`${isType ? 'type ' : ''}${isDefault ? `default as ${name}` : name}`,
 	);
-	return `import { ${names.join(', ')} } from './${path.basename(file)}';`;
-}
-
-/**
-Builds the module an example becomes: an import of every name its module exports, then its code.
-@param file - Where the example is written.
-@param number - Which of the file's examples it is, from 1.
-@param example - Its code, and the line that starts on.
-@param exports - What the file exports.
-@returns The module, beside its own, and named after it with its extension, so that no two clash.
-@example
-```ts
-exampleModule('/repo/src/answer.ts', 1, { line: 5, code: 'answer(); // 42', isRunnable: true }, [{ name: 'answer', isType: false, isDefault: false }]); // { path: '/repo/src/answer.ts.example-1.ts', text: "import { answer } from './answer.ts'; answer(); // 42", line: 5 }
-```
-*/
-export function exampleModule(
-	file: string,
-	number: number,
-	example: Example,
-	exports: readonly Export[],
-): ExampleModule {
-	return {
-		path: `${file}.example-${String(number)}.ts`,
-		text: `${importOf(file, exports)} ${example.code}`,
-		line: example.line,
-	};
+	return `import { ${names.join(', ')} } from '../${path.basename(file)}';`;
 }
 
 // A statement whose result comment is checked, and what replaces it in the module that runs it.
@@ -427,46 +396,10 @@ function readExample(example: Example): Reading {
 	return { problems, results };
 }
 
-/**
-Finds what's wrong with an example that a type check wouldn't catch:
-- a `declare`, whose name has no value, so the example couldn't be copied as it is;
-- a comment that isn't a result, at the end of a top-level statement's line;
-- a result comment on anything but an expression, or a declaration of one name;
-- a result comment that isn't one JavaScript value, or has a `…` anywhere but at the end of an
-  array or an object;
-- a result comment in a no-run example, since nothing would check it.
-@param example - Its code, the line that starts on, and whether it runs.
-@returns What's wrong, with the line of each, in its file.
-@example
-```ts
-exampleProblems({ line: 5, code: "declare const poll: string;\npoll; // 'Lunch'", isRunnable: false }); // ['line 5: An example declares nothing: build or import what it uses.', 'line 6: A no-run example has no result comments, since nothing would check them.']
-```
-*/
-export function exampleProblems(example: Example): string[] {
-	return readExample(example).problems;
-}
-
-/**
-Builds the module that runs an example: the module it becomes, with each statement that has a result
-comment checking its value with Vitest's `expect`. Lines match the example's, so a stack trace
-points into it. Run it through {@link examplesPlugin}.
-@param file - Where the example is written.
-@param number - Which of the file's examples it is, from 1.
-@param example - Its code, the line that starts on, and whether it runs.
-@param exports - What the file exports.
-@returns The module's code.
-@example
-```ts
-const code = runModule('/repo/src/answer.ts', 1, { line: 5, code: 'answer(); // 42', isRunnable: true }, [{ name: 'answer', isType: false, isDefault: false }]);
-code.endsWith("{ const __actual__ = (answer()); expectResult(__actual__, 'line 5').toStrictEqual(42); } // 42"); // true
-```
-*/
-export function runModule(
-	file: string,
-	number: number,
-	example: Example,
-	exports: readonly Export[],
-): string {
+// The module that runs an example: the module it becomes, with each statement that has a result
+// comment checking its value with Vitest's `expect`. Lines match the example's, so a stack trace
+// points into it.
+function runModule(file: string, example: Example, exports: readonly Export[]): string {
 	let code = example.code;
 	for (const { start, end, code: replacement } of readExample(example).results.toReversed()) {
 		code = `${code.slice(0, start)}${replacement}${code.slice(end)}`;
@@ -516,21 +449,14 @@ export function restOfObject(actual: unknown, properties: object): object {
 // The errors for a tsconfig whose `files` or `include` find nothing.
 const noInputs = new Set([18_002, 18_003]);
 
-/**
-Type-checks some example modules with one tsconfig, as files beside their modules that exist only
-in memory.
-@param tsconfig - The tsconfig, whose options apply to every module.
-@param modules - Each example as a module, with the line its code starts on.
-@returns Each module's errors, in its order, with the line of each, in the example's file.
-@throws An {@link Error} when the tsconfig can't be read, or its options are wrong, such as an
-`extends` that's missing, rather than checking with the options it could read.
-@example
-```ts
-import path from 'node:path';
-typeErrors('tsconfig.json', [{ path: path.resolve('scripts/lib/versions.ts.example-1.ts'), text: "import { exactVersion } from './versions.ts'; exactVersion(1);", line: 24 }]); // [["line 24: TS2345 Argument of type 'number' is not assignable to parameter of type 'string'."]]
-```
-*/
-export function typeErrors(tsconfig: string, modules: readonly ExampleModule[]): string[][] {
+// Type-checks some examples' modules with one tsconfig, as files under their modules that exist only
+// in memory, and adds each one's errors to its problems, with the line of each, in its file. It
+// throws when the tsconfig can't be read, or its options are wrong, such as an `extends` that's
+// missing, rather than checking with the options it could read.
+function typeCheck(
+	tsconfig: string,
+	examples: readonly { readonly module: ExampleModule; readonly problems: string[] }[],
+): void {
 	const read = ts.readConfigFile(tsconfig, (file) => ts.sys.readFile(file));
 	if (read.error !== undefined) {
 		throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, '\n'));
@@ -544,7 +470,7 @@ export function typeErrors(tsconfig: string, modules: readonly ExampleModule[]):
 		{ noUnusedLocals: false, noUnusedParameters: false },
 		tsconfig,
 	);
-	const virtual = new Map(modules.map((module) => [module.path, module.text]));
+	const virtual = new Map(examples.map(({ module }) => [module.path, module.text]));
 	const host = ts.createCompilerHost(options);
 	const program = ts.createProgram({
 		rootNames: virtual.keys().toArray(),
@@ -569,67 +495,180 @@ export function typeErrors(tsconfig: string, modules: readonly ExampleModule[]):
 	if (wrong !== undefined) {
 		throw new Error(`${tsconfig}: ${ts.flattenDiagnosticMessageText(wrong.messageText, ' ')}`);
 	}
-	return modules.map((module) => {
+	for (const { module, problems } of examples) {
 		const source = program.getSourceFile(module.path);
 		// As tsc does: the semantic diagnostics repeat the syntax errors, so they wait for none.
 		const syntactic = program.getSyntacticDiagnostics(source);
 		const diagnostics =
 			syntactic.length > 0 ? syntactic : program.getSemanticDiagnostics(source);
-		return diagnostics.map(({ file, start, code, messageText }) => {
+		for (const { file, start, code, messageText } of diagnostics) {
 			// A diagnostic for one file always has a place in it.
 			assert.ok(file !== undefined && start !== undefined);
 			const { line } = file.getLineAndCharacterOfPosition(start);
 			const message = ts.flattenDiagnosticMessageText(messageText, ' ');
-			return `line ${String(module.line + line)}: TS${String(code)} ${message}`;
-		});
-	});
-}
-
-// Reads a file's examples, naming the file when one can't be read.
-function examplesOfFile(file: string, text: string): Example[] {
-	try {
-		return examplesIn(text);
-	} catch (error) {
-		throw new Error(`${file}: ${(error as Error).message}`, { cause: error });
+			problems.push(`line ${String(module.line + line)}: TS${String(code)} ${message}`);
+		}
 	}
 }
 
+// A module's code, parsed without its doc comments, which comment-parser reads instead.
+function sourceOf(file: string, text: string): ts.SourceFile {
+	return ts.createSourceFile(
+		file,
+		text,
+		{
+			languageVersion: ts.ScriptTarget.Latest,
+			jsDocParsingMode: ts.JSDocParsingMode.ParseNone,
+		},
+		true,
+	);
+}
+
+type Tag = ReturnType<typeof parseComment>['tags'][number];
+
+// Each line of an @example tag's text, as eslint-plugin-jsdoc's getTagDescription gives it to the
+// examples processor: without its indent, the tag, or the space after the tag or a `*`, since an
+// @example has no type or name. Each has its line in its comment, from 0.
+function tagLines(tag: Tag): { readonly number: number; readonly text: string }[] {
+	return tag.source.map(({ number, tokens }) => {
+		const after = tokens.tag === '' ? tokens.postDelimiter : tokens.postTag;
+		return { number, text: `${after.slice(1)}${tokens.description}${tokens.lineEnd}` };
+	});
+}
+
+// Reads an @example tag, from its comment's first line in its file, from 0: its example, as the file
+// has it between its fence's lines, when exampleFence matches its text.
+function exampleOf(tag: Tag, comment: number, lines: readonly string[]): Example | Unfenced {
+	const texts = tagLines(tag);
+	const text = texts.map((line) => line.text).join('\n');
+	const match = exampleFence.exec(text);
+	const [first] = texts;
+	assert.ok(first !== undefined);
+	if (match === null) {
+		return { tagLine: comment + first.number + 1 };
+	}
+	// The fence opens on the first line with a ```, after any blank ones.
+	const opening = texts[text.slice(0, text.indexOf('```')).split('\n').length - 1];
+	assert.ok(opening !== undefined);
+	const start = comment + opening.number + 1;
+	return {
+		line: start + 1,
+		code: lines.slice(start, start + String(match[1]).split('\n').length).join('\n'),
+		// It opens with `ts` or `ts no-run`, and nothing else.
+		isRunnable: opening.text.trim() === '```ts',
+	};
+}
+
+// A module's @example tags, in order, read as lint's examples processor reads them
+// (eslint/examples.ts): in each `/**` comment, split into tags by the comment parser
+// eslint-plugin-jsdoc uses.
+function examplesIn(source: ts.SourceFile): (Example | Unfenced)[] {
+	const lines = source.text.split('\n');
+	return commentsIn(source)
+		.filter(({ pos, end }) => /^\/\*\*\s/v.test(source.text.slice(pos, end)))
+		.flatMap(({ pos, end }) => {
+			const comment = source.getLineAndCharacterOfPosition(pos).line;
+			return parseComment({ value: source.text.slice(pos + 2, end - 2) })
+				.tags.filter(({ tag }) => tag === 'example')
+				.map((tag) => exampleOf(tag, comment, lines));
+		});
+}
+
+function isExample(tag: Example | Unfenced): tag is Example {
+	return 'code' in tag;
+}
+
+// Builds the module an example becomes: an import of every name its module exports, then its code.
+// It's where lint lints its code, under its file, so its number among its file's examples, from 1,
+// keeps it apart from the others.
+function exampleModule(
+	file: string,
+	number: number,
+	example: Example,
+	exports: readonly Export[],
+): ExampleModule {
+	return {
+		path: path.join(file, `${String(number)}_${exampleFileName}`),
+		text: `${importOf(file, exports)} ${example.code}`,
+		line: example.line,
+	};
+}
+
 /**
-Finds every example in the files whose doc comments are checked: those lint checks, without specs
-(scripts/lib/workspace.ts).
+Checks every example in the files whose doc comments are checked: those lint checks, without specs
+(scripts/lib/workspace.ts). It reads each one as lint does, type-checks it with its file's tsconfig
+against its module's exports, as though it imported them, and readies it to run.
 @param root - The repository's root.
-@returns Each example, by file and then by line, with its tsconfig and the module it becomes.
-@throws An {@link Error} when an `@example` isn't one fence, naming its file and line.
+@returns Each example's verdict, by file and then by line.
+@throws An {@link Error} when a tsconfig can't be read, or its options are wrong, such as an
+`extends` that's missing, rather than checking with the options it could read.
 @example
-```ts
-const examples = await documentedExamples('.');
-const hasPortExample = examples.some(({ name }) => name.startsWith('packages/api/src/port.ts:')); // true
+```ts no-run
+const verdicts = await checkExamples('.');
+const failing = verdicts.filter(({ problems }) => problems.length > 0);
 ```
 */
-export async function documentedExamples(root: string): Promise<DocumentedExample[]> {
+export async function checkExamples(root: string): Promise<Verdict[]> {
 	const files = await documentedFilesIn(root);
-	return files.flatMap(({ file, tsconfig }) => {
+	const found = files.flatMap(({ file, tsconfig }) => {
 		const absolute = path.resolve(root, file);
-		const text = readFileSync(absolute, 'utf8');
-		const exports = exportsOf(text);
-		return examplesOfFile(file, text).map((example, index) => {
+		const source = sourceOf(absolute, readFileSync(absolute, 'utf8'));
+		const exports = exportsFrom(source);
+		const tags = examplesIn(source);
+		const examples = tags.filter((tag) => isExample(tag));
+		return tags.map((tag) => {
+			if (!isExample(tag)) {
+				const line = String(tag.tagLine);
+				return { name: `${file}:${line}`, problems: [`line ${line}: ${fenceProblem}`] };
+			}
+			const module = exampleModule(absolute, examples.indexOf(tag) + 1, tag, exports);
 			return {
-				name: `${file}:${String(example.line)}`,
-				tsconfig: path.resolve(root, tsconfig),
-				example,
-				module: exampleModule(absolute, index + 1, example, exports),
+				name: `${file}:${String(tag.line)}`,
+				problems: readExample(tag).problems,
+				checked: {
+					tsconfig: path.resolve(root, tsconfig),
+					module,
+					isRunnable: tag.isRunnable,
+				},
 			};
 		});
+	});
+	const checked = found.flatMap(({ problems, checked: example }) =>
+		example === undefined ? [] : [{ ...example, problems }],
+	);
+	const byTsconfig = Map.groupBy(checked, (example) => example.tsconfig);
+	for (const [tsconfig, examples] of byTsconfig) {
+		typeCheck(tsconfig, examples);
+	}
+	return found.map(({ name, problems, checked: example }) => {
+		return {
+			name,
+			problems,
+			run:
+				example?.isRunnable === true
+					? async () => {
+							if (problems.length > 0) {
+								throw new Error(
+									`${name} doesn't run until its problems are fixed:\n${problems.join('\n')}`,
+								);
+							}
+							await import(example.module.path);
+						}
+					: undefined,
+		};
 	});
 }
 
 // The path of an example's module: its file's path, then which of the file's examples it is.
-const examplePath = /^(?<file>.+)\.example-(?<number>[1-9]\d*)\.ts$/v;
+const examplePath = new RegExp(
+	String.raw`^(?<file>.+)/(?<number>[1-9]\d*)_${RegExp.escape(exampleFileName)}$`,
+	'v',
+);
 
 /**
-Makes the Vite plugin that serves the module that runs each example, at its path from
-{@link exampleModule}: beside its file, so that its imports resolve from the file's folder, and
-ending in `.ts`, so that Vite strips its types whatever the file's extension.
+Makes the Vite plugin that serves the module that runs each example, at the path lint lints its code
+at: under its file, so its import of the file's exports is `../<file>`, and ending in `.ts`, so that
+Vite strips its types whatever the file's extension.
 @returns The plugin. It goes before Vite's own resolver, which would look for the module on disk.
 Its `load` throws an {@link Error} when the file has no example with that number.
 @example
@@ -655,12 +694,14 @@ export function examplesPlugin(): {
 			}
 			const file = String(groups.file);
 			const number = Number(groups.number);
-			const text = readFileSync(file, 'utf8');
-			const example = examplesIn(text).at(number - 1);
+			const source = sourceOf(file, readFileSync(file, 'utf8'));
+			const example = examplesIn(source)
+				.filter((tag) => isExample(tag))
+				.at(number - 1);
 			if (example === undefined) {
 				throw new Error(`${file} has no example ${String(number)}.`);
 			}
-			return runModule(file, number, example, exportsOf(text));
+			return runModule(file, example, exportsFrom(source));
 		},
 	};
 }
