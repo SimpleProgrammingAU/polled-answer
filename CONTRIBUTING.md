@@ -96,7 +96,7 @@ A doc comment ends at its first `*/`, even inside an example's string, so write 
 
 Lint checks the example as TypeScript too, without type information ([`eslint/examples.ts`](eslint/examples.ts)). Each line must be a statement lint accepts, such as a call or a declaration. A bare `response.status;` fails `no-unused-expressions`, but `const { status } = response;` passes.
 
-Lint and the check read each `@example` the same way, so they accept the same fences. The fence's grammar is written once, as `exampleFence` in [`scripts/lib/examples.ts`](scripts/lib/examples.ts), and both read a tag's text with the comment parser eslint-plugin-jsdoc uses. Both treat a file's `n`th example's code as a file of its own, `<file>/<n>_jsdoc-example.ts`, where a stack trace from its run points.
+Lint and the check read each `@example` the same way, so they accept the same fences. The fence's grammar is written once, as `exampleFence` in [`scripts/lib/examples.ts`](scripts/lib/examples.ts), and lint's `examples/fence` rule and the check both read a tag's text with `exampleTagsIn` there, through the comment parser eslint-plugin-jsdoc uses. Both treat a file's `n`th example's code as a file of its own, `<file>/<n>_jsdoc-example.ts`, where a stack trace from its run points.
 
 #### Versions
 

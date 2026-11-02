@@ -16,8 +16,8 @@ import { documentedFilesIn, exampleFileName } from './workspace.ts';
 An `@example` tag's text, as lint reads it, when it's one fence: a `ts` fence, or a `ts no-run` one
 for an example that's only type-checked, with blank lines and spaces around it. Its first group is
 the example's code, no line of which starts a fence. Lint's examples processor takes the code with
-it, lint's selector rejects a tag it doesn't match (eslint/examples.ts), and the check reads each tag
-with it.
+it (eslint/examples.ts), and lint's examples/fence rule and the check read each tag with it, through
+{@link exampleTagsIn}.
 @example
 ```ts
 const [, code] = exampleFence.exec('\n```ts\nanswer(); // 42\n```') ?? []; // 'answer(); // 42'
@@ -450,13 +450,13 @@ export function restOfObject(actual: unknown, properties: object): object {
 const noInputs = new Set([18_002, 18_003]);
 
 // Type-checks some examples' modules with one tsconfig, as files under their modules that exist only
-// in memory, and adds each one's errors to its problems, with the line of each, in its file. It
-// throws when the tsconfig can't be read, or its options are wrong, such as an `extends` that's
-// missing, rather than checking with the options it could read.
-function typeCheck(
+// in memory. It gives each module's errors, with the line of each, in its example's file. It throws
+// when the tsconfig can't be read, or its options are wrong, such as an `extends` that's missing,
+// rather than checking with the options it could read.
+function typeErrors(
 	tsconfig: string,
-	examples: readonly { readonly module: ExampleModule; readonly problems: string[] }[],
-): void {
+	modules: readonly ExampleModule[],
+): Map<ExampleModule, string[]> {
 	const read = ts.readConfigFile(tsconfig, (file) => ts.sys.readFile(file));
 	if (read.error !== undefined) {
 		throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, '\n'));
@@ -470,7 +470,7 @@ function typeCheck(
 		{ noUnusedLocals: false, noUnusedParameters: false },
 		tsconfig,
 	);
-	const virtual = new Map(examples.map(({ module }) => [module.path, module.text]));
+	const virtual = new Map(modules.map((module) => [module.path, module.text]));
 	const host = ts.createCompilerHost(options);
 	const program = ts.createProgram({
 		rootNames: virtual.keys().toArray(),
@@ -495,20 +495,23 @@ function typeCheck(
 	if (wrong !== undefined) {
 		throw new Error(`${tsconfig}: ${ts.flattenDiagnosticMessageText(wrong.messageText, ' ')}`);
 	}
-	for (const { module, problems } of examples) {
-		const source = program.getSourceFile(module.path);
-		// As tsc does: the semantic diagnostics repeat the syntax errors, so they wait for none.
-		const syntactic = program.getSyntacticDiagnostics(source);
-		const diagnostics =
-			syntactic.length > 0 ? syntactic : program.getSemanticDiagnostics(source);
-		for (const { file, start, code, messageText } of diagnostics) {
-			// A diagnostic for one file always has a place in it.
-			assert.ok(file !== undefined && start !== undefined);
-			const { line } = file.getLineAndCharacterOfPosition(start);
-			const message = ts.flattenDiagnosticMessageText(messageText, ' ');
-			problems.push(`line ${String(module.line + line)}: TS${String(code)} ${message}`);
-		}
-	}
+	return new Map(
+		modules.map((module) => {
+			const source = program.getSourceFile(module.path);
+			// As tsc does: the semantic diagnostics repeat the syntax errors, so they wait for none.
+			const syntactic = program.getSyntacticDiagnostics(source);
+			const diagnostics =
+				syntactic.length > 0 ? syntactic : program.getSemanticDiagnostics(source);
+			const errors = diagnostics.map(({ file, start, code, messageText }) => {
+				// A diagnostic for one file always has a place in it.
+				assert.ok(file !== undefined && start !== undefined);
+				const { line } = file.getLineAndCharacterOfPosition(start);
+				const message = ts.flattenDiagnosticMessageText(messageText, ' ');
+				return `line ${String(module.line + line)}: TS${String(code)} ${message}`;
+			});
+			return [module, errors];
+		}),
+	);
 }
 
 // A module's code, parsed without its doc comments, which comment-parser reads instead.
@@ -536,41 +539,82 @@ function tagLines(tag: Tag): { readonly number: number; readonly text: string }[
 	});
 }
 
-// Reads an @example tag, from its comment's first line in its file, from 0: its example, as the file
-// has it between its fence's lines, when exampleFence matches its text.
-function exampleOf(tag: Tag, comment: number, lines: readonly string[]): Example | Unfenced {
-	const texts = tagLines(tag);
-	const text = texts.map((line) => line.text).join('\n');
-	const match = exampleFence.exec(text);
-	const [first] = texts;
-	assert.ok(first !== undefined);
-	if (match === null) {
-		return { tagLine: comment + first.number + 1 };
-	}
-	// The fence opens on the first line with a ```, after any blank ones.
-	const opening = texts[text.slice(0, text.indexOf('```')).split('\n').length - 1];
-	assert.ok(opening !== undefined);
-	const start = comment + opening.number + 1;
-	return {
-		line: start + 1,
-		code: lines.slice(start, start + String(match[1]).split('\n').length).join('\n'),
-		// It opens with `ts` or `ts no-run`, and nothing else.
-		isRunnable: opening.text.trim() === '```ts',
-	};
+/** An `@example`'s code, as its doc comment has it, between its fence's lines. */
+export interface FencedExample {
+	/** The line its code starts on, in its comment, from 0. */
+	readonly line: number;
+	/** Its code. */
+	readonly code: string;
+	/** Whether it runs. It's only type-checked when its fence says `no-run` after the `ts`. */
+	readonly isRunnable: boolean;
+}
+
+/** An `@example` tag in a doc comment. */
+export interface ExampleTag {
+	/** The line it's on, in its comment, from 0. */
+	readonly line: number;
+	/** Its example, when its text is one fence, or nothing when it isn't. */
+	readonly example: FencedExample | undefined;
+}
+
+/**
+Reads the `@example` tags in a doc comment as lint's examples processor reads them: split into tags
+by the comment parser eslint-plugin-jsdoc uses, each one's text as the processor takes it, and
+matched with {@link exampleFence}. The check reads each documented file's examples with it, and lint's
+examples/fence rule rejects a tag whose text isn't one fence (eslint/examples.ts).
+@param comment - The comment, from the `/**` that opens it to the end of the one that closes it.
+@returns Each `@example` tag, in order.
+@example
+```ts
+const [tag] = exampleTagsIn('/**\n@example\n```ts\nanswer(); // 42\n```\n*\u{2F}'); // { line: 1, example: { line: 3, code: 'answer(); // 42', isRunnable: true } }
+```
+*/
+export function exampleTagsIn(comment: string): ExampleTag[] {
+	return parseComment(comment)
+		.tags.filter(({ tag }) => tag === 'example')
+		.map((tag) => {
+			const texts = tagLines(tag);
+			const text = texts.map((line) => line.text).join('\n');
+			const match = exampleFence.exec(text);
+			const [first] = texts;
+			assert.ok(first !== undefined);
+			if (match === null) {
+				return { line: first.number, example: undefined };
+			}
+			// The fence opens on the first line with a ```, after any blank ones, and its code's lines
+			// follow it, as the comment has them.
+			const opening = text.slice(0, text.indexOf('```')).split('\n').length - 1;
+			const code = tag.source.slice(
+				opening + 1,
+				opening + 1 + String(match[1]).split('\n').length,
+			);
+			const [start] = code;
+			assert.ok(start !== undefined);
+			return {
+				line: first.number,
+				example: {
+					line: start.number,
+					code: code.map(({ source }) => source).join('\n'),
+					// It opens with `ts` or `ts no-run`, and nothing else.
+					isRunnable: texts[opening]?.text.trim() === '```ts',
+				},
+			};
+		});
 }
 
 // A module's @example tags, in order, read as lint's examples processor reads them
-// (eslint/examples.ts): in each `/**` comment, split into tags by the comment parser
-// eslint-plugin-jsdoc uses.
+// (eslint/examples.ts): in each `/**` comment, with its lines counted as comment-parser counts them,
+// by `\n`, unlike TypeScript, which counts a line separator too.
 function examplesIn(source: ts.SourceFile): (Example | Unfenced)[] {
-	const lines = source.text.split('\n');
 	return commentsIn(source)
 		.filter(({ pos, end }) => /^\/\*\*\s/v.test(source.text.slice(pos, end)))
 		.flatMap(({ pos, end }) => {
-			const comment = source.getLineAndCharacterOfPosition(pos).line;
-			return parseComment({ value: source.text.slice(pos + 2, end - 2) })
-				.tags.filter(({ tag }) => tag === 'example')
-				.map((tag) => exampleOf(tag, comment, lines));
+			const first = source.text.slice(0, pos).split('\n').length;
+			return exampleTagsIn(source.text.slice(pos, end)).map(({ line, example }) => {
+				return example === undefined
+					? { tagLine: first + line }
+					: { ...example, line: first + example.line };
+			});
 		});
 }
 
@@ -594,6 +638,68 @@ function exampleModule(
 	};
 }
 
+// An example in a documented file, before its type check.
+interface Found {
+	readonly name: string;
+	// What's wrong with it that a type check wouldn't catch.
+	readonly problems: readonly string[];
+	// What type-checks and runs it, when its text is one fence.
+	readonly checked:
+		| {
+				readonly tsconfig: string;
+				readonly module: ExampleModule;
+				readonly isRunnable: boolean;
+		  }
+		| undefined;
+}
+
+// The examples in a documented file, numbered as lint numbers them: by the fences it accepts.
+function foundIn(root: string, file: string, tsconfig: string): Found[] {
+	const absolute = path.resolve(root, file);
+	const source = sourceOf(absolute, readFileSync(absolute, 'utf8'));
+	const exports = exportsFrom(source);
+	const found: Found[] = [];
+	let number = 0;
+	for (const tag of examplesIn(source)) {
+		if (isExample(tag)) {
+			number += 1;
+			found.push({
+				name: `${file}:${String(tag.line)}`,
+				problems: readExample(tag).problems,
+				checked: {
+					tsconfig: path.resolve(root, tsconfig),
+					module: exampleModule(absolute, number, tag, exports),
+					isRunnable: tag.isRunnable,
+				},
+			});
+		} else {
+			const line = String(tag.tagLine);
+			found.push({
+				name: `${file}:${line}`,
+				problems: [`line ${line}: ${fenceProblem}`],
+				checked: undefined,
+			});
+		}
+	}
+	return found;
+}
+
+// Runs an example's module, through examplesPlugin, unless the example has problems.
+function runOf(
+	name: string,
+	problems: readonly string[],
+	module: ExampleModule,
+): () => Promise<void> {
+	return async () => {
+		if (problems.length > 0) {
+			throw new Error(
+				`${name} doesn't run until its problems are fixed:\n${problems.join('\n')}`,
+			);
+		}
+		await import(module.path);
+	};
+}
+
 /**
 Checks every example in the files whose doc comments are checked: those lint checks, without specs
 (scripts/lib/workspace.ts). It reads each one as lint does, type-checks it with its file's tsconfig
@@ -610,51 +716,31 @@ const failing = verdicts.filter(({ problems }) => problems.length > 0);
 */
 export async function checkExamples(root: string): Promise<Verdict[]> {
 	const files = await documentedFilesIn(root);
-	const found = files.flatMap(({ file, tsconfig }) => {
-		const absolute = path.resolve(root, file);
-		const source = sourceOf(absolute, readFileSync(absolute, 'utf8'));
-		const exports = exportsFrom(source);
-		const tags = examplesIn(source);
-		const examples = tags.filter((tag) => isExample(tag));
-		return tags.map((tag) => {
-			if (!isExample(tag)) {
-				const line = String(tag.tagLine);
-				return { name: `${file}:${line}`, problems: [`line ${line}: ${fenceProblem}`] };
-			}
-			const module = exampleModule(absolute, examples.indexOf(tag) + 1, tag, exports);
-			return {
-				name: `${file}:${String(tag.line)}`,
-				problems: readExample(tag).problems,
-				checked: {
-					tsconfig: path.resolve(root, tsconfig),
-					module,
-					isRunnable: tag.isRunnable,
-				},
-			};
-		});
-	});
-	const checked = found.flatMap(({ problems, checked: example }) =>
-		example === undefined ? [] : [{ ...example, problems }],
+	const found = files.flatMap(({ file, tsconfig }) => foundIn(root, file, tsconfig));
+	const checked = found.flatMap((example) =>
+		example.checked === undefined ? [] : [example.checked],
 	);
 	const byTsconfig = Map.groupBy(checked, (example) => example.tsconfig);
-	for (const [tsconfig, examples] of byTsconfig) {
-		typeCheck(tsconfig, examples);
-	}
+	const errorsOf = new Map(
+		byTsconfig.entries().flatMap(([tsconfig, examples]) => {
+			return typeErrors(
+				tsconfig,
+				examples.map(({ module }) => module),
+			);
+		}),
+	);
 	return found.map(({ name, problems, checked: example }) => {
+		if (example === undefined) {
+			return { name, problems, run: undefined };
+		}
+		const errors = errorsOf.get(example.module);
+		// Every example whose text is one fence was type-checked.
+		assert.ok(errors !== undefined);
+		const all = [...problems, ...errors];
 		return {
 			name,
-			problems,
-			run:
-				example?.isRunnable === true
-					? async () => {
-							if (problems.length > 0) {
-								throw new Error(
-									`${name} doesn't run until its problems are fixed:\n${problems.join('\n')}`,
-								);
-							}
-							await import(example.module.path);
-						}
-					: undefined,
+			problems: all,
+			run: example.isRunnable ? runOf(name, all, example.module) : undefined,
 		};
 	});
 }

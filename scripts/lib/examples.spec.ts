@@ -65,8 +65,11 @@ function folder(files: Readonly<Record<string, string>>): string {
 
 // Checks the examples in a temporary repository of these files, with a small tsconfig for its
 // tooling, before a block's tests, and removes it after them. Each block checks once, so it builds
-// one program.
-function checked(files: Readonly<Record<string, string>>): (name: string) => Verdict {
+// one program. It gives a verdict by its name, and every verdict's name.
+function checked(files: Readonly<Record<string, string>>): {
+	readonly verdict: (name: string) => Verdict;
+	readonly names: () => string[];
+} {
 	let directory = '';
 	let verdicts: Verdict[] = [];
 	beforeAll(async () => {
@@ -76,12 +79,16 @@ function checked(files: Readonly<Record<string, string>>): (name: string) => Ver
 	afterAll(() => {
 		rmSync(directory, { recursive: true });
 	});
-	return (name) => {
-		const verdict = verdicts.find((found) => found.name === name);
-		if (verdict === undefined) {
-			throw new Error(`No ${name}, only ${verdicts.map((found) => found.name).join(', ')}.`);
-		}
-		return verdict;
+	const names = (): string[] => verdicts.map(({ name }) => name);
+	return {
+		verdict: (name) => {
+			const verdict = verdicts.find((found) => found.name === name);
+			if (verdict === undefined) {
+				throw new Error(`No ${name}, only ${names().join(', ')}.`);
+			}
+			return verdict;
+		},
+		names,
 	};
 }
 
@@ -114,7 +121,7 @@ function ownProblems({ problems }: Verdict): string[] {
 }
 
 describe('checkExamples: fences', () => {
-	const verdict = checked({
+	const { verdict, names } = checked({
 		'scripts/poll.ts': lines(
 			'/**',
 			'Opens a poll.',
@@ -183,10 +190,7 @@ describe('checkExamples: fences', () => {
 	});
 
 	it('finds none outside a doc comment, after a tag that doesn’t start its line, or in a longer tag', () => {
-		expect(() => verdict('scripts/none.ts:4')).toThrow('No scripts/none.ts:4');
-		expect(() => verdict('scripts/none.ts:9')).toThrow('No scripts/none.ts:9');
-		expect(() => verdict('scripts/none.ts:15')).toThrow('No scripts/none.ts:15');
-		expect(() => verdict('scripts/none.ts:19')).toThrow('No scripts/none.ts:19');
+		expect(names().filter((name) => name.startsWith('scripts/none.ts:'))).toStrictEqual([]);
 	});
 });
 
@@ -241,7 +245,7 @@ const problemCases = {
 };
 
 describe('checkExamples: what a type check wouldn’t catch', () => {
-	const verdict = checked({
+	const { verdict } = checked({
 		...filesOf(problemCases),
 		'scripts/no-run.ts': documented('open();', '```ts no-run'),
 		'scripts/no-run-comments.ts': documented('// Opens it.\nopen(); // 1', '```ts no-run'),
@@ -344,6 +348,16 @@ const passing = {
 	'rest-object': "open({ id: 1, title: 'Lunch' }); // { id: 1, … }",
 	'rest-nested': 'open([{ id: 1, options: [1, 2] }, 3]); // [{ options: [1, …], … }, …]',
 	'rest-class': 'open(new Poll()); // { … }',
+	keys: "open({ 'a b': [1, 2], k: [2, 3], 3: [4, 5] }); // { 'a b': [1, …], [key]: [2, …], 3: [4, …] }",
+	comma: 'open(), 2; // 2',
+	several: lines(
+		"const lunch = open({ title: 'Lunch' });",
+		'open(1), 2; // 2',
+		'const { title } = open(',
+		"\t{ title: 'Tea' },",
+		"); // 'Tea'",
+		"lunch; // { title: 'Lunch' }",
+	),
 };
 const failing = {
 	value: 'open(2); // 1',
@@ -355,7 +369,7 @@ const failing = {
 };
 
 describe('checkExamples: runs', () => {
-	const verdict = checked({
+	const { verdict } = checked({
 		...filesOf(passing),
 		...filesOf(failing, 'failing-'),
 		// Lint reads each line without its indent, which would change the string.
@@ -364,6 +378,16 @@ describe('checkExamples: runs', () => {
 		),
 		'scripts/no-run.ts': documented('open(1);', '```ts no-run'),
 		'scripts/unchecked.ts': documented('open(1); // […, 1]'),
+		'scripts/failing-later.ts': documented(
+			lines(
+				"const lunch = open({ title: 'Lunch' });",
+				'open(1), 2; // 2',
+				'const { title } = open(',
+				"\t{ title: 'Tea' },",
+				"); // 'Tea'",
+				"lunch; // { title: 'Tea' }",
+			),
+		),
 	});
 
 	it.each(Object.keys(passing))('runs %s and checks its result', async (name) => {
@@ -376,6 +400,12 @@ describe('checkExamples: runs', () => {
 		const { problems, run } = verdict(`scripts/failing-${name}.ts:5`);
 		expect(problems).toStrictEqual([]);
 		await expect(run?.()).rejects.toThrow('line 5');
+	});
+
+	it('checks each of several results, naming the line of the one that fails', async () => {
+		const { problems, run } = verdict('scripts/failing-later.ts:5');
+		expect(problems).toStrictEqual([]);
+		await expect(run?.()).rejects.toThrow('line 10');
 	});
 
 	it('runs the code as its file has it, its indent included', async () => {
@@ -400,7 +430,7 @@ describe('checkExamples: runs', () => {
 });
 
 describe('checkExamples: imports', () => {
-	const verdict = checked({
+	const { verdict } = checked({
 		'scripts/poll.mts': lines(
 			'/**',
 			'Opens a poll.',
@@ -440,7 +470,7 @@ describe('checkExamples: imports', () => {
 });
 
 describe('checkExamples: type errors', () => {
-	const verdict = checked({
+	const { verdict } = checked({
 		'scripts/answer.ts': lines(
 			'/**',
 			'Answers.',
@@ -534,7 +564,7 @@ describe('checkExamples: type errors', () => {
 describe('checkExamples: layout', () => {
 	// Only a strict tsconfig rejects an implicit any, so each file's error shows which one checked it.
 	const example = documented('const same = (value) => value;');
-	const verdict = checked({
+	const { verdict } = checked({
 		'packages/engine/package.json': '{}',
 		'packages/engine/tsconfig.json': tsconfig({ strict: false }),
 		'packages/engine/tsconfig.src.json': tsconfig(),

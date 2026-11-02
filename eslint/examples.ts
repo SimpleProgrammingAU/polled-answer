@@ -1,32 +1,57 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import type { Linter } from 'eslint';
+import assert from 'node:assert/strict';
+
+import type { Linter, Rule } from 'eslint';
 import { getJsdocProcessorPlugin } from 'eslint-plugin-jsdoc';
 import ts from 'typescript-eslint';
 
-import { exampleFence, fenceProblem } from '../scripts/lib/examples.ts';
+import { exampleFence, exampleTagsIn, fenceProblem } from '../scripts/lib/examples.ts';
 import { exampleCode, exampleFileName, undocumented } from '../scripts/lib/workspace.ts';
 
 /**
-jsdoc/no-restricted-syntax's context that rejects an `@example` whose text isn't one fence, by the
-grammar the examples check reads it with (scripts/lib/examples.ts). esquery takes the regex inside
-the selector, as its source.
+Rejects an `@example` whose text isn't one fence, reading each doc comment's tags with the reader the
+examples check uses (scripts/lib/examples.ts), so the two accept the same fences.
 */
-export const exampleFenceRestriction = {
-	/** Every doc comment. */
-	context: 'any',
-	/** The selector for a doc comment with such an `@example`. */
-	comment: `JsdocBlock:has(JsdocTag[tag="example"]:not([description=/${exampleFence.source}/u]))`,
-	/** What lint says of it, as the check does. */
-	message: fenceProblem,
+export const exampleFenceRule: Rule.RuleModule = {
+	meta: {
+		type: 'problem',
+		docs: { description: 'Require each `@example` to be one `ts` or `ts no-run` fence' },
+		schema: [],
+		messages: { fence: fenceProblem },
+	},
+	create: (context) => {
+		const { sourceCode } = context;
+		return {
+			Program() {
+				const comments = sourceCode
+					.getAllComments()
+					.filter(({ type, value }) => type === 'Block' && /^\*\s/v.test(value));
+				for (const { value, loc } of comments) {
+					assert.ok(loc !== undefined && loc !== null);
+					for (const tag of exampleTagsIn(`/*${value}*/`)) {
+						if (tag.example !== undefined) {
+							continue;
+						}
+						const line = loc.start.line + tag.line;
+						context.report({
+							loc: { start: { line, column: 0 }, end: { line: line + 1, column: 0 } },
+							messageId: 'fence',
+						});
+					}
+				}
+			},
+		};
+	},
 };
 
 /**
-Lints each `@example` in some files (CONTRIBUTING.md, "Examples"). The processor lints its code as
-TypeScript, no-run ones included, as a file of its own, `<file>/<n>_jsdoc-example.ts`, which the
-examples check type-checks and runs under the same name. That code is a snippet, read without type
-information, whose module's exports are in scope.
+Lints each `@example` in some files (CONTRIBUTING.md, "Examples"). {@link exampleFenceRule} rejects
+one that isn't one fence, and the processor lints its code as TypeScript, no-run ones included, as a
+file of its own, `<file>/<n>_jsdoc-example.ts`, which the examples check type-checks and runs under
+the same name. That code is a snippet, read without type information, whose module's exports are in
+scope.
 @param files - Globs for the files whose examples are linted.
 @returns The configs: the processor's, then those for an example's code. They must come after the
 shared rules, which they change for an example's code.
@@ -42,13 +67,17 @@ export function examples(files: readonly string[]): Linter.Config[] {
 			files: [...files],
 			ignores: [...undocumented],
 			plugins: {
-				examples: getJsdocProcessorPlugin({
-					parser: ts.parser,
-					matchingFileName: exampleFileName,
-					exampleCodeRegex: exampleFence,
-				}),
+				examples: {
+					...getJsdocProcessorPlugin({
+						parser: ts.parser,
+						matchingFileName: exampleFileName,
+						exampleCodeRegex: exampleFence,
+					}),
+					rules: { fence: exampleFenceRule },
+				},
 			},
 			processor: 'examples/examples',
+			rules: { 'examples/fence': 'error' },
 		},
 		{ ...ts.configs.disableTypeChecked, files: [exampleCode] },
 		{

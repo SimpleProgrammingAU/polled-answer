@@ -19,7 +19,7 @@ import { avoidedTerms } from './eslint/avoided-terms.ts';
 import { citations } from './eslint/citations.ts';
 import { determinism } from './eslint/determinism.ts';
 import { enumTag } from './eslint/enum-tag.ts';
-import { exampleFenceRestriction, examples } from './eslint/examples.ts';
+import { examples } from './eslint/examples.ts';
 import { inlineExports } from './eslint/inline-exports.ts';
 import { licenseHeader } from './eslint/license-header.ts';
 import { markdownLinks } from './eslint/markdown-links.ts';
@@ -187,8 +187,6 @@ export default defineConfig(
 		},
 	},
 	determinism,
-	// Each @example's code, as a file of its own (eslint/examples.ts).
-	...examples(documented),
 	{
 		// Doc comments: a package's API has them (eslint/package-api.ts), and every doc comment is
 		// complete and valid TSDoc. TypeDoc checks links (typedoc.config.js).
@@ -273,7 +271,6 @@ export default defineConfig(
 				'error',
 				{
 					contexts: [
-						exampleFenceRestriction,
 						{
 							// TypeScript reads braces straight after @throws as a type, so TypeDoc can't
 							// resolve a link there to a built-in error.
@@ -288,6 +285,9 @@ export default defineConfig(
 		},
 	},
 	...documentedFiles.map(({ versionedBy, files }) => versionTagsFor(versionedBy, files)),
+	// Each @example's fence, and its code, as a file of its own (eslint/examples.ts). It comes after
+	// the shared rules, which it changes for an example's code.
+	...examples(documented),
 	{
 		files: ['**/*.md'],
 		extends: [markdown.configs.recommended],

@@ -22,7 +22,7 @@ const eslint = new ESLint({
 	overrideConfig: [...config, { languageOptions: { parserOptions: { projectService: false } } }],
 	ruleFilter: ({ ruleId }) => {
 		return [
-			'jsdoc/no-restricted-syntax',
+			'examples/fence',
 			'tsdoc/syntax',
 			'eqeqeq',
 			'@typescript-eslint/no-restricted-imports',
@@ -104,6 +104,29 @@ const fences = [
 	['a fence that isn’t closed', documented('@example', '```ts', planted), false],
 	['text after the fence', documented('@example', '```ts', planted, '```', 'More.'), false],
 	['two fences', documented('@example', '```ts', planted, '```', '```ts', planted, '```'), false],
+	// The processor would lint nothing, and the check would type-check and run nothing.
+	['a fence of a blank line', documented('@example', '```ts', '', '```'), true],
+	[
+		'@example outside a doc comment',
+		lines(
+			'// @example',
+			'/*',
+			'@example',
+			'```js',
+			'*/',
+			documented('@example', '```ts', planted, '```'),
+		),
+		true,
+	],
+	// Both count lines by `\n`, though ESLint and TypeScript count a line separator too.
+	[
+		'a line separator in a string before the comment',
+		lines(
+			"export const separator = '\u{2028}';",
+			documented('@example', '```ts', planted, '```'),
+		),
+		true,
+	],
 ] as const;
 
 // Whether a fence was accepted, and the lines the planted code was reported on.
@@ -143,7 +166,7 @@ describe('example fences', () => {
 			const found = await messages(text);
 			const lint: Reading = {
 				accepted: found.every(
-					({ ruleId }) => ruleId !== null && ruleId !== 'jsdoc/no-restricted-syntax',
+					({ ruleId }) => ruleId !== null && ruleId !== 'examples/fence',
 				),
 				planted: found.filter(({ ruleId }) => ruleId === 'eqeqeq').map(({ line }) => line),
 			};
@@ -159,8 +182,8 @@ describe('example fences', () => {
 					)
 					.map(Number),
 			};
-			const line = text.split('\n').findIndex((code) => code.trim() === planted) + 1;
-			const expected = { accepted, planted: accepted ? [line] : [] };
+			const line = text.split('\n').findIndex((code) => code.trim() === planted);
+			const expected = { accepted, planted: accepted && line !== -1 ? [line + 1] : [] };
 			expect({ lint, check }).toStrictEqual({ lint: expected, check: expected });
 		},
 	);
