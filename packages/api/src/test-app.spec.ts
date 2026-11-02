@@ -27,10 +27,13 @@ const Mine = {
 	required: ['id', 'since'],
 };
 
-// A thing by its id, the caller's own thing at a concrete path beside it, a removal answered without a body, and a report that isn't JSON.
+// A thing by its id, the caller's own thing at a concrete path beside it, a removal answered without a body, a report that isn't JSON, and JSON documented without a schema.
 const document = {
 	paths: {
-		'/things/{id}': { get: { responses: { 200: json(Thing), '4XX': errorBody } } },
+		'/things/{id}': {
+			get: { responses: { 200: json(Thing), '4XX': errorBody } },
+			post: { responses: { 200: json(Thing) } },
+		},
 		'/things/mine': { get: { responses: { 200: json(Mine), default: errorBody } } },
 		'/gone': { delete: { responses: { 202: { description: 'Removed.' } } } },
 		'/report': {
@@ -40,6 +43,13 @@ const document = {
 						description: 'A report.',
 						content: { 'text/csv': { schema: { type: 'string' } } },
 					},
+				},
+			},
+		},
+		'/bare': {
+			get: {
+				responses: {
+					200: { description: 'Anything.', content: { 'application/json': {} } },
 				},
 			},
 		},
@@ -78,6 +88,11 @@ function answer(status: number, body?: unknown): Handler {
 	return (_request, reply) => reply.code(status).send(body);
 }
 
+/** A handler that answers 200 with this Content-Type and body, as text. */
+function answerAs(contentType: string, body: string): Handler {
+	return (_request, reply) => reply.type(contentType).send(body);
+}
+
 describe('a checked response', () => {
 	it('passes when its operation documents its status, and its body matches', async () => {
 		await using api = answering('GET', '/things/:id', (request) => request.params);
@@ -101,6 +116,41 @@ describe('a checked response', () => {
 		await using api = answering('DELETE', '/gone', answer(202));
 		const response = await api.inject({ method: 'DELETE', url: '/gone' });
 		expect(response.body).toBe('');
+	});
+
+	it('passes a body in a documented format other than JSON, unread', async () => {
+		await using api = answering('GET', '/report', answerAs('text/csv', 'a,b\n'));
+		const response = await api.inject({ method: 'GET', url: '/report' });
+		expect(response.body).toBe('a,b\n');
+	});
+
+	it('matches an empty path parameter, as Fastify does', async () => {
+		await using api = answering('GET', '/things/:id', (request) => request.params);
+		const response = await api.inject({ method: 'GET', url: '/things/' });
+		expect(response.json()).toEqual({ id: '' });
+	});
+
+	it('reads a path that starts with //, rather than taking it for a host', async () => {
+		const app = Fastify();
+		app.setNotFoundHandler((_request, reply) => reply.code(404).send(notFound));
+		await using api = checked(app, document);
+		const response = await api.inject({ method: 'GET', url: '//' });
+		expect(response.json()).toEqual(notFound);
+	});
+
+	it.each([
+		['the GET it stands for', '/things/t1', 200],
+		['a route there is none for', '/elsewhere', 404],
+	])('checks only the status of a HEAD, for %s', async (_, url, status) => {
+		await using api = answering('GET', '/things/:id', (request) => request.params);
+		const response = await api.inject({ method: 'HEAD', url });
+		expect(response.statusCode).toBe(status);
+	});
+
+	it('is checked against the templated path that has its method, beside a concrete one that has not', async () => {
+		await using api = answering('POST', '/things/:id', (request) => request.params);
+		const response = await api.inject({ method: 'POST', url: '/things/mine' });
+		expect(response.json()).toEqual({ id: 'mine' });
 	});
 
 	it('is checked against a concrete path before a templated one', async () => {
@@ -136,9 +186,25 @@ describe('a checked response', () => {
 			'a body that is not JSON where JSON is documented',
 			'GET',
 			'/things/:id',
-			(_request: FastifyRequest, reply: FastifyReply) => reply.type('text/plain').send('t1'),
+			answerAs('text/plain', 't1'),
 			'/things/t1',
-			"GET /things/t1 answered 200, which the OpenAPI document doesn't allow. GET /things/{id}'s 200 response is JSON, but the response's Content-Type is text/plain.",
+			"GET /things/t1 answered 200, which the OpenAPI document doesn't allow. GET /things/{id}'s 200 response is application/json, but the response's Content-Type is text/plain.",
+		],
+		[
+			'a body that is not JSON under a JSON Content-Type',
+			'GET',
+			'/things/:id',
+			answerAs('application/json', ''),
+			'/things/t1',
+			"GET /things/t1 answered 200, which the OpenAPI document doesn't allow. GET /things/{id}'s 200 response is application/json, but the response's body isn't JSON.",
+		],
+		[
+			'JSON its response documents no schema for',
+			'GET',
+			'/bare',
+			answer(200, {}),
+			'/bare',
+			"GET /bare answered 200, which the OpenAPI document doesn't allow. GET /bare's 200 response has no schema to check the body against.",
 		],
 		[
 			'a body where its response documents none',
@@ -149,12 +215,12 @@ describe('a checked response', () => {
 			"DELETE /gone answered 202, which the OpenAPI document doesn't allow. DELETE /gone's 202 response has no body, but the response has one.",
 		],
 		[
-			'a body its response documents in a format other than JSON',
+			'a body in a format its response does not document',
 			'GET',
 			'/report',
 			answer(200, { rows: [] }),
 			'/report',
-			"GET /report answered 200, which the OpenAPI document doesn't allow. GET /report's 200 response has no JSON schema to check the body against.",
+			"GET /report answered 200, which the OpenAPI document doesn't allow. GET /report's 200 response is text/csv, but the response's Content-Type is application/json; charset=utf-8.",
 		],
 		[
 			'a success from a path the document lacks',
@@ -166,11 +232,20 @@ describe('a checked response', () => {
 		],
 		[
 			'a success from a method the document lacks',
-			'POST',
+			'PUT',
 			'/things/:id',
 			answer(200, { id: 't1' }),
 			'/things/t1',
-			"POST /things/t1 answered 200, which the OpenAPI document doesn't allow. The document has no POST /things/t1. Run `pnpm gen:openapi` if it's a new route. A route hidden from the document can't be checked.",
+			"PUT /things/t1 answered 200, which the OpenAPI document doesn't allow. The document has no PUT /things/t1. Run `pnpm gen:openapi` if it's a new route. A route hidden from the document can't be checked.",
+		],
+		[
+			'an error that is not JSON from a request the document has no operation for',
+			'GET',
+			'/nope',
+			(_request: FastifyRequest, reply: FastifyReply) =>
+				reply.code(404).type('text/plain').send('Gone'),
+			'/nope',
+			"GET /nope answered 404, which the OpenAPI document doesn't allow. ErrorBody is application/json, but the response's Content-Type is text/plain.",
 		],
 	] as const)('rejects %s', async (_, method, route, handle, url, message) => {
 		await using api = answering(method, route, handle);

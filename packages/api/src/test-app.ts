@@ -28,8 +28,8 @@ export interface OpenApiDocument {
 								{
 									/** What the response means, which OpenAPI requires. */
 									readonly description: string;
-									/** The response's body, by media type. Left out when it has none. */
-									readonly content?: unknown;
+									/** The response's body, by media type, such as `application/json`. Left out when it has none. */
+									readonly content?: Readonly<Record<string, unknown>>;
 								}
 							>
 						>;
@@ -50,10 +50,20 @@ export interface TestApp extends AsyncDisposable {
 	inject(request: InjectOptions): Promise<LightMyRequestResponse>;
 }
 
+/** One of the document's paths, as a pattern a request's path can match. */
+interface PathPattern {
+	/** The path, as the document names it, such as `/v1/things/{id}`. */
+	readonly template: string;
+	/** The pattern, in which each `{name}` matches whatever the request has there, up to the next `/`, even nothing, as Fastify's router does. */
+	readonly pattern: RegExp;
+}
+
 /** What checks responses against one document. */
 interface Checker {
 	/** The document. */
 	readonly document: OpenApiDocument;
+	/** Its paths, concrete ones before templated ones, so a request matches the most concrete path first, as OpenAPI says. */
+	readonly paths: readonly PathPattern[];
 	/** An Ajv2020 that holds the document, to check bodies against the schemas in it. */
 	readonly ajv: Ajv2020;
 }
@@ -61,27 +71,31 @@ interface Checker {
 // The name the document is added to Ajv under, which each pointer into it starts with.
 const documentId = 'openapi';
 
+const json = 'application/json';
+
+function parameterCount(template: string): number {
+	return template.split('{').length - 1;
+}
+
+function patternOf(template: string): PathPattern {
+	const literals = template.split(/\{[^\}]*\}/v).map((literal) => RegExp.escape(literal));
+	return { template, pattern: new RegExp(`^${literals.join(String.raw`[^\/]*`)}$`, 'v') };
+}
+
 /**
 Builds what checks responses against a document.
 @param document - The OpenAPI document.
 @returns The checker, which checks formats such as `date-time` as well as types.
 */
 function checkerFor(document: OpenApiDocument): Checker {
+	const paths = Object.keys(document.paths)
+		.toSorted((a, b) => parameterCount(a) - parameterCount(b))
+		.map((template) => patternOf(template));
 	// Not strict, since the document's own fields, such as `paths`, aren't JSON Schema keywords.
 	const ajv = new Ajv2020({ strict: false });
 	ajvFormats.default(ajv);
 	ajv.addSchema(document, documentId);
-	return { document, ajv };
-}
-
-// A path template as a pattern, in which each `{name}` matches whatever the request has there, up to the next `/`.
-function patternOf(template: string): RegExp {
-	const literals = template.split(/\{[^\}]*\}/v).map((literal) => RegExp.escape(literal));
-	return new RegExp(`^${literals.join(String.raw`[^\/]+`)}$`, 'v');
-}
-
-function parameterCount(template: string): number {
-	return template.split('{').length - 1;
+	return { document, paths, ajv };
 }
 
 /** An operation a request reaches. */
@@ -95,34 +109,25 @@ interface Operation {
 }
 
 /**
-Finds the operation a request reaches, as OpenAPI says a client does: by its path, preferring a concrete path to a templated one, and then by its method.
-@param document - The OpenAPI document.
+Finds the operation a request reaches: the most concrete of the paths it matches that has its method. That's the route Fastify picks too, since its router finds a route by its method first, so `POST /things/mine` reaches `POST /things/{id}` even beside `GET /things/mine`.
+@param checker - What checks against the document.
 @param method - The request's method, such as `GET`.
 @param pathname - The request's path, without its query.
 @returns The operation, or nothing when the document has none for the request.
 */
-function operationFor(
-	document: OpenApiDocument,
-	method: string,
-	pathname: string,
-): Operation | undefined {
-	const path = Object.keys(document.paths)
-		.filter((template) => patternOf(template).test(pathname))
-		.toSorted((a, b) => parameterCount(a) - parameterCount(b))
-		.at(0);
-	if (path === undefined) {
-		return undefined;
-	}
+function operationFor(checker: Checker, method: string, pathname: string): Operation | undefined {
 	const key = method.toLowerCase();
-	const operation = document.paths[path]?.[key];
-	if (operation === undefined) {
-		return undefined;
+	for (const { template, pattern } of checker.paths) {
+		const operation = checker.document.paths[template]?.[key];
+		if (operation !== undefined && pattern.test(pathname)) {
+			return {
+				name: `${method} ${template}`,
+				tokens: ['paths', template, key],
+				responses: operation.responses,
+			};
+		}
 	}
-	return {
-		name: `${method} ${path}`,
-		tokens: ['paths', path, key],
-		responses: operation.responses,
-	};
+	return undefined;
 }
 
 // The keys a response with this status can be documented under, from the most specific.
@@ -130,8 +135,32 @@ function responseKeys(status: number): string[] {
 	return [String(status), `${String(Math.trunc(status / 100))}XX`, 'default'];
 }
 
+// A Content-Type's media type, without its parameters, such as `; charset=utf-8`.
+function mediaTypeOf(contentType: string): string {
+	return contentType.replace(/;.*$/sv, '').trim().toLowerCase();
+}
+
+// A body parsed as JSON, or nothing when it isn't JSON.
+function parsed(body: string): { readonly value: unknown } | undefined {
+	try {
+		return { value: JSON.parse(body) as unknown };
+	} catch {
+		return undefined;
+	}
+}
+
 /**
-Checks a response's body against the JSON schema at a place in the document.
+Checks that a response has no body.
+@param response - What the app answered.
+@param where - What said it has none, to name in a failure.
+@returns What's wrong, or nothing when the body is empty.
+*/
+function emptyProblem(response: LightMyRequestResponse, where: string): string | undefined {
+	return response.body === '' ? undefined : `${where} has no body, but the response has one.`;
+}
+
+/**
+Checks a response's body as JSON against the schema at a place in the document.
 @param checker - What checks against the document.
 @param response - What the app answered.
 @param where - What described the body, to name in a failure.
@@ -144,17 +173,21 @@ function jsonProblem(
 	where: string,
 	tokens: readonly string[],
 ): string | undefined {
+	const contentType = String(response.headers['content-type']);
+	if (mediaTypeOf(contentType) !== json) {
+		return `${where} is ${json}, but the response's Content-Type is ${contentType}.`;
+	}
+	const body = parsed(response.body);
+	if (body === undefined) {
+		return `${where} is ${json}, but the response's body isn't JSON.`;
+	}
 	const validate = checker.ajv.getSchema(
 		`${documentId}#/${tokens.map((token) => escapeToken(token)).join('/')}`,
 	);
 	if (validate === undefined) {
-		return `${where} has no JSON schema to check the body against.`;
+		return `${where} has no schema to check the body against.`;
 	}
-	const contentType = String(response.headers['content-type']);
-	if (!/^application\/json\s*(?:;|$)/iv.test(contentType)) {
-		return `${where} is JSON, but the response's Content-Type is ${contentType}.`;
-	}
-	if (validate(response.json())) {
+	if (validate(body.value)) {
 		return undefined;
 	}
 	const errors = checker.ajv.errorsText(validate.errors, {
@@ -165,19 +198,51 @@ function jsonProblem(
 }
 
 /**
-Checks a response against the operation its request reaches, or, for an error from a request that reaches none, against the `ErrorBody` every error has.
+Checks a response's body against the media types a documented response gives it. Only a JSON body is checked against its schema.
+@param checker - What checks against the document.
+@param response - What the app answered.
+@param where - The documented response, to name in a failure.
+@param tokens - Where it is in the document, one reference token each.
+@param content - Its body's schema, by media type.
+@returns What's wrong, or nothing when the body matches.
+*/
+function contentProblem(
+	checker: Checker,
+	response: LightMyRequestResponse,
+	where: string,
+	tokens: readonly string[],
+	content: Readonly<Record<string, unknown>>,
+): string | undefined {
+	const contentType = String(response.headers['content-type']);
+	const mediaType = mediaTypeOf(contentType);
+	if (!Object.hasOwn(content, mediaType)) {
+		return `${where} is ${Object.keys(content).join(' or ')}, but the response's Content-Type is ${contentType}.`;
+	}
+	return mediaType === json
+		? jsonProblem(checker, response, where, [...tokens, 'content', json, 'schema'])
+		: undefined;
+}
+
+/**
+Checks a response against the operation its request reaches, or, for an error from a request that reaches none, against the `ErrorBody` every error has. Fastify answers `HEAD` for each `GET` route, as the `GET` but without its body, so a `HEAD`'s status is checked against the `GET` operation. Its body isn't checked: Node never sends one, though `inject` can show one.
 @param checker - What checks against the document.
 @param response - What the app answered.
 @returns What's wrong, or nothing when the response matches.
 */
 function problemWith(checker: Checker, response: LightMyRequestResponse): string | undefined {
-	const method = String(response.raw.req.method);
-	const { pathname } = new URL(String(response.raw.req.url), 'http://localhost');
-	const operation = operationFor(checker.document, method, pathname);
+	const requested = String(response.raw.req.method);
+	const isHead = requested === 'HEAD';
+	const method = isHead ? 'GET' : requested;
+	// Cut at the query, rather than parsed as a URL, which would read a path starting `//` as a host.
+	const pathname = String(response.raw.req.url).replace(/\?.*$/sv, '');
+	const operation = operationFor(checker, method, pathname);
 	if (operation === undefined) {
-		return response.statusCode >= 400
-			? jsonProblem(checker, response, 'ErrorBody', ['components', 'schemas', 'ErrorBody'])
-			: `The document has no ${method} ${pathname}. Run \`pnpm gen:openapi\` if it's a new route. A route hidden from the document can't be checked.`;
+		if (response.statusCode < 400) {
+			return `The document has no ${method} ${pathname}. Run \`pnpm gen:openapi\` if it's a new route. A route hidden from the document can't be checked.`;
+		}
+		return isHead
+			? undefined
+			: jsonProblem(checker, response, 'ErrorBody', ['components', 'schemas', 'ErrorBody']);
 	}
 	const key = responseKeys(response.statusCode).find((candidate) =>
 		Object.hasOwn(operation.responses, candidate),
@@ -185,18 +250,20 @@ function problemWith(checker: Checker, response: LightMyRequestResponse): string
 	if (key === undefined) {
 		return `${operation.name} documents no ${String(response.statusCode)} response, nor its range, nor a default.`;
 	}
-	const where = `${operation.name}'s ${key} response`;
-	if (operation.responses[key]?.content === undefined) {
-		return response.body === '' ? undefined : `${where} has no body, but the response has one.`;
+	if (isHead) {
+		return undefined;
 	}
-	return jsonProblem(checker, response, where, [
-		...operation.tokens,
-		'responses',
-		key,
-		'content',
-		'application/json',
-		'schema',
-	]);
+	const where = `${operation.name}'s ${key} response`;
+	const content = operation.responses[key]?.content;
+	return content === undefined
+		? emptyProblem(response, where)
+		: contentProblem(
+				checker,
+				response,
+				where,
+				[...operation.tokens, 'responses', key],
+				content,
+			);
 }
 
 /**

@@ -7,7 +7,6 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { Validator } from '@seriousme/openapi-schema-validator';
-import ajvFormats from 'ajv-formats';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import Fastify from 'fastify';
 import { Type } from 'typebox';
@@ -33,7 +32,10 @@ interface Document {
 						readonly responses: Readonly<
 							Record<
 								string,
-								{ readonly description: string; readonly content?: unknown }
+								{
+									readonly description: string;
+									readonly content?: Readonly<Record<string, unknown>>;
+								}
 							>
 						>;
 						readonly parameters?: readonly {
@@ -51,10 +53,9 @@ const document = JSON.parse(
 	await readFile(path.resolve(import.meta.dirname, '..', 'openapi.json'), 'utf8'),
 ) as Document;
 
-/** An Ajv2020 that checks bodies against a document, as a client would. test-app.ts checks responses, and this checks the request bodies it doesn't. */
+/** An Ajv2020 that checks bodies against a document, as a client would, for the request bodies test-app.ts doesn't check. It checks no formats, since none of those bodies has one. */
 function contractChecker(of: unknown): Ajv2020 {
 	const checker = new Ajv2020({ strict: false });
-	ajvFormats.default(checker);
 	checker.addSchema(of as object, 'openapi');
 	return checker;
 }
