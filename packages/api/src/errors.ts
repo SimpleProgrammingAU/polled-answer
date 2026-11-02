@@ -1,10 +1,21 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The API's error body, and how anything thrown while handling a request becomes one (docs/api-conventions.md, "Errors"). The body has the same shape as SPAU's APIs' so spau-api-polls can pass it straight through, but the code is Polled Answer's own (ADR 0007).
+// The API's error body, and every way an error reaches the client in it (docs/api-conventions.md, "Errors"): thrown while handling a request, rejected by Fastify before routing, a route that doesn't exist, and a request too malformed to parse. The body has the same shape as SPAU's APIs' so spau-api-polls can pass it straight through, but the code is Polled Answer's own (ADR 0007).
+
+import type { ServerResponse } from 'node:http';
+import type { Socket } from 'node:net';
 
 import { FastifyError } from '@fastify/error';
-import type { FastifySchemaValidationError } from 'fastify';
+import type {
+	ConnectionError,
+	FastifyInstance,
+	FastifyReply,
+	FastifyRequest,
+	FastifySchemaValidationError,
+	FastifyServerOptions,
+} from 'fastify';
+import fastifyPlugin from 'fastify-plugin';
 import { Type, type Static } from 'typebox';
 
 import { escapeToken } from './json-pointer.ts';
@@ -247,3 +258,116 @@ export function toErrorResponse(error: unknown): ErrorResponse {
 		? { status: error.statusCode, body: errorBody(codeFor(error.statusCode), error.message) }
 		: { status: 500, body: errorBody('internal', 'Something went wrong.') };
 }
+
+// The client hung up before all of its request arrived. Nothing failed here, and nobody is left to read the answer.
+const cutOff: ErrorResponse = {
+	status: 400,
+	body: errorBody('invalid_request', 'The request ended before all of it arrived.'),
+};
+
+/**
+Answers anything thrown while handling a request, or rejected by Fastify before routing.
+@param error - Whatever was thrown.
+@param request - The request it was thrown for.
+@param reply - The reply to answer with.
+*/
+function sendError(error: unknown, request: FastifyRequest, reply: FastifyReply): void {
+	const { status, body } = request.raw.errored === error ? cutOff : toErrorResponse(error);
+	if (status >= 500) {
+		request.log.error({ err: error }, 'request failed');
+	} else {
+		request.log.info({ err: error }, 'request rejected');
+	}
+	void reply.code(status).send(body);
+}
+
+interface ConnectionErrorReply {
+	readonly status: string;
+	readonly message: string;
+}
+
+// The statuses Node itself answers these with.
+const connectionErrors: Readonly<Record<string, ConnectionErrorReply>> = {
+	HPE_HEADER_OVERFLOW: {
+		status: '431 Request Header Fields Too Large',
+		message: "The request's headers are too large.",
+	},
+	HPE_CHUNK_EXTENSIONS_OVERFLOW: {
+		status: '413 Content Too Large',
+		message: "The request body's chunk extensions are too large.",
+	},
+	ERR_HTTP_REQUEST_TIMEOUT: {
+		status: '408 Request Timeout',
+		message: 'The request took too long to arrive.',
+	},
+};
+
+const malformed: ConnectionErrorReply = {
+	status: '400 Bad Request',
+	message: 'The request is not valid HTTP.',
+};
+
+/**
+Whether a response on the socket has begun, so that anything else written would land in it. Node's own handler checks the same, through the same undocumented property.
+@param socket - The connection.
+@returns Whether a response on it has begun.
+*/
+function isAnswering(socket: Socket): boolean {
+	const { _httpMessage: response } = socket as Socket & {
+		readonly _httpMessage?: ServerResponse | null;
+	};
+	return response?.headersSent === true;
+}
+
+/**
+Answers a request too malformed for Fastify to parse, such as a broken header line, with the common error body. Fastify calls it with the app as `this`.
+@param error - What Node's HTTP parser rejected the request with.
+@param socket - The connection the request came on.
+*/
+function sendConnectionError(this: FastifyInstance, error: ConnectionError, socket: Socket): void {
+	// A reset connection has nobody left to answer.
+	if (error.code !== 'ECONNRESET') {
+		this.log.info({ err: error }, 'connection rejected');
+		if (socket.writable && !isAnswering(socket)) {
+			const { status, message } = connectionErrors[error.code] ?? malformed;
+			const body = JSON.stringify(errorBody('invalid_request', message));
+			socket.write(
+				`HTTP/1.1 ${status}\r\nContent-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\nConnection: close\r\n\r\n${body}`,
+			);
+		}
+	}
+	socket.destroy(error);
+}
+
+/** The options for answering errors that Fastify takes only when an app is created. `buildApp` passes them, and its callers can't. */
+export const errorOptions = {
+	/** Answers a request that Fastify rejects before routing it, such as one with a malformed URL. */
+	frameworkErrors: sendError,
+	/** Answers a request too malformed for Fastify to parse. */
+	clientErrorHandler: sendConnectionError,
+	/** While the app closes, a request arriving on a connection that's already open is answered as usual, and the connection then closes. Fastify would answer it with a 503 in a body of its own. */
+	return503OnClosing: false,
+} as const satisfies Partial<FastifyServerOptions>;
+
+/**
+Answers anything thrown while an app handles a request, and a request for a route it doesn't have. It also adds {@link ErrorBody} to the app's shared schemas, which {@link errorResponses} refer to. It sets the app's own handlers, rather than those of a context of its own.
+@example
+```ts
+import Fastify from 'fastify';
+const app = Fastify(errorOptions);
+await app.register(errorHandlers);
+```
+*/
+export const errorHandlers = fastifyPlugin(
+	(app, _options, done) => {
+		app.addSchema(ErrorBody);
+		app.setErrorHandler(sendError);
+		app.setNotFoundHandler((request, reply) => {
+			const message = `No route for ${request.method} ${request.url}.`;
+			request.log.info(message);
+			return reply.code(404).send(errorBody('not_found', message));
+		});
+		done();
+	},
+	{ name: 'errors' },
+);
