@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { documentedExamples, exampleProblems, typeErrors } from './scripts/lib/examples.ts';
 
 const root = import.meta.dirname;
-const groups = Map.groupBy(documentedExamples(root), ({ tsconfig }) => tsconfig)
+const groups = Map.groupBy(await documentedExamples(root), ({ tsconfig }) => tsconfig)
 	.entries()
 	.map(([tsconfig, examples]) => {
 		return {

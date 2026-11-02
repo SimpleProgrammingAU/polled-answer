@@ -15,7 +15,7 @@ Everything in a package's API has a doc comment. Its API is:
 
 [`package-api.ts`](eslint/package-api.ts) holds this list, as selectors that jsdoc's `require-jsdoc` and [`version-tags`](eslint/version-tags.ts) share, so what needs a doc comment is what may carry `@since`. Lint goes by what's written, not by types, so TypeDoc checks the rest (see [Generated docs](#generated-docs)). Specs, `eslint/fixtures/` and config files need none.
 
-These rules apply in `packages/*/src`, `packages/*/scripts`, `eslint` and `scripts`. There, every `/** … */` comment is checked as a doc comment, even on a helper that needn't have one. A note that isn't documentation is a `//` comment.
+These rules apply in `packages/*/src`, `packages/*/scripts`, `eslint` and `scripts`, except to what `.gitignore` ignores. There, every `/** … */` comment is checked as a doc comment, even on a helper that needn't have one. A note that isn't documentation is a `//` comment. [`workspace.ts`](scripts/lib/workspace.ts) holds these directories and what's left out of them, and lint and the [examples](#examples) check both read them there, so they check the same files.
 
 Export a declaration where it's written, as in `export function` or `export const`. That's where lint looks for exports, so [`inline-exports`](eslint/inline-exports.ts) rejects an `export { … }` list and `export default` of a name. A re-export (`export … from`) is documented in the module it comes from.
 
@@ -117,7 +117,7 @@ export type ErrorBody = Static<typeof ErrorBody>;
 
 ### Generated docs
 
-`pnpm docs` writes HTML docs to `dist/docs`, for every package with a `src`. [`typedoc.config.js`](typedoc.config.js) finds the packages, and each package's `typedoc.json`, like [the API's](packages/api/typedoc.json), says which files to document. A package that gains a `src` needs one.
+`pnpm docs` writes HTML docs to `dist/docs`, for every package with a `src`. [`typedoc.config.js`](typedoc.config.js) takes the packages from [`workspace.ts`](scripts/lib/workspace.ts), and each package's `typedoc.json`, like [the API's](packages/api/typedoc.json), says which files to document. A package that gains a `src` needs one.
 
 `pnpm check` runs TypeDoc without output (`pnpm check:docs`). It fails on:
 

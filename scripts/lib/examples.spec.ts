@@ -611,8 +611,8 @@ describe('typeErrors', () => {
 });
 
 describe('documentedExamples', () => {
-	it("finds the repository's examples, named by file and line, with their tsconfigs", () => {
-		const examples = documentedExamples(root);
+	it("finds the repository's examples, named by file and line, with their tsconfigs", async () => {
+		const examples = await documentedExamples(root);
 		const port = examples.find(({ name }) => name.startsWith('packages/api/src/port.ts:'));
 		const versions = examples.find(({ name }) => name.startsWith('scripts/lib/versions.ts:'));
 		expect(port?.tsconfig).toBe(path.join(root, 'packages/api/tsconfig.json'));
@@ -621,7 +621,7 @@ describe('documentedExamples', () => {
 		expect(examples.filter(({ name }) => name.includes('.spec.'))).toStrictEqual([]);
 	});
 
-	it("checks a package's sources with its tsconfig.src.json, when it has one", () => {
+	it("checks each file's examples with the tsconfig the workspace's layout gives it", async () => {
 		const example =
 			'/**\nGives the answer.\n@example\n```ts\nanswer();\n```\n*/\nexport function answer() {}';
 		const directory = folder({
@@ -629,13 +629,11 @@ describe('documentedExamples', () => {
 			'packages/engine/tsconfig.src.json': '{}',
 			'packages/engine/src/answer.ts': example,
 			'packages/engine/scripts/build.ts': example,
-			'packages/engine/src/answer.spec.ts': example,
-			'packages/api/package.json': '{}',
-			'packages/api/src/answer.ts': example,
 			'scripts/answer.mts': example,
 		});
+		const examples = await documentedExamples(directory);
 		expect(
-			documentedExamples(directory).map(({ name, tsconfig: config, module }) => {
+			examples.map(({ name, tsconfig: config, module }) => {
 				return [
 					name,
 					path.relative(directory, config),
@@ -644,11 +642,6 @@ describe('documentedExamples', () => {
 			}),
 		).toStrictEqual([
 			['scripts/answer.mts:5', 'tsconfig.json', 'scripts/answer.mts.example-1.ts'],
-			[
-				'packages/api/src/answer.ts:5',
-				'packages/api/tsconfig.json',
-				'packages/api/src/answer.ts.example-1.ts',
-			],
 			[
 				'packages/engine/src/answer.ts:5',
 				'packages/engine/tsconfig.src.json',
@@ -662,13 +655,13 @@ describe('documentedExamples', () => {
 		]);
 	});
 
-	it('throws, naming the file and line, for an @example it can’t read', () => {
+	it('throws, naming the file and line, for an @example it can’t read', async () => {
 		const directory = folder({
 			'packages/api/package.json': '{}',
 			'packages/api/src/answer.ts':
 				'/**\nGives the answer.\n@example answer();\n*/\nexport function answer() {}',
 		});
-		expect(() => documentedExamples(directory)).toThrow(
+		await expect(documentedExamples(directory)).rejects.toThrow(
 			'packages/api/src/answer.ts: line 3: Write each @example as one ```ts or ```ts no-run fence.',
 		);
 	});

@@ -1,6 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
+import { globSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -8,7 +9,12 @@ import { ESLint, type Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
 import config from '../eslint.config.js';
-import { packageVersion, workspacePackages } from '../scripts/lib/packages.ts';
+import {
+	code,
+	documentedFilesIn,
+	packageVersion,
+	workspacePackages,
+} from '../scripts/lib/workspace.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -626,6 +632,35 @@ describe('doc comment scoping', () => {
 				/^(?:jsdoc|tsdoc)\/|^local\/(?:version|enum|inline|returns)/v.test(rule),
 			),
 		).toEqual([]);
+	});
+
+	// Lint takes its globs and ignores from scripts/lib/workspace.ts, and the examples check its list
+	// of files, so the two check the same files unless the config stops using them. The candidates
+	// are every code file, and the examples check's own, since a glob skips dotfiles.
+	it('applies them to exactly the files the examples check reads', async () => {
+		const documented = await documentedFilesIn(root);
+		const checked = documented.map(({ file }) => file);
+		const globbed = globSync(code, {
+			cwd: root,
+			exclude: (file) => path.basename(file) === 'node_modules',
+		});
+		const candidates = new Set(globbed);
+		for (const file of checked) {
+			candidates.add(file);
+		}
+		const configs = await Promise.all(
+			[...candidates].map(async (file) => {
+				const config = (await eslint.calculateConfigForFile(path.join(root, file))) as
+					Linter.Config | undefined;
+				return { file, rules: config?.rules ?? {} };
+			}),
+		);
+		const linted = configs
+			.filter(({ rules }) => 'jsdoc/require-jsdoc' in rules)
+			.map(({ file }) => file);
+		expect(linted.toSorted((a, b) => a.localeCompare(b))).toStrictEqual(
+			checked.toSorted((a, b) => a.localeCompare(b)),
+		);
 	});
 
 	it.each([

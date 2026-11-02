@@ -4,21 +4,15 @@
 // Builds HTML docs from the doc comments of every package with a `src` (`pnpm docs`), and checks them
 // (`pnpm check:docs`). Each package's typedoc.json says which of its files to document.
 
-import { existsSync } from 'node:fs';
-import path from 'node:path';
+import { packagesWithSources } from './scripts/lib/workspace.ts';
 
-import { workspacePackages } from './scripts/lib/packages.ts';
-
-const packages = path.join(import.meta.dirname, 'packages');
 const mdn = 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects';
 
 /** @type {Partial<import('typedoc').TypeDocOptions>} */
 const config = {
 	entryPointStrategy: 'packages',
-	// A package without a `src` has nothing to document yet, as its `check` script also assumes.
-	entryPoints: workspacePackages(import.meta.dirname)
-		.filter((name) => existsSync(path.join(packages, name, 'src')))
-		.map((name) => `packages/${name}`),
+	// A package without a `src` has nothing to document yet (scripts/lib/workspace.ts).
+	entryPoints: packagesWithSources(import.meta.dirname),
 	out: 'dist/docs',
 	// The root README links to packages that have no docs yet, which TypeDoc can't copy.
 	readme: 'none',

@@ -11,7 +11,7 @@ import prettier from 'eslint-config-prettier';
 import jsdoc, { getJsdocProcessorPlugin } from 'eslint-plugin-jsdoc';
 import tsdoc from 'eslint-plugin-tsdoc';
 import unicorn from 'eslint-plugin-unicorn';
-import { defineConfig, globalIgnores, includeIgnoreFile } from 'eslint/config';
+import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import ts from 'typescript-eslint';
 
@@ -26,33 +26,19 @@ import { apiDeclarations, apiFunctionsAndClasses, apiMembers } from './eslint/pa
 import { functions, returnsTag, untypedFunctions } from './eslint/returns-tag.ts';
 import { versionTags } from './eslint/version-tags.ts';
 import {
-	codeExtensions,
-	documentedDirectories,
-	lintFixtures,
+	code,
+	documentedCode,
+	exampleCode,
+	ignored,
 	packageVersion,
-	specs,
-} from './scripts/lib/packages.ts';
-
-const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
-
-// Every JavaScript and TypeScript file (scripts/lib/packages.ts).
-const code = `**/*.${codeExtensions}`;
+	undocumented,
+} from './scripts/lib/workspace.ts';
 
 // Where doc comments are required and checked, as globs, with the directory whose package.json
-// versions them. Config files are outside them, so their default exports need none. The examples
-// check lists the same files (`documentedFilesIn` in scripts/lib/packages.ts).
-const documentedFiles = documentedDirectories(import.meta.dirname).map(
-	({ versionedBy, directories }) => {
-		const files = directories.map((directory) => `${directory}/**/*.${codeExtensions}`);
-		return { versionedBy, files };
-	},
-);
+// versions them (scripts/lib/workspace.ts). Config files are outside them, so their default exports
+// need none.
+const documentedFiles = documentedCode(import.meta.dirname);
 const documented = documentedFiles.flatMap(({ files }) => files);
-
-// Each @example's code, which the examples processor lints as a file of its own, named
-// `<file>/<n>_jsdoc-example.ts`.
-const example = '**/*_jsdoc-example.ts';
-const undocumented = [specs, example];
 
 // The words GLOSSARY.md avoids that lint flags (CONTRIBUTING.md, "Glossary terms"): only those
 // almost never right here. Most, such as `vote` and `key`, are ordinary words elsewhere.
@@ -88,22 +74,21 @@ const local = {
 /**
 Gates `@since` and `@deprecated` on the version in `directory`'s package.json, read when lint runs.
 @param {string} directory - The package's directory.
-@param {string[]} files - The files the package's version applies to.
+@param {readonly string[]} files - The files the package's version applies to.
 @returns {import('eslint').Linter.Config} The config.
 */
 function versionTagsFor(directory, files) {
 	const version = packageVersion(path.resolve(import.meta.dirname, directory));
 	return {
-		files,
-		ignores: undocumented,
+		files: [...files],
+		ignores: [...undocumented],
 		rules: { 'local/version-tags': ['error', { version }] },
 	};
 }
 
 export default defineConfig(
-	includeIgnoreFile(gitignorePath),
-	// Deliberately breaks the determinism rules, for eslint/determinism.spec.ts to lint.
-	globalIgnores([lintFixtures]),
+	// What .gitignore ignores, and lint's fixtures (scripts/lib/workspace.ts).
+	globalIgnores(ignored(import.meta.dirname)),
 	{
 		files: [code],
 		extends: [
@@ -174,7 +159,7 @@ export default defineConfig(
 	{
 		// Every source file carries its licence (see LICENSE). An example's code doesn't.
 		files: [code],
-		ignores: [example],
+		ignores: [exampleCode],
 		plugins: { local },
 		rules: {
 			'local/license-header': 'error',
@@ -184,7 +169,7 @@ export default defineConfig(
 		// Comments and strings cite ADRs and doc sections that exist. An example's code is checked in
 		// its doc comment.
 		files: [code],
-		ignores: [example],
+		ignores: [exampleCode],
 		plugins: { local },
 		rules: {
 			'local/citations': 'error',
@@ -194,7 +179,7 @@ export default defineConfig(
 		// Comments and strings use the glossary's terms, not the words it avoids. An example's code is
 		// in a fence, which isn't checked.
 		files: [code],
-		ignores: [example],
+		ignores: [exampleCode],
 		plugins: { local },
 		rules: {
 			'local/avoided-terms': 'error',
@@ -204,7 +189,7 @@ export default defineConfig(
 	{
 		// Lints each @example's code as TypeScript, as a file of its own, no-run ones included.
 		files: documented,
-		ignores: undocumented,
+		ignores: [...undocumented],
 		plugins: {
 			examples: getJsdocProcessorPlugin({
 				parser: ts.parser,
@@ -218,7 +203,7 @@ export default defineConfig(
 		// Doc comments: a package's API has them (eslint/package-api.ts), and every doc comment is
 		// complete and valid TSDoc. TypeDoc checks links (typedoc.config.js).
 		files: documented,
-		ignores: undocumented,
+		ignores: [...undocumented],
 		extends: [jsdoc.configs['flat/recommended-tsdoc-error']],
 		plugins: { local, tsdoc },
 		settings: {
@@ -320,7 +305,7 @@ export default defineConfig(
 	...documentedFiles.map(({ versionedBy, files }) => versionTagsFor(versionedBy, files)),
 	{
 		// An example's code: a snippet, read without type information.
-		files: [example],
+		files: [exampleCode],
 		extends: [ts.configs.disableTypeChecked],
 		rules: {
 			'@typescript-eslint/no-unused-vars': 'off',

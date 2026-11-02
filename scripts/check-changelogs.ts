@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { changelogViolations } from './lib/changelogs.ts';
-import { packageVersion, workspacePackages } from './lib/packages.ts';
+import { packageVersion, workspacePackages } from './lib/workspace.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 const violations = workspacePackages(root).flatMap((name) => {

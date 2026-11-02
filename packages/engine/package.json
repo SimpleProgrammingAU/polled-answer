@@ -9,7 +9,7 @@
 		"node": ">=26 <27"
 	},
 	"scripts": {
-		"check": "tsc -p tsconfig.json && { [ ! -d src ] || tsc -p tsconfig.src.json; }",
+		"check": "node ../../scripts/check-types.ts",
 		"test": "vitest run --coverage"
 	},
 	"devDependencies": {

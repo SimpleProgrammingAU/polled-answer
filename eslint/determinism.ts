@@ -3,6 +3,8 @@
 
 import type { Linter } from 'eslint';
 
+import { codeIn } from '../scripts/lib/workspace.ts';
+
 const clock =
 	'The engine and verifier read no clock: the same ballots and rules must give the same result at any time (docs/roadmap.md, "3. Guiding principles").';
 const randomness =
@@ -26,10 +28,7 @@ rather than merging them.
 */
 export const determinism: Linter.Config = {
 	name: 'polled-answer/determinism',
-	files: [
-		'packages/engine/**/*.{js,mjs,cjs,ts,mts,cts}',
-		'packages/verifier/**/*.{js,mjs,cjs,ts,mts,cts}',
-	],
+	files: [codeIn('packages/engine'), codeIn('packages/verifier')],
 	rules: {
 		'no-restricted-globals': [
 			'error',
