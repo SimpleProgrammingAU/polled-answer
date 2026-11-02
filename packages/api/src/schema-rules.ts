@@ -618,8 +618,9 @@ function failOn(heading: string, violations: readonly string[]): void {
 
 const sharedRulesBroken = "The app's shared schemas break the schema rules";
 
-function routeRulesBroken(method: string, url: string): string {
-	return `${method} ${url} breaks the schema rules`;
+// Fastify gives a route's methods as a list when it has more than one, even while compiling it.
+function routeRulesBroken(method: string | readonly string[], url: string): string {
+	return `${[method].flat().join(', ')} ${url} breaks the schema rules`;
 }
 
 // Fastify's own options for Ajv (@fastify/ajv-compiler), but where a schema sets additionalProperties: false, an unlisted property is rejected rather than silently dropped. Validation stops at the first failure, so a crafted request can't make it do more work.
@@ -774,8 +775,17 @@ export function schemaRuleOptions(): Required<Pick<FastifyServerOptions, 'schema
 	};
 }
 
-// The API's own routes, whose shape the conventions fix. Others, such as /health or a plugin's, keep Fastify's defaults.
-const contractPrefix = '/v1/';
+// The path the API's own routes are under, whose shape the conventions fix. Others, such as /health or a plugin's, keep Fastify's defaults.
+const contractPath = '/v1';
+
+/**
+Whether a route is one of the API's own, at `/v1` itself or under it.
+@param url - The route's URL, in Fastify's syntax.
+@returns Whether the rules for the API's own routes apply to it.
+*/
+function isContract(url: string): boolean {
+	return url === contractPath || url.startsWith(`${contractPath}/`);
+}
 
 // A route of the API's that declares no query string accepts none, so a misspelt parameter fails loudly instead of being ignored.
 const noQuery = Type.Object({}, { additionalProperties: false });
@@ -791,7 +801,7 @@ type RouteSchema = FastifySchema & { readonly query?: unknown };
 
 /**
 Checks a route of the API's against the rule for those alone: a write must declare its body.
-@param route - The route, under `/v1/`.
+@param route - The route, at `/v1` or under it.
 @returns What's wrong, each a sentence about the route. Empty when nothing is.
 */
 function contractViolations(route: AddedRoute): string[] {
@@ -805,7 +815,7 @@ function contractViolations(route: AddedRoute): string[] {
 
 /**
 Gives a route of the API's that declares no query string a closed one, so that it accepts none.
-@param route - The route, under `/v1/`, whose schema this replaces.
+@param route - The route, at `/v1` or under it, whose schema this replaces.
 */
 function closeQuery(route: AddedRoute): void {
 	const schema: RouteSchema = route.schema ?? {};
@@ -817,11 +827,11 @@ function closeQuery(route: AddedRoute): void {
 /**
 Applies the schema rules that the compilers from {@link schemaRuleOptions} can't, so an app needs both (docs/api-conventions.md).
 
-- A route of the API's, under `/v1/`, that declares no query string accepts none.
-- Each route is checked as it's added, against the rules for what the OpenAPI document says about it, and, under `/v1/`, the rule that a write declares its body.
+- A route of the API's, at `/v1` or under it, that declares no query string accepts none.
+- Each route is checked as it's added, against the rules for what the OpenAPI document says about it, and, for one of the API's, the rule that a write declares its body.
 - Once the app has loaded, the shared schemas of every one of its contexts are checked, including those no route compiles.
 
-Anything broken fails `ready`, listing each rule broken under the route or the shared schemas that broke it. It sets hooks on the app itself, rather than on a context of its own. Register it before any route or plugin, so that its hooks see each one.
+Anything broken fails `ready`. Once the app has loaded, it lists each rule broken under the route or the shared schemas that broke it. A part of a route that breaks a rule fails `ready` before that, as Fastify compiles the part, naming only what that part broke. It sets hooks on the app itself, rather than on a context of its own. Register it before any route or plugin, so that its hooks see each one.
 @example
 ```ts
 import Fastify from 'fastify';
@@ -840,16 +850,15 @@ export const schemaRules = fastifyPlugin(
 			contexts.push(instance);
 		});
 		app.addHook('onRoute', (route) => {
-			const isContract = route.url.startsWith(contractPrefix);
+			const isOwn = isContract(route.url);
 			const violations = [
-				...(isContract ? contractViolations(route) : []),
+				...(isOwn ? contractViolations(route) : []),
 				...routeViolations(route),
 			];
-			broken.push([
-				routeRulesBroken([route.method].flat().join(', '), route.url),
-				violations,
-			]);
-			if (isContract) {
+			if (violations.length > 0) {
+				broken.push([routeRulesBroken(route.method, route.url), violations]);
+			}
+			if (isOwn) {
 				closeQuery(route);
 			}
 		});

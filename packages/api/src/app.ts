@@ -29,7 +29,7 @@ export type AppOptions = Omit<
 /**
 Builds the API, ready to `listen` or `inject` into.
 
-The app holds every route to the schema rules (docs/api-conventions.md): `ready`, which `listen` and `inject` call, rejects when any is broken, naming each.
+The app holds every route to the schema rules (docs/api-conventions.md): `ready`, which `listen` and `inject` call, rejects when one is broken, naming what broke it.
 @param options - Fastify's options, such as its logger.
 @returns The app, with its plugins loaded.
 @example

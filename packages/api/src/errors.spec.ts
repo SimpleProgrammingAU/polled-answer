@@ -432,8 +432,11 @@ describe('an unknown route', () => {
 async function schemaOf(schema?: FastifySchema): Promise<FastifySchema | undefined> {
 	await using bare = await bareApp();
 	let added: FastifySchema | undefined;
+	// Fastify adds a HEAD route for the GET one, which onRoute sees too.
 	bare.app.addHook('onRoute', (route) => {
-		added = structuredClone(route.schema);
+		if (route.method === 'GET') {
+			added = structuredClone(route.schema);
+		}
 	});
 	bare.app.get('/things', schema === undefined ? {} : { schema }, () => ({}));
 	return added;

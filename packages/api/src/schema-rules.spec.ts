@@ -52,13 +52,17 @@ async function starting(add: Adding): Promise<void> {
 	await app.ready();
 }
 
-/** What `ready` reports broken in the app `add` builds, one line each, without the headings it lists them under. Empty when the app starts. */
+/** What `ready` reports broken in the app `add` builds, one line each, without the headings it lists them under. Empty when the app starts. Anything else that stops it starting, such as an error from Ajv, is thrown. */
 async function brokenBy(add: Adding): Promise<string[]> {
 	try {
 		await starting(add);
 		return [];
 	} catch (error) {
-		return (error as Error).message
+		const { message } = error as Error;
+		if (!message.includes('the schema rules (docs/api-conventions.md):')) {
+			throw error;
+		}
+		return message
 			.split('\n')
 			.filter((line) => line.startsWith('- '))
 			.map((line) => line.slice('- '.length));
@@ -97,12 +101,17 @@ async function sharedBreak(...schemas: readonly object[]): Promise<string[]> {
 	});
 }
 
-/** A bare app with the routes `add` gives it, ready for requests. */
+/** A bare app with the routes `add` gives it, ready for requests. It's closed if it won't start. */
 async function serving(add: Adding): Promise<FastifyInstance> {
 	const app = await bareApp();
-	add(app);
-	await app.ready();
-	return app;
+	try {
+		add(app);
+		await app.ready();
+		return app;
+	} catch (error) {
+		await app.close();
+		throw error;
+	}
 }
 
 /** The status a bare app answers a `GET` to `url` with. */
@@ -445,6 +454,27 @@ describe('the shared schemas', () => {
 		$defs: { Event: Open },
 	};
 
+	it.each([
+		[
+			'a body, before Ajv sees them',
+			{ body: Type.Ref('Old') },
+			{
+				...Closed,
+				$id: 'Old',
+				$schema: 'https://json-schema.org/draft/2019-09/schema',
+			},
+			`Old must declare "$schema": "${dialect}" (ADR 0009).`,
+		],
+		[
+			'a response, before the response serialiser sees them',
+			{ response: { 200: Type.Ref('A') } },
+			{ ...described, $id: 'A', type: 'object', properties: { b: { $ref: 'Nope' } } },
+			missing('A#/properties/b', 'Nope'),
+		],
+	])('are checked as %s compiles', async (_, schema, shared, violation) => {
+		expect(await routeBreaks(schema, [shared])).toEqual([violation]);
+	});
+
 	it('may have plain and URL $ids that each name a component of their own', async () => {
 		expect(await sharedBreak({ ...Open, $id: 'ErrorBody' }, trace)).toEqual([]);
 	});
@@ -679,6 +709,22 @@ describe("a route of the API's, under /v1/", () => {
 		});
 	});
 
+	it.each(['/v1', '/v1/'])('includes one at %s itself', async (url) => {
+		await using app = await serving((building) => {
+			void building.register(
+				(plugin, _options, done) => {
+					plugin.get('/', { schema: { ...documented } }, () => ({}));
+					done();
+				},
+				{ prefix: '/v1' },
+			);
+		});
+		expect(rejection(await app.inject({ method: 'GET', url: `${url}?x=1` }))).toEqual({
+			status: 400,
+			message: 'querystring must NOT have additional properties',
+		});
+	});
+
 	it("keeps a query string declared under Fastify's query alias", async () => {
 		const query = Type.Object(
 			{ a: Type.Optional(Type.String({ description: 'A.' })) },
@@ -694,21 +740,18 @@ describe("a route of the API's, under /v1/", () => {
 		});
 	});
 
-	it.each(['POST', 'PUT', 'PATCH'] as const)(
-		'must declare its body, for a %s',
-		async (method) => {
-			expect(
-				await brokenBy((app) => {
-					app.route({
-						method,
-						url: '/v1/bare',
-						schema: { ...documented },
-						handler: () => ({}),
-					});
-				}),
-			).toEqual(['It has no body schema. A write that takes nothing declares a closed {}.']);
-		},
-	);
+	it.each([
+		['a POST', 'POST', '/v1/bare'],
+		['a PUT', 'PUT', '/v1/bare'],
+		['a PATCH', 'PATCH', '/v1/bare'],
+		['a POST to /v1 itself', 'POST', '/v1'],
+	] as const)('must declare its body, for %s', async (_, method, url) => {
+		expect(
+			await brokenBy((app) => {
+				app.route({ method, url, schema: { ...documented }, handler: () => ({}) });
+			}),
+		).toEqual(['It has no body schema. A write that takes nothing declares a closed {}.']);
+	});
 
 	it('takes a closed {} as the body of a write that takes nothing, which an absent body is not', async () => {
 		const body = Type.Object({}, { additionalProperties: false });
@@ -1005,6 +1048,24 @@ describe('an app', () => {
 		).rejects.toHaveProperty(
 			'message',
 			`Failed building the validation schema for POST: /open, due to error POST /open breaks the schema rules (docs/api-conventions.md):\n- ${open('body')}`,
+		);
+	});
+
+	it('names a route with several methods the same way, whichever check finds it broken', async () => {
+		const route = { method: ['POST', 'PUT'], url: '/open', handler: () => ({}) };
+		await expect(
+			starting((app) => {
+				app.route({ ...route, schema: { ...documented, body: Open } });
+			}),
+		).rejects.toThrow(
+			`POST, PUT /open breaks the schema rules (docs/api-conventions.md):\n- ${open('body')}`,
+		);
+		await expect(
+			starting((app) => {
+				app.route(route);
+			}),
+		).rejects.toThrow(
+			'POST, PUT /open breaks the schema rules (docs/api-conventions.md):\n- It has no summary.',
 		);
 	});
 

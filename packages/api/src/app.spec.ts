@@ -361,6 +361,11 @@ describe('GET /health', () => {
 	it('is not part of the contract', () => {
 		expect(Object.keys(document.paths)).not.toContain('/health');
 	});
+
+	it('accepts any query string, being outside the API', async () => {
+		const response = await app.inject({ method: 'GET', url: '/health?ts=1' });
+		expect(response.statusCode).toBe(200);
+	});
 });
 
 describe('GET /v1/methods', () => {
@@ -486,6 +491,42 @@ describe('the schema rules (docs/api-conventions.md)', () => {
 				}
 			}),
 		).rejects.toThrow('Two different schemas have the $id Thing.');
+	});
+});
+
+// schema-rules.spec.ts tests how a request is validated, and errors.spec.ts how a failure is answered. These check the two together, through buildApp, where the path in details comes from the validators' own failure.
+describe('a request that fails its schema', () => {
+	// The field is misspelt on purpose.
+	// cspell:ignore nmae
+	it.each([
+		[
+			"a body field it doesn't list",
+			{
+				method: 'POST',
+				url: '/echo',
+				payload: { count: 5, name: 'A', tags: [], note: null, nmae: 'typo' },
+			},
+			{ path: '/body/nmae', message: 'must NOT have additional properties' },
+		],
+		[
+			'a header it requires, named in lowercase',
+			{ method: 'GET', url: '/keyed' },
+			{
+				path: '/headers/idempotency-key',
+				message: "must have required property 'idempotency-key'",
+			},
+		],
+	] as const)('is an invalid_request naming %s', async (_, request, detail) => {
+		const response = await probe.inject(request);
+		expect(response.statusCode).toBe(400);
+		expect(response.json()).toEqual({
+			error: {
+				code: 'invalid_request',
+				message: 'The request does not match its schema.',
+				details: [detail],
+			},
+		});
+		expect(isValidAgainst(response.json(), ...errorBodySchema)).toBe(true);
 	});
 });
 
