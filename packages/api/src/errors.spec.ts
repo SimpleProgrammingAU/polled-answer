@@ -14,8 +14,10 @@ import Fastify, {
 	type FastifyInstance,
 	type FastifyReply,
 	type FastifyRequest,
+	type FastifySchema,
 	type FastifySchemaValidationError,
 } from 'fastify';
+import { Type } from 'typebox';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiError, ErrorBody, errorHandlers, errorOptions, type ErrorCode } from './errors.ts';
@@ -423,6 +425,51 @@ describe('an unknown route', () => {
 		await bare.app.inject({ method: 'GET', url: '/nope' });
 
 		expect(onError).not.toHaveBeenCalled();
+	});
+});
+
+/** Adds `GET /things` to a bare Fastify that answers errors with this module, and returns the schema the route ends up with, as it was before Fastify compiled and marked it. */
+async function schemaOf(schema?: FastifySchema): Promise<FastifySchema | undefined> {
+	await using bare = await bareApp();
+	let added: FastifySchema | undefined;
+	// Fastify adds a HEAD route for the GET one, which onRoute sees too.
+	bare.app.addHook('onRoute', (route) => {
+		if (route.method === 'GET') {
+			added = structuredClone(route.schema);
+		}
+	});
+	bare.app.get('/things', schema === undefined ? {} : { schema }, () => ({}));
+	return added;
+}
+
+/** An error response, as the OpenAPI document shows it. */
+function errorResponse(description: string) {
+	return { description, content: { 'application/json': { schema: { $ref: 'ErrorBody' } } } };
+}
+
+describe("a route's error responses", () => {
+	it('are given to a route that lists none', async () => {
+		expect(await schemaOf()).toEqual({
+			response: {
+				'4xx': errorResponse('The request was rejected.'),
+				'5xx': errorResponse('Something went wrong in the API.'),
+			},
+		});
+	});
+
+	it("join a route's own responses, which win for the same status", async () => {
+		const ok = Type.Object({}, { description: 'Nothing.' });
+		const rejected = Type.Object({}, { description: 'Rejected, its own way.' });
+		expect(
+			await schemaOf({ summary: 'Get things', response: { 200: ok, '4xx': rejected } }),
+		).toEqual({
+			summary: 'Get things',
+			response: {
+				200: ok,
+				'4xx': rejected,
+				'5xx': errorResponse('Something went wrong in the API.'),
+			},
+		});
 	});
 });
 
