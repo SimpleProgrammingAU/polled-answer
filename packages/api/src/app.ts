@@ -1,19 +1,13 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import type { ServerResponse } from 'node:http';
-import type { Socket } from 'node:net';
-
 import { SerializerSelector } from '@fastify/fast-json-stringify-compiler';
 import swagger from '@fastify/swagger';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import ajvFormats from 'ajv-formats';
 import { Ajv2020, type AnySchema, type Options, type ValidateFunction } from 'ajv/dist/2020.js';
 import Fastify, {
-	type ConnectionError,
 	type FastifyInstance,
-	type FastifyReply,
-	type FastifyRequest,
 	type FastifySchema,
 	type FastifySchemaCompiler,
 	type FastifyServerOptions,
@@ -23,13 +17,7 @@ import Fastify, {
 import { Type } from 'typebox';
 
 import manifest from '../package.json' with { type: 'json' };
-import {
-	ErrorBody,
-	errorBody,
-	errorResponses,
-	toErrorResponse,
-	type ErrorResponse,
-} from './errors.ts';
+import { errorHandlers, errorOptions, errorResponses } from './errors.ts';
 import { methods } from './methods.ts';
 import {
 	componentName,
@@ -193,86 +181,6 @@ function serialiserFactory(checkShared: SharedSchemaCheck): SerialiserFactory {
 	};
 }
 
-// The client hung up before all of its request arrived. Nothing failed here, and nobody is left to read the answer.
-const cutOff: ErrorResponse = {
-	status: 400,
-	body: errorBody('invalid_request', 'The request ended before all of it arrived.'),
-};
-
-/**
-Answers anything thrown while handling a request, or rejected by Fastify before routing.
-@param error - Whatever was thrown.
-@param request - The request it was thrown for.
-@param reply - The reply to answer with.
-*/
-function sendError(error: unknown, request: FastifyRequest, reply: FastifyReply): void {
-	const { status, body } = request.raw.errored === error ? cutOff : toErrorResponse(error);
-	if (status >= 500) {
-		request.log.error({ err: error }, 'request failed');
-	} else {
-		request.log.info({ err: error }, 'request rejected');
-	}
-	void reply.code(status).send(body);
-}
-
-interface ConnectionErrorReply {
-	readonly status: string;
-	readonly message: string;
-}
-
-// The statuses Node itself answers these with.
-const connectionErrors: Readonly<Record<string, ConnectionErrorReply>> = {
-	HPE_HEADER_OVERFLOW: {
-		status: '431 Request Header Fields Too Large',
-		message: "The request's headers are too large.",
-	},
-	HPE_CHUNK_EXTENSIONS_OVERFLOW: {
-		status: '413 Content Too Large',
-		message: "The request body's chunk extensions are too large.",
-	},
-	ERR_HTTP_REQUEST_TIMEOUT: {
-		status: '408 Request Timeout',
-		message: 'The request took too long to arrive.',
-	},
-};
-
-const malformed: ConnectionErrorReply = {
-	status: '400 Bad Request',
-	message: 'The request is not valid HTTP.',
-};
-
-/**
-Whether a response on the socket has begun, so that anything else written would land in it. Node's own handler checks the same, through the same undocumented property.
-@param socket - The connection.
-@returns Whether a response on it has begun.
-*/
-function isAnswering(socket: Socket): boolean {
-	const { _httpMessage: response } = socket as Socket & {
-		readonly _httpMessage?: ServerResponse | null;
-	};
-	return response?.headersSent === true;
-}
-
-/**
-Answers a request too malformed for Fastify to parse, such as a broken header line, with the common error body. Fastify calls it with the app as `this`.
-@param error - What Node's HTTP parser rejected the request with.
-@param socket - The connection the request came on.
-*/
-function sendConnectionError(this: FastifyInstance, error: ConnectionError, socket: Socket): void {
-	// A reset connection has nobody left to answer.
-	if (error.code !== 'ECONNRESET') {
-		this.log.info({ err: error }, 'connection rejected');
-		if (socket.writable && !isAnswering(socket)) {
-			const { status, message } = connectionErrors[error.code] ?? malformed;
-			const body = JSON.stringify(errorBody('invalid_request', message));
-			socket.write(
-				`HTTP/1.1 ${status}\r\nContent-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\nConnection: close\r\n\r\n${body}`,
-			);
-		}
-	}
-	socket.destroy(error);
-}
-
 // The API's own routes, whose shape the conventions fix. Others, such as /health or a plugin's, keep Fastify's defaults.
 const contractPrefix = '/v1/';
 
@@ -325,7 +233,7 @@ function fillInSchemas(route: Parameters<onRouteHookHandler>[0]): void {
 /** Fastify's options that callers may set. The rest decide how requests are validated, errors answered and the app closed, which the conventions fix. */
 export type AppOptions = Omit<
 	FastifyServerOptions,
-	'ajv' | 'schemaController' | 'frameworkErrors' | 'clientErrorHandler' | 'return503OnClosing'
+	'ajv' | 'schemaController' | keyof typeof errorOptions
 >;
 
 /**
@@ -345,16 +253,13 @@ export async function buildApp(options: AppOptions = {}) {
 	const checkShared = sharedSchemaCheck();
 	const app = Fastify({
 		...options,
+		...errorOptions,
 		schemaController: {
 			compilersFactory: {
 				buildValidator: validatorFactory(checkShared),
 				buildSerializer: serialiserFactory(checkShared),
 			},
 		},
-		frameworkErrors: sendError,
-		clientErrorHandler: sendConnectionError,
-		// While the app closes, a request arriving on a connection that's already open is answered as usual, and the connection then closes. Fastify would answer it with a 503 in a body of its own.
-		return503OnClosing: false,
 	}).withTypeProvider<TypeBoxTypeProvider>();
 
 	// Every context's shared schemas, including plugins', for a last check once the app is ready, since only the contexts with routes have their schemas compiled.
@@ -384,18 +289,12 @@ export async function buildApp(options: AppOptions = {}) {
 			);
 		},
 	});
-	app.addSchema(ErrorBody);
+	await app.register(errorHandlers);
 
 	app.addHook('onRoute', fillInSchemas);
 	app.addHook('onReady', (done) => {
 		const violations = contexts.flatMap((context) => checkShared(context.getSchemas()));
 		done(rulesBroken(sharedRulesBroken, violations));
-	});
-	app.setErrorHandler(sendError);
-	app.setNotFoundHandler((request, reply) => {
-		const message = `No route for ${request.method} ${request.url}.`;
-		request.log.info(message);
-		return reply.code(404).send(errorBody('not_found', message));
 	});
 
 	app.get('/health', { schema: { hide: true } }, () => ({ status: 'ok' }));

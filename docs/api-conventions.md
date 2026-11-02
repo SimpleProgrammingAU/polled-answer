@@ -63,6 +63,8 @@ Every error has the same body, which matches SPAU's APIs so `spau-api-polls` can
 
 When Node, Fastify or a Fastify plugin rejects a request before a route handles it, the status is theirs, and the code is the one the table gives that status, such as `unauthenticated` for a plugin's 401. A status the table doesn't list is an `invalid_request`, such as 408 for a request that took too long to arrive, 413 for a body or chunk extensions that are too large, 414 for a path parameter that's too long, 415 for a body in a format the API can't parse, or 431 for headers that are too large. So is a 422, because `idempotency_key_reused` is only for a reused key.
 
+[`packages/api/src/errors.ts`](../packages/api/src/errors.ts) answers every error the API sends, whichever way it reaches the client: thrown while a route handles a request, rejected by Fastify before routing, a route that doesn't exist, or a request too malformed to parse. Each takes its status, or its code when the status is Node's, Fastify's or a plugin's, from the table above. It logs each one: as an error when it's answered with a 5xx status, and as info otherwise. Its spec tests each way against a bare Fastify. Node answers a few requests itself before the API sees them, such as one with no `Host` header (400) or an `Expect` header it doesn't know (417), with an empty body and no log line.
+
 ## Pagination
 
 - A list answers with `{ "items": [...], "nextCursor": "..." }`.
