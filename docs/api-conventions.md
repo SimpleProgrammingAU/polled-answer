@@ -21,7 +21,7 @@ How Polled Answer's HTTP API is shaped. Every route follows these, and `packages
 - Times are [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) strings in UTC, such as `2026-10-17T00:58:13Z`.
 - Numbers are integers within JavaScript's safe range. Anything else, such as a fraction or a larger count, is a string in the format its schema gives, so no number is ever a float ([ADR 0003](adr/0003-exact-arithmetic-in-counting.md), [ADR 0006](adr/0006-canonical-json-records.md)).
 - `null` means a value is known to be empty, such as `nextCursor` on the last page. A field that doesn't apply is left out.
-- Requests are validated strictly, by these rules. The app checks each schema as Fastify compiles it, so an app that breaks one never starts.
+- Requests are validated strictly, by these rules. An app that breaks one never becomes ready, so it never starts.
     - Every object in a request's body, query string and path parameters, a map included, sets `additionalProperties: false`. So a field the schema doesn't list is rejected rather than ignored, and a misspelt field fails loudly. Headers are the exception, because clients and proxies add their own.
     - A request object is one flat object, so `allOf` (`Type.Intersect`) isn't allowed. Compose one with `Type.Interface([Base], { ... }, { additionalProperties: false })`, because TypeBox's `Partial`, `Pick`, `Omit` and `Evaluate` drop `additionalProperties`.
     - Nothing in a request accepts any value, as `Type.Unknown` and `Type.Any` do, and an array says what its `items` are.
@@ -93,7 +93,7 @@ Writes that could do harm if repeated, such as casting a ballot, take an `Idempo
     - `$id`, `$schema` and `$defs` only at the root of a shared schema;
     - a `$ref` is a JSON Pointer fragment within its schema, such as `#/$defs/Event`, or a shared schema's whole `$id`. The OpenAPI document and the response serialiser resolve no other kind, such as one relative to a URL `$id`.
 - Response schemas leave their objects open, without `additionalProperties: false`, so a client that checks responses against an older document still accepts a field added later. `error.code` is an open string that lists today's codes as examples, for the same reason.
-- Every route's responses include `ErrorBody` for 4XX and 5XX. The app adds them to each route, so no route can leave them out.
+- Every route's responses include `ErrorBody` for 4XX and 5XX. [`packages/api/src/errors.ts`](../packages/api/src/errors.ts) adds them to each route, so no route can leave them out.
 - Schemas shared between routes, such as `ErrorBody`, have an `$id`. Each appears under the document's `components.schemas`, named after its `$id`:
     - A plain `$id`, such as `ErrorBody`, is the name as it is.
     - A URL `$id` is named by its path after `https://polledanswer.com/schemas/`, with `/` as `.`, so `https://polledanswer.com/schemas/trace/1` is `trace.1`.
@@ -115,6 +115,8 @@ Writes that could do harm if repeated, such as casting a ballot, take an `Idempo
     - fail when the committed document is stale;
     - check that it's valid OpenAPI 3.1, and that it describes everything it shows;
     - check real responses against it.
+
+[`packages/api/src/schema-rules.ts`](../packages/api/src/schema-rules.ts) applies the rules in this section and those for requests in [Resources and fields](#resources-and-fields), and validates requests. It checks a route's schemas as Fastify compiles them, the route itself as it's added, and the shared schemas of the app and every plugin once the app has loaded, including those no route uses. Whichever check finds a rule broken, the app's `ready`, which `listen` calls, fails, naming the rule and what broke it. Its spec tests each rule against a bare Fastify.
 
 ## Trace and record versions
 
