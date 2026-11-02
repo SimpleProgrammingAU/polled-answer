@@ -9,6 +9,7 @@ import type { Socket } from 'node:net';
 import { FastifyError } from '@fastify/error';
 import type {
 	ConnectionError,
+	FastifyBaseLogger,
 	FastifyInstance,
 	FastifyReply,
 	FastifyRequest,
@@ -227,10 +228,35 @@ export interface ErrorResponse {
 }
 
 /**
+Builds a response with the status the table gives its code.
+@param code - What went wrong, for the client to branch on.
+@param message - What went wrong, for a person to read.
+@param details - Where the request failed its schema, for an `invalid_request`.
+@returns The response.
+*/
+function withCode(
+	code: ErrorCode,
+	message: string,
+	details?: readonly ErrorDetail[],
+): ErrorResponse {
+	return { status: statuses[code], body: errorBody(code, message, details) };
+}
+
+/**
+Builds a response for a rejection that brings its own status, from Node, Fastify or a plugin, with the code the table gives that status.
+@param status - The rejection's HTTP status.
+@param message - What went wrong, for a person to read.
+@returns The response.
+*/
+function withStatus(status: number, message: string): ErrorResponse {
+	return { status, body: errorBody(codeFor(status), message) };
+}
+
+/**
 Turns anything thrown while handling a request into a response.
 
 - An {@link ApiError} is answered with its code's status, its code and its message.
-- A request that fails its schema is a 400 `invalid_request`, with `details`.
+- A request that fails its schema is an `invalid_request`, with `details`.
 - Fastify's own 4xx rejections, such as a body that isn't valid JSON, keep their status, with the code for it.
 - Anything else is a 500 `internal`, with a generic message, because its own message may name internals. The caller logs it.
 @param error - Whatever was thrown.
@@ -242,28 +268,39 @@ const { status } = toErrorResponse(new ApiError('not_found', 'No such poll.')); 
 */
 export function toErrorResponse(error: unknown): ErrorResponse {
 	if (error instanceof ApiError) {
-		return { status: statuses[error.code], body: errorBody(error.code, error.message) };
+		return withCode(error.code, error.message);
 	}
 	if (isValidationFailure(error)) {
-		return {
-			status: 400,
-			body: errorBody(
-				'invalid_request',
-				'The request does not match its schema.',
-				error.validation.map((failure) => detail(error.validationContext, failure)),
-			),
-		};
+		return withCode(
+			'invalid_request',
+			'The request does not match its schema.',
+			error.validation.map((failure) => detail(error.validationContext, failure)),
+		);
 	}
 	return isFastifyRejection(error)
-		? { status: error.statusCode, body: errorBody(codeFor(error.statusCode), error.message) }
-		: { status: 500, body: errorBody('internal', 'Something went wrong.') };
+		? withStatus(error.statusCode, error.message)
+		: withCode('internal', 'Something went wrong.');
 }
 
-// The client hung up before all of its request arrived. Nothing failed here, and nobody is left to read the answer.
-const cutOff: ErrorResponse = {
-	status: 400,
-	body: errorBody('invalid_request', 'The request ended before all of it arrived.'),
-};
+/**
+Logs an error the API answered. From 500 up, the API failed, so the error is logged in full as one. Below that, it rejected what the client sent, which is only worth noting.
+@param log - The request's logger, or the app's for a connection.
+@param status - The status the error was answered with.
+@param error - What went wrong.
+@param subject - What was answered: a request, or a connection Fastify couldn't read one from.
+*/
+function logAnswered(
+	log: FastifyBaseLogger,
+	status: number,
+	error: unknown,
+	subject: 'request' | 'connection',
+): void {
+	if (status >= 500) {
+		log.error({ err: error }, `${subject} failed`);
+	} else {
+		log.info({ err: error }, `${subject} rejected`);
+	}
+}
 
 /**
 Answers anything thrown while handling a request, or rejected by Fastify before routing.
@@ -272,38 +309,44 @@ Answers anything thrown while handling a request, or rejected by Fastify before 
 @param reply - The reply to answer with.
 */
 function sendError(error: unknown, request: FastifyRequest, reply: FastifyReply): void {
-	const { status, body } = request.raw.errored === error ? cutOff : toErrorResponse(error);
-	if (status >= 500) {
-		request.log.error({ err: error }, 'request failed');
-	} else {
-		request.log.info({ err: error }, 'request rejected');
-	}
+	// The client hung up before all of its request arrived. Nothing failed here, and nobody is left to read the answer.
+	const answered =
+		request.raw.errored === error
+			? new ApiError('invalid_request', 'The request ended before all of it arrived.')
+			: error;
+	const { status, body } = toErrorResponse(answered);
+	logAnswered(request.log, status, error, 'request');
 	void reply.code(status).send(body);
 }
 
-interface ConnectionErrorReply {
-	readonly status: string;
+interface ConnectionRejection {
+	readonly status: number;
+	readonly reason: string;
 	readonly message: string;
 }
 
-// The statuses Node itself answers these with.
-const connectionErrors: Readonly<Record<string, ConnectionErrorReply>> = {
+// The statuses Node itself answers these with, by the code of Node's error, and their reason phrases as RFC 9110 gives them.
+const connectionRejections: Readonly<Record<string, ConnectionRejection>> = {
 	HPE_HEADER_OVERFLOW: {
-		status: '431 Request Header Fields Too Large',
+		status: 431,
+		reason: 'Request Header Fields Too Large',
 		message: "The request's headers are too large.",
 	},
 	HPE_CHUNK_EXTENSIONS_OVERFLOW: {
-		status: '413 Content Too Large',
+		status: 413,
+		reason: 'Content Too Large',
 		message: "The request body's chunk extensions are too large.",
 	},
 	ERR_HTTP_REQUEST_TIMEOUT: {
-		status: '408 Request Timeout',
+		status: 408,
+		reason: 'Request Timeout',
 		message: 'The request took too long to arrive.',
 	},
 };
 
-const malformed: ConnectionErrorReply = {
-	status: '400 Bad Request',
+const malformed: ConnectionRejection = {
+	status: 400,
+	reason: 'Bad Request',
 	message: 'The request is not valid HTTP.',
 };
 
@@ -327,12 +370,12 @@ Answers a request too malformed for Fastify to parse, such as a broken header li
 function sendConnectionError(this: FastifyInstance, error: ConnectionError, socket: Socket): void {
 	// A reset connection has nobody left to answer.
 	if (error.code !== 'ECONNRESET') {
-		this.log.info({ err: error }, 'connection rejected');
+		const { status, reason, message } = connectionRejections[error.code] ?? malformed;
+		logAnswered(this.log, status, error, 'connection');
 		if (socket.writable && !isAnswering(socket)) {
-			const { status, message } = connectionErrors[error.code] ?? malformed;
-			const body = JSON.stringify(errorBody('invalid_request', message));
+			const body = JSON.stringify(withStatus(status, message).body);
 			socket.write(
-				`HTTP/1.1 ${status}\r\nContent-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\nConnection: close\r\n\r\n${body}`,
+				`HTTP/1.1 ${String(status)} ${reason}\r\nContent-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\nConnection: close\r\n\r\n${body}`,
 			);
 		}
 	}
@@ -350,7 +393,7 @@ export const errorOptions = {
 } as const satisfies Partial<FastifyServerOptions>;
 
 /**
-Answers anything thrown while an app handles a request, and a request for a route it doesn't have. It also adds {@link ErrorBody} to the app's shared schemas, which {@link errorResponses} refer to. It sets the app's own handlers, rather than those of a context of its own.
+Answers anything thrown while an app handles a request, and a request for a route it doesn't have, which it treats as a thrown `not_found`. It also adds {@link ErrorBody} to the app's shared schemas, which {@link errorResponses} refer to. It sets the app's own handlers, rather than those of a context of its own.
 @example
 ```ts
 import Fastify from 'fastify';
@@ -362,10 +405,8 @@ export const errorHandlers = fastifyPlugin(
 	(app, _options, done) => {
 		app.addSchema(ErrorBody);
 		app.setErrorHandler(sendError);
-		app.setNotFoundHandler((request, reply) => {
-			const message = `No route for ${request.method} ${request.url}.`;
-			request.log.info(message);
-			return reply.code(404).send(errorBody('not_found', message));
+		app.setNotFoundHandler((request) => {
+			throw new ApiError('not_found', `No route for ${request.method} ${request.url}.`);
 		});
 		done();
 	},
