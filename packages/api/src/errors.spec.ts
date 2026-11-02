@@ -1,49 +1,143 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
+// Every way an error reaches the client, tested against a bare Fastify that answers errors with this module and has one route. app.spec.ts checks that buildApp installs it.
+
+import { once } from 'node:events';
+import { connect, Socket, type AddressInfo } from 'node:net';
+import { PassThrough, Writable } from 'node:stream';
+
 import { createError } from '@fastify/error';
-import { errorCodes, type FastifySchemaValidationError } from 'fastify';
-import { describe, expect, it } from 'vitest';
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import Fastify, {
+	errorCodes,
+	type FastifyInstance,
+	type FastifyReply,
+	type FastifyRequest,
+	type FastifySchemaValidationError,
+} from 'fastify';
+import { describe, expect, it, vi } from 'vitest';
 
-import { ApiError, errorBody, toErrorResponse, type ErrorCode } from './errors.ts';
+import { ApiError, ErrorBody, errorHandlers, errorOptions, type ErrorCode } from './errors.ts';
 
-describe('errorBody', () => {
-	it('nests code and message under error', () => {
-		expect(errorBody('not_found', 'No such thing.')).toEqual({
-			error: { code: 'not_found', message: 'No such thing.' },
-		});
+const ajv = new Ajv2020();
+const isErrorBody = ajv.compile(ErrorBody);
+
+/** Checks that a body is in the common error body. */
+function expectErrorBody(body: unknown): void {
+	expect(isErrorBody(body), JSON.stringify(isErrorBody.errors)).toBe(true);
+}
+
+/** What the one route does. */
+type Handler = (request: FastifyRequest, reply: FastifyReply) => unknown;
+
+function throwing(error: unknown): Handler {
+	return () => {
+		throw error;
+	};
+}
+
+/** A log entry, as pino writes it. */
+interface LogLine {
+	readonly level: number;
+	readonly msg: string;
+	readonly err?: { readonly message: string };
+}
+
+/** A log entry, with only what the tests check: its level, its message, and its error's message. */
+interface LogEntry {
+	readonly level: number;
+	readonly msg: string;
+	readonly err: string | undefined;
+}
+
+function entryOf(line: string): LogEntry {
+	const { level, msg, err } = JSON.parse(line) as LogLine;
+	return { level, msg, err: err?.message };
+}
+
+// pino's levels.
+const levels = { info: 30, error: 50 } as const;
+
+/**
+Builds a bare Fastify that answers errors with this module, with its info-level logs collected. Its one route, `POST /things/:id`, does what `handle` says.
+@param handle - What the route does. By default it throws, since the test doesn't expect it to run.
+@returns The app, its logs so far, and a way to close it.
+*/
+async function bareApp(
+	handle: Handler = throwing(new Error('The route was not expected to run.')),
+) {
+	const logged: string[] = [];
+	const stream = new Writable({
+		write: (chunk: Buffer, _encoding, done) => {
+			logged.push(chunk.toString());
+			done();
+		},
 	});
+	const app = Fastify({ ...errorOptions, logger: { level: 'info', stream } });
+	await app.register(errorHandlers);
+	app.post('/things/:id', (request, reply) => handle(request, reply));
+	return {
+		app,
+		logs: (): LogEntry[] => logged.map((line) => entryOf(line)),
+		[Symbol.asyncDispose]: async () => {
+			await app.close();
+		},
+	};
+}
 
-	it('adds details when given them', () => {
-		expect(
-			errorBody('invalid_request', 'Bad.', [
-				{ path: '/body/name', message: 'must be string' },
-			]),
-		).toEqual({
-			error: {
-				code: 'invalid_request',
-				message: 'Bad.',
-				details: [{ path: '/body/name', message: 'must be string' }],
-			},
-		});
-	});
-});
+/** Throws `thrown` from the route, and returns the answer, once it's checked to be in the common error body. */
+async function answer(thrown: unknown) {
+	await using bare = await bareApp(throwing(thrown));
+	const response = await bare.app.inject({ method: 'POST', url: '/things/1' });
+	const body: unknown = response.json();
+	expectErrorBody(body);
+	return { status: response.statusCode, body };
+}
+
+/** Listens on a free loopback port, for a test that needs a real connection. */
+async function listen(app: FastifyInstance): Promise<number> {
+	await app.listen({ host: '127.0.0.1', port: 0 });
+	return (app.server.address() as AddressInfo).port;
+}
+
+/** Reads everything the server sends until it closes the connection. */
+async function readAll(socket: Socket): Promise<string> {
+	const chunks: Buffer[] = [];
+	for await (const chunk of socket) {
+		chunks.push(chunk as Buffer);
+	}
+	return Buffer.concat(chunks).toString();
+}
+
+/** Sends raw bytes, which no HTTP client would, and reads the reply. */
+async function sendRaw(request: string, port: number): Promise<{ status: number; body: unknown }> {
+	const socket = connect(port, '127.0.0.1');
+	socket.write(request);
+	const reply = await readAll(socket);
+	const [head = '', body = ''] = reply.split('\r\n\r\n', 2);
+	return { status: Number(head.split(' ', 2)[1]), body: JSON.parse(body) };
+}
+
+function emptyPost(url: string): string {
+	return `POST ${url} HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n`;
+}
+
+const malformedRequest = 'GET / HTTP/1.1\r\nHost: x\r\nNot a header\r\n\r\n';
 
 describe('ApiError', () => {
 	it('carries its code, message and cause', () => {
 		const cause = new Error('underlying');
-		const error = new ApiError('conflict', 'Already exists.', { cause });
-		expect(error).toBeInstanceOf(Error);
-		expect(error.name).toBe('ApiError');
-		expect(error.code).toBe('conflict');
-		expect(error.message).toBe('Already exists.');
-		expect(error.cause).toBe(cause);
+		const thrown = new ApiError('conflict', 'Already exists.', { cause });
+		expect(thrown).toBeInstanceOf(Error);
+		expect(thrown.name).toBe('ApiError');
+		expect(thrown.code).toBe('conflict');
+		expect(thrown.message).toBe('Already exists.');
+		expect(thrown.cause).toBe(cause);
 	});
 });
 
-describe('toErrorResponse', () => {
-	const NoStatusError = createError('FST_TEST', 'No status.', 0);
-
+describe('an error thrown by a route', () => {
 	// The table in docs/api-conventions.md, "Errors".
 	it.each<[ErrorCode, number]>([
 		['invalid_request', 400],
@@ -54,10 +148,10 @@ describe('toErrorResponse', () => {
 		['idempotency_key_reused', 422],
 		['rate_limited', 429],
 		['internal', 500],
-	])('answers an ApiError with code %s with status %i', (code, status) => {
-		expect(toErrorResponse(new ApiError(code, 'Explained.'))).toEqual({
+	])('is answered, as an ApiError with code %s, with status %i', async (code, status) => {
+		await expect(answer(new ApiError(code, 'Explained.'))).resolves.toEqual({
 			status,
-			body: errorBody(code, 'Explained.'),
+			body: { error: { code, message: 'Explained.' } },
 		});
 	});
 
@@ -108,34 +202,28 @@ describe('toErrorResponse', () => {
 			{ keyword: 'type', instancePath: '/name', schemaPath: '#/type', params: {} },
 			{ path: '/body/name', message: 'is invalid' },
 		],
-	])('answers a schema failure on %s with an invalid_request naming it', (_, failure, detail) => {
-		expect(toErrorResponse(failing(failure))).toEqual({
-			status: 400,
-			body: errorBody('invalid_request', 'The request does not match its schema.', [detail]),
-		});
-	});
+	])(
+		'is answered, as a schema failure on %s, with an invalid_request naming it',
+		async (_, failure, detail) => {
+			await expect(answer(failing(failure))).resolves.toEqual({
+				status: 400,
+				body: {
+					error: {
+						code: 'invalid_request',
+						message: 'The request does not match its schema.',
+						details: [detail],
+					},
+				},
+			});
+		},
+	);
 
-	it('names the request when a failure has no context', () => {
+	it('names the request when a schema failure has no context', async () => {
 		const failure = Object.assign(new Error('invalid'), {
 			validation: [{ keyword: 'type', instancePath: '', schemaPath: '#/type', params: {} }],
 		});
-		expect(toErrorResponse(failure).body.error.details).toEqual([
-			{ path: '/request', message: 'is invalid' },
-		]);
-	});
-
-	it.each([
-		['a body that is not valid JSON', new errorCodes.FST_ERR_CTP_INVALID_JSON_BODY(), 400],
-		['a body that is too large', new errorCodes.FST_ERR_CTP_BODY_TOO_LARGE(), 413],
-		[
-			'a body in a format it cannot parse',
-			new errorCodes.FST_ERR_CTP_INVALID_MEDIA_TYPE('application/xml'),
-			415,
-		],
-	])("keeps the status of Fastify's rejection of %s", (_, error, status) => {
-		expect(toErrorResponse(error)).toEqual({
-			status,
-			body: errorBody('invalid_request', error.message),
+		await expect(answer(failure)).resolves.toMatchObject({
+			body: { error: { details: [{ path: '/request', message: 'is invalid' }] } },
 		});
 	});
 
@@ -148,13 +236,15 @@ describe('toErrorResponse', () => {
 		[429, 'rate_limited'],
 		[422, 'invalid_request'],
 		[418, 'invalid_request'],
-	])('codes a rejection with status %i as %s', (status, code) => {
+	])('is answered, as a rejection with status %i, with %s', async (status, code) => {
 		const Rejection = createError('FST_PLUGIN', 'Rejected.', status);
-		expect(toErrorResponse(new Rejection())).toEqual({
+		await expect(answer(new Rejection())).resolves.toEqual({
 			status,
-			body: errorBody(code, 'Rejected.'),
+			body: { error: { code, message: 'Rejected.' } },
 		});
 	});
+
+	const NoStatusError = createError('FST_TEST', 'No status.', 0);
 
 	it.each([
 		['an unexpected error', new Error('connection refused to 10.0.0.5')],
@@ -170,10 +260,213 @@ describe('toErrorResponse', () => {
 		],
 		['a Fastify error with no status', new NoStatusError()],
 		['something that is not an error', 'a string'],
-	])('answers %s with a generic 500', (_, error) => {
-		expect(toErrorResponse(error)).toEqual({
+	])('is answered, as %s, with a generic 500', async (_, thrown) => {
+		await expect(answer(thrown)).resolves.toEqual({
 			status: 500,
-			body: errorBody('internal', 'Something went wrong.'),
+			body: { error: { code: 'internal', message: 'Something went wrong.' } },
 		});
+	});
+});
+
+describe("Fastify's own rejections", () => {
+	it.each([
+		['a body that is not valid JSON', 'application/json', '{', 400],
+		['an empty JSON body', 'application/json', '', 400],
+		['a body over the size limit', 'application/json', `"${'a'.repeat(1_048_576)}"`, 413],
+		['a body in a format it cannot parse', 'application/xml', '<count/>', 415],
+	])('answer %s with an invalid_request and its own status', async (_, type, payload, status) => {
+		await using bare = await bareApp();
+		const response = await bare.app.inject({
+			method: 'POST',
+			url: '/things/1',
+			headers: { 'content-type': type },
+			payload,
+		});
+		expect(response.statusCode).toBe(status);
+		expect(response.json()).toMatchObject({ error: { code: 'invalid_request' } });
+		expectErrorBody(response.json());
+	});
+
+	it.each([
+		['a malformed URL', '/things/%zz', 400],
+		['a path parameter over the length limit', `/things/${'a'.repeat(101)}`, 414],
+	])('answer %s, found before routing, in the common body', async (_, url, status) => {
+		await using bare = await bareApp();
+		const response = await bare.app.inject({ method: 'POST', url });
+		expect(response.statusCode).toBe(status);
+		expect(response.json()).toMatchObject({ error: { code: 'invalid_request' } });
+		expectErrorBody(response.json());
+	});
+});
+
+describe('a request that is not valid HTTP', () => {
+	it.each([
+		['a malformed header line', malformedRequest, 400],
+		[
+			'headers that are too large',
+			`GET / HTTP/1.1\r\nHost: x\r\nX-Big: ${'a'.repeat(20_000)}\r\n\r\n`,
+			431,
+		],
+		[
+			'chunk extensions that are too large',
+			`POST /things/1 HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n2;e=${'a'.repeat(20_000)}\r\n{}\r\n0\r\n\r\n`,
+			413,
+		],
+	])('with %s is answered in the common body', async (_, request, status) => {
+		await using bare = await bareApp();
+		const response = await sendRaw(request, await listen(bare.app));
+		expect(response.status).toBe(status);
+		expect(response.body).toMatchObject({ error: { code: 'invalid_request' } });
+		expectErrorBody(response.body);
+	});
+
+	it('is not answered into a response the connection is already sending', async () => {
+		// Sends its first part, then never finishes.
+		await using bare = await bareApp((_request, reply) => {
+			const stream = new PassThrough();
+			stream.write('part1-');
+			return reply.type('text/plain').send(stream);
+		});
+		const socket = connect(await listen(bare.app), '127.0.0.1');
+		// Once the response to the first request has begun, send one that isn't valid HTTP on the same connection.
+		socket.once('data', () => {
+			socket.write(malformedRequest);
+		});
+		socket.write(emptyPost('/things/1'));
+		const received = await readAll(socket);
+
+		expect(received).toMatch(/^HTTP\/1\.1 200 /v);
+		expect(received).toContain('part1-');
+		expect(received).not.toContain('HTTP/1.1 400');
+	});
+
+	it('is not answered once the client has reset the connection', async () => {
+		await using bare = await bareApp();
+		const socket = new Socket();
+		const write = vi.spyOn(socket, 'write');
+		const closed = once(socket, 'error');
+		bare.app.server.emit(
+			'clientError',
+			Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }),
+			socket,
+		);
+		await closed;
+		expect(write).not.toHaveBeenCalled();
+		expect(socket.destroyed).toBe(true);
+	});
+});
+
+describe('an unknown route', () => {
+	it('is a not_found in the common error body', async () => {
+		await using bare = await bareApp();
+		const response = await bare.app.inject({ method: 'GET', url: '/nope' });
+		expect(response.statusCode).toBe(404);
+		expect(response.json()).toEqual({
+			error: { code: 'not_found', message: 'No route for GET /nope.' },
+		});
+		expectErrorBody(response.json());
+	});
+});
+
+describe('logging', () => {
+	it('records a rejection as info, with why, as it does an unknown route', async () => {
+		await using bare = await bareApp(throwing(new ApiError('conflict', 'Already exists.')));
+		await bare.app.inject({ method: 'POST', url: '/things/1' });
+		await bare.app.inject({ method: 'GET', url: '/nope' });
+
+		expect(bare.logs()).toContainEqual({
+			level: levels.info,
+			msg: 'request rejected',
+			err: 'Already exists.',
+		});
+		expect(bare.logs()).toContainEqual({
+			level: levels.info,
+			msg: 'request rejected',
+			err: 'No route for GET /nope.',
+		});
+	});
+
+	it('records an unexpected error in full as an error, but tells the client nothing of it', async () => {
+		await using bare = await bareApp(throwing(new Error('connection refused to 10.0.0.5')));
+		const response = await bare.app.inject({ method: 'POST', url: '/things/1' });
+
+		expect(response.statusCode).toBe(500);
+		expect(response.body).not.toContain('10.0.0.5');
+		expect(bare.logs()).toContainEqual({
+			level: levels.error,
+			msg: 'request failed',
+			err: 'connection refused to 10.0.0.5',
+		});
+	});
+
+	it('records a client that hangs up mid-request as a rejection, not a failure', async () => {
+		await using bare = await bareApp();
+		const messages = () => bare.logs().map(({ msg }) => msg);
+		const socket = connect(await listen(bare.app), '127.0.0.1');
+		socket.write(
+			'POST /things/1 HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{"count":',
+		);
+		await vi.waitFor(() => {
+			expect(messages()).toContain('incoming request');
+		});
+		socket.destroy();
+		await vi.waitFor(() => {
+			expect(bare.logs()).toContainEqual({
+				level: levels.info,
+				msg: 'request rejected',
+				err: 'aborted',
+			});
+		});
+
+		expect(messages()).not.toContain('request failed');
+	});
+
+	it('records a connection it rejects as info', async () => {
+		await using bare = await bareApp();
+		await sendRaw(malformedRequest, await listen(bare.app));
+
+		expect(bare.logs()).toContainEqual({
+			level: levels.info,
+			msg: 'connection rejected',
+			err: 'Parse Error: Invalid header token',
+		});
+	});
+});
+
+describe('closing', () => {
+	it('answers a request on a connection that is already open as usual, then closes the connection', async () => {
+		const steps = new EventTarget();
+		const finished = once(steps, 'finish');
+		await using bare = await bareApp(async (request) => {
+			await finished;
+			return { url: request.url };
+		});
+		bare.app.addHook('preClose', (done) => {
+			steps.dispatchEvent(new Event('closing'));
+			done();
+		});
+		const { server } = bare.app;
+
+		// The first request keeps the connection busy, so closing leaves it open for the second.
+		const socket = connect(await listen(bare.app), '127.0.0.1');
+		const received = readAll(socket);
+		const firstArrived = once(server, 'request');
+		socket.write(emptyPost('/things/1'));
+		await firstArrived;
+		const closingStarted = once(steps, 'closing');
+		const closed = bare.app.close();
+		await closingStarted;
+		const secondArrived = once(server, 'request');
+		socket.write(emptyPost('/things/2'));
+		await secondArrived;
+		steps.dispatchEvent(new Event('finish'));
+		const replies = await received;
+		await closed;
+		const [first = '', second = ''] = replies.split(/(?=HTTP\/1\.1 )/v, 2);
+
+		expect(first).toContain('{"url":"/things/1"}');
+		expect(second).toMatch(/^HTTP\/1\.1 200 /v);
+		expect(second).toMatch(/^connection: close\r$/imv);
+		expect(second).toContain('{"url":"/things/2"}');
 	});
 });

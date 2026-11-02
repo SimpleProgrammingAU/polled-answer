@@ -158,16 +158,8 @@ Builds an error body.
 @param message - What went wrong, for a person to read.
 @param details - Where the request failed its schema, for an `invalid_request`.
 @returns The body, ready to send.
-@example
-```ts
-errorBody('not_found', 'No such poll.'); // { error: { code: 'not_found', message: 'No such poll.' } }
-```
 */
-export function errorBody(
-	code: ErrorCode,
-	message: string,
-	details?: readonly ErrorDetail[],
-): ErrorBody {
+function errorBody(code: ErrorCode, message: string, details?: readonly ErrorDetail[]): ErrorBody {
 	return {
 		error: details === undefined ? { code, message } : { code, message, details: [...details] },
 	};
@@ -220,7 +212,7 @@ function codeFor(status: number): ErrorCode {
 }
 
 /** A response for a thrown error. */
-export interface ErrorResponse {
+interface ErrorResponse {
 	/** The HTTP status to answer with. */
 	readonly status: number;
 	/** The error body to send. */
@@ -261,12 +253,8 @@ Turns anything thrown while handling a request into a response.
 - Anything else is a 500 `internal`, with a generic message, because its own message may name internals. The caller logs it.
 @param error - Whatever was thrown.
 @returns The status and body to answer with.
-@example
-```ts
-const { status } = toErrorResponse(new ApiError('not_found', 'No such poll.')); // 404
-```
 */
-export function toErrorResponse(error: unknown): ErrorResponse {
+function toErrorResponse(error: unknown): ErrorResponse {
 	if (error instanceof ApiError) {
 		return withCode(error.code, error.message);
 	}
