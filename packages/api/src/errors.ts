@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The API's error body, and every way an error reaches the client in it (docs/api-conventions.md, "Errors"): thrown while handling a request, rejected by Fastify before routing, a route that doesn't exist, and a request too malformed to parse. The body has the same shape as SPAU's APIs' so spau-api-polls can pass it straight through, but the code is Polled Answer's own (ADR 0007).
+// The API's error body, and every way the API answers an error in it (docs/api-conventions.md, "Errors"): thrown while handling a request, rejected by Fastify before routing, a route that doesn't exist, and a request too malformed to parse. Node answers a few requests itself, without the body, such as one with no Host header. The body has the same shape as SPAU's APIs' so spau-api-polls can pass it straight through, but the code is Polled Answer's own (ADR 0007).
 
 import type { ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
@@ -271,23 +271,55 @@ function toErrorResponse(error: unknown): ErrorResponse {
 }
 
 /**
-Logs an error the API answered. From 500 up, the API failed, so the error is logged in full as one. Below that, it rejected what the client sent, which is only worth noting.
+Logs an error the API answered. From 500 up, the API failed, so it's logged as an error. Below that, it rejected what the client sent, which is only worth noting.
 @param log - The request's logger, or the app's for a connection.
 @param status - The status the error was answered with.
-@param error - What went wrong.
 @param subject - What was answered: a request, or a connection Fastify couldn't read one from.
+@param fields - What went wrong: `err`, the error, or `reason`, when nothing was thrown.
 */
 function logAnswered(
 	log: FastifyBaseLogger,
 	status: number,
-	error: unknown,
 	subject: 'request' | 'connection',
+	fields: { readonly err: unknown } | { readonly reason: string },
 ): void {
 	if (status >= 500) {
-		log.error({ err: error }, `${subject} failed`);
+		log.error(fields, `${subject} failed`);
 	} else {
-		log.info({ err: error }, `${subject} rejected`);
+		log.info(fields, `${subject} rejected`);
 	}
+}
+
+/**
+Logs an error response to a request, then sends it.
+@param response - The status and body to answer with.
+@param fields - What went wrong, for the log.
+@param request - The request being answered.
+@param reply - The reply to answer with.
+*/
+function answer(
+	{ status, body }: ErrorResponse,
+	fields: Parameters<typeof logAnswered>[3],
+	request: FastifyRequest,
+	reply: FastifyReply,
+): void {
+	logAnswered(request.log, status, 'request', fields);
+	void reply.code(status).send(body);
+}
+
+/**
+Whether an error is Node's own, from the client hanging up before all of its request arrived. The request is destroyed with it, so it's what the request errored with. Anything else the request was destroyed with, such as a failure writing its body somewhere, is the API's own.
+@param error - Whatever was thrown.
+@param request - The request it was thrown for.
+@returns Whether the client cut the request off.
+*/
+function isCutOff(error: unknown, request: FastifyRequest): boolean {
+	return (
+		request.raw.errored === error &&
+		Error.isError(error) &&
+		'code' in error &&
+		error.code === 'ECONNRESET'
+	);
 }
 
 /**
@@ -297,14 +329,11 @@ Answers anything thrown while handling a request, or rejected by Fastify before 
 @param reply - The reply to answer with.
 */
 function sendError(error: unknown, request: FastifyRequest, reply: FastifyReply): void {
-	// The client hung up before all of its request arrived. Nothing failed here, and nobody is left to read the answer.
-	const answered =
-		request.raw.errored === error
-			? new ApiError('invalid_request', 'The request ended before all of it arrived.')
-			: error;
-	const { status, body } = toErrorResponse(answered);
-	logAnswered(request.log, status, error, 'request');
-	void reply.code(status).send(body);
+	// Nothing failed here when the client hung up, and nobody is left to read the answer.
+	const response = isCutOff(error, request)
+		? withCode('invalid_request', 'The request ended before all of it arrived.')
+		: toErrorResponse(error);
+	answer(response, { err: error }, request, reply);
 }
 
 interface ConnectionRejection {
@@ -313,24 +342,33 @@ interface ConnectionRejection {
 	readonly message: string;
 }
 
-// The statuses Node itself answers these with, by the code of Node's error, and their reason phrases as RFC 9110 gives them.
-const connectionRejections: Readonly<Record<string, ConnectionRejection>> = {
-	HPE_HEADER_OVERFLOW: {
-		status: 431,
-		reason: 'Request Header Fields Too Large',
-		message: "The request's headers are too large.",
-	},
-	HPE_CHUNK_EXTENSIONS_OVERFLOW: {
-		status: 413,
-		reason: 'Content Too Large',
-		message: "The request body's chunk extensions are too large.",
-	},
-	ERR_HTTP_REQUEST_TIMEOUT: {
-		status: 408,
-		reason: 'Request Timeout',
-		message: 'The request took too long to arrive.',
-	},
-};
+// The statuses Node itself answers these with, by the code of Node's error, and their reason phrases as RFC 9110 gives them. A Map, so that no code finds a property every object has.
+const connectionRejections: ReadonlyMap<string, ConnectionRejection> = new Map([
+	[
+		'HPE_HEADER_OVERFLOW',
+		{
+			status: 431,
+			reason: 'Request Header Fields Too Large',
+			message: "The request's headers are too large.",
+		},
+	],
+	[
+		'HPE_CHUNK_EXTENSIONS_OVERFLOW',
+		{
+			status: 413,
+			reason: 'Content Too Large',
+			message: "The request body's chunk extensions are too large.",
+		},
+	],
+	[
+		'ERR_HTTP_REQUEST_TIMEOUT',
+		{
+			status: 408,
+			reason: 'Request Timeout',
+			message: 'The request took too long to arrive.',
+		},
+	],
+]);
 
 const malformed: ConnectionRejection = {
 	status: 400,
@@ -351,6 +389,20 @@ function isAnswering(socket: Socket): boolean {
 }
 
 /**
+Copies Node's parse error without the bytes it couldn't parse. They hold the request's headers, credentials included, and would make a log line larger than the request.
+@param error - What Node's HTTP parser rejected the request with.
+@returns The same error, but for its `rawPacket`.
+*/
+function withoutRawPacket(error: ConnectionError): Error {
+	// Copied by descriptor, since the message and stack aren't enumerable. V8's stack reads the error it belongs to, so the copy holds its value instead.
+	const { rawPacket: _rawPacket, ...descriptors } = Object.getOwnPropertyDescriptors(error);
+	return Object.create(Object.getPrototypeOf(error) as object, {
+		...descriptors,
+		stack: { value: error.stack },
+	}) as Error;
+}
+
+/**
 Answers a request too malformed for Fastify to parse, such as a broken header line, with the common error body. Fastify calls it with the app as `this`.
 @param error - What Node's HTTP parser rejected the request with.
 @param socket - The connection the request came on.
@@ -358,8 +410,8 @@ Answers a request too malformed for Fastify to parse, such as a broken header li
 function sendConnectionError(this: FastifyInstance, error: ConnectionError, socket: Socket): void {
 	// A reset connection has nobody left to answer.
 	if (error.code !== 'ECONNRESET') {
-		const { status, reason, message } = connectionRejections[error.code] ?? malformed;
-		logAnswered(this.log, status, error, 'connection');
+		const { status, reason, message } = connectionRejections.get(error.code) ?? malformed;
+		logAnswered(this.log, status, 'connection', { err: withoutRawPacket(error) });
 		if (socket.writable && !isAnswering(socket)) {
 			const body = JSON.stringify(withStatus(status, message).body);
 			socket.write(
@@ -381,7 +433,7 @@ export const errorOptions = {
 } as const satisfies Partial<FastifyServerOptions>;
 
 /**
-Answers anything thrown while an app handles a request, and a request for a route it doesn't have, which it treats as a thrown `not_found`. It also adds {@link ErrorBody} to the app's shared schemas, which {@link errorResponses} refer to. It sets the app's own handlers, rather than those of a context of its own.
+Answers anything thrown while an app handles a request, and a request for a route it doesn't have. It also adds {@link ErrorBody} to the app's shared schemas, which {@link errorResponses} refer to. It sets the app's own handlers, rather than those of a context of its own.
 @example
 ```ts
 import Fastify from 'fastify';
@@ -393,8 +445,10 @@ export const errorHandlers = fastifyPlugin(
 	(app, _options, done) => {
 		app.addSchema(ErrorBody);
 		app.setErrorHandler(sendError);
-		app.setNotFoundHandler((request) => {
-			throw new ApiError('not_found', `No route for ${request.method} ${request.url}.`);
+		// Answered rather than thrown, so that a request for a route that doesn't exist, which scanners send by the thousand, costs no stack trace and reaches no onError hook.
+		app.setNotFoundHandler((request, reply) => {
+			const reason = `No route for ${request.method} ${request.url}.`;
+			answer(withCode('not_found', reason), { reason }, request, reply);
 		});
 		done();
 	},

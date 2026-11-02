@@ -42,18 +42,20 @@ interface LogLine {
 	readonly level: number;
 	readonly msg: string;
 	readonly err?: { readonly message: string };
+	readonly reason?: string;
 }
 
-/** A log entry, with only what the tests check: its level, its message, and its error's message. */
+/** A log entry, with only what the tests check: its level, its message, its error's message, and its reason when nothing was thrown. */
 interface LogEntry {
 	readonly level: number;
 	readonly msg: string;
 	readonly err: string | undefined;
+	readonly reason: string | undefined;
 }
 
 function entryOf(line: string): LogEntry {
-	const { level, msg, err } = JSON.parse(line) as LogLine;
-	return { level, msg, err: err?.message };
+	const { level, msg, err, reason } = JSON.parse(line) as LogLine;
+	return { level, msg, err: err?.message, reason };
 }
 
 // pino's levels.
@@ -62,7 +64,7 @@ const levels = { info: 30, error: 50 } as const;
 /**
 Builds a bare Fastify that answers errors with this module, with its info-level logs collected. Its one route, `POST /things/:id`, does what `handle` says.
 @param handle - What the route does. By default it throws, since the test doesn't expect it to run.
-@returns The app, its logs so far, and a way to close it.
+@returns The app, its logs so far, as entries and as text, and a way to close it.
 */
 async function bareApp(
 	handle: Handler = throwing(new Error('The route was not expected to run.')),
@@ -80,6 +82,7 @@ async function bareApp(
 	return {
 		app,
 		logs: (): LogEntry[] => logged.map((line) => entryOf(line)),
+		logText: () => logged.join(''),
 		[Symbol.asyncDispose]: async () => {
 			await app.close();
 		},
@@ -110,13 +113,20 @@ async function readAll(socket: Socket): Promise<string> {
 	return Buffer.concat(chunks).toString();
 }
 
+/** Splits a reply into its status line, such as `HTTP/1.1 400 Bad Request`, and its JSON body. */
+function parseReply(reply: string): { statusLine: string; body: unknown } {
+	const [head = '', body = ''] = reply.split('\r\n\r\n', 2);
+	return { statusLine: head.split('\r\n', 1)[0] ?? '', body: JSON.parse(body) };
+}
+
 /** Sends raw bytes, which no HTTP client would, and reads the reply. */
-async function sendRaw(request: string, port: number): Promise<{ status: number; body: unknown }> {
+async function sendRaw(
+	request: string,
+	port: number,
+): Promise<{ statusLine: string; body: unknown }> {
 	const socket = connect(port, '127.0.0.1');
 	socket.write(request);
-	const reply = await readAll(socket);
-	const [head = '', body = ''] = reply.split('\r\n\r\n', 2);
-	return { status: Number(head.split(' ', 2)[1]), body: JSON.parse(body) };
+	return parseReply(await readAll(socket));
 }
 
 function emptyPost(url: string): string {
@@ -260,11 +270,30 @@ describe('an error thrown by a route', () => {
 		],
 		['a Fastify error with no status', new NoStatusError()],
 		['something that is not an error', 'a string'],
+		['null, which a request that is still arriving has errored with', null],
 	])('is answered, as %s, with a generic 500', async (_, thrown) => {
 		await expect(answer(thrown)).resolves.toEqual({
 			status: 500,
 			body: { error: { code: 'internal', message: 'Something went wrong.' } },
 		});
+	});
+});
+
+it('fails, rather than blaming the client, when the API destroys the request with an error of its own', async () => {
+	// As a pipeline from the request does when writing its body somewhere fails. Only a real request records what it was destroyed with.
+	const failure = Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
+	await using bare = await bareApp((request) => {
+		request.raw.destroy(failure);
+		throw failure;
+	});
+	const socket = connect(await listen(bare.app), '127.0.0.1');
+	socket.write(emptyPost('/things/1'));
+	await readAll(socket);
+
+	expect(bare.logs()).toContainEqual({
+		level: levels.error,
+		msg: 'request failed',
+		err: 'ENOSPC: no space left on device',
 	});
 });
 
@@ -301,22 +330,39 @@ describe("Fastify's own rejections", () => {
 
 describe('a request that is not valid HTTP', () => {
 	it.each([
-		['a malformed header line', malformedRequest, 400],
+		['a malformed header line', malformedRequest, 'HTTP/1.1 400 Bad Request'],
 		[
 			'headers that are too large',
 			`GET / HTTP/1.1\r\nHost: x\r\nX-Big: ${'a'.repeat(20_000)}\r\n\r\n`,
-			431,
+			'HTTP/1.1 431 Request Header Fields Too Large',
 		],
 		[
 			'chunk extensions that are too large',
 			`POST /things/1 HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n2;e=${'a'.repeat(20_000)}\r\n{}\r\n0\r\n\r\n`,
-			413,
+			'HTTP/1.1 413 Content Too Large',
 		],
-	])('with %s is answered in the common body', async (_, request, status) => {
+	])('with %s is answered in the common body', async (_, request, statusLine) => {
 		await using bare = await bareApp();
 		const response = await sendRaw(request, await listen(bare.app));
-		expect(response.status).toBe(status);
+		expect(response.statusLine).toBe(statusLine);
 		expect(response.body).toMatchObject({ error: { code: 'invalid_request' } });
+		expectErrorBody(response.body);
+	});
+
+	// Node's errors that no raw request here can cause, such as a timeout, reported on a real connection.
+	it.each([
+		['ERR_HTTP_REQUEST_TIMEOUT', 'HTTP/1.1 408 Request Timeout'],
+		['toString', 'HTTP/1.1 400 Bad Request'],
+	])('with the code %s is answered with %s', async (code, statusLine) => {
+		await using bare = await bareApp();
+		const port = await listen(bare.app);
+		const accepted = once(bare.app.server, 'connection');
+		const client = connect(port, '127.0.0.1');
+		const [socket] = (await accepted) as [Socket];
+		bare.app.server.emit('clientError', Object.assign(new Error(code), { code }), socket);
+		const response = parseReply(await readAll(client));
+
+		expect(response.statusLine).toBe(statusLine);
 		expectErrorBody(response.body);
 	});
 
@@ -366,6 +412,18 @@ describe('an unknown route', () => {
 		});
 		expectErrorBody(response.json());
 	});
+
+	it('is answered rather than thrown, so it reaches no onError hook', async () => {
+		await using bare = await bareApp();
+		const onError = vi.fn<() => void>();
+		bare.app.addHook('onError', (_request, _reply, _error, done) => {
+			onError();
+			done();
+		});
+		await bare.app.inject({ method: 'GET', url: '/nope' });
+
+		expect(onError).not.toHaveBeenCalled();
+	});
 });
 
 describe('logging', () => {
@@ -382,7 +440,7 @@ describe('logging', () => {
 		expect(bare.logs()).toContainEqual({
 			level: levels.info,
 			msg: 'request rejected',
-			err: 'No route for GET /nope.',
+			reason: 'No route for GET /nope.',
 		});
 	});
 
@@ -421,15 +479,21 @@ describe('logging', () => {
 		expect(messages()).not.toContain('request failed');
 	});
 
-	it('records a connection it rejects as info', async () => {
+	it("records a connection it rejects as info, without the request's bytes", async () => {
 		await using bare = await bareApp();
-		await sendRaw(malformedRequest, await listen(bare.app));
+		await sendRaw(
+			'GET / HTTP/1.1\r\nHost: x\r\nCookie: session=SECRET\r\nNot a header\r\n\r\n',
+			await listen(bare.app),
+		);
 
 		expect(bare.logs()).toContainEqual({
 			level: levels.info,
 			msg: 'connection rejected',
 			err: 'Parse Error: Invalid header token',
 		});
+		expect(bare.logText()).toContain('"stack":"Error: Parse Error: Invalid header token');
+		expect(bare.logText()).toContain('HPE_INVALID_HEADER_TOKEN');
+		expect(bare.logText()).not.toContain('rawPacket');
 	});
 });
 
@@ -437,7 +501,8 @@ describe('closing', () => {
 	it('answers a request on a connection that is already open as usual, then closes the connection', async () => {
 		const steps = new EventTarget();
 		const finished = once(steps, 'finish');
-		await using bare = await bareApp(async (request) => {
+		// Closed by the test, since closing is what it tests.
+		const bare = await bareApp(async (request) => {
 			await finished;
 			return { url: request.url };
 		});
@@ -450,18 +515,23 @@ describe('closing', () => {
 		// The first request keeps the connection busy, so closing leaves it open for the second.
 		const socket = connect(await listen(bare.app), '127.0.0.1');
 		const received = readAll(socket);
-		const firstArrived = once(server, 'request');
-		socket.write(emptyPost('/things/1'));
-		await firstArrived;
-		const closingStarted = once(steps, 'closing');
-		const closed = bare.app.close();
-		await closingStarted;
-		const secondArrived = once(server, 'request');
-		socket.write(emptyPost('/things/2'));
-		await secondArrived;
-		steps.dispatchEvent(new Event('finish'));
+		let closed: Promise<undefined> | undefined;
+		try {
+			const firstArrived = once(server, 'request');
+			socket.write(emptyPost('/things/1'));
+			await firstArrived;
+			const closingStarted = once(steps, 'closing');
+			closed = bare.app.close();
+			await closingStarted;
+			const secondArrived = once(server, 'request');
+			socket.write(emptyPost('/things/2'));
+			await secondArrived;
+		} finally {
+			// The handlers answer only now, so that the app can close however the steps above end.
+			steps.dispatchEvent(new Event('finish'));
+			await (closed ?? bare.app.close());
+		}
 		const replies = await received;
-		await closed;
 		const [first = '', second = ''] = replies.split(/(?=HTTP\/1\.1 )/v, 2);
 
 		expect(first).toContain('{"url":"/things/1"}');

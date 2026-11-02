@@ -211,7 +211,7 @@ const ReportFilter = Type.Object(
 	},
 );
 
-// The app with routes of the kinds later phases add: with a body, a path parameter and a header. None lists the error responses.
+// The app with routes of the kinds later phases add: with a body, a path parameter and a header, and one that fails. None lists the error responses.
 const probe = await buildApp();
 probe.post('/echo', { schema: { ...documented, body: EchoBody } }, (request) => request.body);
 probe.addSchema(Report);
@@ -260,6 +260,9 @@ probe.get(
 	{ schema: { ...documented, headers: Type.Intersect([IdempotencyKey, Trace]) } },
 	keyed,
 );
+probe.get('/boom', { schema: documented }, () => {
+	throw new Error('connection refused to 10.0.0.5');
+});
 await probe.ready();
 
 afterAll(async () => {
@@ -842,13 +845,22 @@ describe('a header schema', () => {
 	});
 });
 
-// errors.spec.ts tests how each error is answered. These check that buildApp installs its module: the handlers, and the options Fastify takes when an app is created.
+// errors.spec.ts tests how each error is answered. These check that buildApp installs its module: the handlers, and the options Fastify takes when an app is created, which arrive together, so one of them shows they all did. Each answer is also serialised by the error response the route's schema gained.
 describe('an error', () => {
 	it('from an unknown route is a not_found in the common body', async () => {
 		const response = await app.inject({ method: 'GET', url: '/v1/nope' });
 		expect(response.statusCode).toBe(404);
 		expect(response.json()).toEqual({
 			error: { code: 'not_found', message: 'No route for GET /v1/nope.' },
+		});
+		expect(isValidAgainst(response.json(), ...errorBodySchema)).toBe(true);
+	});
+
+	it('thrown by a route is a 500 internal in the common body', async () => {
+		const response = await probe.inject({ method: 'GET', url: '/boom' });
+		expect(response.statusCode).toBe(500);
+		expect(response.json()).toEqual({
+			error: { code: 'internal', message: 'Something went wrong.' },
 		});
 		expect(isValidAgainst(response.json(), ...errorBodySchema)).toBe(true);
 	});
