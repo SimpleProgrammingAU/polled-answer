@@ -4,7 +4,7 @@
 // Finds each @example in the documented files, type-checks it against its module's exports, as though it imported them, and builds the module that runs it and checks its result comments (CONTRIBUTING.md, "Examples"). examples.spec.ts runs the checks.
 
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import ts from 'typescript';
@@ -585,15 +585,6 @@ export function typeErrors(tsconfig: string, modules: readonly ExampleModule[]):
 	});
 }
 
-// A package's sources are type-checked without Node's types when it has a tsconfig.src.json, as
-// the engine's are, so their examples are too.
-function tsconfigFor(root: string, versionedBy: string, directory: string): string {
-	const sources = path.join(root, versionedBy, 'tsconfig.src.json');
-	return directory.endsWith('/src') && existsSync(sources)
-		? sources
-		: path.join(root, versionedBy, 'tsconfig.json');
-}
-
 // Reads a file's examples, naming the file when one can't be read.
 function examplesOfFile(file: string, text: string): Example[] {
 	try {
@@ -604,25 +595,27 @@ function examplesOfFile(file: string, text: string): Example[] {
 }
 
 /**
-Finds every example in the files whose doc comments are checked: those lint checks, without specs.
+Finds every example in the files whose doc comments are checked: those lint checks, without specs
+(scripts/lib/workspace.ts).
 @param root - The repository's root.
 @returns Each example, by file and then by line, with its tsconfig and the module it becomes.
 @throws An {@link Error} when an `@example` isn't one fence, naming its file and line.
 @example
 ```ts
-const hasPortExample = documentedExamples('.').some(({ name }) => name.startsWith('packages/api/src/port.ts:')); // true
+const examples = await documentedExamples('.');
+const hasPortExample = examples.some(({ name }) => name.startsWith('packages/api/src/port.ts:')); // true
 ```
 */
-export function documentedExamples(root: string): DocumentedExample[] {
-	return documentedFilesIn(root).flatMap(({ file, directory, versionedBy }) => {
+export async function documentedExamples(root: string): Promise<DocumentedExample[]> {
+	const files = await documentedFilesIn(root);
+	return files.flatMap(({ file, tsconfig }) => {
 		const absolute = path.resolve(root, file);
 		const text = readFileSync(absolute, 'utf8');
 		const exports = exportsOf(text);
-		const tsconfig = tsconfigFor(root, versionedBy, directory);
 		return examplesOfFile(file, text).map((example, index) => {
 			return {
 				name: `${file}:${String(example.line)}`,
-				tsconfig,
+				tsconfig: path.resolve(root, tsconfig),
 				example,
 				module: exampleModule(absolute, index + 1, example, exports),
 			};

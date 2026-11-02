@@ -1,20 +1,44 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
+// The pnpm workspace's layout: its packages, where doc comments are checked, what versions and type-checks the code there, and what nothing checks. Lint, the examples check, the type check and TypeDoc read it here, so they find the same files.
+
 import assert from 'node:assert/strict';
-import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { includeIgnoreFile } from 'eslint/config';
+import { ESLint } from 'eslint';
+import { globalIgnores, includeIgnoreFile } from 'eslint/config';
 
-/** Every JavaScript and TypeScript extension that ESLint and typescript-eslint lint by default, as a glob. */
-export const codeExtensions = '{js,mjs,cjs,ts,mts,cts}';
+// Every JavaScript and TypeScript extension that ESLint and typescript-eslint lint by default.
+const codeExtensions = '{js,mjs,cjs,ts,mts,cts}';
+
+/** Every JavaScript and TypeScript file, as a glob from the root. */
+export const code = `**/*.${codeExtensions}`;
 
 /** Specs, as a glob from the root: code that needs no doc comments. */
 export const specs = `**/*.spec.${codeExtensions}`;
 
-/** Lint's fixtures, as a glob from the root: code that breaks its rules on purpose, so nothing checks it. */
-export const lintFixtures = 'eslint/fixtures/**';
+// Lint's fixtures, which break its rules on purpose, such as the determinism rules for
+// eslint/determinism.spec.ts to lint, so nothing checks them.
+const lintFixtures = 'eslint/fixtures/**';
+
+// The repository's own tooling, which goes by the root's version and tsconfig.
+const tooling = ['eslint', 'scripts'];
+
+/**
+Makes a glob for the code in a directory.
+@param directory - The directory, from the root, such as `packages/engine`.
+@returns The glob, from the root.
+@example
+```ts
+import path from 'node:path';
+path.matchesGlob('packages/engine/src/tally.ts', codeIn('packages/engine')); // true
+```
+*/
+export function codeIn(directory: string): string {
+	return `${directory}/${code}`;
+}
 
 /**
 Lists the workspace's packages: each folder in `packages` that holds a package.json. Anything else
@@ -49,83 +73,177 @@ export function packageVersion(directory: string): string {
 	return typeof version === 'string' ? version : '';
 }
 
-/** Some directories whose files need doc comments, and the package whose version they go by. */
-export interface DocumentedDirectories {
-	/** The directory whose package.json versions them, such as `packages/api`, or `.` for the root. */
+// Whether a package has sources yet. One without a `src` has nothing to document, or to type-check
+// on their own.
+function hasSources(directory: string): boolean {
+	return existsSync(path.join(directory, 'src'));
+}
+
+/**
+Lists the packages that have sources, in a `src`, which TypeDoc documents.
+@param root - The repository's root.
+@returns Each package's directory, from the root, in order.
+@example
+```ts
+packagesWithSources('.'); // ['packages/api']
+```
+*/
+export function packagesWithSources(root: string): string[] {
+	return workspacePackages(root)
+		.map((name) => `packages/${name}`)
+		.filter((directory) => hasSources(path.join(root, directory)));
+}
+
+/**
+Lists the tsconfigs that type-check a package, or the repository's tooling from its root: its
+tsconfig.json, then its tsconfig.src.json when it has one and a `src`. A tsconfig.src.json checks
+the sources on their own, as the engine's does without Node's types, and would find no files before
+there's a `src`.
+@param directory - The package's directory, or the root.
+@returns Each tsconfig, in `directory`.
+@example
+```ts
+tsconfigsIn('packages/api'); // ['packages/api/tsconfig.json']
+```
+*/
+export function tsconfigsIn(directory: string): [string, ...string[]] {
+	const sources = path.join(directory, 'tsconfig.src.json');
+	return [
+		path.join(directory, 'tsconfig.json'),
+		...(existsSync(sources) && hasSources(directory) ? [sources] : []),
+	];
+}
+
+/**
+Lists what lint and the examples check leave out, as globs from the root: what the root's .gitignore
+ignores, as ESLint reads it, then lint's fixtures, which break its rules on purpose.
+@param root - The repository's root.
+@returns The globs, in order, since a `!` one brings back what an earlier one left out.
+@example
+```ts
+const last = ignored('.').at(-1); // 'eslint/fixtures/**'
+```
+*/
+export function ignored(root: string): string[] {
+	const gitignore = path.resolve(root, '.gitignore');
+	if (!existsSync(gitignore)) {
+		return [lintFixtures];
+	}
+	const imported = includeIgnoreFile(gitignore).ignores;
+	assert.ok(imported !== undefined);
+	return [...imported, lintFixtures];
+}
+
+// A directory whose code needs doc comments, from the root, with the package whose version it goes
+// by and the tsconfig its examples are type-checked with.
+interface DocumentedDirectory {
+	readonly directory: string;
 	readonly versionedBy: string;
-	/** The directories, from the root, such as `packages/api/src`. */
-	readonly directories: readonly string[];
+	readonly tsconfig: string;
+}
+
+// The tsconfigs that type-check a package, or the tooling, from the root: the one for all its code,
+// and the one for its sources, which is the same one unless it has a tsconfig.src.json.
+function tsconfigsFrom(root: string, directory: string): { all: string; sources: string } {
+	const [all, sources = all] = tsconfigsIn(path.join(root, directory));
+	return { all: path.relative(root, all), sources: path.relative(root, sources) };
+}
+
+// The tooling's directories, then each package's sources and scripts. A package's sources go by its
+// tsconfig.src.json when it's type-checked with one, and the rest by its tsconfig.json.
+function documentedDirectoriesIn(root: string): DocumentedDirectory[] {
+	const toolingTsconfig = tsconfigsFrom(root, '.').all;
+	return [
+		...tooling.map((directory) => ({ directory, versionedBy: '.', tsconfig: toolingTsconfig })),
+		...workspacePackages(root).flatMap((name) => {
+			const versionedBy = `packages/${name}`;
+			const { all, sources } = tsconfigsFrom(root, versionedBy);
+			return [
+				{ directory: `${versionedBy}/src`, versionedBy, tsconfig: sources },
+				{ directory: `${versionedBy}/scripts`, versionedBy, tsconfig: all },
+			];
+		}),
+	];
+}
+
+/** Some code whose doc comments are checked, and the package whose version it goes by. */
+export interface DocumentedCode {
+	/** The directory whose package.json versions it, such as `packages/api`, or `.` for the root. */
+	readonly versionedBy: string;
+	/** Globs for its directories' code, from the root, as {@link codeIn} makes them. */
+	readonly files: readonly string[];
 }
 
 /**
 Lists where doc comments are required and checked: the repository's own tooling, which goes by the
 root's version, and each package's `src` and `scripts`, which go by the package's.
 @param root - The repository's root.
-@returns The tooling's directories, then each package's.
+@returns The tooling's code, then each package's.
 @example
 ```ts
-documentedDirectories('.'); // [{ versionedBy: '.', directories: ['eslint', 'scripts'] }, { versionedBy: 'packages/api', directories: ['packages/api/src', 'packages/api/scripts'] }, …]
+const versions = documentedCode('.').map(({ versionedBy }) => versionedBy); // ['.', 'packages/api', 'packages/engine', 'packages/verifier']
 ```
 */
-export function documentedDirectories(root: string): DocumentedDirectories[] {
-	return [
-		{ versionedBy: '.', directories: ['eslint', 'scripts'] },
-		...workspacePackages(root).map((name) => {
-			return {
-				versionedBy: `packages/${name}`,
-				directories: [`packages/${name}/src`, `packages/${name}/scripts`],
-			};
-		}),
-	];
+export function documentedCode(root: string): DocumentedCode[] {
+	return Map.groupBy(documentedDirectoriesIn(root), ({ versionedBy }) => versionedBy)
+		.entries()
+		.map(([versionedBy, directories]) => {
+			const files = directories.map(({ directory }) => codeIn(directory));
+			return { versionedBy, files };
+		})
+		.toArray();
 }
 
 /** A file whose doc comments are checked. */
 export interface DocumentedFile {
 	/** The file, from the root. */
 	readonly file: string;
-	/** The documented directory it's in, such as `packages/api/src`. */
-	readonly directory: string;
-	/** The directory whose package.json versions it, such as `packages/api`, or `.` for the root. */
-	readonly versionedBy: string;
+	/** The tsconfig its examples are type-checked with, from the root. */
+	readonly tsconfig: string;
 }
 
-// Whether ignore globs, as ESLint reads them from .gitignore, leave out a file: the last one that
-// matches it or a folder it's in decides, and a `!` one brings it back.
-function isIgnored(file: string, ignores: readonly string[]): boolean {
-	let isLeftOut = false;
-	for (const ignore of ignores) {
-		const glob = ignore.replace(/^!/v, '');
-		if (path.matchesGlob(file, glob) || path.matchesGlob(file, `${glob}/**`)) {
-			isLeftOut = !ignore.startsWith('!');
-		}
-	}
-	return isLeftOut;
+// Every file in a directory and the directories in it, dotfiles included, from the root. None when
+// it doesn't exist.
+function filesIn(root: string, directory: string): string[] {
+	const absolute = path.join(root, directory);
+	return existsSync(absolute)
+		? readdirSync(absolute, { recursive: true, withFileTypes: true })
+				.filter((entry) => entry.isFile())
+				.map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)))
+		: [];
 }
 
 /**
-Lists the files whose doc comments are checked, as lint finds them: the code in each documented
-directory, leaving out specs, lint's fixtures and what the root's .gitignore ignores.
+Lists the files whose doc comments are checked, as lint finds them. ESLint, given only
+{@link ignored} and {@link documentedCode}'s globs, says which files in each documented directory it
+lints, leaving out specs.
 @param root - The repository's root.
-@returns Each file, by directory and then by name, with its directory and what versions it.
+@returns Each file, by directory and then by name, with the tsconfig its examples are checked with.
 @example
 ```ts
-const hasPort = documentedFilesIn('.').some(({ file }) => file === 'packages/api/src/port.ts'); // true
+const files = await documentedFilesIn('.');
+const port = files.find(({ file }) => file === 'packages/api/src/port.ts'); // { file: 'packages/api/src/port.ts', tsconfig: 'packages/api/tsconfig.json' }
 ```
 */
-export function documentedFilesIn(root: string): DocumentedFile[] {
-	const gitignore = path.resolve(root, '.gitignore');
-	const ignores = [specs, lintFixtures];
-	if (existsSync(gitignore)) {
-		const imported = includeIgnoreFile(gitignore).ignores;
-		assert.ok(imported !== undefined);
-		ignores.push(...imported);
-	}
-	return documentedDirectories(root).flatMap(({ versionedBy, directories }) => {
-		return directories.flatMap((directory) => {
-			return globSync(`${directory}/**/*.${codeExtensions}`, { cwd: root })
-				.filter((file) => !isIgnored(file, ignores))
-				.toSorted((a, b) => a.localeCompare(b))
-				.map((file) => ({ file, directory, versionedBy }));
-		});
+export async function documentedFilesIn(root: string): Promise<DocumentedFile[]> {
+	const eslint = new ESLint({
+		cwd: path.resolve(root),
+		overrideConfigFile: true,
+		overrideConfig: [
+			globalIgnores(ignored(root)),
+			{ files: documentedCode(root).flatMap(({ files }) => files), ignores: [specs] },
+		],
 	});
+	const found = await Promise.all(
+		documentedDirectoriesIn(root).map(async ({ directory, tsconfig }) => {
+			const files = filesIn(root, directory).toSorted((a, b) => a.localeCompare(b));
+			const linted = await Promise.all(
+				files.map(async (file) =>
+					(await eslint.isPathIgnored(file)) ? [] : [{ file, tsconfig }],
+				),
+			);
+			return linted.flat();
+		}),
+	);
+	return found.flat();
 }

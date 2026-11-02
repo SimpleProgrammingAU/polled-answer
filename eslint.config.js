@@ -11,7 +11,7 @@ import prettier from 'eslint-config-prettier';
 import jsdoc, { getJsdocProcessorPlugin } from 'eslint-plugin-jsdoc';
 import tsdoc from 'eslint-plugin-tsdoc';
 import unicorn from 'eslint-plugin-unicorn';
-import { defineConfig, globalIgnores, includeIgnoreFile } from 'eslint/config';
+import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import ts from 'typescript-eslint';
 
@@ -25,28 +25,12 @@ import { markdownLinks } from './eslint/markdown-links.ts';
 import { apiDeclarations, apiFunctionsAndClasses, apiMembers } from './eslint/package-api.ts';
 import { functions, returnsTag, untypedFunctions } from './eslint/returns-tag.ts';
 import { versionTags } from './eslint/version-tags.ts';
-import {
-	codeExtensions,
-	documentedDirectories,
-	lintFixtures,
-	packageVersion,
-	specs,
-} from './scripts/lib/workspace.ts';
-
-const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
-
-// Every JavaScript and TypeScript file (scripts/lib/workspace.ts).
-const code = `**/*.${codeExtensions}`;
+import { code, documentedCode, ignored, packageVersion, specs } from './scripts/lib/workspace.ts';
 
 // Where doc comments are required and checked, as globs, with the directory whose package.json
-// versions them. Config files are outside them, so their default exports need none. The examples
-// check lists the same files (`documentedFilesIn` in scripts/lib/workspace.ts).
-const documentedFiles = documentedDirectories(import.meta.dirname).map(
-	({ versionedBy, directories }) => {
-		const files = directories.map((directory) => `${directory}/**/*.${codeExtensions}`);
-		return { versionedBy, files };
-	},
-);
+// versions them (scripts/lib/workspace.ts). Config files are outside them, so their default exports
+// need none.
+const documentedFiles = documentedCode(import.meta.dirname);
 const documented = documentedFiles.flatMap(({ files }) => files);
 
 // Each @example's code, which the examples processor lints as a file of its own, named
@@ -88,22 +72,21 @@ const local = {
 /**
 Gates `@since` and `@deprecated` on the version in `directory`'s package.json, read when lint runs.
 @param {string} directory - The package's directory.
-@param {string[]} files - The files the package's version applies to.
+@param {readonly string[]} files - The files the package's version applies to.
 @returns {import('eslint').Linter.Config} The config.
 */
 function versionTagsFor(directory, files) {
 	const version = packageVersion(path.resolve(import.meta.dirname, directory));
 	return {
-		files,
+		files: [...files],
 		ignores: undocumented,
 		rules: { 'local/version-tags': ['error', { version }] },
 	};
 }
 
 export default defineConfig(
-	includeIgnoreFile(gitignorePath),
-	// Deliberately breaks the determinism rules, for eslint/determinism.spec.ts to lint.
-	globalIgnores([lintFixtures]),
+	// What .gitignore ignores, and lint's fixtures (scripts/lib/workspace.ts).
+	globalIgnores(ignored(import.meta.dirname)),
 	{
 		files: [code],
 		extends: [

@@ -10,12 +10,14 @@ import path from 'node:path';
 
 import { ESLint } from 'eslint';
 
+import { code } from './lib/workspace.ts';
+
 const rules: ReadonlySet<string> = new Set(['local/markdown-links', 'local/citations']);
 
 const eslint = new ESLint({
 	cwd: path.resolve(import.meta.dirname, '..'),
 	overrideConfig: {
-		files: ['**/*.{js,mjs,cjs,ts,mts,cts}'],
+		files: [code],
 		languageOptions: { parserOptions: { projectService: false } },
 	},
 	ruleFilter: ({ ruleId }) => rules.has(ruleId),
