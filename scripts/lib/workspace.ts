@@ -19,10 +19,14 @@ export const code = `**/*.${codeExtensions}`;
 const specs = `**/*.spec.${codeExtensions}`;
 
 /**
-Each `@example`'s code, as a glob from the root. Lint's examples processor lints it as a file of its
-own, named `<file>/<n>_jsdoc-example.ts`.
+What each `@example`'s code is named after, as a file of its own: `<file>/<n>_jsdoc-example.ts`, for
+the file's `n`th example. Lint's examples processor lints it under that name, and the examples check
+type-checks and runs it there (scripts/lib/examples.ts).
 */
-export const exampleCode = '**/*_jsdoc-example.ts';
+export const exampleFileName = 'jsdoc-example.ts';
+
+/** Each `@example`'s code, as a glob from the root. */
+export const exampleCode = `**/*_${exampleFileName}`;
 
 /** Code that needs no doc comments, as globs from the root: specs, and each `@example`'s code. */
 export const undocumented: readonly string[] = [specs, exampleCode];
