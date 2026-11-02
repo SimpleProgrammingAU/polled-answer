@@ -27,13 +27,13 @@ Doc comments are [TSDoc](https://tsdoc.org), with no `*` at the start of each li
 
 ````ts
 /**
-Builds an error body.
-@param code - What went wrong, for the client to branch on.
-@param message - What went wrong, for a person to read.
-@returns The body, ready to send.
+The port to listen on: `PORT`, or 3000 when it's unset or blank. `0` asks the system for a free port.
+@param environment - The process's environment variables.
+@returns The port to pass to `listen`.
+@throws A {@link RangeError} when `PORT` isn't a whole number from 0 to 65535, rather than listening somewhere unexpected.
 @example
 ```ts
-errorBody('not_found', 'No such poll.'); // { error: { code: 'not_found', message: 'No such poll.' } }
+portFrom({ PORT: '8080' }); // 8080
 ```
 */
 ````
