@@ -19,8 +19,8 @@ import {
 const root = path.resolve(import.meta.dirname, '..');
 
 // The repository's own config, imported for the same reason as in determinism.spec.ts, with only the
-// doc comment rules, and `eqeqeq` to show an example's code is linted. None of them needs type
-// information, so the fixtures can be linted at paths no tsconfig includes.
+// doc comment rules. None of them needs type information, so the fixtures can be linted at paths no
+// tsconfig includes. eslint/examples.spec.ts lints examples' fences and code.
 const options: ESLint.Options = {
 	cwd: root,
 	overrideConfigFile: true,
@@ -33,8 +33,6 @@ const options: ESLint.Options = {
 				'local/enum-tag',
 				'local/inline-exports',
 				'local/returns-tag',
-				'eqeqeq',
-				'@typescript-eslint/no-restricted-imports',
 			].includes(ruleId)
 		);
 	},
@@ -234,30 +232,6 @@ describe('doc comment lint', () => {
 		expect(
 			await ruleIds(
 				`${comment('Always fails.', ...tag, ...example)}\nexport function fail(): never { throw new Error('No.'); }`,
-			),
-		).toEqual([]);
-	});
-
-	it("accepts a member's example whose fence starts its line", async () => {
-		expect(
-			await ruleIds(
-				`${doubler}\nexport class Doubler {\n\t/**\n\tDoubles a number.\n\t@param value - Any number.\n\t@returns Twice \`value\`.\n\t@example\n\`\`\`ts\nnew Doubler().double(2); // 4\n\`\`\`\n\t*/\n\tdouble(value: number): number {\n\t\treturn value * 2;\n\t}\n}`,
-			),
-		).toEqual([]);
-	});
-
-	it('accepts a no-run example', async () => {
-		expect(
-			await ruleIds(
-				`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts no-run', 'answer();', '```')}\nexport function answer(): number { return 42; }`,
-			),
-		).toEqual([]);
-	});
-
-	it('accepts an example that imports from a package', async () => {
-		expect(
-			await ruleIds(
-				`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts', "import assert from 'node:assert/strict';", 'assert.equal(answer(), 42);', '```')}\nexport function answer(): number { return 42; }`,
 			),
 		).toEqual([]);
 	});
@@ -476,36 +450,6 @@ describe('doc comment lint', () => {
 			['jsdoc/require-example'],
 		],
 		[
-			'an example whose code fails lint',
-			`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts', 'answer() == 42;', '```')}\nexport function answer(): number { return 42; }`,
-			['eqeqeq'],
-		],
-		[
-			'a no-run example whose code fails lint',
-			`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts no-run', 'answer() == 42;', '```')}\nexport function answer(): number { return 42; }`,
-			['eqeqeq'],
-		],
-		[
-			'an example with a relative import',
-			`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts', "import { answer } from './answer.ts';", 'answer(); // 42', '```')}\nexport function answer(): number { return 42; }`,
-			['@typescript-eslint/no-restricted-imports'],
-		],
-		[
-			'an example with an absolute import',
-			`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts', "import { answer } from '/repo/answer.ts';", 'answer(); // 42', '```')}\nexport function answer(): number { return 42; }`,
-			['@typescript-eslint/no-restricted-imports'],
-		],
-		[
-			'an example outside a ts fence',
-			`${comment('Gives the answer.', '@returns Forty-two.', '@example', 'answer(); // 42')}\nexport function answer(): number { return 42; }`,
-			['jsdoc/no-restricted-syntax'],
-		],
-		[
-			'an example in a fence with another word after ts',
-			`${comment('Gives the answer.', '@returns Forty-two.', '@example', '```ts ignore', 'answer();', '```')}\nexport function answer(): number { return 42; }`,
-			['jsdoc/no-restricted-syntax'],
-		],
-		[
 			'`*` prefixes',
 			`/**\n * Gives two.\n */\nexport const two = 2;`,
 			['jsdoc/require-asterisk-prefix'],
@@ -557,11 +501,6 @@ describe('doc comment lint', () => {
 			'a default arrow function without @example',
 			`${comment('Gives the answer.', '@returns Forty-two.')}\nexport default (): number => 42;`,
 			['jsdoc/require-example'],
-		],
-		[
-			"a member's example whose fence is indented",
-			`${doubler}\nexport class Doubler {\n\t/**\n\tDoubles two.\n\t@example\n\t\`\`\`ts\n\tconst four = 4;\n\t\`\`\`\n\t*/\n\treadonly four = 4;\n}`,
-			['tsdoc/syntax'],
 		],
 		[
 			'@since below 1.0.0',
