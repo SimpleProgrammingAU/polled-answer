@@ -29,7 +29,7 @@ function withDialect<Document extends { readonly openapi?: string }>(document: D
 	return { openapi: document.openapi, jsonSchemaDialect: dialect, ...document };
 }
 
-// The API's routes, which buildApp registers under /v1. A new route is a module of its own, listed here.
+// The API's routes, which buildApp registers under /v1. A new route is a module of its own, listed here, with a spec that injects through test-app.ts.
 const routes: readonly FastifyPluginCallbackTypebox[] = [methods];
 
 /** Fastify's options that callers may set. The rest decide how requests are validated, errors answered and the app closed, which the conventions fix. */
