@@ -17,7 +17,7 @@ import Fastify, {
 import { Type } from 'typebox';
 
 import manifest from '../package.json' with { type: 'json' };
-import { errorHandlers, errorOptions, errorResponses } from './errors.ts';
+import { errorHandlers, errorOptions } from './errors.ts';
 import { methods } from './methods.ts';
 import {
 	componentName,
@@ -201,7 +201,7 @@ function withDialect<Document extends { readonly openapi?: string }>(document: D
 }
 
 /**
-Fills in a route's schemas as it registers (docs/api-conventions.md). Every route can answer with the error body, so no route has to remember to say so. A route of the API's that declares no query string gets a closed one, and one for a write must declare its body. A route the OpenAPI document shows must say what the document needs about it.
+Fills in a route's schemas as it registers (docs/api-conventions.md). A route of the API's that declares no query string gets a closed one, and one for a write must declare its body. A route the OpenAPI document shows must say what the document needs about it.
 @param route - The route's options, whose schema this replaces.
 @throws An {@link Error} when a route of the API's for a write declares no body, or a route the OpenAPI document shows has no summary, no description, a response with no description, or path parameters with no params schema.
 */
@@ -217,16 +217,11 @@ function fillInSchemas(route: Parameters<onRouteHookHandler>[0]): void {
 			: []),
 		...routeViolations(route),
 	]);
-	const { response } = schema;
 	route.schema = {
 		...schema,
 		...(isContract &&
 			schema.querystring === undefined &&
 			schema.query === undefined && { querystring: noQuery }),
-		response:
-			typeof response === 'object' && response !== null
-				? { ...errorResponses, ...response }
-				: errorResponses,
 	};
 }
 
@@ -289,13 +284,14 @@ export async function buildApp(options: AppOptions = {}) {
 			);
 		},
 	});
-	await app.register(errorHandlers);
 
+	// Before errorHandlers adds the error responses, so that a route is checked as it was written.
 	app.addHook('onRoute', fillInSchemas);
 	app.addHook('onReady', (done) => {
 		const violations = contexts.flatMap((context) => checkShared(context.getSchemas()));
 		done(rulesBroken(sharedRulesBroken, violations));
 	});
+	await app.register(errorHandlers);
 
 	app.get('/health', { schema: { hide: true } }, () => ({ status: 'ok' }));
 	await app.register(methods, { prefix: '/v1' });

@@ -117,8 +117,8 @@ function errorResponse(description: string) {
 	};
 }
 
-/** The error responses every route can give. `buildApp` adds them to each route's schema. */
-export const errorResponses = {
+// The error responses every route can give, which errorHandlers adds to each route's schema.
+const errorResponses = {
 	/** For a request the API rejects. */
 	'4xx': errorResponse('The request was rejected.'),
 	/** For a failure in the API itself. */
@@ -433,7 +433,7 @@ export const errorOptions = {
 } as const satisfies Partial<FastifyServerOptions>;
 
 /**
-Answers anything thrown while an app handles a request, and a request for a route it doesn't have. It also adds {@link ErrorBody} to the app's shared schemas, which {@link errorResponses} refer to. It sets the app's own handlers, rather than those of a context of its own.
+Answers anything thrown while an app handles a request, and a request for a route it doesn't have. It also adds {@link ErrorBody} to the app's shared schemas, and the 4xx and 5xx responses in it to each route added after it, so that no route has to remember them. It sets the app's own handlers and hooks, rather than those of a context of its own.
 @example
 ```ts
 import Fastify from 'fastify';
@@ -444,6 +444,17 @@ await app.register(errorHandlers);
 export const errorHandlers = fastifyPlugin(
 	(app, _options, done) => {
 		app.addSchema(ErrorBody);
+		// A route that gives its own 4xx or 5xx response keeps it.
+		app.addHook('onRoute', (route) => {
+			const { response } = route.schema ?? {};
+			route.schema = {
+				...route.schema,
+				response:
+					typeof response === 'object' && response !== null
+						? { ...errorResponses, ...response }
+						: errorResponses,
+			};
+		});
 		app.setErrorHandler(sendError);
 		// Answered rather than thrown, so that a request for a route that doesn't exist, which scanners send by the thousand, costs no stack trace and reaches no onError hook.
 		app.setNotFoundHandler((request, reply) => {
