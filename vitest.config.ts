@@ -12,6 +12,8 @@ export default defineConfig({
 		root: import.meta.dirname,
 		projects: [
 			{
+				// The plugin serves the modules that run the examples scripts/lib/examples.spec.ts checks.
+				plugins: [examplesPlugin()],
 				test: {
 					name: 'tooling',
 					root: import.meta.dirname,

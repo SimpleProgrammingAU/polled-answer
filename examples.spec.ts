@@ -3,40 +3,13 @@
 
 // Checks each @example in the documented files (CONTRIBUTING.md, "Examples"): it type-checks against its module's exports, and unless it's no-run, it runs and each result comment matches. Its own Vitest project runs it, with the plugin that serves each example's run module, so the code the examples run doesn't count toward the tooling's coverage.
 
-import path from 'node:path';
+import { expect, it } from 'vitest';
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { checkExamples } from './scripts/lib/examples.ts';
 
-import { documentedExamples, exampleProblems, typeErrors } from './scripts/lib/examples.ts';
+const verdicts = await checkExamples(import.meta.dirname);
 
-const root = import.meta.dirname;
-const groups = Map.groupBy(await documentedExamples(root), ({ tsconfig }) => tsconfig)
-	.entries()
-	.map(([tsconfig, examples]) => {
-		return {
-			tsconfig,
-			name: path.relative(root, tsconfig),
-			examples: examples.map((example, index) => ({ ...example, index })),
-		};
-	})
-	.toArray();
-
-describe.each(groups)('examples checked by $name', ({ tsconfig, examples }) => {
-	let errors: string[][] = [];
-	beforeAll(() => {
-		errors = typeErrors(
-			tsconfig,
-			examples.map(({ module }) => module),
-		);
-	});
-
-	it.each(examples)('$name', async ({ example, module, index }) => {
-		expect({ problems: exampleProblems(example), errors: errors[index] }).toStrictEqual({
-			problems: [],
-			errors: [],
-		});
-		if (example.isRunnable) {
-			await import(/* @vite-ignore */ module.path);
-		}
-	});
+it.each(verdicts)('$name', async ({ problems, run }) => {
+	expect(problems).toStrictEqual([]);
+	await run?.();
 });
