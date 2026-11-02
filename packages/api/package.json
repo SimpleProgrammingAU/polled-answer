@@ -10,7 +10,7 @@
 	},
 	"scripts": {
 		"start": "node src/main.ts",
-		"check": "tsc -p tsconfig.json",
+		"check": "node ../../scripts/check-types.ts",
 		"test": "vitest run --coverage",
 		"gen:openapi": "node scripts/gen-openapi.ts && prettier --write openapi.json"
 	},
