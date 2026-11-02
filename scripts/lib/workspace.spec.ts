@@ -12,7 +12,7 @@ import {
 	documentedFilesIn,
 	packageVersion,
 	workspacePackages,
-} from './packages.ts';
+} from './workspace.ts';
 
 describe('workspacePackages', () => {
 	it('lists the repository’s packages', () => {

@@ -7,7 +7,7 @@ import { Linter } from 'eslint';
 import ts from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 
-import { packageVersion } from '../scripts/lib/packages.ts';
+import { packageVersion } from '../scripts/lib/workspace.ts';
 import { versionTags } from './version-tags.ts';
 
 const linter = new Linter();

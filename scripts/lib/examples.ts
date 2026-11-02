@@ -9,7 +9,7 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
-import { documentedFilesIn } from './packages.ts';
+import { documentedFilesIn } from './workspace.ts';
 
 /** An `@example`'s code. */
 export interface Example {

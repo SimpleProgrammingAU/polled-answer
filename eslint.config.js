@@ -31,16 +31,16 @@ import {
 	lintFixtures,
 	packageVersion,
 	specs,
-} from './scripts/lib/packages.ts';
+} from './scripts/lib/workspace.ts';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
-// Every JavaScript and TypeScript file (scripts/lib/packages.ts).
+// Every JavaScript and TypeScript file (scripts/lib/workspace.ts).
 const code = `**/*.${codeExtensions}`;
 
 // Where doc comments are required and checked, as globs, with the directory whose package.json
 // versions them. Config files are outside them, so their default exports need none. The examples
-// check lists the same files (`documentedFilesIn` in scripts/lib/packages.ts).
+// check lists the same files (`documentedFilesIn` in scripts/lib/workspace.ts).
 const documentedFiles = documentedDirectories(import.meta.dirname).map(
 	({ versionedBy, directories }) => {
 		const files = directories.map((directory) => `${directory}/**/*.${codeExtensions}`);

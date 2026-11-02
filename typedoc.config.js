@@ -7,7 +7,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-import { workspacePackages } from './scripts/lib/packages.ts';
+import { workspacePackages } from './scripts/lib/workspace.ts';
 
 const packages = path.join(import.meta.dirname, 'packages');
 const mdn = 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects';
