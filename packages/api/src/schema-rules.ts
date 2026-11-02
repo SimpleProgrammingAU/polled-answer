@@ -97,7 +97,7 @@ const constraints = ['type', 'const', 'enum', '$ref', 'anyOf', 'oneOf', 'allOf']
 type SchemaObject = Readonly<Record<string, unknown>>;
 
 /** Shared schemas by `$id`, as one of an app's contexts holds them. */
-export type SharedSchemas = Readonly<Record<string, unknown>>;
+type SharedSchemas = Readonly<Record<string, unknown>>;
 
 function isSchemaObject(value: unknown): value is SchemaObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -392,7 +392,7 @@ function walk(walker: Walker, node: Node): void {
 }
 
 /** One part of a route, as Fastify compiles it. */
-export interface RoutePart {
+interface RoutePart {
 	/** What violations call it, such as `body` or `response 200`. */
 	readonly label: string;
 	/** Whose rules apply: a request's, for its body, query string and path parameters; its headers'; or a response's. */
@@ -412,12 +412,8 @@ Checks one part of a route against the rules.
 @param part - Which part it is.
 @param shared - The shared schemas it can refer to, by `$id`.
 @returns What's wrong, each starting with where, such as `body#/properties/name`. Empty when nothing is.
-@example
-```ts
-partViolations({ type: 'object' }, { label: 'body', kind: 'request' }, {}); // ["body is an object without additionalProperties: false, so it would accept fields it doesn't list."]
-```
 */
-export function partViolations(schema: unknown, part: RoutePart, shared: SharedSchemas): string[] {
+function partViolations(schema: unknown, part: RoutePart, shared: SharedSchemas): string[] {
 	const walker: Walker = {
 		isRequest: part.kind === 'request',
 		references: partReferences[part.kind],
@@ -435,7 +431,7 @@ export function partViolations(schema: unknown, part: RoutePart, shared: SharedS
 }
 
 /** A route, as Fastify adds it. */
-export interface Route {
+interface Route {
 	/** Its method, or methods. */
 	readonly method: string | readonly string[];
 	/** Its URL, in Fastify's syntax, such as `/v1/polls/:id`. */
@@ -448,12 +444,8 @@ export interface Route {
 Checks what the OpenAPI document says about a route: its summary, its description, each response's description, and its path parameters', which only a params schema can give. A route the document doesn't show, because it's hidden or for HEAD, has nothing to check.
 @param route - The route, before the app adds the error responses, which are described already.
 @returns What's wrong, each a sentence about the route. Empty when nothing is.
-@example
-```ts
-routeViolations({ method: 'GET', url: '/v1/polls/:id', schema: { summary: 'Get a poll' } }); // ['It has no description.', 'Its path has parameters, but it has no params schema to describe them.']
-```
 */
-export function routeViolations(route: Route): string[] {
+function routeViolations(route: Route): string[] {
 	const schema = isSchemaObject(route.schema) ? route.schema : {};
 	if (schema.hide === true || route.method === 'HEAD') {
 		return [];
@@ -537,19 +529,13 @@ function namingViolations(
 }
 
 /** Checks the shared schemas one of an app's contexts holds, by `$id`. */
-export type SharedSchemaCheck = (schemas: SharedSchemas) => string[];
+type SharedSchemaCheck = (schemas: SharedSchemas) => string[];
 
 /**
 Builds the check of one app's shared schemas. It checks that each has a name the OpenAPI document can use, and that no two in any of the app's contexts share one; that each, and each of its `$defs`, has a description; that each with a URL `$id` declares its dialect; that each follows the rules for every schema; and that each of its `$ref`s names something that exists.
 @returns The check. It remembers what it has checked, because each of the app's contexts holds its own copy of the schemas it inherits, and returns what's wrong with the schemas it hasn't seen before.
-@example
-```ts
-import Fastify from 'fastify';
-const check = sharedSchemaCheck();
-check(Fastify().getSchemas()); // []
-```
 */
-export function sharedSchemaCheck(): SharedSchemaCheck {
+function sharedSchemaCheck(): SharedSchemaCheck {
 	// Each schema's content by `$id`, and the owner of each name, across the app's contexts.
 	const contents = new Map<string, string>();
 	const owners = new Map<string, string>();
