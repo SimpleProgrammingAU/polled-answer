@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { ESLint } from 'eslint';
 import { globalIgnores, includeIgnoreFile } from 'eslint/config';
 
 // Every JavaScript and TypeScript extension that ESLint and typescript-eslint lint by default.
@@ -16,8 +15,17 @@ const codeExtensions = '{js,mjs,cjs,ts,mts,cts}';
 /** Every JavaScript and TypeScript file, as a glob from the root. */
 export const code = `**/*.${codeExtensions}`;
 
-/** Specs, as a glob from the root: code that needs no doc comments. */
-export const specs = `**/*.spec.${codeExtensions}`;
+// Specs, as a glob from the root.
+const specs = `**/*.spec.${codeExtensions}`;
+
+/**
+Each `@example`'s code, as a glob from the root. Lint's examples processor lints it as a file of its
+own, named `<file>/<n>_jsdoc-example.ts`.
+*/
+export const exampleCode = '**/*_jsdoc-example.ts';
+
+/** Code that needs no doc comments, as globs from the root: specs, and each `@example`'s code. */
+export const undocumented: readonly string[] = [specs, exampleCode];
 
 // Lint's fixtures, which break its rules on purpose, such as the determinism rules for
 // eslint/determinism.spec.ts to lint, so nothing checks them.
@@ -215,8 +223,8 @@ function filesIn(root: string, directory: string): string[] {
 
 /**
 Lists the files whose doc comments are checked, as lint finds them. ESLint, given only
-{@link ignored} and {@link documentedCode}'s globs, says which files in each documented directory it
-lints, leaving out specs.
+{@link documentedCode}'s globs, {@link ignored} and {@link undocumented}, says which files in each
+documented directory it lints.
 @param root - The repository's root.
 @returns Each file, by directory and then by name, with the tsconfig its examples are checked with.
 @example
@@ -226,16 +234,21 @@ const port = files.find(({ file }) => file === 'packages/api/src/port.ts'); // {
 ```
 */
 export async function documentedFilesIn(root: string): Promise<DocumentedFile[]> {
+	// Loaded only here, so what reads only the layout doesn't load ESLint.
+	const { ESLint } = await import('eslint');
+	const directories = documentedDirectoriesIn(root);
 	const eslint = new ESLint({
 		cwd: path.resolve(root),
 		overrideConfigFile: true,
+		// Undocumented code is ignored globally, since ESLint's own config matches every `.js`,
+		// `.mjs` and `.cjs` file whatever a config's `ignores` leave out.
 		overrideConfig: [
-			globalIgnores(ignored(root)),
-			{ files: documentedCode(root).flatMap(({ files }) => files), ignores: [specs] },
+			globalIgnores([...ignored(root), ...undocumented]),
+			{ files: directories.map(({ directory }) => codeIn(directory)) },
 		],
 	});
 	const found = await Promise.all(
-		documentedDirectoriesIn(root).map(async ({ directory, tsconfig }) => {
+		directories.map(async ({ directory, tsconfig }) => {
 			const files = filesIn(root, directory).toSorted((a, b) => a.localeCompare(b));
 			const linted = await Promise.all(
 				files.map(async (file) =>

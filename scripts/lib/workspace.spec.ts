@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -93,6 +93,13 @@ describe('tsconfigsIn', () => {
 			tsconfigs.map((tsconfig) => path.join(directory, tsconfig)),
 		);
 	});
+
+	// The engine's and verifier's sources must run unchanged in Node and in a browser, so a
+	// tsconfig.src.json checks them without Node's types. tsconfigsIn names it only if it's there, so
+	// losing one would quietly drop that check.
+	it.each(['engine', 'verifier'])('keeps a tsconfig.src.json for packages/%s', (name) => {
+		expect(existsSync(path.join(root, 'packages', name, 'tsconfig.src.json'))).toBe(true);
+	});
 });
 
 describe('ignored', () => {
@@ -169,6 +176,10 @@ describe('documentedFilesIn', () => {
 				'eslint/rule.ts',
 				'eslint/.hidden.ts',
 				'eslint/rule.spec.ts',
+				'eslint/rule.spec.js',
+				'eslint/helper.spec.mjs',
+				'scripts/tool.spec.cjs',
+				'eslint/sample_jsdoc-example.ts',
 				'eslint/fixtures/broken.ts',
 				'eslint/notes.md',
 				'eslint/build/output.ts',
