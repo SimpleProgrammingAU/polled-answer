@@ -116,6 +116,8 @@ Writes that could do harm if repeated, such as casting a ballot, take an `Idempo
     - check that it's valid OpenAPI 3.1, that it describes everything it shows, and that it leaves responses open.
 - Each route's spec injects through `testApp()`, from [`packages/api/src/test-app.ts`](../packages/api/src/test-app.ts), which checks every real response against the committed document, by its path, method and status. Errors are checked too, and one from a route the document doesn't have is checked against `ErrorBody`. A success the document doesn't show fails, so a new route's spec fails until `gen:openapi` has run.
 
+    Lint ([`eslint/api-specs.ts`](../eslint/api-specs.ts)) rejects a spec that imports `buildApp`, or that imports anything dynamically, which lint couldn't see. The exception is `app.spec.ts`, which tests `buildApp` itself: the document, `/health`, which is outside the contract, and the modules `buildApp` installs. Lint doesn't stop a spec injecting into a bare Fastify it builds, as a module's spec does to test the module apart from `buildApp`, so a route's spec that adds its route to one goes unchecked.
+
 [`packages/api/src/schema-rules.ts`](../packages/api/src/schema-rules.ts) applies the rules in this section and those for requests in [Resources and fields](#resources-and-fields), and validates requests. It checks a route's schemas as Fastify compiles them, the route itself as it's added, and the shared schemas of the app and every plugin once the app has loaded, including those no route uses. Whichever check finds a rule broken, the app's `ready`, which `listen` calls, fails, naming the rule and what broke it. Its spec tests each rule against a bare Fastify.
 
 ## Trace and record versions

@@ -9,21 +9,16 @@ import { ESLint, Linter, type Rule } from 'eslint';
 import ts from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 
-import config from '../eslint.config.js';
 import { exportsOf } from '../scripts/lib/examples.ts';
+import { lintingOnly } from './linting-only.ts';
 import { apiDeclarations, apiMembers } from './package-api.ts';
 import { versionTags } from './version-tags.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 const linter = new Linter();
 
-// The repository's own config with only jsdoc/require-jsdoc, as in documentation-comments.spec.ts.
-const eslint = new ESLint({
-	cwd: root,
-	overrideConfigFile: true,
-	overrideConfig: [...config, { languageOptions: { parserOptions: { projectService: false } } }],
-	ruleFilter: ({ ruleId }) => ruleId === 'jsdoc/require-jsdoc',
-});
+// Only jsdoc/require-jsdoc, as in documentation-comments.spec.ts.
+const eslint = new ESLint(lintingOnly(({ ruleId }) => ruleId === 'jsdoc/require-jsdoc'));
 
 /** A node, read only as far as naming it needs. */
 interface Node {

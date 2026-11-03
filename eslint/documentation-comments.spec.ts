@@ -15,28 +15,23 @@ import {
 	packageVersion,
 	workspacePackages,
 } from '../scripts/lib/workspace.ts';
+import { lintingOnly } from './linting-only.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 
-// The repository's own config, imported for the same reason as in determinism.spec.ts, with only the
-// doc comment rules. None of them needs type information, so the fixtures can be linted at paths no
-// tsconfig includes. eslint/examples.spec.ts lints examples' fences and code.
-const options: ESLint.Options = {
-	cwd: root,
-	overrideConfigFile: true,
-	overrideConfig: [...config, { languageOptions: { parserOptions: { projectService: false } } }],
-	ruleFilter: ({ ruleId }) => {
-		return (
-			/^(?:jsdoc|tsdoc)\//v.test(ruleId) ||
-			[
-				'local/version-tags',
-				'local/enum-tag',
-				'local/inline-exports',
-				'local/returns-tag',
-			].includes(ruleId)
-		);
-	},
-};
+// Only the doc comment rules, none of which needs type information, so the fixtures can be linted at
+// paths no tsconfig includes. eslint/examples.spec.ts lints examples' fences and code.
+const options = lintingOnly(({ ruleId }) => {
+	return (
+		/^(?:jsdoc|tsdoc)\//v.test(ruleId) ||
+		[
+			'local/version-tags',
+			'local/enum-tag',
+			'local/inline-exports',
+			'local/returns-tag',
+		].includes(ruleId)
+	);
+});
 const eslint = new ESLint(options);
 
 async function ruleIds(code: string, file = 'packages/api/src/fixture.ts'): Promise<string[]> {

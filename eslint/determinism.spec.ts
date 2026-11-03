@@ -7,8 +7,8 @@ import path from 'node:path';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
-import config from '../eslint.config.js';
 import { determinismRules } from './determinism.ts';
+import { lintingOnly } from './linting-only.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 const fixture = await readFile(
@@ -19,15 +19,9 @@ const bannedLines = fixture
 	.split('\n')
 	.flatMap((line, index) => (line.endsWith('// banned') ? [index + 1] : []));
 
-// The repository's own config, with only the determinism rules. Those need no type information, so
-// the fixture can be linted at paths no tsconfig includes. The config is imported here rather than
-// left for ESLint to load, so the modules it imports are the ones coverage sees.
-const eslint = new ESLint({
-	cwd: root,
-	overrideConfigFile: true,
-	overrideConfig: [...config, { languageOptions: { parserOptions: { projectService: false } } }],
-	ruleFilter: ({ ruleId }) => determinismRules.has(ruleId),
-});
+// Only the determinism rules, which need no type information, so the fixture can be linted at paths
+// no tsconfig includes.
+const eslint = new ESLint(lintingOnly(({ ruleId }) => determinismRules.has(ruleId)));
 
 async function flaggedLines(filePath: string): Promise<number[]> {
 	const results = await eslint.lintText(fixture, { filePath: path.join(root, filePath) });
