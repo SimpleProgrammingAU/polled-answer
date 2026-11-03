@@ -6,39 +6,16 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import markdown from '@eslint/markdown';
 import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
 import { avoidedTerms } from './avoided-terms.ts';
-
-const root = path.join(import.meta.dirname, 'fixtures', 'repository');
+import { fixtureConfig, lintInFixture, fixtureRoot as root, source } from './fixture-repo.ts';
 
 // Words the fixture glossary avoids, and two it doesn't: a term of its own, and a word it never
 // names.
 const avoided = ['survey', 'vote', 'proof of vote', 'audit trail', 'electorate'];
 const notAvoided = ['poll', 'gone'];
-
-function source(...lines: string[]): string {
-	return `${lines.join('\n')}\n`;
-}
-
-function configFor(words: readonly string[]): Linter.Config[] {
-	const local = { rules: { 'avoided-terms': avoidedTerms(root, words) } };
-	return [
-		{
-			files: ['**/*.js'],
-			plugins: { local },
-			rules: { 'local/avoided-terms': 'error' },
-		},
-		{
-			files: ['**/*.md'],
-			plugins: { markdown, local },
-			language: 'markdown/gfm',
-			rules: { 'local/avoided-terms': 'error' },
-		},
-	];
-}
 
 // Lints code, or Markdown when `file` ends `.md`, as though it were `file` in the fixture repository.
 function messages(
@@ -46,8 +23,7 @@ function messages(
 	file = 'src/fixture.js',
 	words: readonly string[] = [...avoided, ...notAvoided],
 ): Linter.LintMessage[] {
-	const linter = new Linter({ cwd: root });
-	return linter.verify(text, configFor(words), path.join(root, file));
+	return lintInFixture(text, file, { 'avoided-terms': avoidedTerms(root, words) });
 }
 
 function messageIds(text: string, file?: string): (string | undefined)[] {
@@ -206,7 +182,7 @@ describe('avoided terms, fixed', () => {
 		const text = '// A survey.\n';
 		const { fixed, output } = linter.verifyAndFix(
 			text,
-			configFor(avoided),
+			fixtureConfig({ 'avoided-terms': avoidedTerms(root, avoided) }),
 			path.join(root, 'src/fixture.js'),
 		);
 		expect({ fixed, output }).toEqual({ fixed: false, output: text });

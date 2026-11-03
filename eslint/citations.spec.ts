@@ -7,37 +7,16 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import markdown from '@eslint/markdown';
-import { Linter } from 'eslint';
+import type { Linter } from 'eslint';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { citations } from './citations.ts';
-
-const fixture = path.join(import.meta.dirname, 'fixtures', 'repository');
-
-function source(...lines: string[]): string {
-	return `${lines.join('\n')}\n`;
-}
+import { fixtureRoot, lintInFixture, source } from './fixture-repo.ts';
 
 // Lints code, or Markdown when `file` ends `.md`, as though it were `file` in the repository at
 // `root`.
-function messages(text: string, file = 'src/fixture.js', root = fixture): Linter.LintMessage[] {
-	const linter = new Linter({ cwd: root });
-	const local = { rules: { citations: citations(root) } };
-	const config: Linter.Config[] = [
-		{
-			files: ['**/*.js'],
-			plugins: { local },
-			rules: { 'local/citations': 'error' },
-		},
-		{
-			files: ['**/*.md'],
-			plugins: { markdown, local },
-			language: 'markdown/gfm',
-			rules: { 'local/citations': 'error' },
-		},
-	];
-	return linter.verify(text, config, path.join(root, file));
+function messages(text: string, file = 'src/fixture.js', root = fixtureRoot): Linter.LintMessage[] {
+	return lintInFixture(text, file, { citations: citations(root) }, root);
 }
 
 function messageIds(text: string, file?: string, root?: string): (string | undefined)[] {
@@ -168,7 +147,7 @@ describe('citations, as files change', () => {
 		onTestFinished(() => {
 			rmSync(root, { recursive: true });
 		});
-		cpSync(fixture, root, { recursive: true });
+		cpSync(fixtureRoot, root, { recursive: true });
 		const comment = '// docs/guide.md, "Running"';
 		expect(messageIds(comment, 'src/fixture.js', root)).toEqual([]);
 
