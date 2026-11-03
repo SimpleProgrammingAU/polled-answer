@@ -10,5 +10,5 @@ Polled Answer's HTTP API, served at `api.polledanswer.com`. Every route follows 
 
 1. Write it as a plugin in a module of its own in `src`, as [`methods.ts`](src/methods.ts) is, with its path given without `/v1`.
 2. List it in `routes` in [`app.ts`](src/app.ts), which registers it under `/v1`.
-3. Give it a spec that injects through `testApp()`, from [`test-app.ts`](src/test-app.ts), which checks every response against `openapi.json`.
+3. Give it a spec that injects through `testApp()`, from [`test-app.ts`](src/test-app.ts), which checks every response against `openapi.json`. Lint rejects a spec that imports `buildApp`, other than `app.spec.ts`.
 4. Run `pnpm gen:openapi`, and add the route to [`CHANGELOG.md`](CHANGELOG.md).
