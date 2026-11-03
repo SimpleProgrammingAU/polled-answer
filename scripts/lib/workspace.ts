@@ -15,8 +15,8 @@ const codeExtensions = '{js,mjs,cjs,ts,mts,cts}';
 /** Every JavaScript and TypeScript file, as a glob from the root. */
 export const code = `**/*.${codeExtensions}`;
 
-// Specs, as a glob from the root.
-const specs = `**/*.spec.${codeExtensions}`;
+/** Every spec, as a glob from the root. */
+export const specs = `**/*.spec.${codeExtensions}`;
 
 /**
 What each `@example`'s code is named after, as a file of its own: `<file>/<n>_jsdoc-example.ts`, for

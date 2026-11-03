@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); Markdown with @eslint/markdown's recommended rules and a few more; links and citations between them with two local rules (CONTRIBUTING.md, "Links and citations"); and the glossary's terms in both with another (CONTRIBUTING.md, "Glossary terms"). Prettier does the formatting.
+// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); Markdown with @eslint/markdown's recommended rules and a few more; links and citations between them with two local rules (CONTRIBUTING.md, "Links and citations"); and the glossary's terms in both with another (CONTRIBUTING.md, "Glossary terms"). It holds the API's specs to testApp() (eslint/api-specs.ts). Prettier does the formatting.
 
 import path from 'node:path';
 
@@ -15,6 +15,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import ts from 'typescript-eslint';
 
+import { apiSpecs } from './eslint/api-specs.ts';
 import { avoidedTerms } from './eslint/avoided-terms.ts';
 import { citations } from './eslint/citations.ts';
 import { determinism } from './eslint/determinism.ts';
@@ -187,6 +188,7 @@ export default defineConfig(
 		},
 	},
 	determinism,
+	apiSpecs,
 	{
 		// Doc comments: a package's API has them (eslint/package-api.ts), and every doc comment is
 		// complete and valid TSDoc. TypeDoc checks links (typedoc.config.js).
