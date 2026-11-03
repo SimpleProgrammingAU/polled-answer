@@ -6,20 +6,14 @@ import path from 'node:path';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
-import config from '../eslint.config.js';
 import { apiSpecRules } from './api-specs.ts';
+import { lintingOnly } from './linting-only.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 
-// The repository's own config, with only the rules apiSpecs sets. Those need no type information,
-// so code can be linted at paths no tsconfig includes. The config is imported here rather than left
-// for ESLint to load, so the modules it imports are the ones coverage sees.
-const eslint = new ESLint({
-	cwd: root,
-	overrideConfigFile: true,
-	overrideConfig: [...config, { languageOptions: { parserOptions: { projectService: false } } }],
-	ruleFilter: ({ ruleId }) => apiSpecRules.has(ruleId),
-});
+// Only the rules apiSpecs sets, which need no type information, so code can be linted at paths no
+// tsconfig includes.
+const eslint = new ESLint(lintingOnly(({ ruleId }) => apiSpecRules.has(ruleId)));
 
 const spec = 'packages/api/src/fixture.spec.ts';
 

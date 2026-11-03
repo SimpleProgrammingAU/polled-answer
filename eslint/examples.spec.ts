@@ -8,27 +8,23 @@ import path from 'node:path';
 import { ESLint, type Linter } from 'eslint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import config from '../eslint.config.js';
 import { checkExamples, fenceProblem, type Verdict } from '../scripts/lib/examples.ts';
+import { lintingOnly } from './linting-only.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 
-// The repository's own config, imported for the same reason as in determinism.spec.ts, with only the
-// rules that read an example's fence or lint its code. None of them needs type information, so the
-// fixtures can be linted at paths no tsconfig includes.
-const eslint = new ESLint({
-	cwd: root,
-	overrideConfigFile: true,
-	overrideConfig: [...config, { languageOptions: { parserOptions: { projectService: false } } }],
-	ruleFilter: ({ ruleId }) => {
+// Only the rules that read an example's fence or lint its code, none of which needs type
+// information, so the fixtures can be linted at paths no tsconfig includes.
+const eslint = new ESLint(
+	lintingOnly(({ ruleId }) => {
 		return [
 			'examples/fence',
 			'tsdoc/syntax',
 			'eqeqeq',
 			'@typescript-eslint/no-restricted-imports',
 		].includes(ruleId);
-	},
-});
+	}),
+);
 
 async function messages(code: string): Promise<Linter.LintMessage[]> {
 	const [result] = await eslint.lintText(`${code}\n`, {
