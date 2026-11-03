@@ -775,8 +775,8 @@ export function schemaRuleOptions(): Required<Pick<FastifyServerOptions, 'schema
 	};
 }
 
-// The path the API's own routes are under, whose shape the conventions fix. Others, such as /health or a plugin's, keep Fastify's defaults.
-const contractPath = '/v1';
+/** The path the API's own routes are under, where `buildApp` registers them, and whose shape the conventions fix. Others, such as `/health` or a plugin's, keep Fastify's defaults. */
+export const contractPath = '/v1';
 
 /**
 Whether a route is one of the API's own, at `/v1` itself or under it.

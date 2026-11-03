@@ -1,20 +1,21 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Contract tests: the committed openapi.json must match the routes, and real responses must match the committed openapi.json.
+// Contract tests: the committed openapi.json must match the routes, be valid OpenAPI 3.1, describe everything it shows and leave responses open. Each route's own spec checks its real responses against it, through test-app.ts, as these tests do.
 
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { Validator } from '@seriousme/openapi-schema-validator';
-import ajvFormats from 'ajv-formats';
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import Fastify from 'fastify';
 import { Type } from 'typebox';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { buildApp } from './app.ts';
 import { escapeToken } from './json-pointer.ts';
 import { dialect } from './schema-rules.ts';
+import { checked, testApp } from './test-app.ts';
 
 interface Document {
 	readonly jsonSchemaDialect?: string;
@@ -29,7 +30,13 @@ interface Document {
 						readonly summary?: string;
 						readonly description?: string;
 						readonly responses: Readonly<
-							Record<string, { readonly description?: string }>
+							Record<
+								string,
+								{
+									readonly description: string;
+									readonly content?: Readonly<Record<string, unknown>>;
+								}
+							>
 						>;
 						readonly parameters?: readonly {
 							readonly name: string;
@@ -46,23 +53,15 @@ const document = JSON.parse(
 	await readFile(path.resolve(import.meta.dirname, '..', 'openapi.json'), 'utf8'),
 ) as Document;
 
-/** An Ajv2020 that checks bodies against a document, as a client would. */
+/** An Ajv2020 that checks bodies against a document, as a client would, for the request bodies test-app.ts doesn't check. It checks no formats, since none of those bodies has one. */
 function contractChecker(of: unknown): Ajv2020 {
 	const checker = new Ajv2020({ strict: false });
-	ajvFormats.default(checker);
 	checker.addSchema(of as object, 'openapi');
 	return checker;
 }
 
-const ajv = contractChecker(document);
-
 function pointer(...segments: string[]): string {
 	return segments.map((segment) => escapeToken(segment)).join('/');
-}
-
-/** Checks a body against the committed document's schema at `segments`. */
-function isValidAgainst(body: unknown, ...segments: string[]): boolean {
-	return isValidIn(ajv, body, ...segments);
 }
 
 /** Checks a body against the schema at `segments` in the document `checker` holds. */
@@ -74,21 +73,6 @@ function isValidIn(checker: Ajv2020, body: unknown, ...segments: string[]): bool
 	}
 	return isValid;
 }
-
-function methodsResponse(status: string): string[] {
-	return [
-		'paths',
-		'/v1/methods',
-		'get',
-		'responses',
-		status,
-		'content',
-		'application/json',
-		'schema',
-	];
-}
-
-const errorBodySchema = ['components', 'schemas', 'ErrorBody'];
 
 function descriptionOf(value: unknown): unknown {
 	return typeof value === 'object' && value !== null && 'description' in value
@@ -264,6 +248,8 @@ probe.get('/boom', { schema: documented }, () => {
 	throw new Error('connection refused to 10.0.0.5');
 });
 await probe.ready();
+// Its responses, checked against its own document, which lists the routes it adds.
+const checkedProbe = checked(probe, probeDocument());
 
 afterAll(async () => {
 	await app.close();
@@ -323,34 +309,25 @@ describe('openapi.json', () => {
 		});
 	});
 
-	it('leaves responses open, so a client checking against it accepts fields added later', () => {
-		expect(
-			isValidAgainst({ items: [], nextCursor: null, total: 0 }, ...methodsResponse('200')),
-		).toBe(true);
-		expect(
-			isValidAgainst(
-				{ items: [{ id: 'm1', name: 'Plurality' }], nextCursor: null },
-				...methodsResponse('200'),
-			),
-		).toBe(true);
-		expect(
-			isValidAgainst(
-				{ error: { code: 'internal', message: 'Oops.', requestId: 'r1' }, retry: true },
-				...errorBodySchema,
-			),
-		).toBe(true);
+	it('leaves responses open, so a client checking against it accepts fields added later', async () => {
+		// The API as a later version might answer, with fields this document doesn't list.
+		const page = { items: [{ id: 'm1', name: 'Plurality' }], nextCursor: null, total: 1 };
+		const gone = {
+			error: { code: 'not_found', message: 'Gone.', requestId: 'r1' },
+			retry: false,
+		};
+		const later = Fastify();
+		later.get('/v1/methods', () => page);
+		later.setNotFoundHandler((_request, reply) => reply.code(404).send(gone));
+		await using api = checked(later, document);
+		const pageResponse = await api.inject({ method: 'GET', url: '/v1/methods' });
+		expect(pageResponse.json()).toEqual(page);
+		const goneResponse = await api.inject({ method: 'GET', url: '/v1/nope' });
+		expect(goneResponse.json()).toEqual(gone);
 	});
 });
 
-describe('the contract checks', () => {
-	it('check formats, such as RFC 3339 times', () => {
-		expect(ajv.validate({ type: 'string', format: 'date-time' }, 'next tuesday')).toBe(false);
-		expect(ajv.validate({ type: 'string', format: 'date-time' }, '2026-10-17T00:58:13Z')).toBe(
-			true,
-		);
-	});
-});
-
+// /health is outside the contract, so these tests inject into the app itself: test-app.ts would reject a success the document doesn't show.
 describe('GET /health', () => {
 	it('answers while the API is up', async () => {
 		const response = await app.inject({ method: 'GET', url: '/health' });
@@ -365,50 +342,6 @@ describe('GET /health', () => {
 	it('accepts any query string, being outside the API', async () => {
 		const response = await app.inject({ method: 'GET', url: '/health?ts=1' });
 		expect(response.statusCode).toBe(200);
-	});
-});
-
-describe('GET /v1/methods', () => {
-	it('answers with an empty last page', async () => {
-		const response = await app.inject({ method: 'GET', url: '/v1/methods?limit=10' });
-		expect(response.statusCode).toBe(200);
-		expect(response.json()).toEqual({ items: [], nextCursor: null });
-		expect(isValidAgainst(response.json(), ...methodsResponse('200'))).toBe(true);
-	});
-
-	it.each([
-		['/v1/methods?limit=0', '/querystring/limit', 'must be >= 1'],
-		['/v1/methods?limit=101', '/querystring/limit', 'must be <= 100'],
-		['/v1/methods?limit=ten', '/querystring/limit', 'must be integer'],
-		['/v1/methods?page=2', '/querystring/page', 'must NOT have additional properties'],
-		['/v1/methods?a%2Fb=1', '/querystring/a~1b', 'must NOT have additional properties'],
-		['/v1/methods?a~b=1', '/querystring/a~0b', 'must NOT have additional properties'],
-	])('rejects %s, naming what failed', async (url, failedPath, message) => {
-		const response = await app.inject({ method: 'GET', url });
-		expect(response.statusCode).toBe(400);
-		expect(response.json()).toEqual({
-			error: {
-				code: 'invalid_request',
-				message: 'The request does not match its schema.',
-				details: [{ path: failedPath, message }],
-			},
-		});
-		expect(isValidAgainst(response.json(), ...methodsResponse('4XX'))).toBe(true);
-	});
-
-	it('names only the first failure', async () => {
-		const response = await app.inject({ method: 'GET', url: '/v1/methods?limit=0&page=2' });
-		expect(response.statusCode).toBe(400);
-		expect(response.json<{ error: { details: unknown[] } }>().error.details).toHaveLength(1);
-	});
-
-	it('rejects a cursor, since it never issues one', async () => {
-		const response = await app.inject({ method: 'GET', url: '/v1/methods?cursor=abc' });
-		expect(response.statusCode).toBe(400);
-		expect(response.json()).toEqual({
-			error: { code: 'invalid_request', message: 'No such cursor.' },
-		});
-		expect(isValidAgainst(response.json(), ...methodsResponse('4XX'))).toBe(true);
 	});
 });
 
@@ -517,7 +450,7 @@ describe('a request that fails its schema', () => {
 			},
 		],
 	] as const)('is an invalid_request naming %s', async (_, request, detail) => {
-		const response = await probe.inject(request);
+		const response = await checkedProbe.inject(request);
 		expect(response.statusCode).toBe(400);
 		expect(response.json()).toEqual({
 			error: {
@@ -526,34 +459,31 @@ describe('a request that fails its schema', () => {
 				details: [detail],
 			},
 		});
-		expect(isValidAgainst(response.json(), ...errorBodySchema)).toBe(true);
 	});
 });
 
 // errors.spec.ts tests how each error is answered. These check that buildApp installs its module: the handlers, and the options Fastify takes when an app is created, which arrive together, so one of them shows they all did. Each answer is also serialised by the error response the route's schema gained.
 describe('an error', () => {
 	it('from an unknown route is a not_found in the common body', async () => {
-		const response = await app.inject({ method: 'GET', url: '/v1/nope' });
+		await using api = await testApp();
+		const response = await api.inject({ method: 'GET', url: '/v1/nope' });
 		expect(response.statusCode).toBe(404);
 		expect(response.json()).toEqual({
 			error: { code: 'not_found', message: 'No route for GET /v1/nope.' },
 		});
-		expect(isValidAgainst(response.json(), ...errorBodySchema)).toBe(true);
 	});
 
 	it('thrown by a route is a 500 internal in the common body', async () => {
-		const response = await probe.inject({ method: 'GET', url: '/boom' });
+		const response = await checkedProbe.inject({ method: 'GET', url: '/boom' });
 		expect(response.statusCode).toBe(500);
 		expect(response.json()).toEqual({
 			error: { code: 'internal', message: 'Something went wrong.' },
 		});
-		expect(isValidAgainst(response.json(), ...errorBodySchema)).toBe(true);
 	});
 
 	it('found before routing, such as a malformed URL, is answered in the common body', async () => {
-		const response = await probe.inject({ method: 'GET', url: '/things/%zz' });
+		const response = await checkedProbe.inject({ method: 'GET', url: '/things/%zz' });
 		expect(response.statusCode).toBe(400);
 		expect(response.json()).toMatchObject({ error: { code: 'invalid_request' } });
-		expect(isValidAgainst(response.json(), ...errorBodySchema)).toBe(true);
 	});
 });
