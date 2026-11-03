@@ -1,0 +1,196 @@
+// Copyright 2026 Sam Janda
+// SPDX-License-Identifier: Apache-2.0
+
+import type { Linter, Rule } from 'eslint';
+import { describe, expect, it } from 'vitest';
+
+import { lintInFixture, source } from './fixture-repo.ts';
+import { proseLanguages, readProse } from './prose.ts';
+
+// Finds each `pin cushion` in some text, with any whitespace or backticks between its words.
+function pinCushionsIn(text: string): { index: number; length: number; phrase: string }[] {
+	return text
+		.matchAll(/\bpin[\s`]+cushion\b/giv)
+		.map(({ 0: phrase, index }) => ({ index, length: phrase.length, phrase }))
+		.toArray();
+}
+
+// A rule that reports where each `pin cushion` is, unless it's written in capitals.
+function pinCushion({ skipsDirectives }: { readonly skipsDirectives: boolean }): Rule.RuleModule {
+	return {
+		meta: {
+			languages: [...proseLanguages],
+			schema: [],
+			messages: { found: 'Found in {{place}}.' },
+		},
+		create: (context) => {
+			return readProse(context, {
+				find: pinCushionsIn,
+				problemWith: ({ phrase }, place) => {
+					return phrase === phrase.toUpperCase()
+						? undefined
+						: { messageId: 'found', data: { place } };
+				},
+				skipsDirectives,
+			});
+		},
+	};
+}
+
+// Lints code, or Markdown when `file` ends `.md`, with the rule.
+function messages(
+	text: string,
+	file = 'src/fixture.js',
+	rule = pinCushion({ skipsDirectives: false }),
+): Linter.LintMessage[] {
+	return lintInFixture(text, file, { 'pin-cushion': rule });
+}
+
+function found(text: string, file?: string): string[] {
+	return messages(text, file).map((message) => message.message);
+}
+
+describe('prose in code', () => {
+	it.each([
+		['a line comment', '// A pin cushion.'],
+		['a block comment', '/* A pin cushion. */'],
+		['a doc comment', '/** A pin cushion. */\nexport const a = 1;'],
+		['a single-quoted string', "const a = 'A pin cushion.';"],
+		['a double-quoted string', 'const a = "A pin cushion.";'],
+		['a template literal', 'const a = `A pin cushion.`;'],
+		['a template literal, after an expression', 'const a = `${b} is a pin cushion`;'],
+		['a template literal, before an expression', 'const a = `A pin cushion, ${b}`;'],
+		['a run of line comments', '// A pin\n// cushion.'],
+		['an indented run of line comments', '// A pin\n\t// cushion.'],
+		['a block comment over two lines', '/* A pin\ncushion. */'],
+		[
+			"a directive's reason",
+			'// eslint-disable-next-line local/pin-cushion -- A pin cushion.\n// A pin cushion.',
+		],
+	])('reads %s', (_description, text) => {
+		expect(found(text)).toEqual(['Found in code.']);
+	});
+
+	it.each([
+		['code outside comments and strings', 'pin\ncushion;'],
+		['line comments a blank line apart', '// A pin\n\n// cushion.'],
+		['line comments with code between them', '// A pin\nconst a = 1; // cushion.'],
+		['a block comment and a line comment', '/* A pin */\n// cushion.'],
+		[
+			'a directive and the comments around it',
+			'// A pin\n// eslint-disable-next-line local/pin-cushion -- cushion\n// A pin cushion.',
+		],
+	])("doesn't join or read %s", (_description, text) => {
+		expect(found(text)).toEqual([]);
+	});
+
+	it("skips a directive's reason when the rule asks", () => {
+		const text =
+			'// eslint-disable-next-line local/pin-cushion -- A pin cushion.\n// A pin cushion.';
+		expect(messages(text, 'src/fixture.js', pinCushion({ skipsDirectives: true }))).toEqual([]);
+	});
+
+	it.each([
+		['a comment', '// A `pin cushion`.'],
+		['a double-backtick span', '// ``A `pin` cushion``.'],
+		['a string', "const a = 'A `pin cushion`.';"],
+		['a template literal, with escaped backticks', 'const a = `${b} is a \\`pin cushion\\`.`;'],
+		[
+			"a doc comment's fence",
+			source(
+				'/**',
+				'A poll.',
+				'@example',
+				'```ts',
+				'// A pin cushion.',
+				'```',
+				'*/',
+				'export const a = 1;',
+			),
+		],
+	])("doesn't read a code span in %s", (_description, text) => {
+		expect(found(text)).toEqual([]);
+	});
+
+	it('reads a match only partly in a code span', () => {
+		expect(found('// A `pin` cushion.')).toEqual(['Found in code.']);
+	});
+
+	it("reports nothing for a match the rule doesn't call a problem", () => {
+		expect(found('// A PIN CUSHION.')).toEqual([]);
+	});
+
+	it('reports where the match is', () => {
+		expect(messages("const a = 1;\nconst b = 'A pin cushion';")).toMatchObject([
+			{ line: 2, column: 14, endLine: 2, endColumn: 25 },
+		]);
+	});
+
+	it('reports where the match is in a run of line comments', () => {
+		expect(messages('const a = 1;\n// A pin\n\t//   cushion.')).toMatchObject([
+			{ line: 2, column: 6, endLine: 3, endColumn: 14 },
+		]);
+	});
+});
+
+describe('prose in Markdown', () => {
+	it.each([
+		['a paragraph', 'A pin cushion.'],
+		['a heading', '# A pin cushion'],
+		['a list item', '- A pin cushion'],
+		['a table cell', source('| Kind | Count |', '| ---- | ----- |', '| Pin cushion | 1 |')],
+		['a paragraph over two lines', 'A pin\ncushion.'],
+		['emphasis', '_A pin cushion_'],
+		['text after a link', '[Pins](pins.md) and a pin cushion.'],
+	])('reads %s as text', (_description, text) => {
+		expect(found(text, 'docs/page.md')).toEqual(['Found in text.']);
+	});
+
+	it.each([
+		["a link's text", '[A pin cushion](pins.md)'],
+		["a link's emphasised text", '[_A pin cushion_](pins.md)'],
+		["a reference's text", source('[A pin cushion][pins]', '', '[pins]: pins.md')],
+		["a collapsed reference's text", source('[pin cushion][]', '', '[pin cushion]: pins.md')],
+	])('reads %s as a link', (_description, text) => {
+		expect(found(text, 'docs/page.md')).toEqual(['Found in link.']);
+	});
+
+	it.each([
+		["an image's alt text", '![A pin cushion](pins.png)'],
+		["an image reference's alt text", source('![A pin cushion][pins]', '', '[pins]: pins.png')],
+		["a linked image's alt text", '[![A pin cushion](pins.png)](pins.md)'],
+		["a link's title", '[Pins](pins.md "A pin cushion")'],
+		["an image's title", '![Pins](pins.png "A pin cushion")'],
+		["a definition's title", '[pins]: pins.md "A pin cushion"'],
+	])('reads %s as an attribute', (_description, text) => {
+		expect(found(text, 'docs/page.md')).toEqual(['Found in attribute.']);
+	});
+
+	it.each([
+		['inline code', 'A `pin cushion`.'],
+		['a code block', source('```text', 'A pin cushion.', '```')],
+		['a URL', '[Pins](<pin cushion.md>)'],
+		['an HTML comment', '<!-- A pin cushion. -->'],
+		[
+			'a line a directive excuses',
+			source(
+				'<!-- eslint-disable-next-line local/pin-cushion -- Quotes a name. -->',
+				'A pin cushion.',
+			),
+		],
+	])("doesn't read %s", (_description, text) => {
+		expect(found(text, 'docs/page.md')).toEqual([]);
+	});
+
+	it('reports where the match is', () => {
+		expect(messages('# Title\n\nA pin\ncushion.', 'docs/page.md')).toMatchObject([
+			{ line: 3, column: 3, endLine: 4, endColumn: 8 },
+		]);
+	});
+
+	it('reports a match in an attribute on its node', () => {
+		expect(messages('See ![A pin cushion](pins.png).', 'docs/page.md')).toMatchObject([
+			{ line: 1, column: 5, endLine: 1, endColumn: 31 },
+		]);
+	});
+});
