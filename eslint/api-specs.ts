@@ -12,12 +12,14 @@ export const apiSpecRules: ReadonlySet<string> = new Set([
 ]);
 
 /**
-Holds the API's specs to `testApp()`, which checks every response against openapi.json: a spec
-imports nothing dynamically, so lint sees each import, and never imports `buildApp`. `app.spec.ts`
-may, since it checks the document itself, and `/health`, which is outside the contract. Bare
-`Fastify()` apps are left alone: a module's spec builds one to test the module apart from
-`buildApp`, and a list of those specs would grow with each. It must come after the shared rules,
-because flat config replaces a rule's options rather than merging them.
+Rejects an API spec that imports `buildApp`, whose responses nothing checks, and points it to
+`testApp()`, which checks each against openapi.json. A spec imports nothing dynamically either, so
+lint sees each import. `app.spec.ts` may do both, since it tests `buildApp` itself: the document,
+`/health`, which is outside the contract, and the modules `buildApp` installs. Bare `Fastify()` apps
+are left alone: a module's spec builds one to test the module apart from `buildApp`, and a list of
+those specs would grow with each. So lint doesn't stop a spec adding a route to one and injecting
+there. It must come after the shared rules, because flat config replaces a rule's options rather
+than merging them.
 */
 export const apiSpecs: Linter.Config = {
 	name: 'polled-answer/api-specs',
