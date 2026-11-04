@@ -193,33 +193,28 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			};
 
 			/**
-			Checks that a link whose text cites a numbered section leads to it, and cites no other,
-			and that a link whose whole text cites an ADR leads to it.
+			Checks that a link whose text cites an ADR or a numbered section leads to it, and cites
+			no other.
 			@param node - The link.
 			@param target - Where it leads.
 			*/
 			const agree = (node: Link | LinkReference, target: Target | undefined): void => {
 				const text = proseOf(node);
 				// A citation wholly in a code span quotes the form rather than citing.
-				const citations = outsideCodeSpans(text, citationsIn(text));
-				const sections = citations.filter((citation) => citation.kind === 'section');
-				const [citation, ...others] = citations;
-				const [section] = sections;
-				if (sections.length > 1) {
+				const citations = outsideCodeSpans(text, citationsIn(text)).filter(
+					(citation) => citation.kind !== 'heading',
+				);
+				const [citation] = citations;
+				if (citations.length > 1) {
 					context.report({
 						node,
 						messageId: 'oneCitation',
-						data: { count: String(sections.length) },
+						data: { count: String(citations.length) },
 					});
-				} else if (section !== undefined) {
-					agreeWithSection(node, target, section);
-				} else if (
-					citation?.kind === 'adr' &&
-					others.length === 0 &&
-					// An ADR citation spans only its number.
-					text === `ADR ${citation.number}`
-				) {
+				} else if (citation?.kind === 'adr') {
 					agreeWithAdr(node, target, citation);
+				} else if (citation?.kind === 'section') {
+					agreeWithSection(node, target, citation);
 				}
 			};
 
