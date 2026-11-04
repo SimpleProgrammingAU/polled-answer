@@ -186,9 +186,31 @@ describe('prose in Markdown', () => {
 		expect(found(text, 'docs/page.md')).toEqual([]);
 	});
 
+	it.each([
+		['text', 'A `pin` cushion.', 'Found in text.'],
+		["a link's text", '[A `pin` cushion](pins.md)', 'Found in link.'],
+		['text after a link', '[Pins](pins.md) and a pin `cushion`.', 'Found in text.'],
+	])('reads a match only partly in a code span in %s', (_description, text, expected) => {
+		expect(found(text, 'docs/page.md')).toEqual([expected]);
+	});
+
+	it.each([
+		['emphasis', 'A pin _cushion_.'],
+		['a link', 'A pin [cushion](pins.md).'],
+		['an autolink', 'A pin cushion@example.invalid.'],
+	])("doesn't join text across %s", (_description, text) => {
+		expect(found(text, 'docs/page.md')).toEqual([]);
+	});
+
 	it('reports where the match is', () => {
 		expect(messages('# Title\n\nA pin\ncushion.', 'docs/page.md')).toMatchObject([
 			{ line: 3, column: 3, endLine: 4, endColumn: 8 },
+		]);
+	});
+
+	it('reports where a match that ends in a code span is', () => {
+		expect(messages('# Title\n\nA pin `cushion`.', 'docs/page.md')).toMatchObject([
+			{ line: 3, column: 3, endLine: 3, endColumn: 15 },
 		]);
 	});
 

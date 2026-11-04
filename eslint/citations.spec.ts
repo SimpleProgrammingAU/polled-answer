@@ -87,12 +87,24 @@ describe('citations in Markdown', () => {
 			'a numbered section as a reference',
 			source('[roadmap §1][]', '', '[roadmap §1]: roadmap.md'),
 		],
+		['a section by its heading, with its path as code', 'See `docs/guide.md`, "Running".'],
+		['an ADR quoted in a code span', 'See `ADR 0003`.'],
 	])('accepts %s', (_description, text) => {
 		expect(messageIds(text, 'docs/page.md')).toEqual([]);
 	});
 
 	it.each([
 		['a missing ADR as link text', '[ADR 0003](adr/0003-third.md)', ['missingAdr']],
+		[
+			'a missing heading, with its path as code',
+			'See `docs/guide.md`, "Gone".',
+			['missingHeading'],
+		],
+		[
+			'a missing heading in a link, with its path as code',
+			'[See `docs/guide.md`, "Gone"](guide.md)',
+			['missingHeading'],
+		],
 		['a numbered section', 'See roadmap §1.', ['sectionAsLink']],
 		['a numbered section with no doc', 'See §1.', ['sectionAsLink']],
 		['a numbered section in alt text', '![roadmap §1](chart.png)', ['sectionByHeading']],

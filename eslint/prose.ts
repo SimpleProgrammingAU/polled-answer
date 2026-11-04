@@ -193,7 +193,8 @@ function outsideCodeSpans<Found extends Match>(text: string, matches: readonly F
 /**
 Reads the prose in the file being linted, finds what a rule looks for there, and reports each one
 that's a problem. In code that's comments and strings, and in Markdown it's text, alt text and
-titles. What's quoted in a code span, a code block or an HTML comment isn't read.
+titles. Markdown's text is read with the code spans beside it, as a comment is. What's wholly quoted
+in a code span, and what's in a code block or an HTML comment, isn't read.
 @typeParam Found - What the rule looks for, such as a citation.
 @param context - The rule's context, for the file being linted.
 @param reader - What the rule looks for, and what it makes of each one.
@@ -214,6 +215,9 @@ export function readProse<Found extends Match>(
 	const { find, problemWith, skipsDirectives = false } = reader;
 	// How many links the Markdown being read is inside.
 	let linkDepth = 0;
+	// The run of Markdown text and inline code being read: where it starts and ends in the source,
+	// and where it is.
+	let run: { start: number; end: number; place: Place } | undefined;
 
 	/**
 	Finds the problems in one stretch of prose.
@@ -247,6 +251,15 @@ export function readProse<Found extends Match>(
 		}
 	};
 
+	/** Reports the problems in the run of Markdown text being read, if there is one, and ends it. */
+	const endRun = (): void => {
+		if (run === undefined) {
+			return;
+		}
+		scan(run.start, sourceCode.text.slice(run.start, run.end), run.place);
+		run = undefined;
+	};
+
 	// Code has comments and strings, and Markdown has text, alt text and titles, so each language
 	// visits only its own.
 	return {
@@ -263,9 +276,21 @@ export function readProse<Found extends Match>(
 		'link, linkReference:exit'() {
 			linkDepth -= 1;
 		},
-		text(node: Rule.Node) {
+		// Text and the code spans beside it are read from the source as one run, as a comment is, so
+		// a code span keeps its backticks and what's only partly in one is read whole. The place keeps
+		// a GFM autolink's text apart from the text before it.
+		'text, inlineCode'(node: Rule.Node) {
 			const [start, end] = sourceCode.getRange(node);
-			scan(start, sourceCode.text.slice(start, end), linkDepth > 0 ? 'link' : 'text');
+			const place = linkDepth > 0 ? 'link' : 'text';
+			if (run?.end === start && run.place === place) {
+				run.end = end;
+			} else {
+				endRun();
+				run = { start, end, place };
+			}
+		},
+		'root:exit'() {
+			endRun();
 		},
 		// Alt text is read from the source, since its parsed value drops the backticks of its code
 		// spans.
