@@ -141,7 +141,7 @@ External links aren't fetched, so lint stays offline and gives the same result e
 
 ### Citations
 
-Comments, strings and Markdown text cite in these forms:
+Comments, strings and Markdown text, alt text and titles included, cite in these forms:
 
 | Form                      | Example                                              | Must name                                                                                 |
 | ------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -149,7 +149,7 @@ Comments, strings and Markdown text cite in these forms:
 | A section, by its heading | `docs/api-conventions.md, "Errors"`                  | A file, from the repository's root, and a heading in it, exactly. Backticks are optional. |
 | A numbered section        | `[roadmap §3](docs/roadmap.md#3-guiding-principles)` | Only as a link's text. The link must lead to the heading that starts with that number.    |
 
-A numbered section is in `roadmap` or `threat model`, or, with no name, as in `§6`, in the doc it's in. Its number changes when a section is added before it, and plain text would then cite another section without failing. A link names the heading in its fragment, so it fails instead. In code, cite the heading, as in `docs/roadmap.md, "3. Guiding principles"`.
+A numbered section is in `roadmap` or `threat model`, or, with no name, as in `§6`, in the doc it's in. Its number changes when a section is added before it, and plain text would then cite another section without failing. A link names the heading in its fragment, so it fails instead. In code, alt text and titles, which can't hold a link, cite the heading, as in `docs/roadmap.md, "3. Guiding principles"`.
 
 A link whose whole text is a citation, as in `[ADR 0009](adr/0009-json-schema-2020-12.md)`, must lead to what it cites. A citation in a code span, as in `` `ADR NNNN` ``, quotes the form rather than citing, and isn't checked. Nor is a path on its own, such as `docs/api-conventions.md`. A list of ADRs may wrap a line, in a run of `//` comments as in Markdown.
 
@@ -189,7 +189,7 @@ cspell's editor extensions read `cspell.config.js`, so an editor reports the sam
 
 ## Glossary terms
 
-[`GLOSSARY.md`](GLOSSARY.md) names the words to avoid for each term. Most of them are ordinary words elsewhere, such as `vote` and `key`, so lint flags only a short list of those that are almost never right here, kept in [`eslint.config.js`](eslint.config.js). The local rule [`avoided-terms`](eslint/avoided-terms.ts) reports each one in comments, strings and Markdown text, alt text and titles included, and names the glossary's term to use instead.
+[`GLOSSARY.md`](GLOSSARY.md) names the words to avoid for each term. Most of them are ordinary words elsewhere, such as `vote` and `key`, so lint flags only a short list of those that are almost never right here, kept in [`eslint.config.js`](eslint.config.js). The local rule [`avoided-terms`](eslint/avoided-terms.ts) reports each one in comments, strings and Markdown text, alt text and titles included, and names the glossary's term to use instead. Like `citations`, it reads prose through [`eslint/prose.ts`](eslint/prose.ts).
 
 A word matches whole, in any case, and with `-s` or `-es` on any of its words, so `surveys` and `proofs of vote` match but `surveyor` doesn't. A phrase may wrap a line, in a run of `//` comments as in Markdown. These aren't checked:
 

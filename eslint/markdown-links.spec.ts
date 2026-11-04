@@ -7,31 +7,19 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import markdown from '@eslint/markdown';
-import { Linter } from 'eslint';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
+import { fixtureRoot, lintInFixture, source } from './fixture-repo.ts';
 import { markdownLinks } from './markdown-links.ts';
 
-const fixture = path.join(import.meta.dirname, 'fixtures', 'repository');
-
-function source(...lines: string[]): string {
-	return `${lines.join('\n')}\n`;
-}
-
 // Lints Markdown as though it were `file` in the repository at `root`. The file needn't exist.
-function messageIds(text: string, file = 'docs/page.md', root = fixture): (string | undefined)[] {
-	const linter = new Linter({ cwd: root });
-	const config: Linter.Config[] = [
-		{
-			files: ['**/*.md'],
-			plugins: { markdown, local: { rules: { 'markdown-links': markdownLinks(root) } } },
-			language: 'markdown/gfm',
-			languageOptions: { frontmatter: 'yaml' },
-			rules: { 'local/markdown-links': 'error' },
-		},
-	];
-	return linter.verify(text, config, path.join(root, file)).map((message) => message.messageId);
+function messageIds(
+	text: string,
+	file = 'docs/page.md',
+	root = fixtureRoot,
+): (string | undefined)[] {
+	const rules = { 'markdown-links': markdownLinks(root) };
+	return lintInFixture(text, file, rules, root).map((message) => message.messageId);
 }
 
 describe('markdown-links', () => {
@@ -137,7 +125,7 @@ describe('markdown-links', () => {
 		onTestFinished(() => {
 			rmSync(root, { recursive: true });
 		});
-		cpSync(fixture, root, { recursive: true });
+		cpSync(fixtureRoot, root, { recursive: true });
 		rmSync(path.join(root, 'docs', 'threat-model.md'));
 		expect(
 			messageIds('[threat model §1](threat-model.md#1-scope)', 'docs/page.md', root),
@@ -149,7 +137,7 @@ describe('markdown-links', () => {
 		onTestFinished(() => {
 			rmSync(root, { recursive: true });
 		});
-		cpSync(fixture, root, { recursive: true });
+		cpSync(fixtureRoot, root, { recursive: true });
 		const link = '[Running](guide.md#running)';
 		expect(messageIds(link, 'docs/page.md', root)).toEqual([]);
 

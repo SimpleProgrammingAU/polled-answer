@@ -6,14 +6,10 @@ import path from 'node:path';
 
 import type { Rule, SourceCode } from 'eslint';
 
-import { outsideCodeSpans, proseIn } from './prose.ts';
+import { proseLanguages, readProse, type Match } from './prose.ts';
 
 /** An avoided word found in some text, and the terms to use instead. */
-interface Found {
-	/** Where it starts in the text. */
-	readonly index: number;
-	/** How long it is. */
-	readonly length: number;
+interface Found extends Match {
 	/** The word, as written but on one line. */
 	readonly word: string;
 	/** The terms, quoted and listed, as in `"Poll" or "Ballot"`. */
@@ -61,23 +57,11 @@ function patternFor(word: string): RegExp {
 }
 
 /**
-Reads the prose a Markdown node holds as properties rather than as text nodes: an image's alt
-text, and a link's, an image's or a definition's title.
-@param node - An image, image reference, link or definition.
-@returns Its alt text and title, where it has them.
-*/
-function propertiesOf(node: object): string[] {
-	const alt = 'alt' in node ? node.alt : undefined;
-	const title = 'title' in node ? node.title : undefined;
-	return [alt, title].filter((value) => typeof value === 'string');
-}
-
-/**
 Disallows each listed word or phrase that GLOSSARY.md avoids, in comments, strings and Markdown
-text, and names the glossary's term to use instead. A word matches whole, in any case, and with
-`-s` or `-es`, and a phrase may wrap a line. Code spans, code blocks, ESLint directives and HTML
-comments aren't checked. Nor is the glossary itself, which must instead avoid every listed word.
-There's no fix, because swapping a word can need the sentence reworded.
+text, alt text and titles included, and names the glossary's term to use instead. A word matches
+whole, in any case, and with `-s` or `-es`, and a phrase may wrap a line. Code spans, code blocks,
+ESLint directives and HTML comments aren't checked. Nor is the glossary itself, which must instead
+avoid every listed word. There's no fix, because swapping a word can need the sentence reworded.
 @param root - The repository's root, where GLOSSARY.md is.
 @param words - The avoided words to flag, among those the glossary lists.
 @returns The rule.
@@ -93,7 +77,7 @@ export function avoidedTerms(root: string, words: readonly string[]): Rule.RuleM
 		meta: {
 			type: 'suggestion',
 			docs: { description: 'Disallow the listed words that GLOSSARY.md avoids' },
-			languages: ['js/js', 'markdown/commonmark', 'markdown/gfm'],
+			languages: [...proseLanguages],
 			schema: [],
 			messages: {
 				avoided: 'GLOSSARY.md avoids "{{word}}". Use {{terms}} instead.',
@@ -134,11 +118,11 @@ export function avoidedTerms(root: string, words: readonly string[]): Rule.RuleM
 			});
 
 			/**
-			Finds the avoided words in some text that aren't quoted in a code span.
-			@param text - A comment, string, or Markdown text or property.
+			Finds the avoided words in some text.
+			@param text - A comment, string, or Markdown text, alt text or title.
 			@returns The words, with the terms to use instead.
 			*/
-			const foundIn = (text: string): Found[] => {
+			const find = (text: string): Found[] => {
 				const found = checked.flatMap(({ pattern, terms }) => {
 					return text
 						.matchAll(pattern)
@@ -154,7 +138,7 @@ export function avoidedTerms(root: string, words: readonly string[]): Rule.RuleM
 						.toArray();
 				});
 				// A word found inside a longer one, as `vote` is in `proof of vote`, is part of it.
-				const outermost = found.filter((each) => {
+				return found.filter((each) => {
 					return found.every((other) => {
 						return (
 							other.length <= each.length ||
@@ -163,51 +147,14 @@ export function avoidedTerms(root: string, words: readonly string[]): Rule.RuleM
 						);
 					});
 				});
-				return outsideCodeSpans(text, outermost);
 			};
 
-			/**
-			Reports the avoided words in one stretch of the source, where each one is.
-			@param start - Where the stretch starts in the source.
-			@param text - The stretch, as long as it is in the source.
-			*/
-			const scan = (start: number, text: string): void => {
-				for (const { index, length, word, terms } of foundIn(text)) {
-					context.report({
-						loc: {
-							start: sourceCode.getLocFromIndex(start + index),
-							end: sourceCode.getLocFromIndex(start + index + length),
-						},
-						messageId: 'avoided',
-						data: { word, terms },
-					});
-				}
-			};
-
-			// Code has comments and strings, and Markdown has text, so each language visits only its
-			// own.
-			return {
-				Program() {
-					for (const { start, text, isDirective } of proseIn(sourceCode)) {
-						// A directive's reason may name the word it excuses.
-						if (!isDirective) {
-							scan(start, text);
-						}
-					}
-				},
-				text(node: Rule.Node) {
-					const [start, end] = sourceCode.getRange(node);
-					scan(start, sourceCode.text.slice(start, end));
-				},
-				// Alt text and titles are unescaped, so they can't be mapped back to the source exactly,
-				// and are reported on their node.
-				'image, imageReference, link, definition'(node: Rule.Node) {
-					const found = propertiesOf(node).flatMap((text) => foundIn(text));
-					for (const { word, terms } of found) {
-						context.report({ node, messageId: 'avoided', data: { word, terms } });
-					}
-				},
-			};
+			return readProse(context, {
+				find,
+				problemWith: ({ word, terms }) => ({ messageId: 'avoided', data: { word, terms } }),
+				// A directive's reason may name the word it excuses.
+				skipsDirectives: true,
+			});
 		},
 	};
 }
