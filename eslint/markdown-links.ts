@@ -15,7 +15,9 @@ import {
 	headingsOf,
 	proseOf,
 	sectionHeading,
+	type AdrCitation,
 	type Heading,
+	type SectionCitation,
 } from './cross-references.ts';
 import { outsideCodeSpans } from './prose.ts';
 
@@ -77,6 +79,8 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 					'`{{file}}` has no section {{number}}: none of its headings starts `{{number}}.`.',
 				section:
 					'The link cites section {{number}} of `{{file}}`, so lead it to that heading, `#{{id}}`.',
+				oneCitation:
+					'The link cites {{count}} things but leads to one place, so it can only agree with one. Link each on its own, as in `[roadmap §3](roadmap.md#3-guiding-principles) and [ADR 0009](adr/0009-json-schema-2020-12.md)`.',
 			},
 		},
 		create: (context) => {
@@ -136,38 +140,36 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			};
 
 			/**
-			Checks that a link whose whole text cites an ADR or a numbered section leads to it.
+			Checks that a link that cites an ADR leads to it.
 			@param node - The link.
 			@param target - Where it leads.
+			@param citation - The ADR it cites.
 			*/
-			const agree = (node: Link | LinkReference, target: Target | undefined): void => {
-				const text = proseOf(node);
-				// A citation wholly in a code span quotes the form rather than citing.
-				const [citation, ...others] = outsideCodeSpans(text, citationsIn(text));
-				if (citation === undefined || others.length > 0) {
-					return;
+			const agreeWithAdr = (
+				node: Link | LinkReference,
+				target: Target | undefined,
+				citation: AdrCitation,
+			): void => {
+				if (
+					target === undefined ||
+					path.dirname(target.file) !== adrDirectory ||
+					!path.basename(target.file).startsWith(`${citation.number}-`)
+				) {
+					context.report({ node, messageId: 'adr', data: { number: citation.number } });
 				}
-				if (citation.kind === 'adr') {
-					// An ADR citation spans only its number.
-					if (text !== `ADR ${citation.number}`) {
-						return;
-					}
-					if (
-						target === undefined ||
-						path.dirname(target.file) !== adrDirectory ||
-						!path.basename(target.file).startsWith(`${citation.number}-`)
-					) {
-						context.report({
-							node,
-							messageId: 'adr',
-							data: { number: citation.number },
-						});
-					}
-					return;
-				}
-				if (citation.kind !== 'section' || citation.length !== text.length) {
-					return;
-				}
+			};
+
+			/**
+			Checks that a link that cites a numbered section leads to its heading.
+			@param node - The link.
+			@param target - Where it leads.
+			@param citation - The section it cites.
+			*/
+			const agreeWithSection = (
+				node: Link | LinkReference,
+				target: Target | undefined,
+				citation: SectionCitation,
+			): void => {
 				const file =
 					citation.file === undefined ? context.filename : path.join(root, citation.file);
 				const headings: readonly Heading[] =
@@ -187,6 +189,37 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 						messageId: 'section',
 						data: { number: citation.number, file: display(file), id: heading.id },
 					});
+				}
+			};
+
+			/**
+			Checks that a link whose text cites a numbered section leads to it, and cites no other,
+			and that a link whose whole text cites an ADR leads to it.
+			@param node - The link.
+			@param target - Where it leads.
+			*/
+			const agree = (node: Link | LinkReference, target: Target | undefined): void => {
+				const text = proseOf(node);
+				// A citation wholly in a code span quotes the form rather than citing.
+				const citations = outsideCodeSpans(text, citationsIn(text));
+				const sections = citations.filter((citation) => citation.kind === 'section');
+				const [citation, ...others] = citations;
+				const [section] = sections;
+				if (sections.length > 1) {
+					context.report({
+						node,
+						messageId: 'oneCitation',
+						data: { count: String(sections.length) },
+					});
+				} else if (section !== undefined) {
+					agreeWithSection(node, target, section);
+				} else if (
+					citation?.kind === 'adr' &&
+					others.length === 0 &&
+					// An ADR citation spans only its number.
+					text === `ADR ${citation.number}`
+				) {
+					agreeWithAdr(node, target, citation);
 				}
 			};
 

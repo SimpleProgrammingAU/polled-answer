@@ -45,7 +45,8 @@ describe('markdown-links', () => {
 		],
 		['a citation with more words than it', '[see ADR 0002](adr/0001-first-decision.md)'],
 		['a list of citations', '[ADRs 0001 and 0002](adr/0001-first-decision.md)'],
-		['a section citation with more words than it', '[see roadmap §2](roadmap.md#1-goals)'],
+		['a section citation with more words than it', '[see roadmap §2](roadmap.md#2-phases)'],
+		['a section citation split by emphasis', '[roadmap _§1_](roadmap.md#1-goals)'],
 		['a heading citation', '[docs/guide.md, "Running"](roadmap.md)'],
 		['an image as its text', '[![Guide](guide.md)](adr/0001-first-decision.md)'],
 		['another ADR than it quotes', '[`ADR 0002`](adr/0001-first-decision.md)'],
@@ -109,6 +110,16 @@ describe('markdown-links', () => {
 		['another section than it cites', '[roadmap §1](roadmap.md#2-phases)', 'section'],
 		['another doc than it cites', '[roadmap §1](guide.md#running)', 'section'],
 		['a section elsewhere', '[roadmap §1](https://example.invalid/roadmap)', 'section'],
+		['another section than its text cites', '[see roadmap §2](roadmap.md#1-goals)', 'section'],
+		['another doc than its text cites', '[see roadmap §1](guide.md#running)', 'section'],
+		['a section the doc lacks', '[see roadmap §9](roadmap.md#1-goals)', 'missingSection'],
+		['two sections', '[roadmap §1 and roadmap §9](roadmap.md#1-goals)', 'oneCitation'],
+		['one section twice', '[roadmap §1, or roadmap §1](roadmap.md#1-goals)', 'oneCitation'],
+		[
+			'a reference to another section than its text cites',
+			source('[see roadmap §1][first]', '', '[first]: guide.md'),
+			'section',
+		],
 		[
 			'a reference to another ADR',
 			source('[ADR 0002][first]', '', '[first]: adr/0001-first-decision.md'),
@@ -127,6 +138,8 @@ describe('markdown-links', () => {
 
 	it.each([
 		['accepts', '[§1](#1-goals)', []],
+		['accepts more words around', '[see §1](#1-goals)', []],
+		['rejects two sections for', '[§1 and §2](#1-goals)', ['oneCitation']],
 		['rejects another heading than', '[§1](#2-phases)', ['section']],
 		['rejects a section the doc lacks for', '[§3](#3-later)', ['missingSection']],
 	])('%s a section of the same doc', (_description, link, expected) => {
