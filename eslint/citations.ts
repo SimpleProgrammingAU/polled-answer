@@ -18,9 +18,9 @@ import { proseLanguages, readProse, type Place, type Problem } from './prose.ts'
 Requires every citation in comments, strings and Markdown text, alt text and titles included, to
 name something that exists: an ADR, as in `ADR 0009` or `ADRs 0009 and 0010`, and a section by its
 heading, as in `docs/api-conventions.md, "Errors"`, whose path starts from the repository's root. A
-numbered section, as in `roadmap §3`, may only be a Markdown link's text, which markdown-links
-checks, because a number silently comes to mean another section when sections are added. Elsewhere,
-it must be cited by its heading.
+numbered section, as in `roadmap §3`, may only be in a Markdown link's text, whose link
+markdown-links checks, because a number silently comes to mean another section when sections are
+added. Elsewhere, it must be cited by its heading.
 @param root - The repository's root.
 @returns The rule.
 @example

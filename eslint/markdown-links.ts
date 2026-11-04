@@ -51,9 +51,11 @@ function decode(text: string): string {
 /**
 Requires each relative link, image and link definition in Markdown to lead to a file or directory
 in the repository, and its fragment, on a link to a Markdown file, to name a heading there by the id
-GitHub gives it. A link that starts with `/` starts from the repository's root. A link whose whole
-text cites an ADR or a numbered section, as in `ADR 0009` or `roadmap §3`, must lead there. External
-links are never fetched.
+GitHub gives it. A link that starts with `/` starts from the repository's root. A link whose text
+cites an ADR, or a section by its number or its heading, as in `see ADR 0009`, `roadmap §3` or
+`docs/api-conventions.md, "Errors"`, must lead there, and cite nothing else, since it leads to one
+place. A citation wholly in a code span quotes the form, and isn't read. External links are never
+fetched.
 @param root - The repository's root.
 @returns The rule.
 @example
@@ -67,7 +69,7 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			type: 'problem',
 			docs: {
 				description:
-					'Require relative links to lead to files and headings that exist, and links that cite an ADR or a section to lead to it',
+					'Require relative links to lead to files and headings that exist, and a link that cites an ADR or a section to lead to it and cite nothing else',
 			},
 			languages: ['markdown/commonmark', 'markdown/gfm'],
 			schema: [],
