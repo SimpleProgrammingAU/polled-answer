@@ -12,11 +12,13 @@ import {
 	citationsIn,
 	hasFragment,
 	headingsIn,
+	headingsNamed,
 	headingsOf,
 	proseOf,
 	sectionHeading,
 	type AdrCitation,
 	type Heading,
+	type HeadingCitation,
 	type SectionCitation,
 } from './cross-references.ts';
 import { outsideCodeSpans } from './prose.ts';
@@ -79,6 +81,8 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 					'`{{file}}` has no section {{number}}: none of its headings starts `{{number}}.`.',
 				section:
 					'The link cites section {{number}} of `{{file}}`, so lead it to that heading, `#{{id}}`.',
+				heading:
+					'The link cites the heading "{{heading}}" in `{{file}}`, so lead it there, `#{{id}}`.',
 				oneCitation:
 					'The link cites {{count}} things but leads to one place, so it can only agree with one. Link each on its own, as in `[roadmap §3](roadmap.md#3-guiding-principles) and [ADR 0009](adr/0009-json-schema-2020-12.md)`.',
 			},
@@ -193,17 +197,43 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			};
 
 			/**
-			Checks that a link whose text cites an ADR or a numbered section leads to it, and cites
-			no other.
+			Checks that a link that cites a section by its heading leads to that heading. A missing
+			file or heading is left to the citations rule, which reports it wherever it's cited.
+			@param node - The link.
+			@param target - Where it leads.
+			@param citation - The heading it cites.
+			*/
+			const agreeWithHeading = (
+				node: Link | LinkReference,
+				target: Target | undefined,
+				citation: HeadingCitation,
+			): void => {
+				const file = path.join(root, citation.file);
+				// A repeated heading's text names each of them.
+				const headings = headingsNamed(headingsOf(file) ?? [], citation.heading);
+				const [heading] = headings;
+				if (
+					heading !== undefined &&
+					(target?.file !== file || headings.every(({ id }) => id !== target.fragment))
+				) {
+					context.report({
+						node,
+						messageId: 'heading',
+						data: { heading: citation.heading, file: citation.file, id: heading.id },
+					});
+				}
+			};
+
+			/**
+			Checks that a link whose text cites something, an ADR or a section by its number or its
+			heading, leads to it, and cites nothing else.
 			@param node - The link.
 			@param target - Where it leads.
 			*/
 			const agree = (node: Link | LinkReference, target: Target | undefined): void => {
 				const text = proseOf(node);
 				// A citation wholly in a code span quotes the form rather than citing.
-				const citations = outsideCodeSpans(text, citationsIn(text)).filter(
-					(citation) => citation.kind !== 'heading',
-				);
+				const citations = outsideCodeSpans(text, citationsIn(text));
 				const [citation] = citations;
 				if (citations.length > 1) {
 					context.report({
@@ -211,10 +241,21 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 						messageId: 'oneCitation',
 						data: { count: String(citations.length) },
 					});
-				} else if (citation?.kind === 'adr') {
-					agreeWithAdr(node, target, citation);
-				} else if (citation?.kind === 'section') {
-					agreeWithSection(node, target, citation);
+					return;
+				}
+				switch (citation?.kind) {
+					case 'adr': {
+						agreeWithAdr(node, target, citation);
+						break;
+					}
+					case 'section': {
+						agreeWithSection(node, target, citation);
+						break;
+					}
+					case 'heading': {
+						agreeWithHeading(node, target, citation);
+						break;
+					}
 				}
 			};
 

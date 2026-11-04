@@ -46,7 +46,31 @@ describe('markdown-links', () => {
 		['a citation with more words than it', '[see ADR 0002](adr/0002-second-decision.md)'],
 		['a section citation with more words than it', '[see roadmap §2](roadmap.md#2-phases)'],
 		['a section citation split by emphasis', '[roadmap _§1_](roadmap.md#1-goals)'],
-		['a heading citation', '[docs/guide.md, "Running"](roadmap.md)'],
+		['a heading it cites', '[See docs/guide.md, "Running"](guide.md#running)'],
+		[
+			'a heading it cites, with its path as code',
+			'[`docs/guide.md`, "Running"](guide.md#running)',
+		],
+		[
+			'a repeated heading it cites, by its second id',
+			'[docs/guide.md, "Notes"](guide.md#notes-1)',
+		],
+		[
+			'a heading with code that it cites',
+			'[docs/guide.md, "The `check` script"](guide.md#the-check-script)',
+		],
+		[
+			'a heading with code that it cites without its backticks',
+			'[docs/guide.md, "The check script"](guide.md#the-check-script)',
+		],
+		[
+			'anywhere, for a heading that is missing, which citations reports',
+			'[docs/guide.md, "Gone"](roadmap.md)',
+		],
+		[
+			'anywhere, for a missing file, which citations reports',
+			'[docs/gone.md, "Running"](roadmap.md)',
+		],
 		['an image as its text', '[![Guide](guide.md)](adr/0001-first-decision.md)'],
 		['another ADR than it quotes', '[`ADR 0002`](adr/0001-first-decision.md)'],
 		['another section than it quotes', '[`roadmap §1`](roadmap.md#2-phases)'],
@@ -118,6 +142,23 @@ describe('markdown-links', () => {
 		],
 		['a section and an ADR', '[roadmap §1, after ADR 0001](roadmap.md#1-goals)', 'oneCitation'],
 		['another section than its text cites', '[see roadmap §2](roadmap.md#1-goals)', 'section'],
+		[
+			'another file than the heading it cites',
+			'[docs/guide.md, "Running"](roadmap.md)',
+			'heading',
+		],
+		['another heading than it cites', '[docs/guide.md, "Running"](guide.md#notes)', 'heading'],
+		['the file of the heading it cites', '[docs/guide.md, "Running"](guide.md)', 'heading'],
+		[
+			'the heading it cites, elsewhere',
+			'[docs/guide.md, "Running"](https://example.invalid/guide)',
+			'heading',
+		],
+		[
+			'an ADR and a heading',
+			'[ADR 0001, and docs/guide.md, "Running"](adr/0001-first-decision.md)',
+			'oneCitation',
+		],
 		['another doc than its text cites', '[see roadmap §1](guide.md#running)', 'section'],
 		['a section the doc lacks', '[see roadmap §9](roadmap.md#1-goals)', 'missingSection'],
 		['two sections', '[roadmap §1 and roadmap §9](roadmap.md#1-goals)', 'oneCitation'],
@@ -152,6 +193,13 @@ describe('markdown-links', () => {
 	])('%s a section of the same doc', (_description, link, expected) => {
 		const text = source('# Roadmap', '', '## 1. Goals', '', '## 2. Phases', '', link);
 		expect(messageIds(text, 'docs/roadmap.md')).toEqual(expected);
+	});
+
+	it.each([
+		['accepts', '[docs/guide.md, "Running"](#running)', []],
+		['rejects another heading than', '[docs/guide.md, "Running"](#notes)', ['heading']],
+	])('%s the heading a link within its file cites', (_description, link, expected) => {
+		expect(messageIds(link, 'docs/guide.md')).toEqual(expected);
 	});
 
 	it('rejects a link to a section of a doc that is missing', () => {

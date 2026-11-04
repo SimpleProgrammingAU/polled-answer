@@ -5,7 +5,13 @@ import path from 'node:path';
 
 import type { Rule } from 'eslint';
 
-import { adrNumbers, citationsIn, headingsOf, type Citation } from './cross-references.ts';
+import {
+	adrNumbers,
+	citationsIn,
+	headingsNamed,
+	headingsOf,
+	type Citation,
+} from './cross-references.ts';
 import { proseLanguages, readProse, type Place, type Problem } from './prose.ts';
 
 /**
@@ -66,11 +72,10 @@ export function citations(root: string): Rule.RuleModule {
 					}
 					case 'heading': {
 						const headings = headingsOf(path.join(root, citation.file));
-						const heading = citation.heading.replaceAll('`', '');
 						if (headings === undefined) {
 							return { messageId: 'missingFile', data: { file: citation.file } };
 						}
-						return headings.some((each) => each.text.replaceAll('`', '') === heading)
+						return headingsNamed(headings, citation.heading).length > 0
 							? undefined
 							: {
 									messageId: 'missingHeading',

@@ -214,6 +214,22 @@ export function hasFragment(headings: readonly Heading[], fragment: string): boo
 }
 
 /**
+Finds the headings a citation names by their text, as in `docs/roadmap.md, "3. Guiding principles"`.
+A heading with code in it may be cited with its backticks or without them.
+@param headings - The doc's headings.
+@param heading - The heading's text, as the citation gives it.
+@returns The headings with that text, in order: more than one when it's repeated.
+@example
+```ts
+const named = headingsNamed(headingsOf('docs/roadmap.md') ?? [], '3. Guiding principles'); // [{ text: '3. Guiding principles', id: '3-guiding-principles' }]
+```
+*/
+export function headingsNamed(headings: readonly Heading[], heading: string): Heading[] {
+	const text = heading.replaceAll('`', '');
+	return headings.filter((each) => each.text.replaceAll('`', '') === text);
+}
+
+/**
 Finds a numbered section's heading, the one whose text starts with its number, as in
 `## 3. Guiding principles`.
 @param headings - The doc's headings.
