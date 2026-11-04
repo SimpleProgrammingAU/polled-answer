@@ -189,7 +189,7 @@ cspell's editor extensions read `cspell.config.js`, so an editor reports the sam
 
 ## Glossary terms
 
-[`GLOSSARY.md`](GLOSSARY.md) names the words to avoid for each term. Most of them are ordinary words elsewhere, such as `vote` and `key`, so lint flags only a short list of those that are almost never right here, kept in [`eslint.config.js`](eslint.config.js). The local rule [`avoided-terms`](eslint/avoided-terms.ts) reports each one in comments, strings and Markdown text, alt text and titles included, and names the glossary's term to use instead. It reads the same prose as `citations`, through [`eslint/prose.ts`](eslint/prose.ts).
+[`GLOSSARY.md`](GLOSSARY.md) names the words to avoid for each term. Most of them are ordinary words elsewhere, such as `vote` and `key`, so lint flags only a short list of those that are almost never right here, kept in [`eslint.config.js`](eslint.config.js). The local rule [`avoided-terms`](eslint/avoided-terms.ts) reports each one in comments, strings and Markdown text, alt text and titles included, and names the glossary's term to use instead. Like `citations`, it reads prose through [`eslint/prose.ts`](eslint/prose.ts).
 
 A word matches whole, in any case, and with `-s` or `-es` on any of its words, so `surveys` and `proofs of vote` match but `surveyor` doesn't. A phrase may wrap a line, in a run of `//` comments as in Markdown. These aren't checked:
 

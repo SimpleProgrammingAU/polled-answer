@@ -31,7 +31,8 @@ export function source(...lines: string[]): string {
 /**
 Config that turns some local rules on, for code and for Markdown. It parses Markdown as
 eslint.config.js does: as GFM, with YAML front matter.
-@param rules - The rules, by name. Each is on as `local/<name>`.
+@param rules - The rules, by name. Each is on as `local/<name>`, for the languages it lints: those
+in its meta, or both when it names none.
 @returns The config: a block for `.js` files, then one for `.md` files.
 @example
 ```ts
@@ -40,17 +41,24 @@ const languages = fixtureConfig({}).map((block) => block.language); // [undefine
 */
 export function fixtureConfig(rules: Rules): Linter.Config[] {
 	const local = { rules };
-	const on = Object.fromEntries(
-		Object.keys(rules).map((name) => [`local/${name}`, 'error'] as const),
-	);
+	// ESLint throws on a rule that's on for a language its meta leaves out.
+	const on = (language: string): Linter.RulesRecord => {
+		const names = Object.entries(rules)
+			.filter(([, rule]) => {
+				const languages = rule.meta?.languages;
+				return languages === undefined || languages.includes(language);
+			})
+			.map(([name]) => [`local/${name}`, 'error'] as const);
+		return Object.fromEntries(names);
+	};
 	return [
-		{ files: ['**/*.js'], plugins: { local }, rules: on },
+		{ files: ['**/*.js'], plugins: { local }, rules: on('js/js') },
 		{
 			files: ['**/*.md'],
 			plugins: { markdown, local },
 			language: 'markdown/gfm',
 			languageOptions: { frontmatter: 'yaml' },
-			rules: on,
+			rules: on('markdown/gfm'),
 		},
 	];
 }

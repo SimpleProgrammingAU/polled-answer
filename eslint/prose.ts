@@ -3,6 +3,8 @@
 
 // What the rules that read prose share: where it is, in code's comments and strings and in Markdown's text, alt text and titles; which of it is quoted in code spans; and where to report what a rule finds in the rest.
 
+import assert from 'node:assert/strict';
+
 import type { Rule, SourceCode } from 'eslint';
 
 /** The languages a rule that reads prose lints: code, and Markdown as CommonMark or GFM. */
@@ -71,6 +73,10 @@ const directive = /^\s*eslint-(?:disable|enable)/v;
 // What separates two `//` comments on consecutive lines, with nothing else between them.
 const lineBreak = /^[\t ]*\r?\n[\t ]*$/v;
 
+// What an image's alt text holds that can't close it: an escape and a code span, as in `\]` and
+// `` `]` ``. And the brackets that open and close it, which pair up as Markdown's do.
+const altTokens = new RegExp(String.raw`\\[\s\S]|${codeSpans.source}|[\[\]]`, 'gv');
+
 /**
 Blanks the delimiters in some text with spaces, so it stays as long as it is in the source and a
 delimiter can't open a code span.
@@ -134,15 +140,36 @@ function proseIn(sourceCode: SourceCode): Stretch[] {
 }
 
 /**
-Reads the prose a Markdown node holds as properties rather than as text nodes: an image's alt
-text, and a link's, an image's or a definition's title.
-@param node - An image, image reference, link or definition.
-@returns Its alt text and title, where it has them.
+Finds where an image's alt text ends in the source: at the `]` that closes the `![` before it.
+@param text - The source.
+@param start - Where the alt text starts, after its `![`.
+@param end - Where the image ends.
+@returns Where the alt text ends.
 */
-function propertiesOf(node: object): string[] {
-	const alt = 'alt' in node ? node.alt : undefined;
-	const title = 'title' in node ? node.title : undefined;
-	return [alt, title].filter((value) => typeof value === 'string');
+function altEnd(text: string, start: number, end: number): number {
+	let depth = 0;
+	const close = text
+		.slice(start, end)
+		.matchAll(altTokens)
+		.find(({ 0: token }) => {
+			if (token === '[') {
+				depth += 1;
+			} else if (token === ']') {
+				depth -= 1;
+			}
+			return depth < 0;
+		});
+	assert.ok(close, "Markdown's parser closes an image's alt text.");
+	return start + close.index;
+}
+
+/**
+Reads a Markdown node's title, which it holds as a property rather than as text.
+@param node - An image, link or definition.
+@returns Its title, or nothing when it has none.
+*/
+function titleOf(node: object): string | undefined {
+	return 'title' in node && typeof node.title === 'string' ? node.title : undefined;
 }
 
 /**
@@ -240,13 +267,23 @@ export function readProse<Found extends Match>(
 			const [start, end] = sourceCode.getRange(node);
 			scan(start, sourceCode.text.slice(start, end), linkDepth > 0 ? 'link' : 'text');
 		},
-		// Alt text and titles are unescaped, so they can't be mapped back to the source exactly,
-		// and are reported on their node.
-		'image, imageReference, link, definition'(node: Rule.Node) {
-			for (const text of propertiesOf(node)) {
-				for (const { problem } of problemsIn(text, 'attribute')) {
-					context.report({ node, ...problem });
-				}
+		// Alt text is read from the source, since its parsed value drops the backticks of its code
+		// spans.
+		'image, imageReference'(node: Rule.Node) {
+			const [start, end] = sourceCode.getRange(node);
+			const altStart = start + '!['.length;
+			const alt = sourceCode.text.slice(altStart, altEnd(sourceCode.text, altStart, end));
+			scan(altStart, alt, 'attribute');
+		},
+		// A title is unescaped, so it can't be mapped back to the source exactly, and is reported on
+		// its node.
+		'image, link, definition'(node: Rule.Node) {
+			const title = titleOf(node);
+			if (title === undefined) {
+				return;
+			}
+			for (const { problem } of problemsIn(title, 'attribute')) {
+				context.report({ node, ...problem });
 			}
 		},
 	};

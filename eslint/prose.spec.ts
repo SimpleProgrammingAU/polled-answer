@@ -77,8 +77,8 @@ describe('prose in code', () => {
 		['line comments with code between them', '// A pin\nconst a = 1; // cushion.'],
 		['a block comment and a line comment', '/* A pin */\n// cushion.'],
 		[
-			'a directive and the comments around it',
-			'// A pin\n// eslint-disable-next-line local/pin-cushion -- cushion\n// A pin cushion.',
+			'a directive and the comment after it',
+			'// eslint-disable-next-line local/pin-cushion -- A pin\n// cushion, and a pin cushion.',
 		],
 	])("doesn't join or read %s", (_description, text) => {
 		expect(found(text)).toEqual([]);
@@ -159,6 +159,9 @@ describe('prose in Markdown', () => {
 		["an image's alt text", '![A pin cushion](pins.png)'],
 		["an image reference's alt text", source('![A pin cushion][pins]', '', '[pins]: pins.png')],
 		["a linked image's alt text", '[![A pin cushion](pins.png)](pins.md)'],
+		['alt text after brackets', '![[A] pin cushion](pins.png)'],
+		['alt text after an escaped bracket', String.raw`![A \] pin cushion](pins.png)`],
+		['alt text after a code span with a bracket', '![A `]` pin cushion](pins.png)'],
 		["a link's title", '[Pins](pins.md "A pin cushion")'],
 		["an image's title", '![Pins](pins.png "A pin cushion")'],
 		["a definition's title", '[pins]: pins.md "A pin cushion"'],
@@ -168,6 +171,7 @@ describe('prose in Markdown', () => {
 
 	it.each([
 		['inline code', 'A `pin cushion`.'],
+		['a code span in alt text', '![A `pin cushion`](pins.png)'],
 		['a code block', source('```text', 'A pin cushion.', '```')],
 		['a URL', '[Pins](<pin cushion.md>)'],
 		['an HTML comment', '<!-- A pin cushion. -->'],
@@ -188,9 +192,15 @@ describe('prose in Markdown', () => {
 		]);
 	});
 
-	it('reports a match in an attribute on its node', () => {
+	it('reports where the match is in alt text', () => {
 		expect(messages('See ![A pin cushion](pins.png).', 'docs/page.md')).toMatchObject([
-			{ line: 1, column: 5, endLine: 1, endColumn: 31 },
+			{ line: 1, column: 9, endLine: 1, endColumn: 20 },
+		]);
+	});
+
+	it('reports a match in a title on its node', () => {
+		expect(messages('See [Pins](pins.md "A pin cushion").', 'docs/page.md')).toMatchObject([
+			{ line: 1, column: 5, endLine: 1, endColumn: 36 },
 		]);
 	});
 });
