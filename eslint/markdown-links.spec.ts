@@ -48,6 +48,20 @@ describe('markdown-links', () => {
 		['a section citation with more words than it', '[see roadmap §2](roadmap.md#1-goals)'],
 		['a heading citation', '[docs/guide.md, "Running"](roadmap.md)'],
 		['an image as its text', '[![Guide](guide.md)](adr/0001-first-decision.md)'],
+		['another ADR than it quotes', '[`ADR 0002`](adr/0001-first-decision.md)'],
+		['another section than it quotes', '[`roadmap §1`](roadmap.md#2-phases)'],
+		[
+			'another section than code that starts with a backtick quotes',
+			'[See `` `roadmap §1 ``](roadmap.md#2-phases)',
+		],
+		[
+			'another section than code that ends with a backtick quotes',
+			'[See `` roadmap §1` ``](roadmap.md#2-phases)',
+		],
+		[
+			'another section than code with a backtick in it quotes',
+			'[See `` a`b roadmap §1 ``](roadmap.md#2-phases)',
+		],
 	])('accepts a link to %s', (_description, text) => {
 		expect(messageIds(text)).toEqual([]);
 	});

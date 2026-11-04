@@ -13,10 +13,11 @@ import {
 	hasFragment,
 	headingsIn,
 	headingsOf,
+	proseOf,
 	sectionHeading,
-	textOf,
 	type Heading,
 } from './cross-references.ts';
+import { outsideCodeSpans } from './prose.ts';
 
 /** Where a relative link leads. */
 interface Target {
@@ -140,8 +141,9 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			@param target - Where it leads.
 			*/
 			const agree = (node: Link | LinkReference, target: Target | undefined): void => {
-				const text = textOf(node);
-				const [citation, ...others] = citationsIn(text);
+				const text = proseOf(node);
+				// A citation wholly in a code span quotes the form rather than citing.
+				const [citation, ...others] = outsideCodeSpans(text, citationsIn(text));
 				if (citation === undefined || others.length > 0) {
 					return;
 				}

@@ -179,8 +179,15 @@ writing them. A match only partly inside one is kept.
 @param text - The text the matches were found in.
 @param matches - What was found.
 @returns The matches outside code spans, in their order.
+@example
+```ts
+const matches = outsideCodeSpans('ADR 0001, not `ADR 0002`', [{ index: 0, length: 8 }, { index: 15, length: 8 }]); // [{ index: 0, length: 8 }]
+```
 */
-function outsideCodeSpans<Found extends Match>(text: string, matches: readonly Found[]): Found[] {
+export function outsideCodeSpans<Found extends Match>(
+	text: string,
+	matches: readonly Found[],
+): Found[] {
 	const quotes = text
 		.matchAll(codeSpans)
 		.map((span) => ({ start: span.index, end: span.index + span[0].length }))

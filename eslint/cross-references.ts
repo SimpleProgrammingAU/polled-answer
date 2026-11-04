@@ -87,6 +87,38 @@ const numberedFiles = new Map([
 ]);
 
 /**
+Reads a node's text as it renders: every value under it except raw HTML's.
+@param node - A node in a Markdown tree.
+@param code - Writes a code span's text, from its value.
+@returns What a reader sees of it, without its formatting.
+*/
+function rendered(node: Nodes, code: (value: string) => string): string {
+	if (node.type === 'html') {
+		return '';
+	}
+	if (node.type === 'inlineCode') {
+		return code(node.value);
+	}
+	if ('children' in node) {
+		return node.children.map((child) => rendered(child, code)).join('');
+	}
+	return 'value' in node ? node.value : '';
+}
+
+/**
+Writes a code span's text back in backticks, as Markdown does: in a fence longer than any run of
+backticks in it, and spaced from a backtick at either end.
+@param value - The code span's text.
+@returns It as Markdown writes it.
+*/
+function fenced(value: string): string {
+	const longest = Math.max(0, ...(value.match(/`+/gv) ?? []).map((run) => run.length));
+	const fence = '`'.repeat(longest + 1);
+	const space = value.startsWith('`') || value.endsWith('`') ? ' ' : '';
+	return `${fence}${space}${value}${space}${fence}`;
+}
+
+/**
 Reads a node's text as it renders, as markdown/no-missing-link-fragments reads a heading's: every
 value under it except raw HTML's.
 @param node - A node in a Markdown tree.
@@ -97,13 +129,21 @@ textOf({ type: 'link', url: 'docs/adr/0009-json-schema-2020-12.md', children: [{
 ```
 */
 export function textOf(node: Nodes): string {
-	if (node.type === 'html') {
-		return '';
-	}
-	if ('children' in node) {
-		return node.children.map((child) => textOf(child)).join('');
-	}
-	return 'value' in node ? node.value : '';
+	return rendered(node, (value) => value);
+}
+
+/**
+Reads a node's text as {@link textOf} does, but with each code span still in backticks, so a
+citation it quotes can be told apart from one it's only part of.
+@param node - A node in a Markdown tree.
+@returns What a reader sees of it, with its code spans.
+@example
+```ts
+proseOf({ type: 'link', url: 'docs/adr/0009-json-schema-2020-12.md', children: [{ type: 'text', value: 'See ' }, { type: 'inlineCode', value: 'ADR 0009' }] }); // 'See `ADR 0009`'
+```
+*/
+export function proseOf(node: Nodes): string {
+	return rendered(node, fenced);
 }
 
 /**
