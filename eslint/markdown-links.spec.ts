@@ -75,6 +75,35 @@ describe('markdown-links', () => {
 		['another ADR than it quotes', '[`ADR 0002`](adr/0001-first-decision.md)'],
 		['another section than it quotes', '[`roadmap §1`](roadmap.md#2-phases)'],
 		[
+			'another ADR than it quotes after an escaped backtick',
+			'[\\` and `ADR 0002`](adr/0001-first-decision.md)',
+		],
+		[
+			'another ADR than it quotes right after an escaped backtick',
+			'[a\\``ADR 0002`](adr/0001-first-decision.md)',
+		],
+		['a section whose doc is named as code', '[`roadmap` §2](roadmap.md#2-phases)'],
+		['a section whose doc is capitalised', '[Roadmap §2](roadmap.md#2-phases)'],
+		['a section whose doc is possessive', "[the roadmap's §2](roadmap.md#2-phases)"],
+		[
+			'a section whose doc is possessive, with a curly apostrophe',
+			'[the roadmap’s §2](roadmap.md#2-phases)',
+		],
+		['a section whose citation wraps a line', '[see the roadmap\n§2](roadmap.md#2-phases)'],
+		['a section whose doc wraps a line', '[see threat\nmodel §1](threat-model.md#1-scope)'],
+		[
+			'a section of a page outside the repository',
+			'[RFC 9110 §15](https://example.invalid/rfc9110#section-15)',
+		],
+		[
+			'two sections of a page outside the repository',
+			'[RFC 9110 §15 and §16](https://example.invalid/rfc9110)',
+		],
+		[
+			'a reference to a section of a page outside the repository',
+			source('[RFC 9110 §15][rfc]', '', '[rfc]: https://example.invalid/rfc9110#section-15'),
+		],
+		[
 			'another section than code that starts with a backtick quotes',
 			'[See `` `roadmap §1 ``](roadmap.md#2-phases)',
 		],
@@ -133,6 +162,11 @@ describe('markdown-links', () => {
 		['another section than it cites', '[roadmap §1](roadmap.md#2-phases)', 'section'],
 		['another doc than it cites', '[roadmap §1](guide.md#running)', 'section'],
 		['a section elsewhere', '[roadmap §1](https://example.invalid/roadmap)', 'section'],
+		[
+			'another section than a capitalised citation',
+			'[Roadmap §1](roadmap.md#2-phases)',
+			'section',
+		],
 		['another ADR than its text cites', '[see ADR 0002](adr/0001-first-decision.md)', 'adr'],
 		['two ADRs', '[ADRs 0001 and 0002](adr/0001-first-decision.md)', 'oneCitation'],
 		[
@@ -198,8 +232,29 @@ describe('markdown-links', () => {
 	it.each([
 		['accepts', '[docs/guide.md, "Running"](#running)', []],
 		['rejects another heading than', '[docs/guide.md, "Running"](#notes)', ['heading']],
+		['reads unsaved headings for', '[docs/guide.md, "Run"](#running)', ['heading']],
+		['accepts a citation in', '[docs/guide.md, "Notes on ADR 0002"](#notes-on-adr-0002)', []],
+		[
+			'rejects another heading than one with a citation in',
+			'[docs/guide.md, "Notes on ADR 0002"](#running)',
+			['heading'],
+		],
 	])('%s the heading a link within its file cites', (_description, link, expected) => {
-		expect(messageIds(link, 'docs/guide.md')).toEqual(expected);
+		// The headings as they are being edited: the guide on disk has `Running`, not `Run`.
+		const text = source(
+			'# Guide',
+			'',
+			'## Running',
+			'',
+			'### Notes',
+			'',
+			'## Run',
+			'',
+			'## Notes on ADR 0002',
+			'',
+			link,
+		);
+		expect(messageIds(text, 'docs/guide.md')).toEqual(expected);
 	});
 
 	it('rejects a link to a section of a doc that is missing', () => {

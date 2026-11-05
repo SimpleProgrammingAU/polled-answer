@@ -21,7 +21,7 @@ import {
 	type HeadingCitation,
 	type SectionCitation,
 } from './cross-references.ts';
-import { outsideCodeSpans } from './prose.ts';
+import { outsideQuotes } from './prose.ts';
 
 /** Where a relative link leads. */
 interface Target {
@@ -54,8 +54,8 @@ in the repository, and its fragment, on a link to a Markdown file, to name a hea
 GitHub gives it. A link that starts with `/` starts from the repository's root. A link whose text
 cites an ADR, or a section by its number or its heading, as in `see ADR 0009`, `roadmap §3` or
 `docs/api-conventions.md, "Errors"`, must lead there, and cite nothing else, since it leads to one
-place. A citation wholly in a code span quotes the form, and isn't read. External links are never
-fetched.
+place. A citation wholly in a code span quotes the form, and isn't read, and a section with no doc's
+name, in an external link, is the linked page's. External links are never fetched.
 @param root - The repository's root.
 @returns The rule.
 @example
@@ -211,8 +211,13 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 				citation: HeadingCitation,
 			): void => {
 				const file = path.join(root, citation.file);
+				// The file being linted is read as it is, which in an editor may not be saved yet.
+				const all: readonly Heading[] =
+					file === context.filename
+						? headingsIn(sourceCode.ast)
+						: (headingsOf(file) ?? []);
 				// A repeated heading's text names each of them.
-				const headings = headingsNamed(headingsOf(file) ?? [], citation.heading);
+				const headings = headingsNamed(all, citation.heading);
 				const [heading] = headings;
 				if (
 					heading !== undefined &&
@@ -233,9 +238,17 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			@param target - Where it leads.
 			*/
 			const agree = (node: Link | LinkReference, target: Target | undefined): void => {
-				const text = proseOf(node);
-				// A citation wholly in a code span quotes the form rather than citing.
-				const citations = outsideCodeSpans(text, citationsIn(text));
+				const { text, quotes } = proseOf(node);
+				// A citation wholly in a code span quotes the form rather than citing. A section with no
+				// doc's name, in a link that leads outside the repository, as in `[RFC 9110 §15](…)`, is
+				// that page's.
+				const citations = outsideQuotes(citationsIn(text), quotes).filter((citation) => {
+					return (
+						target !== undefined ||
+						citation.kind !== 'section' ||
+						citation.file !== undefined
+					);
+				});
 				const [citation] = citations;
 				if (citations.length > 1) {
 					context.report({

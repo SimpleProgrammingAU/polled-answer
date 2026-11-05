@@ -194,6 +194,16 @@ describe('prose in Markdown', () => {
 		expect(found(text, 'docs/page.md')).toEqual([expected]);
 	});
 
+	it('reads text after an escaped backtick as text', () => {
+		expect(found('A \\`pin cushion, and a `code` span.', 'docs/page.md')).toEqual([
+			'Found in text.',
+		]);
+	});
+
+	it("doesn't read a code span after an escaped backtick", () => {
+		expect(found('A \\` and a `pin cushion`.', 'docs/page.md')).toEqual([]);
+	});
+
 	it.each([
 		['emphasis', 'A pin _cushion_.'],
 		['a link', 'A pin [cushion](pins.md).'],

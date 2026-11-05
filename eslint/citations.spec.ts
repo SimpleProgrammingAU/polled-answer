@@ -61,6 +61,11 @@ describe('citations in code', () => {
 			['missingHeading'],
 		],
 		['a heading in the wrong case', '// docs/guide.md, "running"', ['missingHeading']],
+		[
+			'a missing heading with a numbered section in it',
+			'// docs/guide.md, "Running §1"',
+			['missingHeading'],
+		],
 		['a numbered section', '// roadmap §1', ['sectionByHeading']],
 		['a numbered section of the threat model', '// threat model §1', ['sectionByHeading']],
 		['a numbered section with no doc', '// §1', ['sectionByHeading']],
@@ -89,6 +94,7 @@ describe('citations in Markdown', () => {
 		],
 		['a section by its heading, with its path as code', 'See `docs/guide.md`, "Running".'],
 		['an ADR quoted in a code span', 'See `ADR 0003`.'],
+		['an ADR quoted in a code span after an escaped backtick', 'See \\` and `ADR 0003`.'],
 	])('accepts %s', (_description, text) => {
 		expect(messageIds(text, 'docs/page.md')).toEqual([]);
 	});
@@ -100,6 +106,7 @@ describe('citations in Markdown', () => {
 			'See `docs/guide.md`, "Gone".',
 			['missingHeading'],
 		],
+		['a missing ADR after an escaped backtick', 'See \\`ADR 0003 and `code`.', ['missingAdr']],
 		[
 			'a missing heading in a link, with its path as code',
 			'[See `docs/guide.md`, "Gone"](guide.md)',

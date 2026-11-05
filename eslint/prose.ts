@@ -173,27 +173,35 @@ function titleOf(node: object): string | undefined {
 }
 
 /**
-Drops the matches in some text that are wholly inside a code span, which quotes them rather than
-writing them. A match only partly inside one is kept.
+Finds the code spans in some text, as Markdown writes them.
+@param text - Text no parser has read, such as a comment, alt text or a title.
+@returns Where each code span is, its backticks included.
+*/
+function codeSpansIn(text: string): Match[] {
+	return text
+		.matchAll(codeSpans)
+		.map((span) => ({ index: span.index, length: span[0].length }))
+		.toArray();
+}
+
+/**
+Drops the matches wholly inside a code span, which quotes them rather than writing them. A match
+only partly inside one is kept.
 @typeParam Found - What was found, such as a citation.
-@param text - The text the matches were found in.
 @param matches - What was found.
+@param quotes - Where the code spans are, in the same text.
 @returns The matches outside code spans, in their order.
 @example
 ```ts
-const matches = outsideCodeSpans('ADR 0001, not `ADR 0002`', [{ index: 0, length: 8 }, { index: 15, length: 8 }]); // [{ index: 0, length: 8 }]
+const matches = outsideQuotes([{ index: 0, length: 8 }, { index: 15, length: 8 }], [{ index: 14, length: 10 }]); // [{ index: 0, length: 8 }]
 ```
 */
-export function outsideCodeSpans<Found extends Match>(
-	text: string,
+export function outsideQuotes<Found extends Match>(
 	matches: readonly Found[],
+	quotes: readonly Match[],
 ): Found[] {
-	const quotes = text
-		.matchAll(codeSpans)
-		.map((span) => ({ start: span.index, end: span.index + span[0].length }))
-		.toArray();
 	return matches.filter(({ index, length }) =>
-		quotes.every(({ start, end }) => index < start || index + length > end),
+		quotes.every((quote) => index < quote.index || index + length > quote.index + quote.length),
 	);
 }
 
@@ -223,17 +231,22 @@ export function readProse<Found extends Match>(
 	// How many links the Markdown being read is inside.
 	let linkDepth = 0;
 	// The run of Markdown text and inline code being read: where it starts and ends in the source,
-	// and where it is.
-	let run: { start: number; end: number; place: Place } | undefined;
+	// where it is, and where its code spans are in it.
+	let run: { start: number; end: number; place: Place; quotes: Match[] } | undefined;
 
 	/**
 	Finds the problems in one stretch of prose.
 	@param text - The stretch.
 	@param place - Where it is.
+	@param quotes - Where its code spans are.
 	@returns Each problem, with what was found.
 	*/
-	const problemsIn = (text: string, place: Place): { found: Found; problem: Problem }[] => {
-		return outsideCodeSpans(text, find(text)).flatMap((found) => {
+	const problemsIn = (
+		text: string,
+		place: Place,
+		quotes: readonly Match[],
+	): { found: Found; problem: Problem }[] => {
+		return outsideQuotes(find(text), quotes).flatMap((found) => {
 			const problem = problemWith(found, place);
 			return problem === undefined ? [] : [{ found, problem }];
 		});
@@ -244,9 +257,10 @@ export function readProse<Found extends Match>(
 	@param start - Where the stretch starts in the source.
 	@param text - The stretch, as long as it is in the source.
 	@param place - Where it is.
+	@param quotes - Where its code spans are.
 	*/
-	const scan = (start: number, text: string, place: Place): void => {
-		for (const { found, problem } of problemsIn(text, place)) {
+	const scan = (start: number, text: string, place: Place, quotes: readonly Match[]): void => {
+		for (const { found, problem } of problemsIn(text, place, quotes)) {
 			const from = start + found.index;
 			context.report({
 				loc: {
@@ -263,8 +277,25 @@ export function readProse<Found extends Match>(
 		if (run === undefined) {
 			return;
 		}
-		scan(run.start, sourceCode.text.slice(run.start, run.end), run.place);
+		scan(run.start, sourceCode.text.slice(run.start, run.end), run.place, run.quotes);
 		run = undefined;
+	};
+
+	/**
+	Adds a node of Markdown text or inline code to the run being read, or starts a run with it when
+	the node isn't next to the run in the source, or is in another place.
+	@param node - A node of text or inline code.
+	@returns The run's code spans, and where the node is in the run.
+	*/
+	const extend = (node: Rule.Node): { quotes: Match[]; at: Match } => {
+		const [start, end] = sourceCode.getRange(node);
+		const place = linkDepth > 0 ? 'link' : 'text';
+		if (run?.end !== start || run.place !== place) {
+			endRun();
+			run = { start, end, place, quotes: [] };
+		}
+		run.end = end;
+		return { quotes: run.quotes, at: { index: start - run.start, length: end - start } };
 	};
 
 	// Code has comments and strings, and Markdown has text, alt text and titles, so each language
@@ -273,7 +304,7 @@ export function readProse<Found extends Match>(
 		Program() {
 			for (const { start, text, isDirective } of proseIn(sourceCode)) {
 				if (!(isDirective && skipsDirectives)) {
-					scan(start, text, 'code');
+					scan(start, text, 'code', codeSpansIn(text));
 				}
 			}
 		},
@@ -284,17 +315,15 @@ export function readProse<Found extends Match>(
 			linkDepth -= 1;
 		},
 		// Text and the code spans beside it are read from the source as one run, as a comment is, so
-		// a code span keeps its backticks and what's only partly in one is read whole. The place keeps
-		// a GFM autolink's text apart from the text before it.
-		'text, inlineCode'(node: Rule.Node) {
-			const [start, end] = sourceCode.getRange(node);
-			const place = linkDepth > 0 ? 'link' : 'text';
-			if (run?.end === start && run.place === place) {
-				run.end = end;
-			} else {
-				endRun();
-				run = { start, end, place };
-			}
+		// what's only partly in a code span is read whole. The parser says where each code span is,
+		// which a pattern can't tell past an escaped backtick. The place keeps a GFM autolink's text
+		// apart from the text before it.
+		text(node: Rule.Node) {
+			extend(node);
+		},
+		inlineCode(node: Rule.Node) {
+			const { quotes, at } = extend(node);
+			quotes.push(at);
 		},
 		'root:exit'() {
 			endRun();
@@ -305,7 +334,7 @@ export function readProse<Found extends Match>(
 			const [start, end] = sourceCode.getRange(node);
 			const altStart = start + '!['.length;
 			const alt = sourceCode.text.slice(altStart, altEnd(sourceCode.text, altStart, end));
-			scan(altStart, alt, 'attribute');
+			scan(altStart, alt, 'attribute', codeSpansIn(alt));
 		},
 		// A title is unescaped, so it can't be mapped back to the source exactly, and is reported on
 		// its node.
@@ -314,7 +343,8 @@ export function readProse<Found extends Match>(
 			if (title === undefined) {
 				return;
 			}
-			for (const { problem } of problemsIn(title, 'attribute')) {
+			const problems = problemsIn(title, 'attribute', codeSpansIn(title));
+			for (const { problem } of problems) {
 				context.report({ node, ...problem });
 			}
 		},

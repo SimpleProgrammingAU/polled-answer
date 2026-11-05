@@ -13,6 +13,8 @@ import { MarkdownLanguage } from '@eslint/markdown';
 import GithubSlugger from 'github-slugger';
 import type { Nodes, Root } from 'mdast';
 
+import type { Match } from './prose.ts';
+
 /** A heading in a Markdown file. */
 export interface Heading {
 	/** Its text as it renders, without Markdown's formatting. */
@@ -60,6 +62,14 @@ export interface SectionCitation extends Span {
 /** A citation of an ADR or of a doc's section. */
 export type Citation = AdrCitation | HeadingCitation | SectionCitation;
 
+/** A Markdown node's text as it renders, and where its code spans are in it. */
+export interface Prose {
+	/** The text, without its formatting. */
+	readonly text: string;
+	/** Where each code span's text is in it. */
+	readonly quotes: readonly Match[];
+}
+
 // Parses Markdown as eslint.config.js does, so a heading here is a heading there.
 const markdown = new MarkdownLanguage({ mode: 'gfm' });
 const languageOptions = { frontmatter: 'yaml' } as const;
@@ -77,46 +87,16 @@ const adrCitations = /\bADRs?\s+\d+(?:(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\
 // may be escaped.
 const headingCitations = /(?<file>[\w.\/\-]+\.md)`?, \\?"(?<heading>[^"\\\n]+)\\?"/gv;
 
-// `roadmap §3`, `threat model §5`, and `§6` alone.
-const sectionCitations = /(?:\b(?<document>roadmap|threat model) )?§(?<number>\d+)/gv;
+// `roadmap §3`, `threat model §5`, and `§6` alone. The doc's name may be in any case, possessive,
+// as in `the roadmap's §3`, and wrap a line.
+const sectionCitations =
+	/(?:\b(?<document>roadmap|threat\s+model)(?:['’]s)?\s+)?§(?<number>\d+)/giv;
 
 // The docs whose sections are numbered, by the name a citation gives each.
 const numberedFiles = new Map([
 	['roadmap', 'docs/roadmap.md'],
 	['threat model', 'docs/threat-model.md'],
 ]);
-
-/**
-Reads a node's text as it renders: every value under it except raw HTML's.
-@param node - A node in a Markdown tree.
-@param code - Writes a code span's text, from its value.
-@returns What a reader sees of it, without its formatting.
-*/
-function rendered(node: Nodes, code: (value: string) => string): string {
-	if (node.type === 'html') {
-		return '';
-	}
-	if (node.type === 'inlineCode') {
-		return code(node.value);
-	}
-	if ('children' in node) {
-		return node.children.map((child) => rendered(child, code)).join('');
-	}
-	return 'value' in node ? node.value : '';
-}
-
-/**
-Writes a code span's text back in backticks, as Markdown does: in a fence longer than any run of
-backticks in it, and spaced from a backtick at either end.
-@param value - The code span's text.
-@returns It as Markdown writes it.
-*/
-function fenced(value: string): string {
-	const longest = Math.max(0, ...(value.match(/`+/gv) ?? []).map((run) => run.length));
-	const fence = '`'.repeat(longest + 1);
-	const space = value.startsWith('`') || value.endsWith('`') ? ' ' : '';
-	return `${fence}${space}${value}${space}${fence}`;
-}
 
 /**
 Reads a node's text as it renders, as markdown/no-missing-link-fragments reads a heading's: every
@@ -129,21 +109,42 @@ textOf({ type: 'link', url: 'docs/adr/0009-json-schema-2020-12.md', children: [{
 ```
 */
 export function textOf(node: Nodes): string {
-	return rendered(node, (value) => value);
+	if (node.type === 'html') {
+		return '';
+	}
+	if ('children' in node) {
+		return node.children.map((child) => textOf(child)).join('');
+	}
+	return 'value' in node ? node.value : '';
 }
 
 /**
-Reads a node's text as {@link textOf} does, but with each code span still in backticks, so a
-citation it quotes can be told apart from one it's only part of.
+Reads a node's text as {@link textOf} does, and where its code spans are in it, so a citation one
+quotes can be told apart from one it's only part of.
 @param node - A node in a Markdown tree.
-@returns What a reader sees of it, with its code spans.
+@returns What a reader sees of it, and where each code span's text is in that.
 @example
 ```ts
-proseOf({ type: 'link', url: 'docs/adr/0009-json-schema-2020-12.md', children: [{ type: 'text', value: 'See ' }, { type: 'inlineCode', value: 'ADR 0009' }] }); // 'See `ADR 0009`'
+const prose = proseOf({ type: 'link', url: 'docs/adr/0009-json-schema-2020-12.md', children: [{ type: 'text', value: 'See ' }, { type: 'inlineCode', value: 'ADR 0009' }] }); // { text: 'See ADR 0009', quotes: [{ index: 4, length: 8 }] }
 ```
 */
-export function proseOf(node: Nodes): string {
-	return rendered(node, fenced);
+export function proseOf(node: Nodes): Prose {
+	let text = '';
+	const quotes: Match[] = [];
+	const visit = (each: Nodes): void => {
+		if ('children' in each) {
+			for (const child of each.children) {
+				visit(child);
+			}
+			return;
+		}
+		if (each.type === 'inlineCode') {
+			quotes.push({ index: text.length, length: each.value.length });
+		}
+		text += textOf(each);
+	};
+	visit(node);
+	return { text, quotes };
 }
 
 /**
@@ -260,7 +261,8 @@ export function adrNumbers(root: string): ReadonlySet<string> {
 
 /**
 Finds the citations in some text: of ADRs, of sections by their headings, and of numbered sections.
-Each number in a list of ADRs is a citation of its own.
+Each number in a list of ADRs is a citation of its own. A citation inside another, as an ADR is in
+a heading's text, is part of it.
 @param text - The text, such as a comment, a string or a paragraph.
 @returns The citations, in no particular order.
 @example
@@ -294,11 +296,22 @@ export function citationsIn(text: string): Citation[] {
 		const document = groups?.document;
 		citations.push({
 			kind: 'section',
-			file: document === undefined ? undefined : numberedFiles.get(document),
+			file:
+				document === undefined
+					? undefined
+					: numberedFiles.get(document.toLowerCase().replaceAll(/\s+/gv, ' ')),
 			number: String(groups?.number),
 			index,
 			length: whole.length,
 		});
 	}
-	return citations;
+	return citations.filter((each) => {
+		return citations.every((other) => {
+			return (
+				other === each ||
+				other.index > each.index ||
+				each.index + each.length > other.index + other.length
+			);
+		});
+	});
 }
