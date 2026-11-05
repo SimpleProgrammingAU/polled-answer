@@ -13,6 +13,8 @@ import { MarkdownLanguage } from '@eslint/markdown';
 import GithubSlugger from 'github-slugger';
 import type { Nodes, Root } from 'mdast';
 
+import type { Match } from './prose.ts';
+
 /** A heading in a Markdown file. */
 export interface Heading {
 	/** Its text as it renders, without Markdown's formatting. */
@@ -60,6 +62,14 @@ export interface SectionCitation extends Span {
 /** A citation of an ADR or of a doc's section. */
 export type Citation = AdrCitation | HeadingCitation | SectionCitation;
 
+/** A Markdown node's text as it renders, and where its code spans are in it. */
+export interface Prose {
+	/** The text, without its formatting. */
+	readonly text: string;
+	/** Where each code span's text is in it. */
+	readonly quotes: readonly Match[];
+}
+
 // Parses Markdown as eslint.config.js does, so a heading here is a heading there.
 const markdown = new MarkdownLanguage({ mode: 'gfm' });
 const languageOptions = { frontmatter: 'yaml' } as const;
@@ -77,8 +87,10 @@ const adrCitations = /\bADRs?\s+\d+(?:(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\
 // may be escaped.
 const headingCitations = /(?<file>[\w.\/\-]+\.md)`?, \\?"(?<heading>[^"\\\n]+)\\?"/gv;
 
-// `roadmap §3`, `threat model §5`, and `§6` alone.
-const sectionCitations = /(?:\b(?<document>roadmap|threat model) )?§(?<number>\d+)/gv;
+// `roadmap §3`, `threat model §5`, and `§6` alone. The doc's name may be in any case, possessive,
+// as in `the roadmap's §3`, and wrap a line.
+const sectionCitations =
+	/(?:\b(?<document>roadmap|threat\s+model)(?:['’]s)?\s+)?§(?<number>\d+)/giv;
 
 // The docs whose sections are numbered, by the name a citation gives each.
 const numberedFiles = new Map([
@@ -104,6 +116,35 @@ export function textOf(node: Nodes): string {
 		return node.children.map((child) => textOf(child)).join('');
 	}
 	return 'value' in node ? node.value : '';
+}
+
+/**
+Reads a node's text as {@link textOf} does, and where its code spans are in it, so a citation one
+quotes can be told apart from one it's only part of.
+@param node - A node in a Markdown tree.
+@returns What a reader sees of it, and where each code span's text is in that.
+@example
+```ts
+const prose = proseOf({ type: 'link', url: 'docs/adr/0009-json-schema-2020-12.md', children: [{ type: 'text', value: 'See ' }, { type: 'inlineCode', value: 'ADR 0009' }] }); // { text: 'See ADR 0009', quotes: [{ index: 4, length: 8 }] }
+```
+*/
+export function proseOf(node: Nodes): Prose {
+	let text = '';
+	const quotes: Match[] = [];
+	const visit = (each: Nodes): void => {
+		if ('children' in each) {
+			for (const child of each.children) {
+				visit(child);
+			}
+			return;
+		}
+		if (each.type === 'inlineCode') {
+			quotes.push({ index: text.length, length: each.value.length });
+		}
+		text += textOf(each);
+	};
+	visit(node);
+	return { text, quotes };
 }
 
 /**
@@ -174,6 +215,22 @@ export function hasFragment(headings: readonly Heading[], fragment: string): boo
 }
 
 /**
+Finds the headings a citation names by their text, as in `docs/roadmap.md, "3. Guiding principles"`.
+A heading with code in it may be cited with its backticks or without them.
+@param headings - The doc's headings.
+@param heading - The heading's text, as the citation gives it.
+@returns The headings with that text, in order: more than one when it's repeated.
+@example
+```ts
+const named = headingsNamed(headingsOf('docs/roadmap.md') ?? [], '3. Guiding principles'); // [{ text: '3. Guiding principles', id: '3-guiding-principles' }]
+```
+*/
+export function headingsNamed(headings: readonly Heading[], heading: string): Heading[] {
+	const text = heading.replaceAll('`', '');
+	return headings.filter((each) => each.text.replaceAll('`', '') === text);
+}
+
+/**
 Finds a numbered section's heading, the one whose text starts with its number, as in
 `## 3. Guiding principles`.
 @param headings - The doc's headings.
@@ -204,7 +261,8 @@ export function adrNumbers(root: string): ReadonlySet<string> {
 
 /**
 Finds the citations in some text: of ADRs, of sections by their headings, and of numbered sections.
-Each number in a list of ADRs is a citation of its own.
+Each number in a list of ADRs is a citation of its own. A citation inside another, as an ADR is in
+a heading's text, is part of it.
 @param text - The text, such as a comment, a string or a paragraph.
 @returns The citations, in no particular order.
 @example
@@ -238,11 +296,22 @@ export function citationsIn(text: string): Citation[] {
 		const document = groups?.document;
 		citations.push({
 			kind: 'section',
-			file: document === undefined ? undefined : numberedFiles.get(document),
+			file:
+				document === undefined
+					? undefined
+					: numberedFiles.get(document.toLowerCase().replaceAll(/\s+/gv, ' ')),
 			number: String(groups?.number),
 			index,
 			length: whole.length,
 		});
 	}
-	return citations;
+	return citations.filter((each) => {
+		return citations.every((other) => {
+			return (
+				other === each ||
+				other.index > each.index ||
+				each.index + each.length > other.index + other.length
+			);
+		});
+	});
 }

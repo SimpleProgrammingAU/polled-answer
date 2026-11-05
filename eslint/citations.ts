@@ -5,16 +5,22 @@ import path from 'node:path';
 
 import type { Rule } from 'eslint';
 
-import { adrNumbers, citationsIn, headingsOf, type Citation } from './cross-references.ts';
+import {
+	adrNumbers,
+	citationsIn,
+	headingsNamed,
+	headingsOf,
+	type Citation,
+} from './cross-references.ts';
 import { proseLanguages, readProse, type Place, type Problem } from './prose.ts';
 
 /**
 Requires every citation in comments, strings and Markdown text, alt text and titles included, to
 name something that exists: an ADR, as in `ADR 0009` or `ADRs 0009 and 0010`, and a section by its
 heading, as in `docs/api-conventions.md, "Errors"`, whose path starts from the repository's root. A
-numbered section, as in `roadmap §3`, may only be a Markdown link's text, which markdown-links
-checks, because a number silently comes to mean another section when sections are added. Elsewhere,
-it must be cited by its heading.
+numbered section, as in `roadmap §3`, may only be in a Markdown link's text, whose link
+markdown-links checks, because a number silently comes to mean another section when sections are
+added. Elsewhere, it must be cited by its heading.
 @param root - The repository's root.
 @returns The rule.
 @example
@@ -66,11 +72,10 @@ export function citations(root: string): Rule.RuleModule {
 					}
 					case 'heading': {
 						const headings = headingsOf(path.join(root, citation.file));
-						const heading = citation.heading.replaceAll('`', '');
 						if (headings === undefined) {
 							return { messageId: 'missingFile', data: { file: citation.file } };
 						}
-						return headings.some((each) => each.text.replaceAll('`', '') === heading)
+						return headingsNamed(headings, citation.heading).length > 0
 							? undefined
 							: {
 									messageId: 'missingHeading',

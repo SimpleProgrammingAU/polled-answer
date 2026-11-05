@@ -12,11 +12,16 @@ import {
 	citationsIn,
 	hasFragment,
 	headingsIn,
+	headingsNamed,
 	headingsOf,
+	proseOf,
 	sectionHeading,
-	textOf,
+	type AdrCitation,
 	type Heading,
+	type HeadingCitation,
+	type SectionCitation,
 } from './cross-references.ts';
+import { outsideQuotes } from './prose.ts';
 
 /** Where a relative link leads. */
 interface Target {
@@ -46,9 +51,11 @@ function decode(text: string): string {
 /**
 Requires each relative link, image and link definition in Markdown to lead to a file or directory
 in the repository, and its fragment, on a link to a Markdown file, to name a heading there by the id
-GitHub gives it. A link that starts with `/` starts from the repository's root. A link whose whole
-text cites an ADR or a numbered section, as in `ADR 0009` or `roadmap §3`, must lead there. External
-links are never fetched.
+GitHub gives it. A link that starts with `/` starts from the repository's root. A link whose text
+cites an ADR, or a section by its number or its heading, as in `see ADR 0009`, `roadmap §3` or
+`docs/api-conventions.md, "Errors"`, must lead there, and cite nothing else, since it leads to one
+place. A citation wholly in a code span quotes the form, and isn't read, and a section with no doc's
+name, in an external link, is the linked page's. External links are never fetched.
 @param root - The repository's root.
 @returns The rule.
 @example
@@ -62,7 +69,7 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			type: 'problem',
 			docs: {
 				description:
-					'Require relative links to lead to files and headings that exist, and links that cite an ADR or a section to lead to it',
+					'Require relative links to lead to files and headings that exist, and a link that cites an ADR or a section to lead to it and cite nothing else',
 			},
 			languages: ['markdown/commonmark', 'markdown/gfm'],
 			schema: [],
@@ -76,6 +83,10 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 					'`{{file}}` has no section {{number}}: none of its headings starts `{{number}}.`.',
 				section:
 					'The link cites section {{number}} of `{{file}}`, so lead it to that heading, `#{{id}}`.',
+				heading:
+					'The link cites the heading "{{heading}}" in `{{file}}`, so lead it there, `#{{id}}`.',
+				oneCitation:
+					'The link cites {{count}} things but leads to one place, so it can only agree with one. Link each on its own, as in `[roadmap §3](roadmap.md#3-guiding-principles) and [ADR 0009](adr/0009-json-schema-2020-12.md)`.',
 			},
 		},
 		create: (context) => {
@@ -135,37 +146,36 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			};
 
 			/**
-			Checks that a link whose whole text cites an ADR or a numbered section leads to it.
+			Checks that a link that cites an ADR leads to it.
 			@param node - The link.
 			@param target - Where it leads.
+			@param citation - The ADR it cites.
 			*/
-			const agree = (node: Link | LinkReference, target: Target | undefined): void => {
-				const text = textOf(node);
-				const [citation, ...others] = citationsIn(text);
-				if (citation === undefined || others.length > 0) {
-					return;
+			const agreeWithAdr = (
+				node: Link | LinkReference,
+				target: Target | undefined,
+				citation: AdrCitation,
+			): void => {
+				if (
+					target === undefined ||
+					path.dirname(target.file) !== adrDirectory ||
+					!path.basename(target.file).startsWith(`${citation.number}-`)
+				) {
+					context.report({ node, messageId: 'adr', data: { number: citation.number } });
 				}
-				if (citation.kind === 'adr') {
-					// An ADR citation spans only its number.
-					if (text !== `ADR ${citation.number}`) {
-						return;
-					}
-					if (
-						target === undefined ||
-						path.dirname(target.file) !== adrDirectory ||
-						!path.basename(target.file).startsWith(`${citation.number}-`)
-					) {
-						context.report({
-							node,
-							messageId: 'adr',
-							data: { number: citation.number },
-						});
-					}
-					return;
-				}
-				if (citation.kind !== 'section' || citation.length !== text.length) {
-					return;
-				}
+			};
+
+			/**
+			Checks that a link that cites a numbered section leads to its heading.
+			@param node - The link.
+			@param target - Where it leads.
+			@param citation - The section it cites.
+			*/
+			const agreeWithSection = (
+				node: Link | LinkReference,
+				target: Target | undefined,
+				citation: SectionCitation,
+			): void => {
 				const file =
 					citation.file === undefined ? context.filename : path.join(root, citation.file);
 				const headings: readonly Heading[] =
@@ -185,6 +195,82 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 						messageId: 'section',
 						data: { number: citation.number, file: display(file), id: heading.id },
 					});
+				}
+			};
+
+			/**
+			Checks that a link that cites a section by its heading leads to that heading. A missing
+			file or heading is left to the citations rule, which reports it wherever it's cited.
+			@param node - The link.
+			@param target - Where it leads.
+			@param citation - The heading it cites.
+			*/
+			const agreeWithHeading = (
+				node: Link | LinkReference,
+				target: Target | undefined,
+				citation: HeadingCitation,
+			): void => {
+				const file = path.join(root, citation.file);
+				// The file being linted is read as it is, which in an editor may not be saved yet.
+				const all: readonly Heading[] =
+					file === context.filename
+						? headingsIn(sourceCode.ast)
+						: (headingsOf(file) ?? []);
+				// A repeated heading's text names each of them.
+				const headings = headingsNamed(all, citation.heading);
+				const [heading] = headings;
+				if (
+					heading !== undefined &&
+					(target?.file !== file || headings.every(({ id }) => id !== target.fragment))
+				) {
+					context.report({
+						node,
+						messageId: 'heading',
+						data: { heading: citation.heading, file: citation.file, id: heading.id },
+					});
+				}
+			};
+
+			/**
+			Checks that a link whose text cites something, an ADR or a section by its number or its
+			heading, leads to it, and cites nothing else.
+			@param node - The link.
+			@param target - Where it leads.
+			*/
+			const agree = (node: Link | LinkReference, target: Target | undefined): void => {
+				const { text, quotes } = proseOf(node);
+				// A citation wholly in a code span quotes the form rather than citing. A section with no
+				// doc's name, in a link that leads outside the repository, as in `[RFC 9110 §15](…)`, is
+				// that page's.
+				const citations = outsideQuotes(citationsIn(text), quotes).filter((citation) => {
+					return (
+						target !== undefined ||
+						citation.kind !== 'section' ||
+						citation.file !== undefined
+					);
+				});
+				const [citation] = citations;
+				if (citations.length > 1) {
+					context.report({
+						node,
+						messageId: 'oneCitation',
+						data: { count: String(citations.length) },
+					});
+					return;
+				}
+				switch (citation?.kind) {
+					case 'adr': {
+						agreeWithAdr(node, target, citation);
+						break;
+					}
+					case 'section': {
+						agreeWithSection(node, target, citation);
+						break;
+					}
+					case 'heading': {
+						agreeWithHeading(node, target, citation);
+						break;
+					}
 				}
 			};
 
