@@ -11,3 +11,7 @@ The five default labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready
 ### Domain docs
 
 Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+
+## Task workflow
+
+When working on a Jira task, follow the 14 steps in `docs/agents/task-workflow.md`, stopping at each hold point for the user.
