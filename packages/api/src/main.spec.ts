@@ -9,7 +9,10 @@ import { createInterface } from 'node:readline';
 import { describe, expect, it } from 'vitest';
 
 describe('the server process', () => {
-	it.each(['SIGTERM', 'SIGINT'] as const)(
+	// Windows has no signals to send another process, so `kill` ends the server at once, whatever the
+	// signal, and its clean close can't be seen. Docker's SIGTERM is a Linux one, which CI checks, and
+	// Ctrl-C at a Windows console still sends the server SIGINT.
+	it.skipIf(process.platform === 'win32').each(['SIGTERM', 'SIGINT'] as const)(
 		'closes the app and exits cleanly on %s',
 		async (signal) => {
 			const server = spawn(process.execPath, [path.resolve(import.meta.dirname, 'main.ts')], {
