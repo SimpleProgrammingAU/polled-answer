@@ -97,6 +97,8 @@ describe('citations in Markdown', () => {
 		['an ADR quoted in a code span after an escaped backtick', 'See \\` and `ADR 0003`.'],
 		['a list of ADRs over two lines of a blockquote', '> See ADRs 0001\n> and 0002.'],
 		['an ADR with a character reference', 'See ADR 000&#50;.'],
+		["a code span's `ADR` before a number", 'See `ADR` 0003.'],
+		['a code span straight after an ADR', 'See ADR 0001`0003`.'],
 		['a heading with escaped backticks', 'See docs/guide.md, "The \\`check\\` script".'],
 	])('accepts %s', (_description, text) => {
 		expect(messageIds(text, 'docs/page.md')).toEqual([]);

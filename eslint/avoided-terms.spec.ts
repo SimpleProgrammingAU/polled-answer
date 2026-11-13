@@ -90,6 +90,16 @@ describe('avoided terms', () => {
 		]);
 	});
 
+	it.each([
+		['code', '// The `survey`s table.', 'src/fixture.js'],
+		['Markdown', 'The `survey`s table.', 'docs/page.md'],
+	])(
+		'accepts a word in a code span with a suffix after it, in %s',
+		(_description, text, file) => {
+			expect(messages(text, file)).toEqual([]);
+		},
+	);
+
 	it('reports a phrase over two lines of a blockquote where it is', () => {
 		expect(messages('> An audit\n> trail.', 'docs/page.md')).toMatchObject([
 			{
