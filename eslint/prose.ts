@@ -5,8 +5,9 @@
 
 import assert from 'node:assert/strict';
 
+import type { MarkdownSourceCode } from '@eslint/markdown';
 import type { Rule, SourceCode } from 'eslint';
-import type { InlineCode, Text } from 'mdast';
+import type { InlineCode, Node, Text } from 'mdast';
 import { decodeString } from 'micromark-util-decode-string';
 
 /** The languages a rule that reads prose lints: code, and Markdown as CommonMark or GFM. */
@@ -68,9 +69,12 @@ interface Segment {
 	readonly text: string;
 	/** Where its text starts in the run's. */
 	readonly at: number;
-	/** Where it starts in the source. */
+	/**
+	Where it starts in the source, or where its nearest ancestor in the source does, when the parser
+	didn't place it.
+	*/
 	readonly start: number;
-	/** Where it ends in the source. */
+	/** Where it ends in the source, or where that ancestor does. */
 	readonly end: number;
 	/** The escapes the parser decodes in it, or nothing when it decodes none. */
 	readonly escapes: RegExp | undefined;
@@ -294,11 +298,14 @@ there's nothing to find, and a problem is reported on the node instead.
 @param source - The text of the file being linted.
 @param segment - A node of text or a code span, in a run.
 @returns Where each UTF-16 code unit of the segment's text starts and ends in the source, or nothing
-when it can't be read from it. A space the parser put in starts and ends where the next character
-in the source starts.
+when it can't be read from it, or the parser didn't place it. A space the parser put in starts and
+ends where the next character in the source starts.
 */
 function sourceRanges(source: string, segment: Segment): [number, number][] | undefined {
 	const { node, start, end, escapes } = segment;
+	if (node.position === undefined) {
+		return undefined;
+	}
 	const { value } = node;
 	// A code span's text starts after its backticks, and ends before as many.
 	const ticks = node.type === 'inlineCode' ? source.slice(start, end).search(/[^`]/v) : 0;
@@ -455,6 +462,25 @@ export function readProse<Found extends Match>(
 		};
 	}
 
+	const markdownSource = context.sourceCode as unknown as MarkdownSourceCode;
+
+	/**
+	Finds where a Markdown node is in the source. The parser doesn't place a GFM autolink of a
+	`www.` literal after punctuation, as in `a/www.example.invalid`, nor the text around it, so
+	where its nearest placed ancestor is stands in.
+	@param node - A node in the Markdown tree.
+	@returns Where it, or that ancestor, starts and ends.
+	*/
+	const placedRange = (node: Node): [number, number] => {
+		let placed = node;
+		while (placed.position === undefined) {
+			const parent = markdownSource.getParent(placed);
+			assert.ok(parent, 'The parser places the root.');
+			placed = parent;
+		}
+		return markdownSource.getRange(placed);
+	};
+
 	// How many links and blockquotes the Markdown being read is inside, and the escapes its text
 	// decodes: none in an autolink.
 	let linkDepth = 0;
@@ -504,7 +530,7 @@ export function readProse<Found extends Match>(
 	*/
 	const extend = (node: Rule.Node): void => {
 		const markdownNode = node as unknown as Text | InlineCode;
-		const [start, end] = sourceCode.getRange(node);
+		const [start, end] = placedRange(markdownNode);
 		run ??= { place: linkDepth > 0 ? 'link' : 'text', segments: [] };
 		const last = run.segments.at(-1);
 		const at = last === undefined ? 0 : last.at + last.text.length;
@@ -531,10 +557,14 @@ export function readProse<Found extends Match>(
 
 	return {
 		// An autolink, as in `<https://example.invalid>`, is the only link whose text doesn't start
-		// with a `[`. Links don't nest.
+		// with a `[`, and the only one the parser may not place. Links don't nest.
 		'link, linkReference'(node: Rule.Node) {
 			linkDepth += 1;
-			if (sourceCode.text.charAt(sourceCode.getRange(node)[0]) !== '[') {
+			const link = node as unknown as Node;
+			if (
+				link.position === undefined ||
+				sourceCode.text.charAt(markdownSource.getRange(link)[0]) !== '['
+			) {
 				escapesInText = undefined;
 			}
 		},

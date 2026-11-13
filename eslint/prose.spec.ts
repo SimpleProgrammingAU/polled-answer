@@ -155,6 +155,10 @@ describe('prose in Markdown', () => {
 		['text after a link', '[Pins](pins.md) and a pin cushion.'],
 		['text after an escape', String.raw`\* A pin cushion.`],
 		['text after a character reference', '&amp; a pin cushion.'],
+		[
+			"text beside a `www.` autolink after punctuation, which the parser doesn't place",
+			'A pin cushion, see a/www.example.invalid.',
+		],
 	])('reads %s as text', (_description, text) => {
 		expect(found(text, 'docs/page.md')).toEqual(['Found in text.']);
 	});
@@ -311,6 +315,11 @@ describe('prose in Markdown', () => {
 	it.each([
 		['after an escaped `>` that starts a line', '> A\n> \\> pin cushion.', [1, 3, 2, 18]],
 		['after a NUL, which the parser replaces', 'A\u{0} pin cushion.', [1, 1, 1, 16]],
+		[
+			"beside a `www.` autolink after punctuation, which the parser doesn't place",
+			'# Title\n\nA pin cushion, see a/www.example.invalid.',
+			[3, 1, 3, 42],
+		],
 	])(
 		"reports a match on its node when the node's text can't be read from the source, %s",
 		(_description, text, [line, column, endLine, endColumn]) => {
