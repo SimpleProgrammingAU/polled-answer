@@ -142,7 +142,7 @@ describe('spelling', () => {
 
 describe('the word list', () => {
 	const words = readFileSync(path.join(root, 'cspell-words.txt'), 'utf8')
-		.split('\n')
+		.split(/\r?\n/v)
 		.filter((line) => line !== '' && !line.startsWith('#'));
 
 	it('is in order, with no word twice', () => {

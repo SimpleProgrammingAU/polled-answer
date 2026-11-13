@@ -16,7 +16,7 @@ const fixture = await readFile(
 	'utf8',
 );
 const bannedLines = fixture
-	.split('\n')
+	.split(/\r?\n/v)
 	.flatMap((line, index) => (line.endsWith('// banned') ? [index + 1] : []));
 
 // Only the determinism rules, which need no type information, so the fixture can be linted at paths

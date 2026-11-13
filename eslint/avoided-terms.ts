@@ -17,8 +17,8 @@ interface Found extends Match {
 }
 
 // An entry in the glossary: its term's line, as in `**Poll**:`, its definition, and the line of words
-// it avoids, as in `_Avoid_: Election, vote`.
-const entries = /^\*\*(?<term>[^*\n]+)\*\*:\n(?:.+\n)*?_Avoid_: (?<words>.+)$/gmv;
+// it avoids, as in `_Avoid_: Election, vote`. Lines may end in CRLF.
+const entries = /^\*\*(?<term>[^*\r\n]+)\*\*:\r?\n(?:.+\r?\n)*?_Avoid_: (?<words>.+)$/gmv;
 
 // A note on an avoided word, as in `Electorate (in the geographic sense)`.
 const notes = /\s*\([^\)]*\)/gv;

@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vites
 import {
 	checkExamples,
 	examplesPlugin,
+	exampleTagsIn,
 	exportsOf,
 	fenceProblem,
 	restOfArray,
@@ -580,6 +581,15 @@ describe('checkExamples: layout', () => {
 		['packages/engine/scripts/build.ts:5', 'its package’s tsconfig.json', []],
 	])("checks %s with %s, as the workspace's layout says", (name, _, problems) => {
 		expect(verdict(name).problems).toStrictEqual(problems);
+	});
+});
+
+describe('exampleTagsIn', () => {
+	it('reads an example from a comment saved with Windows line endings', () => {
+		const comment = '/**\n@example\n```ts\nanswer(); // 42\n```\n*/';
+		const [tag] = exampleTagsIn(comment.replaceAll('\n', '\r\n'));
+		expect(tag?.example).toMatchObject({ code: 'answer(); // 42', isRunnable: true });
+		expect(exampleTagsIn(comment.replaceAll('\n', '\r\n'))).toEqual(exampleTagsIn(comment));
 	});
 });
 

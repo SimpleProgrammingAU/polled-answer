@@ -23,7 +23,8 @@ it (eslint/examples.ts), and lint's examples/fence rule and the check read each 
 const [, code] = exampleFence.exec('\n```ts\nanswer(); // 42\n```') ?? []; // 'answer(); // 42'
 ```
 */
-export const exampleFence = /^\s*```ts(?: no-run)?\n((?:(?!```)[^\n]*\n)*(?!```)[^\n]*)\n```\s*$/v;
+export const exampleFence =
+	/^\s*```ts(?: no-run)?\r?\n((?:(?!```)[^\r\n]*\r?\n)*(?!```)[^\r\n]*)\r?\n```\s*$/v;
 
 /** What lint and the check say of an `@example` whose text {@link exampleFence} doesn't match. */
 export const fenceProblem = 'Write each @example as one ```ts or ```ts no-run fence.';
@@ -594,7 +595,8 @@ export function exampleTagsIn(comment: string): ExampleTag[] {
 				line: first.number,
 				example: {
 					line: start.number,
-					code: code.map(({ source }) => source).join('\n'),
+					// A line's source keeps the `\r` of a CRLF line ending, which isn't code.
+					code: code.map(({ source }) => source.replace(/\r$/v, '')).join('\n'),
 					// It opens with `ts` or `ts no-run`, and nothing else.
 					isRunnable: texts[opening]?.text.trim() === '```ts',
 				},

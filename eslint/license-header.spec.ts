@@ -28,6 +28,14 @@ describe('license-header', () => {
 		).toEqual([]);
 	});
 
+	it('accepts a file with Windows line endings', () => {
+		expect(
+			messages(
+				'// Copyright 2026 Sam Janda\r\n// SPDX-License-Identifier: Apache-2.0\r\n\r\nexport const a = 1;\r\n',
+			),
+		).toEqual([]);
+	});
+
 	it('accepts a range of years', () => {
 		expect(
 			messages('// Copyright 2026-2031 Sam Janda\n// SPDX-License-Identifier: Apache-2.0\n'),

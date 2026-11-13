@@ -76,7 +76,7 @@ tagsOf({ type: 'Block', value: '*\nAn answer.\n@enum\n@since 1.2.0\n', loc: { st
 export function tagsOf(comment: DocumentationComment): Tag[] {
 	const tags: { name: string; lines: string[]; line: number }[] = [];
 	let isFenced = false;
-	for (const [index, raw] of comment.value.split('\n').entries()) {
+	for (const [index, raw] of comment.value.split(/\r?\n/v).entries()) {
 		const line = raw.replace(/^\s*\*?\s*/v, '');
 		if (line.startsWith('```')) {
 			isFenced = !isFenced;
