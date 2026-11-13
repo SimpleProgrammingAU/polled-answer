@@ -365,9 +365,11 @@ Reads the prose in the file being linted, finds what a rule looks for there, and
 that's a problem. In code that's comments and strings, and in Markdown it's text, alt text and
 titles. Markdown's text is read as it renders, with the code spans beside it and across emphasis:
 without a blockquote's markers, and with an escape or a character reference as what it stands for.
-A hard line break ends what's read, as a link, an image or HTML does. A problem is reported
-where it is in the source. What's wholly quoted in a code span, and what's in a code block or an
-HTML comment, isn't read.
+A hard line break ends what's read, as a link, an image or HTML does. Alt text is read as written,
+with a blockquote's markers blanked, since the parser drops its code spans, so an escape, a
+character reference or emphasis in it isn't read as it renders. A problem is reported where it is
+in the source. What's wholly quoted in a code span, and what's in a code block or an HTML comment,
+isn't read.
 @typeParam Found - What the rule looks for, such as a citation.
 @param context - The rule's context, for the file being linted.
 @param reader - What the rule looks for, and what it makes of each one.
