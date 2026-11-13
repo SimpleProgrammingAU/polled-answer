@@ -89,6 +89,18 @@ describe('avoided terms', () => {
 			{ message: 'GLOSSARY.md avoids "Audit trail". Use "Trace" instead.' },
 		]);
 	});
+
+	it('reports a phrase over two lines of a blockquote where it is', () => {
+		expect(messages('> An audit\n> trail.', 'docs/page.md')).toMatchObject([
+			{
+				message: 'GLOSSARY.md avoids "audit trail". Use "Trace" instead.',
+				line: 1,
+				column: 6,
+				endLine: 2,
+				endColumn: 8,
+			},
+		]);
+	});
 });
 
 describe('avoided terms in the glossary', () => {

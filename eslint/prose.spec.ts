@@ -140,8 +140,17 @@ describe('prose in Markdown', () => {
 		['a list item', '- A pin cushion'],
 		['a table cell', source('| Kind | Count |', '| ---- | ----- |', '| Pin cushion | 1 |')],
 		['a paragraph over two lines', 'A pin\ncushion.'],
+		['a blockquote over two lines', '> A pin\n> cushion.'],
+		['a nested blockquote over two lines', '> > A pin\n> > cushion.'],
+		["a blockquote's lazy line", '> A pin\ncushion.'],
+		['a list item in a blockquote', '> - A pin\n>   cushion.'],
+		['a blockquote in a list item', '- > A pin\n  > cushion.'],
+		['a blockquote with CRLF line breaks', '> A pin\r\n> cushion.'],
+		['a blockquote with CR line breaks', '> A pin\r> cushion.'],
 		['emphasis', '_A pin cushion_'],
 		['text after a link', '[Pins](pins.md) and a pin cushion.'],
+		['text after an escape', String.raw`\* A pin cushion.`],
+		['text after a character reference', '&amp; a pin cushion.'],
 	])('reads %s as text', (_description, text) => {
 		expect(found(text, 'docs/page.md')).toEqual(['Found in text.']);
 	});
@@ -151,6 +160,10 @@ describe('prose in Markdown', () => {
 		["a link's emphasised text", '[_A pin cushion_](pins.md)'],
 		["a reference's text", source('[A pin cushion][pins]', '', '[pins]: pins.md')],
 		["a collapsed reference's text", source('[pin cushion][]', '', '[pin cushion]: pins.md')],
+		[
+			"an autolink's text, where a reference is as written",
+			'<https://a.invalid/&amp;pin`cushion>',
+		],
 	])('reads %s as a link', (_description, text) => {
 		expect(found(text, 'docs/page.md')).toEqual(['Found in link.']);
 	});
@@ -171,6 +184,7 @@ describe('prose in Markdown', () => {
 
 	it.each([
 		['inline code', 'A `pin cushion`.'],
+		['inline code over two lines of a blockquote', '> A `pin\n> cushion`.'],
 		['a code span in alt text', '![A `pin cushion`](pins.png)'],
 		['a code block', source('```text', 'A pin cushion.', '```')],
 		['a URL', '[Pins](<pin cushion.md>)'],
@@ -208,6 +222,8 @@ describe('prose in Markdown', () => {
 		['emphasis', 'A pin _cushion_.'],
 		['a link', 'A pin [cushion](pins.md).'],
 		['an autolink', 'A pin cushion@example.invalid.'],
+		['a hard line break', 'A pin  \ncushion.'],
+		['a hard line break after a backslash', 'A pin\\\ncushion.'],
 	])("doesn't join text across %s", (_description, text) => {
 		expect(found(text, 'docs/page.md')).toEqual([]);
 	});
@@ -221,6 +237,45 @@ describe('prose in Markdown', () => {
 	it('reports where a match that ends in a code span is', () => {
 		expect(messages('# Title\n\nA pin `cushion`.', 'docs/page.md')).toMatchObject([
 			{ line: 3, column: 3, endLine: 3, endColumn: 15 },
+		]);
+	});
+
+	it.each([
+		['over two lines of a blockquote', '> A pin\n> cushion.', [1, 5, 2, 10]],
+		["on a blockquote's lazy line", '> > A pin\n> cushion.', [1, 7, 2, 10]],
+		['after a `>` of its own', 'A > pin cushion.', [1, 5, 1, 16]],
+		['after an escaped `>` that starts a line', '> A\n> \\> pin cushion.', [2, 6, 2, 17]],
+		['after an escape', String.raw`\* A pin cushion.`, [1, 6, 1, 17]],
+		['after a character reference', '&amp; a pin cushion.', [1, 9, 1, 20]],
+		[
+			"after what looks like a character reference but isn't one",
+			'&foo; a pin cushion.',
+			[1, 9, 1, 20],
+		],
+		['that starts with a character reference', '&#112;in cushion.', [1, 1, 1, 17]],
+		[
+			'that ends in a code span over two lines of a blockquote',
+			'> A pin `\n> cushion`.',
+			[1, 5, 2, 10],
+		],
+		[
+			'that ends in a code span whose line breaks at each end are stripped',
+			'A pin `\ncushion\n`.',
+			[1, 3, 2, 8],
+		],
+		[
+			'that ends in a code span with a tab a list item takes part of',
+			'- A pin `\n\tcushion`',
+			[1, 5, 2, 9],
+		],
+		[
+			'in an autolink, after a reference',
+			'<https://a.invalid/&amp;pin`cushion>',
+			[1, 25, 1, 36],
+		],
+	])('reports where a match %s is', (_description, text, [line, column, endLine, endColumn]) => {
+		expect(messages(text, 'docs/page.md')).toMatchObject([
+			{ line, column, endLine, endColumn },
 		]);
 	});
 

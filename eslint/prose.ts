@@ -6,6 +6,8 @@
 import assert from 'node:assert/strict';
 
 import type { Rule, SourceCode } from 'eslint';
+import type { InlineCode, Text } from 'mdast';
+import { decodeString } from 'micromark-util-decode-string';
 
 /** The languages a rule that reads prose lints: code, and Markdown as CommonMark or GFM. */
 export const proseLanguages: readonly string[] = ['js/js', 'markdown/commonmark', 'markdown/gfm'];
@@ -37,7 +39,10 @@ What a rule that reads prose looks for, and what it makes of each one it finds.
 @typeParam Found - What the rule looks for, such as a citation.
 */
 export interface Reader<Found extends Match> {
-	/** Finds what the rule looks for in a stretch of prose. Those wholly inside a code span are then dropped. */
+	/**
+	Finds what the rule looks for in a stretch of prose, each at least one character long. Those
+	wholly inside a code span are then dropped.
+	*/
 	readonly find: (text: string) => readonly Found[];
 	/** Says what's wrong with one found outside code spans, given where it is, or nothing when it's fine. */
 	readonly problemWith: (found: Found, place: Place) => Problem | undefined;
@@ -53,6 +58,33 @@ interface Stretch {
 	readonly text: string;
 	/** Whether it's an ESLint directive, such as `eslint-disable-next-line`, whose reason is prose. */
 	readonly isDirective: boolean;
+}
+
+/** A node of text or a code span in a run of Markdown text. */
+interface Segment {
+	/** The node. */
+	readonly node: Text | InlineCode;
+	/** Where its value starts in the run's text. */
+	readonly at: number;
+	/** Where it starts in the source. */
+	readonly start: number;
+	/** Where it ends in the source. */
+	readonly end: number;
+}
+
+/**
+A run of Markdown text, as it renders: text and the code spans beside it, which nothing else
+separates.
+*/
+interface Run {
+	/** Where it is. */
+	readonly place: Place;
+	/** Its text. */
+	text: string;
+	/** Where its code spans' text is in it. */
+	readonly quotes: Match[];
+	/** The nodes it's read from, in order. */
+	readonly segments: Segment[];
 }
 
 // A code span, as Markdown writes one: a run of backticks, closed by a run as long. Text wholly
@@ -76,6 +108,22 @@ const lineBreak = /^[\t ]*\r?\n[\t ]*$/v;
 // What an image's alt text holds that can't close it: an escape and a code span, as in `\]` and
 // `` `]` ``. And the brackets that open and close it, which pair up as Markdown's do.
 const altTokens = new RegExp(String.raw`\\[\s\S]|${codeSpans.source}|[\[\]]`, 'gv');
+
+// The Markdown nodes a run of text reads across: text, and the code spans beside it. Any other
+// node ends a run.
+const runNodes: ReadonlySet<string> = new Set(['text', 'inlineCode']);
+
+// An escape, as in `\!`, or a character reference, as in `&quot;`. Markdown's text renders one as
+// the character it stands for, unless it stands for none, as `\3` and `&foo;` don't.
+const escapes = /\\[\s\S]|&[#\w]+;/vy;
+
+// What the parser leaves out of a node's text: a blockquote's markers, a line's indentation and the
+// spaces that end it, and the line break a code span strips from each end.
+const leftOut = /[\t\n\r >]/v;
+
+// What the parser puts in a code span's text that isn't in the source: the columns left of a tab
+// that a container's indentation took part of, as spaces, and the tab after it.
+const putIn = /[\t ]/v;
 
 /**
 Blanks the delimiters in some text with spaces, so it stays as long as it is in the source and a
@@ -185,6 +233,104 @@ function codeSpansIn(text: string): Match[] {
 }
 
 /**
+Finds the escape or character reference at a place in a node's source, if one is there.
+@param source - The node's source.
+@param index - The place.
+@returns The escape or reference, and the text it stands for, or nothing when there's none there,
+or it stands for nothing.
+*/
+function escapeAt(source: string, index: number): { escape: string; text: string } | undefined {
+	escapes.lastIndex = index;
+	const escape = escapes.exec(source)?.[0];
+	if (escape === undefined) {
+		return undefined;
+	}
+	const text = decodeString(escape);
+	return text === escape ? undefined : { escape, text };
+}
+
+/**
+Finds where each character of a Markdown node's text, as it renders, is in the node's source.
+
+The parser leaves out:
+- a blockquote's markers;
+- a line's indentation, and the spaces that end it;
+- a code span's backticks, and the space or line break it strips from each end.
+
+It puts in the spaces a container's indentation leaves of a tab. In text, though not in a code
+span, an escape or a character reference renders as what it stands for, all of which is found at
+all of it. A `>`, an escape or a reference may be markup, or the source's own text, as in an
+autolink, so it's read as one, then as the other when the rest doesn't read.
+@param source - The node's source.
+@param node - A node of text or a code span.
+@returns Where each UTF-16 code unit of the node's value starts and ends in its source. A space the
+parser put in starts and ends where the next character in the source starts.
+@throws An {@link AssertionError} when the value can't be read from the source, so the parser reads
+Markdown in a way this doesn't.
+*/
+function sourceRanges(source: string, node: Text | InlineCode): [number, number][] {
+	const { value } = node;
+	const isText = node.type === 'text';
+	const ranges: [number, number][] = [];
+
+	/**
+	Reads the rest of the value from a place in the source.
+	@param from - Where to read from in the source.
+	@param at - Where the rest of the value starts.
+	@returns Whether the rest reads from there.
+	*/
+	const canRead = (from: number, at: number): boolean => {
+		let index = from;
+		let rest = at;
+		while (rest < value.length) {
+			const escape = isText ? escapeAt(source, index) : undefined;
+			if (
+				escape !== undefined &&
+				value.startsWith(escape.text, rest) &&
+				canRead(index + escape.escape.length, rest + escape.text.length)
+			) {
+				// The rest is read first, so the array may not reach this far yet, which `fill` needs.
+				for (let unit = rest; unit < rest + escape.text.length; unit += 1) {
+					ranges[unit] = [index, index + escape.escape.length];
+				}
+				return true;
+			}
+			const character = source.charAt(index);
+			const expected = value.charAt(rest);
+			if (character === expected) {
+				ranges[rest] = [index, index + 1];
+				if (character !== '>') {
+					index += 1;
+					rest += 1;
+					continue;
+				}
+				// A `>` is the text's own, or a blockquote's marker.
+				if (canRead(index + 1, rest + 1)) {
+					return true;
+				}
+			}
+			if (leftOut.test(character)) {
+				index += 1;
+			} else if (putIn.test(expected)) {
+				ranges[rest] = [index, index];
+				rest += 1;
+			} else {
+				return false;
+			}
+		}
+		return true;
+	};
+
+	// A code span's text starts after its backticks.
+	const start = isText ? 0 : source.search(/[^`]/v);
+	assert.ok(
+		canRead(start, 0),
+		`Markdown's parser reads ${JSON.stringify(value)} from its source.`,
+	);
+	return ranges;
+}
+
+/**
 Drops the matches wholly inside a code span, which quotes them rather than writing them. A match
 only partly inside one is kept.
 @typeParam Found - What was found, such as a citation.
@@ -208,8 +354,10 @@ export function outsideQuotes<Found extends Match>(
 /**
 Reads the prose in the file being linted, finds what a rule looks for there, and reports each one
 that's a problem. In code that's comments and strings, and in Markdown it's text, alt text and
-titles. Markdown's text is read with the code spans beside it, as a comment is. What's wholly quoted
-in a code span, and what's in a code block or an HTML comment, isn't read.
+titles. Markdown's text is read as it renders, with the code spans beside it: without a blockquote's
+markers, and with an escape or a character reference as what it stands for. A problem is reported
+where it is in the source. What's wholly quoted in a code span, and what's in a code block or an
+HTML comment, isn't read.
 @typeParam Found - What the rule looks for, such as a citation.
 @param context - The rule's context, for the file being linted.
 @param reader - What the rule looks for, and what it makes of each one.
@@ -230,9 +378,8 @@ export function readProse<Found extends Match>(
 	const { find, problemWith, skipsDirectives = false } = reader;
 	// How many links the Markdown being read is inside.
 	let linkDepth = 0;
-	// The run of Markdown text and inline code being read: where it starts and ends in the source,
-	// where it is, and where its code spans are in it.
-	let run: { start: number; end: number; place: Place; quotes: Match[] } | undefined;
+	// The run of Markdown text being read.
+	let run: Run | undefined;
 
 	/**
 	Finds the problems in one stretch of prose.
@@ -272,30 +419,67 @@ export function readProse<Found extends Match>(
 		}
 	};
 
-	/** Reports the problems in the run of Markdown text being read, if there is one, and ends it. */
+	/**
+	Reports the problems in the run of Markdown text being read, if there is one, where each one is
+	in the source, and ends the run.
+	*/
 	const endRun = (): void => {
 		if (run === undefined) {
 			return;
 		}
-		scan(run.start, sourceCode.text.slice(run.start, run.end), run.place, run.quotes);
+		const { text, place, quotes, segments } = run;
 		run = undefined;
+		// Where each segment's characters are in the source, found for those a problem is in.
+		const ranges = new Map<Segment, [number, number][]>();
+		const rangeOf = (index: number): [number, number] => {
+			const segment = segments.findLast(({ at }) => at <= index);
+			assert.ok(segment, 'A run starts with a segment.');
+			let inSegment = ranges.get(segment);
+			if (inSegment === undefined) {
+				const { node, start, end } = segment;
+				inSegment = sourceRanges(sourceCode.text.slice(start, end), node);
+				ranges.set(segment, inSegment);
+			}
+			const range = inSegment[index - segment.at];
+			assert.ok(range, "Each of a segment's characters is somewhere in the source.");
+			return [segment.start + range[0], segment.start + range[1]];
+		};
+		for (const { found, problem } of problemsIn(text, place, quotes)) {
+			const [start] = rangeOf(found.index);
+			const [, end] = rangeOf(found.index + found.length - 1);
+			context.report({
+				loc: {
+					start: sourceCode.getLocFromIndex(start),
+					end: sourceCode.getLocFromIndex(end),
+				},
+				...problem,
+			});
+		}
 	};
 
 	/**
-	Adds a node of Markdown text or inline code to the run being read, or starts a run with it when
-	the node isn't next to the run in the source, or is in another place.
-	@param node - A node of text or inline code.
-	@returns The run's code spans, and where the node is in the run.
+	Adds a node of Markdown text or a code span to the run being read, or starts a run with it.
+	@param node - A node of text or a code span.
 	*/
-	const extend = (node: Rule.Node): { quotes: Match[]; at: Match } => {
+	const extend = (node: Rule.Node): void => {
+		const segment = node as unknown as Text | InlineCode;
 		const [start, end] = sourceCode.getRange(node);
-		const place = linkDepth > 0 ? 'link' : 'text';
-		if (run?.end !== start || run.place !== place) {
-			endRun();
-			run = { start, end, place, quotes: [] };
+		run ??= { place: linkDepth > 0 ? 'link' : 'text', text: '', quotes: [], segments: [] };
+		run.segments.push({ node: segment, at: run.text.length, start, end });
+		if (segment.type === 'inlineCode') {
+			run.quotes.push({ index: run.text.length, length: segment.value.length });
 		}
-		run.end = end;
-		return { quotes: run.quotes, at: { index: start - run.start, length: end - start } };
+		run.text += segment.value;
+	};
+
+	/**
+	Ends the run of Markdown text being read at a node it doesn't read across.
+	@param node - A node being entered or left.
+	*/
+	const endRunAt = (node: Rule.Node): void => {
+		if (!runNodes.has(node.type)) {
+			endRun();
+		}
 	};
 
 	// Code has comments and strings, and Markdown has text, alt text and titles, so each language
@@ -314,20 +498,13 @@ export function readProse<Found extends Match>(
 		'link, linkReference:exit'() {
 			linkDepth -= 1;
 		},
-		// Text and the code spans beside it are read from the source as one run, as a comment is, so
-		// what's only partly in a code span is read whole. The parser says where each code span is,
-		// which a pattern can't tell past an escaped backtick. The place keeps a GFM autolink's text
-		// apart from the text before it.
-		text(node: Rule.Node) {
-			extend(node);
-		},
-		inlineCode(node: Rule.Node) {
-			const { quotes, at } = extend(node);
-			quotes.push(at);
-		},
-		'root:exit'() {
-			endRun();
-		},
+		// Text and the code spans beside it are read as one run, as they render, so what's only partly
+		// in a code span is read whole. The parser says where each code span is, which a pattern can't
+		// tell past an escaped backtick. Any other node ends a run, on the way in and out, so a link's
+		// text, a GFM autolink's included, is read apart from the text around it.
+		'*': endRunAt,
+		'*:exit': endRunAt,
+		'text, inlineCode': extend,
 		// Alt text is read from the source, since its parsed value drops the backticks of its code
 		// spans.
 		'image, imageReference'(node: Rule.Node) {
