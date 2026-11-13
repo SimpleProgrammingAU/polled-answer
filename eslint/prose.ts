@@ -109,6 +109,9 @@ const lineBreak = /^[\t ]*\r?\n[\t ]*$/v;
 // `` `]` ``. And the brackets that open and close it, which pair up as Markdown's do.
 const altTokens = new RegExp(String.raw`\\[\s\S]|${codeSpans.source}|[\[\]]`, 'gv');
 
+// What starts a line after the first in a blockquote: its markers, and the indentation around them.
+const linePrefixes = /(?<=[\n\r])[\t >]+/gv;
+
 // The Markdown nodes a run of text reads across, as a reader sees one phrase through them: text,
 // code spans (`inlineCode`), emphasis, strong text and strikethrough. Any other node ends a run.
 const runNodes: ReadonlySet<string> = new Set([
@@ -514,11 +517,13 @@ export function readProse<Found extends Match>(
 		'*:exit': endRunAt,
 		'text, inlineCode': extend,
 		// Alt text is read from the source, since its parsed value drops the backticks of its code
-		// spans.
+		// spans. The markers that start its later lines in a blockquote are blanked, as a comment's
+		// are.
 		'image, imageReference'(node: Rule.Node) {
 			const [start, end] = sourceCode.getRange(node);
 			const altStart = start + '!['.length;
-			const alt = sourceCode.text.slice(altStart, altEnd(sourceCode.text, altStart, end));
+			const source = sourceCode.text.slice(altStart, altEnd(sourceCode.text, altStart, end));
+			const alt = blank(source, linePrefixes);
 			scan(altStart, alt, 'attribute', codeSpansIn(alt));
 		},
 		// A title is unescaped, so it can't be mapped back to the source exactly, and is reported on

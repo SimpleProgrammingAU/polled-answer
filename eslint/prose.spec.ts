@@ -180,6 +180,7 @@ describe('prose in Markdown', () => {
 		['alt text after brackets', '![[A] pin cushion](pins.png)'],
 		['alt text after an escaped bracket', String.raw`![A \] pin cushion](pins.png)`],
 		['alt text after a code span with a bracket', '![A `]` pin cushion](pins.png)'],
+		['alt text over two lines of a blockquote', '> ![A pin\n> cushion](pins.png)'],
 		["a link's title", '[Pins](pins.md "A pin cushion")'],
 		["an image's title", '![Pins](pins.png "A pin cushion")'],
 		["a definition's title", '[pins]: pins.md "A pin cushion"'],
@@ -290,6 +291,12 @@ describe('prose in Markdown', () => {
 	it('reports where the match is in alt text', () => {
 		expect(messages('See ![A pin cushion](pins.png).', 'docs/page.md')).toMatchObject([
 			{ line: 1, column: 9, endLine: 1, endColumn: 20 },
+		]);
+	});
+
+	it('reports where the match is in alt text over two lines of a blockquote', () => {
+		expect(messages('> ![A pin\n> cushion](pins.png)', 'docs/page.md')).toMatchObject([
+			{ line: 1, column: 7, endLine: 2, endColumn: 10 },
 		]);
 	});
 
