@@ -13,6 +13,7 @@ import {
 	ignored,
 	packagesWithSources,
 	packageVersion,
+	toPosix,
 	tsconfigsIn,
 	workspacePackages,
 } from './workspace.ts';
@@ -90,7 +91,7 @@ describe('tsconfigsIn', () => {
 	])('lists a directory with %s', (_, files, tsconfigs) => {
 		const directory = workspace(...files);
 		expect(tsconfigsIn(directory)).toEqual(
-			tsconfigs.map((tsconfig) => path.join(directory, tsconfig)),
+			tsconfigs.map((tsconfig) => toPosix(path.join(directory, tsconfig))),
 		);
 	});
 

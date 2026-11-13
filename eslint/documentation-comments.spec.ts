@@ -13,6 +13,7 @@ import {
 	code,
 	documentedFilesIn,
 	packageVersion,
+	toPosix,
 	workspacePackages,
 } from '../scripts/lib/workspace.ts';
 import { lintingOnly } from './linting-only.ts';
@@ -574,10 +575,11 @@ describe('doc comment scoping', () => {
 	it('applies them to exactly the files the examples check reads', async () => {
 		const documented = await documentedFilesIn(root);
 		const checked = documented.map(({ file }) => file);
+		// With `/`, as the examples check names its files.
 		const globbed = globSync(code, {
 			cwd: root,
 			exclude: (file) => path.basename(file) === 'node_modules',
-		});
+		}).map((file) => toPosix(file));
 		const candidates = new Set(globbed);
 		for (const file of checked) {
 			candidates.add(file);

@@ -138,6 +138,9 @@ describe('markdown-links', () => {
 	it.each([
 		['a missing file', '[Gone](gone.md)', 'missingFile'],
 		['a malformed escape', '[Gone](gone%E0%A4%A.md)', 'missingFile'],
+		// An encoded `/` is part of a name, not a separator, so this names `adr%2F0001-first-decision.md`.
+		['an encoded slash', '[ADR](adr%2F0001-first-decision.md)', 'missingFile'],
+		['an encoded backslash', '[ADR](adr%5C0001-first-decision.md)', 'missingFile'],
 		['an image of a missing file', '![Gone](gone.png)', 'missingFile'],
 		[
 			'a definition of a missing file',

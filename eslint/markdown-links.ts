@@ -3,11 +3,12 @@
 
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { MarkdownRuleDefinition } from '@eslint/markdown';
 import type { Definition, Image, Link, LinkReference } from 'mdast';
 
+import { isSamePath, toPosix } from '../scripts/lib/workspace.ts';
 import {
 	citationsIn,
 	hasFragment,
@@ -45,6 +46,23 @@ function decode(text: string): string {
 		return decodeURIComponent(text);
 	} catch {
 		return text;
+	}
+}
+
+/**
+Works out the file a link's URL names, with this platform's separators, so `/C:/docs` is `C:\docs`
+on Windows.
+@param url - The URL, a `file:` one.
+@returns The file, decoded. When an escape is malformed, or encodes a `/` or `\`, which can't be part
+of a name, the path keeps every escape as written, so it names a file that doesn't exist.
+*/
+function fileOf(url: URL): string {
+	try {
+		return fileURLToPath(url);
+	} catch {
+		const literal = new URL(url);
+		literal.pathname = url.pathname.replaceAll('%', '%25');
+		return fileURLToPath(literal);
 	}
 }
 
@@ -96,7 +114,7 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			const definitions = new Map<string, Target | undefined>();
 			const references: LinkReference[] = [];
 
-			const display = (file: string): string => path.relative(root, file);
+			const display = (file: string): string => toPosix(path.relative(root, file));
 
 			/**
 			Works out where a link leads.
@@ -111,7 +129,7 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 					? new URL(`.${url}`, pathToFileURL(`${root}/`))
 					: new URL(url, pathToFileURL(context.filename));
 				return {
-					file: path.normalize(decode(resolved.pathname)),
+					file: fileOf(resolved),
 					fragment: resolved.hash === '' ? undefined : decode(resolved.hash.slice(1)),
 				};
 			};
@@ -128,7 +146,12 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 					return target;
 				}
 				const relative = path.relative(root, target.file);
-				if (relative === '..' || relative.startsWith(`..${path.sep}`)) {
+				// On Windows, a file on another drive has no relative path, so it comes back absolute.
+				if (
+					relative === '..' ||
+					relative.startsWith(`..${path.sep}`) ||
+					path.isAbsolute(relative)
+				) {
 					context.report({ node, messageId: 'outside', data: { url: node.url } });
 				} else if (!existsSync(target.file)) {
 					context.report({ node, messageId: 'missingFile', data: { url: node.url } });
@@ -158,7 +181,7 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			): void => {
 				if (
 					target === undefined ||
-					path.dirname(target.file) !== adrDirectory ||
+					!isSamePath(path.dirname(target.file), adrDirectory) ||
 					!path.basename(target.file).startsWith(`${citation.number}-`)
 				) {
 					context.report({ node, messageId: 'adr', data: { number: citation.number } });
@@ -189,7 +212,11 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 						messageId: 'missingSection',
 						data: { file: display(file), number: citation.number },
 					});
-				} else if (target?.file !== file || target.fragment !== heading.id) {
+				} else if (
+					target === undefined ||
+					!isSamePath(target.file, file) ||
+					target.fragment !== heading.id
+				) {
 					context.report({
 						node,
 						messageId: 'section',
@@ -212,16 +239,17 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			): void => {
 				const file = path.join(root, citation.file);
 				// The file being linted is read as it is, which in an editor may not be saved yet.
-				const all: readonly Heading[] =
-					file === context.filename
-						? headingsIn(sourceCode.ast)
-						: (headingsOf(file) ?? []);
+				const all: readonly Heading[] = isSamePath(file, context.filename)
+					? headingsIn(sourceCode.ast)
+					: (headingsOf(file) ?? []);
 				// A repeated heading's text names each of them.
 				const headings = headingsNamed(all, citation.heading);
 				const [heading] = headings;
 				if (
 					heading !== undefined &&
-					(target?.file !== file || headings.every(({ id }) => id !== target.fragment))
+					(target === undefined ||
+						!isSamePath(target.file, file) ||
+						headings.every(({ id }) => id !== target.fragment))
 				) {
 					context.report({
 						node,

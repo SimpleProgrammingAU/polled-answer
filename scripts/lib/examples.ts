@@ -471,16 +471,17 @@ function typeErrors(
 		{ noUnusedLocals: false, noUnusedParameters: false },
 		tsconfig,
 	);
-	const virtual = new Map(modules.map((module) => [module.path, module.text]));
+	// By each module's resolved path, since TypeScript asks for a file with `/` even on Windows.
+	const virtual = new Map(modules.map((module) => [path.resolve(module.path), module.text]));
 	const host = ts.createCompilerHost(options);
 	const program = ts.createProgram({
-		rootNames: virtual.keys().toArray(),
+		rootNames: modules.map((module) => module.path),
 		options,
 		host: {
 			...host,
-			fileExists: (file) => virtual.has(file) || host.fileExists(file),
+			fileExists: (file) => virtual.has(path.resolve(file)) || host.fileExists(file),
 			getSourceFile: (file, language, ...rest) => {
-				const text = virtual.get(file);
+				const text = virtual.get(path.resolve(file));
 				return text === undefined
 					? host.getSourceFile(file, language, ...rest)
 					: ts.createSourceFile(file, text, language);
@@ -747,9 +748,10 @@ export async function checkExamples(root: string): Promise<Verdict[]> {
 	});
 }
 
-// The path of an example's module: its file's path, then which of the file's examples it is.
+// The path of an example's module: its file's path, then which of the file's examples it is. The
+// check joins it with `\` on Windows, and Vite may hand it back with `/`.
 const examplePath = new RegExp(
-	String.raw`^(?<file>.+)/(?<number>[1-9]\d*)_${RegExp.escape(exampleFileName)}$`,
+	String.raw`^(?<file>.+)[\\\/](?<number>[1-9]\d*)_${RegExp.escape(exampleFileName)}$`,
 	'v',
 );
 
