@@ -127,6 +127,12 @@ describe('citations in Markdown', () => {
 			['missingHeading'],
 		],
 		[
+			'a missing heading partly emphasised, in a link',
+			'[docs/guide.md, "Gone _now_"](guide.md)',
+			['missingHeading'],
+		],
+		['a missing ADR partly strong', 'See **ADR** 0003.', ['missingAdr']],
+		[
 			'a missing heading in a link, with its path as code',
 			'[See `docs/guide.md`, "Gone"](guide.md)',
 			['missingHeading'],

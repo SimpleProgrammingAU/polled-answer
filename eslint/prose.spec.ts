@@ -148,6 +148,10 @@ describe('prose in Markdown', () => {
 		['a blockquote with CRLF line breaks', '> A pin\r\n> cushion.'],
 		['a blockquote with CR line breaks', '> A pin\r> cushion.'],
 		['emphasis', '_A pin cushion_'],
+		['a phrase partly emphasised', 'A pin _cushion_.'],
+		['a phrase partly strong', 'A **pin** cushion.'],
+		['a phrase partly struck through', 'A ~~pin~~ cushion.'],
+		['a phrase partly emphasised, with a code span', 'A _`pin`_ cushion.'],
 		['text after a link', '[Pins](pins.md) and a pin cushion.'],
 		['text after an escape', String.raw`\* A pin cushion.`],
 		['text after a character reference', '&amp; a pin cushion.'],
@@ -158,6 +162,7 @@ describe('prose in Markdown', () => {
 	it.each([
 		["a link's text", '[A pin cushion](pins.md)'],
 		["a link's emphasised text", '[_A pin cushion_](pins.md)'],
+		["a link's partly emphasised text", '[A pin _cushion_](pins.md)'],
 		["a reference's text", source('[A pin cushion][pins]', '', '[pins]: pins.md')],
 		["a collapsed reference's text", source('[pin cushion][]', '', '[pin cushion]: pins.md')],
 		[
@@ -219,9 +224,11 @@ describe('prose in Markdown', () => {
 	});
 
 	it.each([
-		['emphasis', 'A pin _cushion_.'],
 		['a link', 'A pin [cushion](pins.md).'],
+		['emphasised text and a link', '_A pin_ [cushion](pins.md).'],
 		['an autolink', 'A pin cushion@example.invalid.'],
+		['an image', 'A pin ![x](pins.png) cushion.'],
+		['inline HTML', 'A pin <b>cushion</b>.'],
 		['a hard line break', 'A pin  \ncushion.'],
 		['a hard line break after a backslash', 'A pin\\\ncushion.'],
 	])("doesn't join text across %s", (_description, text) => {
@@ -241,6 +248,7 @@ describe('prose in Markdown', () => {
 	});
 
 	it.each([
+		['across emphasis', 'A pin _cushion_.', [1, 3, 1, 15]],
 		['over two lines of a blockquote', '> A pin\n> cushion.', [1, 5, 2, 10]],
 		["on a blockquote's lazy line", '> > A pin\n> cushion.', [1, 7, 2, 10]],
 		['after a `>` of its own', 'A > pin cushion.', [1, 5, 1, 16]],

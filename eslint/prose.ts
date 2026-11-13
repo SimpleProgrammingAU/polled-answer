@@ -73,8 +73,8 @@ interface Segment {
 }
 
 /**
-A run of Markdown text, as it renders: text and the code spans beside it, which nothing else
-separates.
+A run of Markdown text, as it renders: text and the code spans beside it, which nothing but
+emphasis, strong text or strikethrough separates.
 */
 interface Run {
 	/** Where it is. */
@@ -109,9 +109,15 @@ const lineBreak = /^[\t ]*\r?\n[\t ]*$/v;
 // `` `]` ``. And the brackets that open and close it, which pair up as Markdown's do.
 const altTokens = new RegExp(String.raw`\\[\s\S]|${codeSpans.source}|[\[\]]`, 'gv');
 
-// The Markdown nodes a run of text reads across: text, and the code spans beside it. Any other
-// node ends a run.
-const runNodes: ReadonlySet<string> = new Set(['text', 'inlineCode']);
+// The Markdown nodes a run of text reads across, as a reader sees one phrase through them: text,
+// code spans (`inlineCode`), emphasis, strong text and strikethrough. Any other node ends a run.
+const runNodes: ReadonlySet<string> = new Set([
+	'text',
+	'inlineCode',
+	'emphasis',
+	'strong',
+	'delete',
+]);
 
 // An escape, as in `\!`, or a character reference, as in `&quot;`. Markdown's text renders one as
 // the character it stands for, unless it stands for none, as `\3` and `&foo;` don't.
@@ -354,8 +360,9 @@ export function outsideQuotes<Found extends Match>(
 /**
 Reads the prose in the file being linted, finds what a rule looks for there, and reports each one
 that's a problem. In code that's comments and strings, and in Markdown it's text, alt text and
-titles. Markdown's text is read as it renders, with the code spans beside it: without a blockquote's
-markers, and with an escape or a character reference as what it stands for. A problem is reported
+titles. Markdown's text is read as it renders, with the code spans beside it and across emphasis:
+without a blockquote's markers, and with an escape or a character reference as what it stands for.
+A hard line break ends what's read, as a link, an image or HTML does. A problem is reported
 where it is in the source. What's wholly quoted in a code span, and what's in a code block or an
 HTML comment, isn't read.
 @typeParam Found - What the rule looks for, such as a citation.
@@ -498,10 +505,11 @@ export function readProse<Found extends Match>(
 		'link, linkReference:exit'() {
 			linkDepth -= 1;
 		},
-		// Text and the code spans beside it are read as one run, as they render, so what's only partly
-		// in a code span is read whole. The parser says where each code span is, which a pattern can't
-		// tell past an escaped backtick. Any other node ends a run, on the way in and out, so a link's
-		// text, a GFM autolink's included, is read apart from the text around it.
+		// Text and the code spans beside it are read as one run, as they render, across emphasis, so
+		// what's only partly in a code span or emphasised is read whole. The parser says where each
+		// code span is, which a pattern can't tell past an escaped backtick. Any other node ends a run,
+		// on the way in and out, so a link's text, a GFM autolink's included, is read apart from the
+		// text around it.
 		'*': endRunAt,
 		'*:exit': endRunAt,
 		'text, inlineCode': extend,
