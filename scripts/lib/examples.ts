@@ -10,7 +10,7 @@ import path from 'node:path';
 import { parseComment } from 'eslint-plugin-jsdoc/iterateJsdoc.js';
 import ts from 'typescript';
 
-import { documentedFilesIn, exampleFileName } from './workspace.ts';
+import { documentedFilesIn, exampleFileName, toPosix } from './workspace.ts';
 
 /**
 An `@example` tag's text, as lint reads it, when it's one fence: a `ts` fence, or a `ts no-run` one
@@ -471,17 +471,16 @@ function typeErrors(
 		{ noUnusedLocals: false, noUnusedParameters: false },
 		tsconfig,
 	);
-	// By each module's resolved path, since TypeScript asks for a file with `/` even on Windows.
-	const virtual = new Map(modules.map((module) => [path.resolve(module.path), module.text]));
+	const virtual = new Map(modules.map((module) => [module.path, module.text]));
 	const host = ts.createCompilerHost(options);
 	const program = ts.createProgram({
-		rootNames: modules.map((module) => module.path),
+		rootNames: virtual.keys().toArray(),
 		options,
 		host: {
 			...host,
-			fileExists: (file) => virtual.has(path.resolve(file)) || host.fileExists(file),
+			fileExists: (file) => virtual.has(file) || host.fileExists(file),
 			getSourceFile: (file, language, ...rest) => {
-				const text = virtual.get(path.resolve(file));
+				const text = virtual.get(file);
 				return text === undefined
 					? host.getSourceFile(file, language, ...rest)
 					: ts.createSourceFile(file, text, language);
@@ -635,7 +634,7 @@ function exampleModule(
 	exports: readonly Export[],
 ): ExampleModule {
 	return {
-		path: path.join(file, `${String(number)}_${exampleFileName}`),
+		path: toPosix(path.join(file, `${String(number)}_${exampleFileName}`)),
 		text: `${importOf(file, exports)} ${example.code}`,
 		line: example.line,
 	};
@@ -748,10 +747,9 @@ export async function checkExamples(root: string): Promise<Verdict[]> {
 	});
 }
 
-// The path of an example's module: its file's path, then which of the file's examples it is. The
-// check joins it with `\` on Windows, and Vite may hand it back with `/`.
+// The path of an example's module: its file's path, then which of the file's examples it is.
 const examplePath = new RegExp(
-	String.raw`^(?<file>.+)[\\\/](?<number>[1-9]\d*)_${RegExp.escape(exampleFileName)}$`,
+	String.raw`^(?<file>.+)/(?<number>[1-9]\d*)_${RegExp.escape(exampleFileName)}$`,
 	'v',
 );
 

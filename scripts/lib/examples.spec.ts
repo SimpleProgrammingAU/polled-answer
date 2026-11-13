@@ -17,6 +17,7 @@ import {
 	restOfObject,
 	type Verdict,
 } from './examples.ts';
+import { toPosix } from './workspace.ts';
 
 // What every module that runs an example starts with.
 const runHeader = `import { expect as expectResult } from 'vitest'; import { restOfArray as __restOfArray__, restOfObject as __restOfObject__ } from ${JSON.stringify(path.join(import.meta.dirname, 'examples.ts'))};`;
@@ -757,7 +758,8 @@ describe('examplesPlugin', () => {
 				'export function open() { return 1; }',
 			),
 		});
-		const id = path.join(directory, 'poll.js', '2_jsdoc-example.ts');
+		// With `/`, as the check names an example's module.
+		const id = toPosix(path.join(directory, 'poll.js', '2_jsdoc-example.ts'));
 		expect(plugin.resolveId(id)).toBe(id);
 		expect(plugin.load(id)).toBe(
 			`${runHeader} import { open } from '../poll.js'; { const __actual__ = (open()); expectResult(__actual__, 'line 8').toStrictEqual(1); } // 1`,
@@ -766,8 +768,8 @@ describe('examplesPlugin', () => {
 
 	it('throws for an example the file lacks', () => {
 		const directory = folder({ 'poll.ts': 'export function open() {}' });
-		const file = path.join(directory, 'poll.ts');
-		expect(() => plugin.load(path.join(file, '1_jsdoc-example.ts'))).toThrow(
+		const file = toPosix(path.join(directory, 'poll.ts'));
+		expect(() => plugin.load(`${file}/1_jsdoc-example.ts`)).toThrow(
 			`${file} has no example 1.`,
 		);
 	});

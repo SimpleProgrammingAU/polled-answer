@@ -1,6 +1,6 @@
 # Contributing
 
-The conventions that lint and `pnpm check` hold the repository to. The [README](README.md#getting-set-up) says how to set up and run the checks.
+The conventions that lint and `pnpm check` hold the repository to. A few, under [Portability](#portability), are checked by hand instead. The [README](README.md#getting-set-up) says how to set up and run the checks.
 
 ## Doc comments
 
@@ -221,6 +221,15 @@ The package's version is the `version` in its `package.json`. It isn't the API's
 
 `pnpm check:changelogs` checks every package's changelog, and so does `pnpm check`. [`scripts/lib/changelogs.ts`](scripts/lib/changelogs.ts) has the rules.
 
+## Portability
+
+The tooling runs on macOS, Linux and Windows, but CI runs it only on Linux, so a change that passes there can break Windows until the check before the next package release finds it. These rules keep it portable:
+
+- **Paths.** A path the tooling compares, matches or prints uses `/`. `path.join` and `path.relative` use `\` on Windows, so pass what they give through `toPosix`, and compare two files with `isSamePath`, which ignores case on Windows, as the file system there does, so `c:` matches `C:`. Both are in [`workspace.ts`](scripts/lib/workspace.ts). Turn a `file:` URL into a path with `fileURLToPath`, never from its `pathname`.
+- **Line endings.** [`.gitattributes`](.gitattributes) checks files out with LF, but an editor can save one with CRLF, and the pre-commit hook lints it before Prettier fixes it. Split text into lines with `/\r?\n/v`, and match a line's end with `\r?\n`.
+- **Child processes.** Run a package's tool with `process.execPath` and the path of its JavaScript, as [`check-types.ts`](scripts/check-types.ts) runs `tsc`. On Windows, a bin on the PATH is a `.cmd` shim, which `spawn` can't start without a shell, and a shell doesn't escape arguments.
+- **Signals.** Windows can't send another process a signal, so a spec that does skips Windows, and says why.
+
 ### Before a package release
 
 CI checks only Linux, so before merging a PR that bumps a package's version, check the tooling on Windows ([README](README.md#supported-platforms)):
@@ -229,13 +238,4 @@ CI checks only Linux, so before merging a PR that bumps a package's version, che
 2. Run `pnpm install --frozen-lockfile`, then `pnpm check`.
 3. Make a commit, to run the git hooks.
 
-Fix what fails before the version bump merges, following [Portability](#portability).
-
-## Portability
-
-The tooling runs on macOS, Linux and Windows, but CI runs it only on Linux, so a change that passes there can break Windows until the check before the next package release finds it. These rules keep it portable:
-
-- **Paths.** A path the tooling compares, matches or prints uses `/`. `path.join` and `path.relative` use `\` on Windows, so pass what they give through `toPosix`, and compare two files with `isSamePath`, which on Windows also ignores the case of a drive letter. Both are in [`workspace.ts`](scripts/lib/workspace.ts). Turn a `file:` URL into a path with `fileURLToPath`, never from its `pathname`.
-- **Line endings.** [`.gitattributes`](.gitattributes) checks files out with LF, but an editor can save one with CRLF, and the pre-commit hook lints it before Prettier fixes it. Split text into lines with `/\r?\n/v`, and match a line's end with `\r?\n`.
-- **Child processes.** Run a package's tool with `process.execPath` and the path of its JavaScript, as [`check-types.ts`](scripts/check-types.ts) runs `tsc`. On Windows, a bin on the PATH is a `.cmd` shim, which `spawn` can't start without a shell, and a shell doesn't escape arguments.
-- **Signals.** Windows can't send another process a signal, so a spec that does skips Windows, and says why.
+Fix what fails, by the rules above, before the version bump merges.

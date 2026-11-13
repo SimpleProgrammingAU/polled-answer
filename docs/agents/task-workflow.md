@@ -14,16 +14,16 @@ The steps to follow when working on a Jira task in `KAN`. At each hold point, st
 10. **HOLD POINT**: ask the user to confirm the changes.
 11. Make and test the agreed revisions.
 12. Move the PR into ready.
-13. **HOLD POINT**: ask the user to merge and any other required actions.
+13. **HOLD POINT**: ask the user to merge, and to take any other required actions.
 14. Confirm the PR is merged and close the task.
 
 ## Jira statuses
 
 The task moves through its statuses at these steps. Pick each transition by its target status, as [issue-tracker.md](issue-tracker.md) says.
 
-| Step                  | Transition                                                   |
-| --------------------- | ------------------------------------------------------------ |
-| 4, start of coding    | To Do → In Progress, and assign the task to the user         |
-| 5, draft PR raised    | In Progress → In Review                                      |
-| 12, PR moved to ready | In Review → Ready to Merge                                   |
-| 14, merge confirmed   | Ready to Merge → Done, with a closing comment linking the PR |
+| Step                  | Transition                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------- |
+| 4, start of coding    | Idea → To Do if it's still an Idea, then To Do → In Progress, and assign it to the user |
+| 5, draft PR raised    | In Progress → In Review                                                                 |
+| 12, PR moved to ready | In Review → Ready to Merge                                                              |
+| 14, merge confirmed   | Ready to Merge → Done, with a closing comment linking the PR                            |

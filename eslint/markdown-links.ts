@@ -53,8 +53,9 @@ function decode(text: string): string {
 Works out the file a link's URL names, with this platform's separators, so `/C:/docs` is `C:\docs`
 on Windows.
 @param url - The URL, a `file:` one.
-@returns The file, decoded. When an escape is malformed, or encodes a `/` or `\`, which can't be part
-of a name, the path keeps every escape as written, so it names a file that doesn't exist.
+@returns The file, decoded. When an escape is malformed, or encodes a separator, which
+`fileURLToPath` won't decode (a `/`, and on Windows a `\`), the path keeps every escape as written,
+so it names a file that doesn't exist.
 */
 function fileOf(url: URL): string {
 	try {

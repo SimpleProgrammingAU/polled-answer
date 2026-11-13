@@ -4,15 +4,21 @@
 // Type-checks the directory it runs in, a package or the repository's tooling from its root, with each of its tsconfigs (`tsconfigsIn` in scripts/lib/workspace.ts). Each package's `check` script runs it, and so does the root's `check:types`. It checks with every tsconfig even after one fails, so one run shows every error.
 
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { tsconfigsIn } from './lib/workspace.ts';
 
-// TypeScript 7's `tsc`, from the checked directory's `typescript-7`, run with this Node. The `tsc` pnpm
-// puts on the PATH is a `tsc.cmd` shim on Windows, which `spawnSync` can't start without a shell.
-const packages = createRequire(path.join(process.cwd(), 'package.json'));
-const tsc = path.join(path.dirname(packages.resolve('typescript-7/package.json')), 'bin', 'tsc');
+// TypeScript 7's `tsc`, as the `bin` of the checked directory's `typescript-7` names it, run with this
+// Node. The `tsc` pnpm puts on the PATH is a `tsc.cmd` shim on Windows, which `spawnSync` can't start
+// without a shell.
+const requireHere = createRequire(path.join(process.cwd(), 'package.json'));
+const manifest = requireHere.resolve('typescript-7/package.json');
+const { bin } = JSON.parse(readFileSync(manifest, 'utf8')) as {
+	readonly bin: { readonly tsc: string };
+};
+const tsc = path.join(path.dirname(manifest), bin.tsc);
 
 for (const tsconfig of tsconfigsIn(process.cwd())) {
 	const { status, error } = spawnSync(process.execPath, [tsc, '-p', tsconfig], {
