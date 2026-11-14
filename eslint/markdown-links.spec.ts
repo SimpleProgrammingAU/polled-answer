@@ -22,6 +22,17 @@ function messageIds(
 	return lintInFixture(text, file, rules, root).map((message) => message.messageId);
 }
 
+// Copies the fixture repository, for a test to change, to a temporary folder whose name starts with
+// `prefix`. It's removed when the test finishes.
+function fixtureCopy(prefix = 'markdown-links-'): string {
+	const root = mkdtempSync(path.join(tmpdir(), prefix));
+	onTestFinished(() => {
+		rmSync(root, { recursive: true });
+	});
+	cpSync(fixtureRoot, root, { recursive: true });
+	return root;
+}
+
 describe('markdown-links', () => {
 	it.each([
 		['a file', '[Guide](guide.md)'],
@@ -150,6 +161,10 @@ describe('markdown-links', () => {
 		['a file outside the repository', '[Out](../../outside.md)', 'outside'],
 		["the repository's parent", '[Up](../..)', 'outside'],
 		['a file above the root', '[Out](/../outside.md)', 'outside'],
+		// A URL reads `\` as `/`, so this is `file://host/share.md`, which only Windows reads as a file.
+		['a file on another host', String.raw`[Share](\\\\host\\share.md)`, 'outside'],
+		// The host is empty, so this is `file:///top.md`, which names no drive on Windows.
+		['a file at the top of the file system', String.raw`[Top](\\\\/top.md)`, 'outside'],
 		['a missing heading', '[Gone](guide.md#gone)', 'missingHeading'],
 		['a heading in the wrong case', '[Running](guide.md#Running)', 'missingHeading'],
 		['a malformed fragment', '[Gone](guide.md#%E0%A4%A)', 'missingHeading'],
@@ -260,12 +275,20 @@ describe('markdown-links', () => {
 		expect(messageIds(text, 'docs/guide.md')).toEqual(expected);
 	});
 
+	it.each([
+		['a malformed escape', '[Gone](gone%E0%A4%A.md)'],
+		['an encoded slash', '[ADR](adr%2F0001-first-decision.md)'],
+	])(
+		'rejects a link with %s as a missing file when the repository’s path has a space',
+		(_description, text) => {
+			// Its URL encodes the space as `%20`, which is the folder's, not the link's, so it's decoded.
+			const root = fixtureCopy('markdown links ');
+			expect(messageIds(text, 'docs/page.md', root)).toEqual(['missingFile']);
+		},
+	);
+
 	it('rejects a link to a section of a doc that is missing', () => {
-		const root = mkdtempSync(path.join(tmpdir(), 'markdown-links-'));
-		onTestFinished(() => {
-			rmSync(root, { recursive: true });
-		});
-		cpSync(fixtureRoot, root, { recursive: true });
+		const root = fixtureCopy();
 		rmSync(path.join(root, 'docs', 'threat-model.md'));
 		expect(
 			messageIds('[threat model §1](threat-model.md#1-scope)', 'docs/page.md', root),
@@ -273,11 +296,7 @@ describe('markdown-links', () => {
 	});
 
 	it('reads the target as it is when linting, so a renamed heading fails', () => {
-		const root = mkdtempSync(path.join(tmpdir(), 'markdown-links-'));
-		onTestFinished(() => {
-			rmSync(root, { recursive: true });
-		});
-		cpSync(fixtureRoot, root, { recursive: true });
+		const root = fixtureCopy();
 		const link = '[Running](guide.md#running)';
 		expect(messageIds(link, 'docs/page.md', root)).toEqual([]);
 

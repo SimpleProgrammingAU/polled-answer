@@ -669,7 +669,7 @@ function foundIn(root: string, file: string, tsconfig: string): Found[] {
 				name: `${file}:${String(tag.line)}`,
 				problems: readExample(tag).problems,
 				checked: {
-					tsconfig: path.resolve(root, tsconfig),
+					tsconfig: toPosix(path.resolve(root, tsconfig)),
 					module: exampleModule(absolute, number, tag, exports),
 					isRunnable: tag.isRunnable,
 				},

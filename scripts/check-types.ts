@@ -16,8 +16,13 @@ import { tsconfigsIn } from './lib/workspace.ts';
 const requireHere = createRequire(path.join(process.cwd(), 'package.json'));
 const manifest = requireHere.resolve('typescript-7/package.json');
 const { bin } = JSON.parse(readFileSync(manifest, 'utf8')) as {
-	readonly bin: { readonly tsc: string };
+	readonly bin?: { readonly tsc?: unknown };
 };
+if (typeof bin?.tsc !== 'string') {
+	throw new TypeError(
+		`${manifest} has no \`bin.tsc\`, so there's no TypeScript 7 \`tsc\` to run.`,
+	);
+}
 const tsc = path.join(path.dirname(manifest), bin.tsc);
 
 for (const tsconfig of tsconfigsIn(process.cwd())) {

@@ -558,7 +558,7 @@ describe('checkExamples: type errors', () => {
 	it('rejects when the tsconfig is missing', async () => {
 		const directory = folder({ 'scripts/answer.ts': documented('open();') });
 		await expect(checkExamples(directory)).rejects.toThrow(
-			`Cannot read file '${path.join(directory, 'tsconfig.json')}'.`,
+			`Cannot read file '${toPosix(path.join(directory, 'tsconfig.json'))}'.`,
 		);
 	});
 });

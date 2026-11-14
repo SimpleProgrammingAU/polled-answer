@@ -26,8 +26,11 @@ import { outsideQuotes } from './prose.ts';
 
 /** Where a relative link leads. */
 interface Target {
-	/** The file or directory. */
-	readonly file: string;
+	/**
+	The file or directory, or nothing when its URL names none on this machine, as when it has a
+	host, or on Windows no drive.
+	*/
+	readonly file: string | undefined;
 	/** The fragment, decoded, or nothing when there's none. */
 	readonly fragment: string | undefined;
 }
@@ -50,21 +53,29 @@ function decode(text: string): string {
 }
 
 /**
-Works out the file a link's URL names, with this platform's separators, so `/C:/docs` is `C:\docs`
+Works out the file a `file:` URL names, with this platform's separators, so `/C:/docs` is `C:\docs`
 on Windows.
-@param url - The URL, a `file:` one.
-@returns The file, decoded. When an escape is malformed, or encodes a separator, which
-`fileURLToPath` won't decode (a `/`, and on Windows a `\`), the path keeps every escape as written,
-so it names a file that doesn't exist.
+@param url - A link's URL, resolved.
+@returns The file, decoded, or nothing when `fileURLToPath` can't give one: when an escape is
+malformed or encodes a separator (a `/`, and on Windows a `\`), when the URL has a host, except on
+Windows, or on Windows when it has no drive.
 */
-function fileOf(url: URL): string {
+function fileOf(url: URL): string | undefined {
 	try {
 		return fileURLToPath(url);
 	} catch {
-		const literal = new URL(url);
-		literal.pathname = url.pathname.replaceAll('%', '%25');
-		return fileURLToPath(literal);
+		return undefined;
 	}
+}
+
+/**
+Says whether a link leads to a file.
+@param target - Where the link leads.
+@param file - An absolute path, compared with `isSamePath`.
+@returns Whether it does.
+*/
+function isAt(target: Target | undefined, file: string): boolean {
+	return target?.file !== undefined && isSamePath(target.file, file);
 }
 
 /**
@@ -118,6 +129,33 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			const display = (file: string): string => toPosix(path.relative(root, file));
 
 			/**
+			Says whether a file is outside the repository.
+			@param file - An absolute path.
+			@returns Whether it is.
+			*/
+			const isOutside = (file: string): boolean => {
+				const relative = path.relative(root, file);
+				// On Windows, a file on another drive has no relative path, so it comes back absolute.
+				return (
+					relative === '..' ||
+					relative.startsWith(`..${path.sep}`) ||
+					path.isAbsolute(relative)
+				);
+			};
+
+			/**
+			Resolves a relative link's URL against the file being linted, or the repository's root
+			when it starts with `/`.
+			@param url - The link's URL, as written.
+			@returns The `file:` URL it names.
+			*/
+			const resolve = (url: string): URL => {
+				return url.startsWith('/')
+					? new URL(`.${url}`, pathToFileURL(`${root}/`))
+					: new URL(url, pathToFileURL(context.filename));
+			};
+
+			/**
 			Works out where a link leads.
 			@param url - Its URL.
 			@returns Where it leads, or nothing when it's external or empty.
@@ -126,11 +164,12 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 				if (url === '' || external.test(url)) {
 					return undefined;
 				}
-				const resolved = url.startsWith('/')
-					? new URL(`.${url}`, pathToFileURL(`${root}/`))
-					: new URL(url, pathToFileURL(context.filename));
+				const resolved = resolve(url);
 				return {
-					file: fileOf(resolved),
+					// When the link's escapes can't be decoded, it keeps them as written, so it names a
+					// file that doesn't exist. Only its own are kept, not those of the folder it's in, such
+					// as the `%20` of a space.
+					file: fileOf(resolved) ?? fileOf(resolve(url.replaceAll('%', '%25'))),
 					fragment: resolved.hash === '' ? undefined : decode(resolved.hash.slice(1)),
 				};
 			};
@@ -146,23 +185,18 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 				if (target === undefined || node.url.startsWith('#')) {
 					return target;
 				}
-				const relative = path.relative(root, target.file);
-				// On Windows, a file on another drive has no relative path, so it comes back absolute.
-				if (
-					relative === '..' ||
-					relative.startsWith(`..${path.sep}`) ||
-					path.isAbsolute(relative)
-				) {
+				const { file, fragment } = target;
+				if (file === undefined || isOutside(file)) {
 					context.report({ node, messageId: 'outside', data: { url: node.url } });
-				} else if (!existsSync(target.file)) {
+				} else if (!existsSync(file)) {
 					context.report({ node, messageId: 'missingFile', data: { url: node.url } });
-				} else if (target.fragment !== undefined && target.file.endsWith('.md')) {
-					const headings = headingsOf(target.file);
-					if (headings !== undefined && !hasFragment(headings, target.fragment)) {
+				} else if (fragment !== undefined && file.endsWith('.md')) {
+					const headings = headingsOf(file);
+					if (headings !== undefined && !hasFragment(headings, fragment)) {
 						context.report({
 							node,
 							messageId: 'missingHeading',
-							data: { file: display(target.file), fragment: target.fragment },
+							data: { file: display(file), fragment },
 						});
 					}
 				}
@@ -180,10 +214,11 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 				target: Target | undefined,
 				citation: AdrCitation,
 			): void => {
+				const file = target?.file;
 				if (
-					target === undefined ||
-					!isSamePath(path.dirname(target.file), adrDirectory) ||
-					!path.basename(target.file).startsWith(`${citation.number}-`)
+					file === undefined ||
+					!isSamePath(path.dirname(file), adrDirectory) ||
+					!path.basename(file).startsWith(`${citation.number}-`)
 				) {
 					context.report({ node, messageId: 'adr', data: { number: citation.number } });
 				}
@@ -213,11 +248,7 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 						messageId: 'missingSection',
 						data: { file: display(file), number: citation.number },
 					});
-				} else if (
-					target === undefined ||
-					!isSamePath(target.file, file) ||
-					target.fragment !== heading.id
-				) {
+				} else if (!isAt(target, file) || target?.fragment !== heading.id) {
 					context.report({
 						node,
 						messageId: 'section',
@@ -248,9 +279,7 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 				const [heading] = headings;
 				if (
 					heading !== undefined &&
-					(target === undefined ||
-						!isSamePath(target.file, file) ||
-						headings.every(({ id }) => id !== target.fragment))
+					(!isAt(target, file) || headings.every(({ id }) => id !== target?.fragment))
 				) {
 					context.report({
 						node,

@@ -68,9 +68,10 @@ export function toPosix(file: string): string {
 }
 
 /**
-Says whether two paths name the same file, as this platform compares them: on Windows, whatever
-their separators and the case of their letters, since an editor can name the drive `c:` where the
-command line names it `C:`.
+Says whether two paths are the same, as `path.relative` compares them: on Windows, whatever their
+separators and the case of their letters, since an editor can name the drive `c:` where the command
+line names it `C:`. It compares the paths, not the files, so it doesn't follow a symbolic link, and
+on macOS it tells letters' case apart.
 @param a - One path.
 @param b - The other.
 @returns Whether they're the same.
