@@ -130,10 +130,12 @@ describe('Markdown lint', () => {
 	])('fails the parse of %j at its paragraph, citing the issue', async (text) => {
 		const messages = await messagesOf(source('# Title', '', text));
 		expect(messages).toMatchObject([{ fatal: true, line: 3, column: 1 }]);
+		// The parser reports it, so it has no rule's id.
+		expect(messages[0]?.ruleId).toBeNull();
 		expect(messages[0]?.message).toContain('eslint/markdown#619');
 	});
 
-	it('fails the parse of such a link after front matter, at its paragraph', async () => {
+	it("fails the parse of a link the parser doesn't place after front matter, at its paragraph", async () => {
 		const messages = await messagesOf(
 			source(
 				'---',

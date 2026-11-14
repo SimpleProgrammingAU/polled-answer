@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// A copy of @eslint/markdown whose GFM parse fails on Markdown holding a node the parser doesn't place, since five of its rules throw on such a node (eslint/markdown#619). Delete this module and its spec, and lint with the published plugin again, once a release fixes those rules: the spec's canary fails then.
+// A copy of @eslint/markdown whose GFM parse fails on Markdown holding a node the parser doesn't place, since five of its rules throw on such a node (eslint/markdown#619). Its spec's canary starts failing once a release fixes one rule for one text, which isn't yet the time to remove it. Once a release fixes all five, so that none of the canary's cases throws, delete this module and its spec and the cases in eslint/markdown.spec.ts that cite it, import the published plugin in eslint.config.js again, and drop the notes that name this module there and in eslint/fixture-repo.ts.
 
 import assert from 'node:assert/strict';
 
@@ -16,7 +16,7 @@ type Point = NonNullable<Nodes['position']>['start'];
 
 /** A node still to visit, and where its nearest placed ancestor starts. */
 interface Pending {
-	/** The node. */
+	/** A node of the parsed tree, which the parser may or may not have placed. */
 	readonly node: Nodes;
 	/** Where the nearest ancestor the parser placed starts. */
 	readonly start: Point;
@@ -30,16 +30,17 @@ interface Holder {
 	readonly links: string[];
 }
 
-const list = new Intl.ListFormat('en-AU', { type: 'conjunction' });
+// Lists the links' texts in a message, as in "`a`, `b` and `c`".
+const listFormat = new Intl.ListFormat('en-AU', { type: 'conjunction' });
 
 /**
 Says which links the parser didn't place in the text that starts at a holder, and how to rewrite
 them.
-@param holder - Where the text starts, and the links in it.
+@param links - The text of each link in that text the parser didn't place, as written.
 @returns What the parse error says.
 */
-function messageFor({ links }: Holder): string {
-	const quoted = list.format(links.map((link) => `\`${link}\``));
+function messageFor(links: readonly string[]): string {
+	const quoted = listFormat.format(links.map((link) => `\`${link}\``));
 	const made = links.length === 1 ? 'a link' : 'links';
 	return `GFM makes ${quoted} in the text that starts here into ${made} that \`@eslint/markdown\` can't place. Five of its rules throw on such a link (eslint/markdown#619). Write each URL or email address as an autolink, such as \`<https://…>\`, as a link, or in a code span.`;
 }
@@ -92,8 +93,9 @@ function holdersOfUnplaced(root: Root): Holder[] {
 
 /**
 GFM, as `@eslint/markdown` parses it, except that the parse fails on a node the parser doesn't
-place. Each placed node that holds one gets an error at its start, naming the links in it, so every
-such place in a file is reported at once.
+place. Such a node's nearest placed ancestor gets an error at its start, naming the links in it,
+and ancestors that start at the same place share one, so every such place in a file is reported at
+once.
 */
 class PlacedGfmLanguage extends MarkdownLanguage {
 	override parse(...parameters: Parameters<MarkdownLanguage['parse']>): ParseResult {
@@ -107,7 +109,7 @@ class PlacedGfmLanguage extends MarkdownLanguage {
 		}
 		const errors = holders.map((holder) => {
 			const { line, column } = holder.start;
-			return { message: messageFor(holder), line, column };
+			return { message: messageFor(holder.links), line, column };
 		});
 		return { ok: false, errors };
 	}
@@ -122,7 +124,7 @@ const plugins = {
 
 /**
 Gives a config block the copy as its plugin, in place of the published plugin, if it brings one.
-@typeParam Block - The block's type.
+@typeParam Block - The block's type, which the block it gives back keeps.
 @param block - A config block of the published plugin's.
 @returns The block, bringing the copy.
 */

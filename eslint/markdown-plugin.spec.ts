@@ -50,7 +50,7 @@ function places(text: string): string[] {
 }
 
 // Each message's text.
-function messages(text: string): string[] {
+function messageTexts(text: string): string[] {
 	return lint(text, markdown).map(({ message }) => message);
 }
 
@@ -73,23 +73,23 @@ describe('the copy of @eslint/markdown', () => {
 	});
 
 	it.each(unplaced)('names the link in %j', (text, link) => {
-		expect(messages(source('# Title', '', text))).toEqual([
+		expect(messageTexts(source('# Title', '', text))).toEqual([
 			expect.stringContaining(
 				`GFM makes \`${link}\` in the text that starts here into a link `,
 			),
 		]);
 	});
 
-	it('reports each paragraph that holds such a link', () => {
+	it("reports each paragraph that holds a link the parser doesn't place", () => {
 		expect(
 			places(source('# Title', '', 'See a/www.one.invalid.', '', 'And b/www.two.invalid.')),
 		).toEqual(['3:1', '5:1']);
 	});
 
-	it('reports a paragraph that holds two such links once, naming both', () => {
+	it("reports a paragraph that holds two links the parser doesn't place once, naming both", () => {
 		const text = source('# Title', '', 'See a/www.one.invalid and b/www.two.invalid.');
 		expect(places(text)).toEqual(['3:1']);
-		expect(messages(text)).toEqual([
+		expect(messageTexts(text)).toEqual([
 			expect.stringContaining(
 				'GFM makes `www.one.invalid` and `www.two.invalid` in the text that starts here into links ',
 			),
@@ -104,14 +104,17 @@ describe('the copy of @eslint/markdown', () => {
 			source('# Title', '', '| A | B |', '| - | - |', '| x | a/www.example.invalid |'),
 			'5:5',
 		],
-	])('reports at the start of %s that holds such a link', (_description, text, place) => {
-		expect(places(text)).toEqual([place]);
-	});
+	])(
+		"reports at the start of %s that holds a link the parser doesn't place",
+		(_description, text, place) => {
+			expect(places(text)).toEqual([place]);
+		},
+	);
 
 	it('reports two holders that start at the same place once, naming the links in both', () => {
 		const text = source('# Title', '', '*a/www.one.invalid* b/www.two.invalid');
 		expect(places(text)).toEqual(['3:1']);
-		expect(messages(text)).toEqual([
+		expect(messageTexts(text)).toEqual([
 			expect.stringContaining('GFM makes `www.one.invalid` and `www.two.invalid` '),
 		]);
 	});
@@ -176,10 +179,10 @@ describe('the copy of @eslint/markdown', () => {
 });
 
 // Each rule throws on each of the texts, linted with the plugin as published. When one doesn't, a
-// release has fixed it: once none do, delete eslint/markdown-plugin.ts and this spec, and lint with
-// the published plugin again.
+// release has fixed that rule for that text. Once none do, remove the workaround, as the header of
+// eslint/markdown-plugin.ts says.
 describe('the canary: @eslint/markdown as published', () => {
-	it.each(throwing)('throws in %s on a node the parser does not place', (rule) => {
+	it.each(throwing)("throws in %s on a node the parser doesn't place", (rule) => {
 		for (const [text] of unplaced) {
 			expect(() => lint(source(text), published, [rule])).toThrow();
 		}
