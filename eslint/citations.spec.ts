@@ -95,6 +95,11 @@ describe('citations in Markdown', () => {
 		['a section by its heading, with its path as code', 'See `docs/guide.md`, "Running".'],
 		['an ADR quoted in a code span', 'See `ADR 0003`.'],
 		['an ADR quoted in a code span after an escaped backtick', 'See \\` and `ADR 0003`.'],
+		['a list of ADRs over two lines of a blockquote', '> See ADRs 0001\n> and 0002.'],
+		['an ADR with a character reference', 'See ADR 000&#50;.'],
+		["a code span's `ADR` before a number", 'See `ADR` 0003.'],
+		['a code span straight after an ADR', 'See ADR 0001`0003`.'],
+		['a heading with escaped backticks', 'See docs/guide.md, "The \\`check\\` script".'],
 	])('accepts %s', (_description, text) => {
 		expect(messageIds(text, 'docs/page.md')).toEqual([]);
 	});
@@ -107,6 +112,28 @@ describe('citations in Markdown', () => {
 			['missingHeading'],
 		],
 		['a missing ADR after an escaped backtick', 'See \\`ADR 0003 and `code`.', ['missingAdr']],
+		[
+			'a missing ADR in a list over two lines of a blockquote',
+			'> See ADRs 0001\n> and 0003.',
+			['missingAdr'],
+		],
+		['a missing ADR with a character reference', 'See ADR 000&#51;.', ['missingAdr']],
+		[
+			'an ADR number with a backslash, which escapes only punctuation',
+			String.raw`See ADR 000\3.`,
+			['adrDigits'],
+		],
+		[
+			'a missing heading with an escape, in a link',
+			String.raw`[docs/guide.md, "Gone\!"](guide.md)`,
+			['missingHeading'],
+		],
+		[
+			'a missing heading partly emphasised, in a link',
+			'[docs/guide.md, "Gone _now_"](guide.md)',
+			['missingHeading'],
+		],
+		['a missing ADR partly strong', 'See **ADR** 0003.', ['missingAdr']],
 		[
 			'a missing heading in a link, with its path as code',
 			'[See `docs/guide.md`, "Gone"](guide.md)',
@@ -132,6 +159,12 @@ describe('citations in Markdown', () => {
 		],
 	])('rejects %s', (_description, text, expected) => {
 		expect(messageIds(text, 'docs/page.md')).toEqual(expected);
+	});
+
+	it('reports a missing ADR in a list over two lines of a blockquote at its number', () => {
+		const text = '> See ADRs 0001\n> and 0003.';
+		const messages = lintInFixture(text, 'docs/page.md', { citations: citations(fixtureRoot) });
+		expect(messages).toMatchObject([{ line: 2, column: 7, endLine: 2, endColumn: 11 }]);
 	});
 });
 

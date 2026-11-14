@@ -220,6 +220,9 @@ importers:
       lefthook:
         specifier: ^2.1.14
         version: 2.2.2
+      micromark-util-decode-string:
+        specifier: ^2.0.1
+        version: 2.0.1
       prettier:
         specifier: ^3.9.9
         version: 3.9.10

@@ -140,8 +140,25 @@ describe('prose in Markdown', () => {
 		['a list item', '- A pin cushion'],
 		['a table cell', source('| Kind | Count |', '| ---- | ----- |', '| Pin cushion | 1 |')],
 		['a paragraph over two lines', 'A pin\ncushion.'],
+		['a blockquote over two lines', '> A pin\n> cushion.'],
+		['a nested blockquote over two lines', '> > A pin\n> > cushion.'],
+		["a blockquote's lazy line", '> A pin\ncushion.'],
+		['a list item in a blockquote', '> - A pin\n>   cushion.'],
+		['a blockquote in a list item', '- > A pin\n  > cushion.'],
+		['a blockquote with CRLF line breaks', '> A pin\r\n> cushion.'],
+		['a blockquote with CR line breaks', '> A pin\r> cushion.'],
 		['emphasis', '_A pin cushion_'],
+		['a phrase partly emphasised', 'A pin _cushion_.'],
+		['a phrase partly strong', 'A **pin** cushion.'],
+		['a phrase partly struck through', 'A ~~pin~~ cushion.'],
+		['a phrase partly emphasised, with a code span', 'A _`pin`_ cushion.'],
 		['text after a link', '[Pins](pins.md) and a pin cushion.'],
+		['text after an escape', String.raw`\* A pin cushion.`],
+		['text after a character reference', '&amp; a pin cushion.'],
+		[
+			"text beside a `www.` autolink after punctuation, which the parser doesn't place",
+			'A pin cushion, see a/www.example.invalid.',
+		],
 	])('reads %s as text', (_description, text) => {
 		expect(found(text, 'docs/page.md')).toEqual(['Found in text.']);
 	});
@@ -149,8 +166,13 @@ describe('prose in Markdown', () => {
 	it.each([
 		["a link's text", '[A pin cushion](pins.md)'],
 		["a link's emphasised text", '[_A pin cushion_](pins.md)'],
+		["a link's partly emphasised text", '[A pin _cushion_](pins.md)'],
 		["a reference's text", source('[A pin cushion][pins]', '', '[pins]: pins.md')],
 		["a collapsed reference's text", source('[pin cushion][]', '', '[pin cushion]: pins.md')],
+		[
+			"an autolink's text, where a reference is as written",
+			'<https://a.invalid/&amp;pin`cushion>',
+		],
 	])('reads %s as a link', (_description, text) => {
 		expect(found(text, 'docs/page.md')).toEqual(['Found in link.']);
 	});
@@ -162,6 +184,8 @@ describe('prose in Markdown', () => {
 		['alt text after brackets', '![[A] pin cushion](pins.png)'],
 		['alt text after an escaped bracket', String.raw`![A \] pin cushion](pins.png)`],
 		['alt text after a code span with a bracket', '![A `]` pin cushion](pins.png)'],
+		['alt text over two lines of a blockquote', '> ![A pin\n> cushion](pins.png)'],
+		['alt text over two lines of a nested blockquote', '> > ![A pin\n> > cushion](pins.png)'],
 		["a link's title", '[Pins](pins.md "A pin cushion")'],
 		["an image's title", '![Pins](pins.png "A pin cushion")'],
 		["a definition's title", '[pins]: pins.md "A pin cushion"'],
@@ -171,6 +195,7 @@ describe('prose in Markdown', () => {
 
 	it.each([
 		['inline code', 'A `pin cushion`.'],
+		['inline code over two lines of a blockquote', '> A `pin\n> cushion`.'],
 		['a code span in alt text', '![A `pin cushion`](pins.png)'],
 		['a code block', source('```text', 'A pin cushion.', '```')],
 		['a URL', '[Pins](<pin cushion.md>)'],
@@ -205,9 +230,19 @@ describe('prose in Markdown', () => {
 	});
 
 	it.each([
-		['emphasis', 'A pin _cushion_.'],
 		['a link', 'A pin [cushion](pins.md).'],
+		['emphasised text and a link', '_A pin_ [cushion](pins.md).'],
 		['an autolink', 'A pin cushion@example.invalid.'],
+		['an image', 'A pin ![x](pins.png) cushion.'],
+		['inline HTML', 'A pin <b>cushion</b>.'],
+		['a hard line break', 'A pin  \ncushion.'],
+		['a hard line break after a backslash', 'A pin\\\ncushion.'],
+		['a footnote reference', source('A pin[^1] cushion.', '', '[^1]: A note.')],
+		["a code span's backtick", 'A pin `cush`ion.'],
+		[
+			"a `>` that starts alt text's later line, outside a blockquote",
+			'![A pin\n    > cushion](x.png)',
+		],
 	])("doesn't join text across %s", (_description, text) => {
 		expect(found(text, 'docs/page.md')).toEqual([]);
 	});
@@ -224,9 +259,86 @@ describe('prose in Markdown', () => {
 		]);
 	});
 
+	it.each([
+		['across emphasis', 'A pin _cushion_.', [1, 3, 1, 15]],
+		['over two lines of a blockquote', '> A pin\n> cushion.', [1, 5, 2, 10]],
+		["on a blockquote's lazy line", '> > A pin\n> cushion.', [1, 7, 2, 10]],
+		['after a `>` of its own', 'A > pin cushion.', [1, 5, 1, 16]],
+		['after an escape', String.raw`\* A pin cushion.`, [1, 6, 1, 17]],
+		['after a character reference', '&amp; a pin cushion.', [1, 9, 1, 20]],
+		[
+			'after many character references',
+			`${'&amp; '.repeat(20_000)}a pin cushion.`,
+			[1, 120_003, 1, 120_014],
+		],
+		[
+			"after what looks like a character reference but isn't one",
+			'&foo; a pin cushion.',
+			[1, 9, 1, 20],
+		],
+		['that starts with a character reference', '&#112;in cushion.', [1, 1, 1, 17]],
+		[
+			'that ends in a code span over two lines of a blockquote',
+			'> A pin `\n> cushion`.',
+			[1, 5, 2, 10],
+		],
+		[
+			'that ends in a code span whose line breaks at each end are stripped',
+			'A pin `\ncushion\n`.',
+			[1, 3, 2, 8],
+		],
+		[
+			'that ends in a code span with a tab a list item takes part of',
+			'- A pin `\n\tcushion`',
+			[1, 5, 2, 9],
+		],
+		[
+			'that ends in a code span with an escaped pipe, in a table cell',
+			source('| a |', '| - |', '| A pin `cushion \\| x` |'),
+			[3, 5, 3, 17],
+		],
+		[
+			'that ends in a code span with an escaped pipe, outside a table',
+			'A pin `cushion \\| x`.',
+			[1, 3, 1, 15],
+		],
+		[
+			'in an autolink, after a reference',
+			'<https://a.invalid/&amp;pin`cushion>',
+			[1, 25, 1, 36],
+		],
+	])('reports where a match %s is', (_description, text, [line, column, endLine, endColumn]) => {
+		expect(messages(text, 'docs/page.md')).toMatchObject([
+			{ line, column, endLine, endColumn },
+		]);
+	});
+
+	it.each([
+		['after an escaped `>` that starts a line', '> A\n> \\> pin cushion.', [1, 3, 2, 18]],
+		['after a NUL, which the parser replaces', 'A\u{0} pin cushion.', [1, 1, 1, 16]],
+		[
+			"beside a `www.` autolink after punctuation, which the parser doesn't place",
+			'# Title\n\nA pin cushion, see a/www.example.invalid.',
+			[3, 1, 3, 42],
+		],
+	])(
+		"reports a match on its node when the node's text can't be read from the source, %s",
+		(_description, text, [line, column, endLine, endColumn]) => {
+			expect(messages(text, 'docs/page.md')).toMatchObject([
+				{ line, column, endLine, endColumn },
+			]);
+		},
+	);
+
 	it('reports where the match is in alt text', () => {
 		expect(messages('See ![A pin cushion](pins.png).', 'docs/page.md')).toMatchObject([
 			{ line: 1, column: 9, endLine: 1, endColumn: 20 },
+		]);
+	});
+
+	it('reports where the match is in alt text over two lines of a blockquote', () => {
+		expect(messages('> ![A pin\n> cushion](pins.png)', 'docs/page.md')).toMatchObject([
+			{ line: 1, column: 7, endLine: 2, endColumn: 10 },
 		]);
 	});
 
@@ -234,5 +346,31 @@ describe('prose in Markdown', () => {
 		expect(messages('See [Pins](pins.md "A pin cushion").', 'docs/page.md')).toMatchObject([
 			{ line: 1, column: 5, endLine: 1, endColumn: 36 },
 		]);
+	});
+});
+
+describe('empty matches', () => {
+	// A rule that reports an empty match before each `cushion`, and one where each stretch ends.
+	const empty: Rule.RuleModule = {
+		meta: { languages: [...proseLanguages], schema: [], messages: { found: 'Found.' } },
+		create: (context) => {
+			return readProse(context, {
+				find: (text) => {
+					return text
+						.matchAll(/(?=cushion)|$/gv)
+						.map(({ index }) => ({ index, length: 0 }))
+						.toArray();
+				},
+				problemWith: () => ({ messageId: 'found' }),
+			});
+		},
+	};
+
+	it.each([
+		['code', '// A pin cushion', 'src/fixture.js', [10, 17]],
+		['Markdown', 'A pin cushion', 'docs/page.md', [7, 14]],
+	])('reports each where it is, in %s', (_description, text, file, columns) => {
+		const reported = lintInFixture(text, file, { empty });
+		expect(reported).toMatchObject(columns.map((column) => ({ column, endColumn: column })));
 	});
 });
