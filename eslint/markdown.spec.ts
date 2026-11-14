@@ -19,9 +19,14 @@ function source(...lines: string[]): string {
 	return `${lines.join('\n')}\n`;
 }
 
-async function ruleIds(text: string): Promise<(string | null)[]> {
+async function messagesOf(text: string): Promise<Linter.LintMessage[]> {
 	const results = await eslint.lintText(text, { filePath });
-	return results.flatMap((result) => result.messages.map((message) => message.ruleId));
+	return results.flatMap((result) => result.messages);
+}
+
+async function ruleIds(text: string): Promise<(string | null)[]> {
+	const messages = await messagesOf(text);
+	return messages.map((message) => message.ruleId);
 }
 
 async function rulesFor(file: string): Promise<string[]> {
@@ -112,6 +117,37 @@ describe('Markdown lint', () => {
 		],
 	])('rejects %s', async (_description, text, ruleId) => {
 		expect(await ruleIds(text)).toEqual([ruleId]);
+	});
+
+	// GFM makes a link in each that the parser doesn't place, and five of @eslint/markdown's rules
+	// throw on such a link, so the parse fails instead (eslint/markdown-plugin.ts).
+	it.each([
+		'See a/www.example.invalid for more.',
+		'See [https://example.invalid] here.',
+		'Visit <www.example.invalid> for details.',
+		'Hello [World][https://example.invalid]',
+		'Mail [x@example.invalid] here.',
+	])('fails the parse of %j at its paragraph, citing the issue', async (text) => {
+		const messages = await messagesOf(source('# Title', '', text));
+		expect(messages).toMatchObject([{ fatal: true, line: 3, column: 1 }]);
+		// The parser reports it, so it has no rule's id.
+		expect(messages[0]?.ruleId).toBeNull();
+		expect(messages[0]?.message).toContain('eslint/markdown#619');
+	});
+
+	it("fails the parse of a link the parser doesn't place after front matter, at its paragraph", async () => {
+		const messages = await messagesOf(
+			source(
+				'---',
+				'status: accepted',
+				'---',
+				'',
+				'# Title',
+				'',
+				'See a/www.example.invalid for more.',
+			),
+		);
+		expect(messages).toMatchObject([{ fatal: true, line: 7, column: 1 }]);
 	});
 });
 

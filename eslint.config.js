@@ -6,7 +6,6 @@
 import path from 'node:path';
 
 import js from '@eslint/js';
-import markdown from '@eslint/markdown';
 import prettier from 'eslint-config-prettier';
 import jsdoc from 'eslint-plugin-jsdoc';
 import tsdoc from 'eslint-plugin-tsdoc';
@@ -24,6 +23,7 @@ import { examples } from './eslint/examples.ts';
 import { inlineExports } from './eslint/inline-exports.ts';
 import { licenseHeader } from './eslint/license-header.ts';
 import { markdownLinks } from './eslint/markdown-links.ts';
+import { markdown } from './eslint/markdown-plugin.ts';
 import { apiDeclarations, apiFunctionsAndClasses, apiMembers } from './eslint/package-api.ts';
 import { functions, returnsTag, untypedFunctions } from './eslint/returns-tag.ts';
 import { versionTags } from './eslint/version-tags.ts';
@@ -292,6 +292,8 @@ export default defineConfig(
 	...examples(documented),
 	{
 		files: ['**/*.md'],
+		// The plugin is a copy of @eslint/markdown whose GFM parse fails on Markdown holding a node the
+		// parser doesn't place, since five of its rules throw on such a node (eslint/markdown-plugin.ts).
 		extends: [markdown.configs.recommended],
 		// The docs use GFM tables.
 		language: 'markdown/gfm',
