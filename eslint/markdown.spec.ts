@@ -132,6 +132,21 @@ describe('Markdown lint', () => {
 		expect(messages).toMatchObject([{ fatal: true, line: 3, column: 1 }]);
 		expect(messages[0]?.message).toContain('eslint/markdown#619');
 	});
+
+	it('fails the parse of such a link after front matter, at its paragraph', async () => {
+		const messages = await messagesOf(
+			source(
+				'---',
+				'status: accepted',
+				'---',
+				'',
+				'# Title',
+				'',
+				'See a/www.example.invalid for more.',
+			),
+		);
+		expect(messages).toMatchObject([{ fatal: true, line: 7, column: 1 }]);
+	});
 });
 
 describe('lint scoping', () => {

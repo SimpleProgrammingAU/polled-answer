@@ -294,8 +294,7 @@ export default defineConfig(
 		files: ['**/*.md'],
 		// The plugin is a copy of @eslint/markdown whose GFM parse fails on Markdown holding a node the
 		// parser doesn't place, since five of its rules throw on such a node (eslint/markdown-plugin.ts).
-		// Its recommended config brings the published plugin, so it takes the copy in its place.
-		extends: markdown.configs.recommended.map((block) => ({ ...block, plugins: { markdown } })),
+		extends: [markdown.configs.recommended],
 		// The docs use GFM tables.
 		language: 'markdown/gfm',
 		// Each ADR opens with YAML front matter, which would otherwise parse as a thematic break and a
