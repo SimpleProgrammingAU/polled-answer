@@ -40,10 +40,7 @@ What a rule that reads prose looks for, and what it makes of each one it finds.
 @typeParam Found - What the rule looks for, such as a citation.
 */
 export interface Reader<Found extends Match> {
-	/**
-	Finds what the rule looks for in a stretch of prose, each at least one character long. Those
-	wholly inside a code span are then dropped.
-	*/
+	/** Finds what the rule looks for in a stretch of prose. Those wholly inside a code span are then dropped. */
 	readonly find: (text: string) => readonly Found[];
 	/** Says what's wrong with one found outside code spans, given where it is, or nothing when it's fine. */
 	readonly problemWith: (found: Found, place: Place) => Problem | undefined;
@@ -63,7 +60,7 @@ interface Stretch {
 
 /** A node of text or a code span in a run of Markdown text. */
 interface Segment {
-	/** The node. */
+	/** The node of text or the code span it's read from. */
 	readonly node: Text | InlineCode;
 	/** Its text in the run: a code span's has a backtick at each end. */
 	readonly text: string;
@@ -115,7 +112,11 @@ const altTokens = new RegExp(String.raw`\\[\s\S]|${codeSpans.source}|[\[\]]`, 'g
 
 /**
 Finds the markers that start each line after the first in a blockquote, with the indentation
-before each: at most as many as it's deep, so a `>` after them is the text's own.
+before each: at most as many as it's deep, so a `>` after them is the text's own. A lazy line has
+fewer, though, and a `>` of the text's own that starts one after four or more spaces is taken for a
+marker too, since Markdown reads it as text only because of its indentation. Capping a marker's
+indentation at three spaces would read it right, but miss the markers of a blockquote in a nested
+list item, which are more common.
 @param depth - How many blockquotes deep the text is.
 @returns The pattern, global.
 */
@@ -341,21 +342,27 @@ function sourceRanges(source: string, segment: Segment): [number, number][] | un
 }
 
 /**
-Finds where a character of a run's text is in the source, or, when its segment can't be read from
-the source, where the segment is.
+Makes a finder for where each character of a run's text is in the source. It reads a segment from
+the source when a character in it is first asked for, and keeps what it read, so a segment with many
+problems in it is read once.
 @param source - The text of the file being linted.
 @param segments - The run's segments.
-@param index - Where the character is in the run's text.
-@returns Where it starts and ends in the source.
+@returns Where a character, by where it is in the run's text, starts and ends in the source, or,
+when its segment can't be read from the source, where the segment is.
 */
-function sourceRangeAt(
+function sourceRangeFinder(
 	source: string,
 	segments: readonly Segment[],
-	index: number,
-): [number, number] {
-	const segment = segments.findLast(({ at }) => at <= index);
-	assert.ok(segment, "A run's text starts with its first segment's.");
-	return sourceRanges(source, segment)?.[index - segment.at] ?? [segment.start, segment.end];
+): (index: number) => [number, number] {
+	const read = new Map<Segment, [number, number][] | undefined>();
+	return (index) => {
+		const segment = segments.findLast(({ at }) => at <= index);
+		assert.ok(segment, "A run's text starts with its first segment's.");
+		if (!read.has(segment)) {
+			read.set(segment, sourceRanges(source, segment));
+		}
+		return read.get(segment)?.[index - segment.at] ?? [segment.start, segment.end];
+	};
 }
 
 /**
@@ -429,6 +436,19 @@ export function readProse<Found extends Match>(
 	};
 
 	/**
+	Reports a problem where it is in the source.
+	@param start - Where it starts in the source.
+	@param end - Where it ends.
+	@param problem - What's wrong.
+	*/
+	const report = (start: number, end: number, problem: Problem): void => {
+		context.report({
+			loc: { start: sourceCode.getLocFromIndex(start), end: sourceCode.getLocFromIndex(end) },
+			...problem,
+		});
+	};
+
+	/**
 	Reports the problems in one stretch of the source, where each one is.
 	@param start - Where the stretch starts in the source.
 	@param text - The stretch, as long as it is in the source.
@@ -438,13 +458,7 @@ export function readProse<Found extends Match>(
 	const scan = (start: number, text: string, place: Place, quotes: readonly Match[]): void => {
 		for (const { found, problem } of problemsIn(text, place, quotes)) {
 			const from = start + found.index;
-			context.report({
-				loc: {
-					start: sourceCode.getLocFromIndex(from),
-					end: sourceCode.getLocFromIndex(from + found.length),
-				},
-				...problem,
-			});
+			report(from, from + found.length, problem);
 		}
 	};
 
@@ -503,24 +517,18 @@ export function readProse<Found extends Match>(
 		const quotes = segments
 			.filter(({ node }) => node.type === 'inlineCode')
 			.map((segment) => ({ index: segment.at, length: segment.text.length }));
-		for (const { found, problem } of problemsIn(text, place, quotes)) {
+		const problems = problemsIn(text, place, quotes);
+		if (problems.length === 0) {
+			return;
+		}
+		const sourceRangeAt = sourceRangeFinder(sourceCode.text, segments);
+		for (const { found, problem } of problems) {
 			const { index, length } = found;
 			// An empty match is where the character at its index starts, or where the run ends.
 			const start =
-				index < text.length
-					? sourceRangeAt(sourceCode.text, segments, index)[0]
-					: sourceRangeAt(sourceCode.text, segments, index - 1)[1];
-			const end =
-				length === 0
-					? start
-					: sourceRangeAt(sourceCode.text, segments, index + length - 1)[1];
-			context.report({
-				loc: {
-					start: sourceCode.getLocFromIndex(start),
-					end: sourceCode.getLocFromIndex(end),
-				},
-				...problem,
-			});
+				index < text.length ? sourceRangeAt(index)[0] : sourceRangeAt(index - 1)[1];
+			const end = length === 0 ? start : sourceRangeAt(index + length - 1)[1];
+			report(start, end, problem);
 		}
 	};
 
@@ -549,7 +557,7 @@ export function readProse<Found extends Match>(
 	Ends the run of Markdown text being read at a node it doesn't read across.
 	@param node - A node being entered or left.
 	*/
-	const endRunAt = (node: Rule.Node): void => {
+	const endRunUnlessReadAcross = (node: Rule.Node): void => {
 		if (!runNodes.has(node.type)) {
 			endRun();
 		}
@@ -583,8 +591,8 @@ export function readProse<Found extends Match>(
 		// code span is, which a pattern can't tell past an escaped backtick. Any other node ends a run,
 		// on the way in and out, so a link's text, a GFM autolink's included, is read apart from the
 		// text around it.
-		'*': endRunAt,
-		'*:exit': endRunAt,
+		'*': endRunUnlessReadAcross,
+		'*:exit': endRunUnlessReadAcross,
 		'text, inlineCode': extend,
 		// Alt text is read from the source, since its parsed value drops the backticks of its code
 		// spans. The markers that start its later lines in a blockquote are blanked, as a comment's
@@ -592,8 +600,8 @@ export function readProse<Found extends Match>(
 		'image, imageReference'(node: Rule.Node) {
 			const [start, end] = sourceCode.getRange(node);
 			const altStart = start + '!['.length;
-			const source = sourceCode.text.slice(altStart, altEnd(sourceCode.text, altStart, end));
-			const alt = blank(source, markersAt(blockquoteDepth));
+			const written = sourceCode.text.slice(altStart, altEnd(sourceCode.text, altStart, end));
+			const alt = blank(written, markersAt(blockquoteDepth));
 			scan(altStart, alt, 'attribute', codeSpansIn(alt));
 		},
 		// A title is unescaped, so it can't be mapped back to the source exactly, and is reported on

@@ -237,6 +237,7 @@ describe('prose in Markdown', () => {
 		['inline HTML', 'A pin <b>cushion</b>.'],
 		['a hard line break', 'A pin  \ncushion.'],
 		['a hard line break after a backslash', 'A pin\\\ncushion.'],
+		['a footnote reference', source('A pin[^1] cushion.', '', '[^1]: A note.')],
 		["a code span's backtick", 'A pin `cush`ion.'],
 		[
 			"a `>` that starts alt text's later line, outside a blockquote",

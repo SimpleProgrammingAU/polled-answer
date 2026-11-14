@@ -191,7 +191,7 @@ cspell's editor extensions read `cspell.config.js`, so an editor reports the sam
 
 [`GLOSSARY.md`](GLOSSARY.md) names the words to avoid for each term. Most of them are ordinary words elsewhere, such as `vote` and `key`, so lint flags only a short list of those that are almost never right here, kept in [`eslint.config.js`](eslint.config.js). The local rule [`avoided-terms`](eslint/avoided-terms.ts) reports each one in comments, strings and Markdown text, alt text and titles included, and names the glossary's term to use instead. Like `citations`, it reads prose through [`eslint/prose.ts`](eslint/prose.ts).
 
-A word matches whole, in any case, and with `-s` or `-es` on any of its words, so `surveys` and `proofs of vote` match but `surveyor` doesn't. A phrase may wrap a line, in a run of `//` comments as in Markdown, a blockquote's included, and may be partly emphasised. These aren't checked:
+A word matches whole, in any case, and with `-s` or `-es` on any of its words, so `surveys` and `proofs of vote` match but `surveyor` doesn't. A phrase may wrap a line, in a run of `//` comments as in Markdown, a blockquote's included. Markdown's text is read as it renders, as it is for citations, so a phrase may be partly emphasised, and an escape or a character reference counts as what it stands for: `audit&#32;trail` matches. Alt text is read as written. These aren't checked:
 
 - code spans and code blocks, an `@example`'s code included;
 - ESLint directives and HTML comments, so a reason can name the word it excuses;
