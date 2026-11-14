@@ -10,12 +10,14 @@ import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vites
 import {
 	checkExamples,
 	examplesPlugin,
+	exampleTagsIn,
 	exportsOf,
 	fenceProblem,
 	restOfArray,
 	restOfObject,
 	type Verdict,
 } from './examples.ts';
+import { toPosix } from './workspace.ts';
 
 // What every module that runs an example starts with.
 const runHeader = `import { expect as expectResult } from 'vitest'; import { restOfArray as __restOfArray__, restOfObject as __restOfObject__ } from ${JSON.stringify(path.join(import.meta.dirname, 'examples.ts'))};`;
@@ -556,7 +558,7 @@ describe('checkExamples: type errors', () => {
 	it('rejects when the tsconfig is missing', async () => {
 		const directory = folder({ 'scripts/answer.ts': documented('open();') });
 		await expect(checkExamples(directory)).rejects.toThrow(
-			`Cannot read file '${path.join(directory, 'tsconfig.json')}'.`,
+			`Cannot read file '${toPosix(path.join(directory, 'tsconfig.json'))}'.`,
 		);
 	});
 });
@@ -580,6 +582,15 @@ describe('checkExamples: layout', () => {
 		['packages/engine/scripts/build.ts:5', 'its package’s tsconfig.json', []],
 	])("checks %s with %s, as the workspace's layout says", (name, _, problems) => {
 		expect(verdict(name).problems).toStrictEqual(problems);
+	});
+});
+
+describe('exampleTagsIn', () => {
+	it('reads an example from a comment saved with Windows line endings', () => {
+		const comment = '/**\n@example\n```ts\nanswer(); // 42\n```\n*/';
+		const [tag] = exampleTagsIn(comment.replaceAll('\n', '\r\n'));
+		expect(tag?.example).toMatchObject({ code: 'answer(); // 42', isRunnable: true });
+		expect(exampleTagsIn(comment.replaceAll('\n', '\r\n'))).toEqual(exampleTagsIn(comment));
 	});
 });
 
@@ -747,7 +758,8 @@ describe('examplesPlugin', () => {
 				'export function open() { return 1; }',
 			),
 		});
-		const id = path.join(directory, 'poll.js', '2_jsdoc-example.ts');
+		// With `/`, as the check names an example's module.
+		const id = toPosix(path.join(directory, 'poll.js', '2_jsdoc-example.ts'));
 		expect(plugin.resolveId(id)).toBe(id);
 		expect(plugin.load(id)).toBe(
 			`${runHeader} import { open } from '../poll.js'; { const __actual__ = (open()); expectResult(__actual__, 'line 8').toStrictEqual(1); } // 1`,
@@ -756,8 +768,8 @@ describe('examplesPlugin', () => {
 
 	it('throws for an example the file lacks', () => {
 		const directory = folder({ 'poll.ts': 'export function open() {}' });
-		const file = path.join(directory, 'poll.ts');
-		expect(() => plugin.load(path.join(file, '1_jsdoc-example.ts'))).toThrow(
+		const file = toPosix(path.join(directory, 'poll.ts'));
+		expect(() => plugin.load(`${file}/1_jsdoc-example.ts`)).toThrow(
 			`${file} has no example 1.`,
 		);
 	});

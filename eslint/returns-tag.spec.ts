@@ -356,3 +356,10 @@ describe('returns-tag', () => {
 		expect(problem?.message).toBe(message);
 	});
 });
+
+describe('returns-tag, on Windows line endings', () => {
+	it('finds the tags in a file saved with them', () => {
+		const code = `${loads('@returns The things.')}\nfunction load(): string[] {\n\treturn things;\n}`;
+		expect(messageIds(code.replaceAll('\n', '\r\n'))).toEqual([]);
+	});
+});

@@ -53,6 +53,38 @@ export function codeIn(directory: string): string {
 }
 
 /**
+Writes a path with `/` between its segments, as the tooling compares and prints paths on every
+platform. On Windows, `path` joins and relates paths with `\`.
+@param file - The path, as `path.join` or `path.relative` gives it.
+@returns The path, with `/`.
+@example
+```ts
+import path from 'node:path';
+toPosix(path.join('packages', 'api', 'tsconfig.json')); // 'packages/api/tsconfig.json'
+```
+*/
+export function toPosix(file: string): string {
+	return file.split(path.sep).join('/');
+}
+
+/**
+Says whether two paths are the same, as `path.relative` compares them: on Windows, whatever their
+separators and the case of their letters, since an editor can name the drive `c:` where the command
+line names it `C:`. It compares the paths, not the files, so it doesn't follow a symbolic link, and
+on macOS it tells letters' case apart.
+@param a - One path.
+@param b - The other.
+@returns Whether they're the same.
+@example
+```ts
+isSamePath('docs/adr', 'docs/./adr'); // true
+```
+*/
+export function isSamePath(a: string, b: string): boolean {
+	return path.relative(a, b) === '';
+}
+
+/**
 Lists the workspace's packages: each folder in `packages` that holds a package.json. Anything else
 there isn't one, such as macOS's `.DS_Store`, or a folder a branch switch left behind holding only
 ignored files.
@@ -121,8 +153,8 @@ tsconfigsIn('packages/api'); // ['packages/api/tsconfig.json']
 export function tsconfigsIn(directory: string): [string, ...string[]] {
 	const sources = path.join(directory, 'tsconfig.src.json');
 	return [
-		path.join(directory, 'tsconfig.json'),
-		...(existsSync(sources) && hasSources(directory) ? [sources] : []),
+		toPosix(path.join(directory, 'tsconfig.json')),
+		...(existsSync(sources) && hasSources(directory) ? [toPosix(sources)] : []),
 	];
 }
 
@@ -158,7 +190,10 @@ interface DocumentedDirectory {
 // and the one for its sources, which is the same one unless it has a tsconfig.src.json.
 function tsconfigsFrom(root: string, directory: string): { all: string; sources: string } {
 	const [all, sources = all] = tsconfigsIn(path.join(root, directory));
-	return { all: path.relative(root, all), sources: path.relative(root, sources) };
+	return {
+		all: toPosix(path.relative(root, all)),
+		sources: toPosix(path.relative(root, sources)),
+	};
 }
 
 // The tooling's directories, then each package's sources and scripts. A package's sources go by its
@@ -221,7 +256,9 @@ function filesIn(root: string, directory: string): string[] {
 	return existsSync(absolute)
 		? readdirSync(absolute, { recursive: true, withFileTypes: true })
 				.filter((entry) => entry.isFile())
-				.map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)))
+				.map((entry) =>
+					toPosix(path.relative(root, path.join(entry.parentPath, entry.name))),
+				)
 		: [];
 }
 

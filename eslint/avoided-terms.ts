@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import type { Rule, SourceCode } from 'eslint';
 
+import { isSamePath } from '../scripts/lib/workspace.ts';
 import { proseLanguages, readProse, type Match } from './prose.ts';
 
 /** An avoided word found in some text, and the terms to use instead. */
@@ -17,8 +18,8 @@ interface Found extends Match {
 }
 
 // An entry in the glossary: its term's line, as in `**Poll**:`, its definition, and the line of words
-// it avoids, as in `_Avoid_: Election, vote`.
-const entries = /^\*\*(?<term>[^*\n]+)\*\*:\n(?:.+\n)*?_Avoid_: (?<words>.+)$/gmv;
+// it avoids, as in `_Avoid_: Election, vote`. Lines may end in CRLF.
+const entries = /^\*\*(?<term>[^*\r\n]+)\*\*:\r?\n(?:.+\r?\n)*?_Avoid_: (?<words>.+)$/gmv;
 
 // A note on an avoided word, as in `Electorate (in the geographic sense)`.
 const notes = /\s*\([^\)]*\)/gv;
@@ -88,7 +89,7 @@ export function avoidedTerms(root: string, words: readonly string[]): Rule.RuleM
 			const sourceCode: SourceCode = context.sourceCode;
 
 			// The glossary names the words, so it's checked against the list instead.
-			if (context.physicalFilename === glossary) {
+			if (isSamePath(context.physicalFilename, glossary)) {
 				return {
 					root() {
 						const avoided = avoidedIn(sourceCode.text);

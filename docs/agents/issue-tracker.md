@@ -6,6 +6,16 @@ Issues and specs for this repo live in Jira on simpleprogramming.atlassian.net, 
 - **Project key**: `KAN`
 - **Parent**: `KAN-10`
 
+## Setting up the MCP server
+
+On a new workstation, add Atlassian's remote MCP server under this name, at user scope, then sign in:
+
+```sh
+claude mcp add --scope user --transport http atlassian-spau https://mcp.atlassian.com/v2/mcp
+```
+
+In Claude Code, run `/mcp`, choose `atlassian-spau` and authenticate with the account that has access to simpleprogramming.atlassian.net. The v1 endpoints, such as `https://mcp.atlassian.com/v1/mcp`, are retired, and their credentials don't carry over to v2.
+
 ## Conventions
 
 - **Create an issue**: `createJiraIssue` with `projectKey: "KAN"`, `parent: "KAN-10"`, and `issueType` `Task` (`Bug` for defects, `Story` for user-facing behaviour). Descriptions are markdown. New issues start in **Idea**.
@@ -14,6 +24,7 @@ Issues and specs for this repo live in Jira on simpleprogramming.atlassian.net, 
 - **List Subtasks**: a Subtask's parent is a Task, so `parent = KAN-10` misses it. No single query reaches it on this site (checked 2026-10-18: `portfolioChildIssuesOf` needs Jira Premium, and `parentEpic = KAN-10` returns only KAN-10, because its type is `Project`). Run two queries: `parent = KAN-10 AND status != Shelved AND statusCategory != Done` for the open Tasks, then `parent in (<their keys>) AND status != Shelved AND statusCategory != Done ORDER BY rank ASC` for their Subtasks.
 - **Unblocked only**: JQL can't see whether a blocker is done. `issueLinkType != "is blocked by"` drops a ticket even after all its blockers are Done. So check each candidate's "is blocked by" links with `getJiraIssue` (`view: "evidence"`): a ticket is unblocked when every one of them is Done or Cancelled.
 - **Comment on an issue**: `addOrEditJiraIssueComment`.
+- **Assign an issue**: `editJiraIssue` with `fields: {assignee: {accountId: "<id>"}}`, with the id from `atlassianUserInfo`. A bare id string, `assignee: "<id>"`, is accepted but silently ignored (checked 2026-11-14), so read the issue back.
 - **Apply / remove labels**: `editJiraIssue` with `fields: {labels: [...]}`. This **replaces** the whole list: read the current labels first, then send the full new list.
 - **Change status**: `transitionJiraIssue` with a `transitionId` from `listJiraIssueTransitions`, chosen by its target status (`to.name`). Never pick by transition name: ids differ per source status, and In Review has two transitions both named "Finalise".
 - **Close (completed)**: comment, then walk the issue to **Done**, which is reachable only from In Review or Ready to Merge (see **Workflow**).

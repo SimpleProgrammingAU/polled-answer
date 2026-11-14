@@ -10,7 +10,7 @@ A platform for running polls and teaching how votes are cast and counted under d
 
 ## Getting set up
 
-You need Node 26 as your default Node (`nvm alias default 26`), because the git hooks run on whichever Node your shell or editor starts with, and `nvm use` switches only the current terminal. You also need pnpm, which `packageManager` pins. Then:
+You need Node 26 as your default Node, because the git hooks run on whichever Node your shell, editor or git client starts with. With nvm on macOS or Linux, that's `nvm alias default 26`, since `nvm use` switches only the current terminal. On Windows, Node 26 has to be on your user PATH, not just set up in a shell profile, or an editor's git won't find it. With fnm, for example, run `fnm default 26` and add `%APPDATA%\fnm\aliases\default` to your user PATH. You also need pnpm, which `packageManager` pins. Then:
 
 ```sh
 pnpm install
@@ -20,6 +20,10 @@ pnpm check
 `pnpm check` runs the type check, the dependency and changelog checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. [CONTRIBUTING.md](CONTRIBUTING.md) sets out the conventions they check.
 
 Two versions of TypeScript are installed. The type check runs on TypeScript 7 (the `typescript-7` alias), which is about seven times faster, and pnpm links `tsc` to it. TypeScript 6 remains because typescript-eslint and TypeDoc don't support 7 yet, and because the examples check ([`scripts/lib/examples.ts`](scripts/lib/examples.ts)) uses its compiler API, which 7 offers only as unstable. Remove it once all three can use 7. TypeDoc 0.28 supports up to 6.0, so `typescript` is pinned to 6.0 until a TypeDoc release supports a newer version.
+
+## Supported platforms
+
+The tooling runs on macOS, Linux and Windows. CI (Bitbucket Pipelines, in `node:26`) runs `pnpm check` on Linux for every pull request and every push to `main`. Windows isn't in CI, so it's checked by hand before each package release ([CONTRIBUTING](CONTRIBUTING.md#before-a-package-release)). [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [CONTRIBUTING](CONTRIBUTING.md#portability) says how to keep code portable between those checks. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
 
 ## Licence
 

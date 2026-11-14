@@ -31,7 +31,9 @@ export function licenseHeader(year: number): Rule.RuleModule {
 		create: (context) => {
 			return {
 				Program(node) {
-					const opening = context.sourceCode.text.split('\n', 2).join('\n');
+					// ESLint's lines end at CRLF too, so a file saved with Windows line endings isn't given a
+					// second header.
+					const opening = context.sourceCode.lines.slice(0, 2).join('\n');
 					if (header.test(opening)) {
 						return;
 					}

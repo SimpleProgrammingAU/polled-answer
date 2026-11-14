@@ -120,6 +120,10 @@ describe('avoided terms in the glossary', () => {
 		expect(messages(glossary, 'GLOSSARY.md', avoided)).toEqual([]);
 	});
 
+	it('reads a glossary saved with Windows line endings', () => {
+		expect(messages(glossary.replaceAll('\n', '\r\n'), 'GLOSSARY.md', avoided)).toEqual([]);
+	});
+
 	it("reports each listed word it doesn't avoid", () => {
 		expect(messages(glossary, 'GLOSSARY.md')).toMatchObject([
 			{
