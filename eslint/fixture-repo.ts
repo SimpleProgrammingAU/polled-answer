@@ -30,7 +30,10 @@ export function source(...lines: string[]): string {
 
 /**
 Config that turns some local rules on, for code and for Markdown. It parses Markdown as
-eslint.config.js does: as GFM, with YAML front matter.
+eslint.config.js does: as GFM, with YAML front matter. But it uses `@eslint/markdown` as published,
+not the copy eslint.config.js lints with (eslint/markdown-plugin.ts), whose parse fails on a node
+the parser doesn't place. So the local rules still meet such nodes here, and how they handle them
+stays tested.
 @param rules - The rules, by name. Each is on as `local/<name>`, for the languages it lints: those
 in its meta, or both when it names none.
 @returns The config: a block for `.js` files, then one for `.md` files.
