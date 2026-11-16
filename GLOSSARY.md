@@ -42,6 +42,10 @@ _Avoid_: Parent method, method type, category
 The step-by-step account of how a count reached its result, such as which option was eliminated in each round and where its ballots went.
 _Avoid_: Log, audit trail, explanation, breakdown
 
+**Engine version**:
+The version of the tally engine that counted a result, which the result records. What an engine version counts never changes: a fix is a new engine version, and a recount counts under it.
+_Avoid_: Engine release, engine build
+
 ## Ballots
 
 **Ballot**:

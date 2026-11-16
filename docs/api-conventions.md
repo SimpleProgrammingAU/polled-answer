@@ -12,6 +12,7 @@ How Polled Answer's HTTP API is shaped. Every route follows these, and `packages
     - A breaking change raises the major version and is served under `/v2`, alongside `/v1`. Breaking changes include removing or renaming a route, field or code, changing a field's type or meaning, and accepting less than before.
     - A route being retired answers with a `Deprecation` header ([RFC 9745](https://www.rfc-editor.org/rfc/rfc9745)) and a `Sunset` header ([RFC 8594](https://www.rfc-editor.org/rfc/rfc8594)) at least **6 months** before it stops, and the changelog says so.
 - Clients ignore response fields they don't know, and treat an error code they don't know by its HTTP status.
+- [Versioning](versioning.md) says when a package release happens, what a patch version means, and how long an old major version is supported.
 
 ## Resources and fields
 

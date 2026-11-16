@@ -57,6 +57,8 @@ graph LR
 
 Phase 1a comes before phase 2, so the specs phase 2 writes are checked from the start.
 
+Each phase ends with a package release of each package it changed, and a check of the tooling on Windows ([CONTRIBUTING](../CONTRIBUTING.md#package-releases)).
+
 ---
 
 ### Phase 1: Foundations
@@ -74,6 +76,7 @@ Phase 1a comes before phase 2, so the specs phase 2 writes are checked from the 
     - CI on Bitbucket Pipelines.
 - **Determinism lint rules** for `engine` and `verifier`. `engine` has zero runtime dependencies. `verifier` may use only an allowlist of audited cryptography libraries (`@noble/hashes`, `@noble/curves`).
 - **API conventions.** REST under `/v1`, the error format, pagination and idempotency keys. Schemas are written once as JSON Schema with TypeBox, served by Fastify, and the OpenAPI document is generated from them.
+- **Versioning.** How packages are versioned, released and deprecated ([`versioning.md`](versioning.md)), brought forward from phase 8.
 
 **Exit:** CI passes on the skeleton, the lint rules reject a `Date.now()` in `engine`, and the threat model and API conventions are written.
 
@@ -257,7 +260,7 @@ Parts can start earlier, such as a security review of the polling API.
 - **Abuse protection:** for unrestricted electorates.
 - **Load testing:** the spike at poll close, and many voters behind one address, such as an AGM on the venue's Wi-Fi.
 - **Operations:** observability, plus disaster-recovery drills, including the rule that a restored log may never be shorter than its latest published checkpoint.
-- **Developer experience:** published API docs, a client SDK, and a versioning and deprecation policy.
+- **Developer experience:** published API docs and a client SDK.
 
 **Exit:** organisational certification achieved.
 
