@@ -8,7 +8,7 @@ A platform for running polls and teaching how votes are cast and counted under d
 - [`verifier`](packages/verifier): checks a poll's result and integrity evidence
 - [`api`](packages/api): the HTTP API
 
-Each package has its own version and changelog. [Versioning](docs/versioning.md) says what a version means, and how long an old one is supported.
+Each package has its own version, and its own changelog once it's released. [Versioning](docs/versioning.md) says what a version means, and how long an old one is supported.
 
 ## Getting set up
 
