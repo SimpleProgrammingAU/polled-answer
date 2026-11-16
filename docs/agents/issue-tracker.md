@@ -30,6 +30,7 @@ In Claude Code, run `/mcp`, choose `atlassian-spau` and authenticate with the ac
 - **Close (completed)**: comment, then walk the issue to **Done**, which is reachable only from In Review or Ready to Merge (see **Workflow**).
 - **Close (won't fix)**: comment, then transition to **Cancelled**, reachable from every open status except Shelved.
 - **Category**: bug vs enhancement is the issue type (`Bug` vs `Task`/`Story`), not a label.
+- **Phase release tasks**: each roadmap phase ends with a `Task` named `Phase N: Release the phase's packages and check Windows`. Create it with the phase's other tasks, ranked last among them. Whoever works it raises one release PR for the packages the phase changed, and asks the maintainer for the Windows check, even when the phase changed none ([CONTRIBUTING](../../CONTRIBUTING.md#package-releases)).
 
 ## Workflow
 

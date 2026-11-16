@@ -1,0 +1,68 @@
+# Versioning
+
+How Polled Answer's packages are versioned, released and deprecated. It's for whoever depends on them: the API's clients, such as `spau-api-polls`, operators who deploy Polled Answer, and anyone who checks a result with the engine or the verifier. [CONTRIBUTING](../CONTRIBUTING.md#package-releases) says how a package release is made, and the [API conventions](api-conventions.md#paths-and-versions) say what counts as a breaking change to the API.
+
+## Packages
+
+Each package has its own version, the `version` in its `package.json`, and follows [semver](https://semver.org):
+
+- **`@polledanswer/api`**, the HTTP API. Its version is also the OpenAPI document's `info.version`.
+- **`@polledanswer/engine`**, the tally engine. A result records the engine version that counted it (see [Engine versions](#engine-versions)).
+- **`@polledanswer/verifier`**, which checks a poll's result and integrity evidence.
+
+The packages are versioned independently ([ADR 0011](adr/0011-packages-versioned-independently-and-tagged.md)): a package release of one leaves the others' versions as they are. Each package's changelog, such as [the API's](../packages/api/CHANGELOG.md), lists the changes in each version.
+
+The repository's root package, `polled-answer`, holds the tooling. It stays at 0.0.0 and is never released.
+
+## Version numbers
+
+A package's API is what its users rely on. For `api`, that's its HTTP contract: its routes, fields and error codes. For `engine` and `verifier`, it's their exports, as [CONTRIBUTING](../CONTRIBUTING.md#doc-comments) lists them.
+
+**Before 1.0.0, nothing is promised.**
+
+- A package release that changes the package's API, whether or not it breaks it, raises the minor version, as from 0.1.0 to 0.2.0.
+- One that only fixes bugs, or leaves the API as it was, raises the patch version, as from 0.2.0 to 0.2.1.
+
+**From 1.0.0:**
+
+- A breaking change raises the major version. The API serves one under a new path, such as `/v2`, beside the old one.
+- An additive change raises the minor version.
+- A fix that leaves the API as it was raises the patch version. For `api`, a fix that accepts less than before is a breaking change, as the API conventions say. For `engine`, a fix to how it counts is a patch, and a new engine version.
+
+A package at 0.0.0 has never been released. It becomes 0.1.0 at the first package release that contains its code. The API reaches 1.0.0 at the end of phase 5, once real polls depend on it.
+
+## Package releases
+
+Each roadmap phase ends with a package release of each package it changed. In between, a package can be released when it's needed, such as before a deployment.
+
+Each package release is a git tag named `<package name>@<version>`, such as `@polledanswer/api@0.1.0`, on the commit that released it. The packages aren't published to npm yet, so a tag is how to get a version that was released.
+
+## Deprecation
+
+Before 1.0.0, nothing is deprecated: a route, field or export changes or goes, and the changelog says so. From 1.0.0:
+
+- **The API:** a route being retired answers with `Deprecation` and `Sunset` headers at least 6 months before it stops, as the [API conventions](api-conventions.md#paths-and-versions) say.
+- **`engine` and `verifier`:** an export is deprecated in a minor or patch version. Its doc comment's `@deprecated` says what to use instead, and the changelog says it's deprecated. It's removed only in a major version, at least 6 months after the package release that deprecated it.
+
+## Support for old major versions
+
+Before 1.0.0, only the newest version gets fixes. From 1.0.0, the newest major version gets every fix, and:
+
+- **The API:** when a new major version is served under a new path, the old path keeps being served until its sunset, and gets security fixes only.
+- **`engine` and `verifier`:** the previous major version gets security fixes for 6 months after the next major version's first package release, and nothing else.
+
+## Engine versions
+
+A result records the engine version that counted it, and anyone in its audience can recompute it, years later included. So:
+
+- What an engine version counts never changes. A fix to how the engine counts is a new engine version, and a recount counts under it.
+- A version that was released is never withdrawn. Its tag is never moved or deleted, and once the packages are published, no version is unpublished.
+- Which engine version a recount uses is decided in phase 5, and how the verifier gets the engine version a result names, in phase 6.
+
+## Other versions
+
+A package's version isn't the only version in Polled Answer. Each of these is versioned separately, and none of them follows a package's version:
+
+- **The API's path,** `/v1`. A breaking change from 1.0.0 is served under a new one, such as `/v2` ([API conventions](api-conventions.md#paths-and-versions)).
+- **A voting method's spec version,** which a poll's frozen rules name ([roadmap §6](roadmap.md#6-poll-model)). Phase 2's spec template decides how it's written.
+- **A schema's version,** such as `trace/1` in a schema's `$id` ([ADR 0010](adr/0010-schema-ids-name-the-format.md)). It's decided with the first trace schema, in phase 3.

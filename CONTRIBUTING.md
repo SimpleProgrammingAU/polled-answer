@@ -1,6 +1,6 @@
 # Contributing
 
-The conventions that lint and `pnpm check` hold the repository to. A few, under [Portability](#portability), are checked by hand instead. The [README](README.md#getting-set-up) says how to set up and run the checks.
+The conventions that lint and `pnpm check` hold the repository to. A few, under [Portability](#portability), are checked by hand instead, and [package releases](#package-releases) are made by hand. The [README](README.md#getting-set-up) says how to set up and run the checks.
 
 ## Doc comments
 
@@ -104,7 +104,7 @@ Below 1.0.0 a package's API can change freely, so lint rejects `@since` and `@de
 
 - every exported declaration carries `@since X.Y.Z`, the version that added it, which is no newer than the package's own;
 - a member added after what holds it carries its own `@since`, newer than the one it would have from there, and other members go by what holds them: a nested property by the property it's in, and so on up to the export. An overloaded function is documented on its first signature, and a signature added later is a member of it;
-- `@deprecated` says what to use instead, and `@typescript-eslint/no-deprecated` flags each use of the declaration.
+- `@deprecated` says what to use instead, and `@typescript-eslint/no-deprecated` flags each use of the declaration. A deprecated export stays until a major version, as [versioning](docs/versioning.md#deprecation) says.
 
 Both tags document a package's API, so they belong only on what [Doc comments](#doc-comments) lists. A schema's property outside any export goes by the package's version alone. Lint reads each package's version from its `package.json`, and goes by the root's for `eslint` and `scripts`. So a package's bump to 1.0.0 fails lint until every export in it carries `@since 1.0.0`.
 
@@ -216,27 +216,57 @@ Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](pack
 - Each `##` heading is `Unreleased`, or the version alone, written `X.Y.Z`, such as `## 0.1.0`, with no `v`, date or link.
 - `## Unreleased` comes first, once. A PR that changes a package lists its changes there, never under a version that's been released.
 - Each section lists its changes as list items. `###` headings, such as `### Fixed`, may group them. An `## Unreleased` with nothing in it is deleted.
-- The package's version has a section, and no section is newer. So a package release renames `## Unreleased` to the version it bumps the package to. A prerelease, such as `1.1.0-rc.1`, has no section of its own: its changes go under the version it leads to, `1.1.0`.
+- The package's version has a section, and no section is newer. So a [package release](#package-releases) renames `## Unreleased` to the version it bumps the package to. A prerelease, such as `1.1.0-rc.1`, has no section of its own: its changes go under the version it leads to, `1.1.0`.
 
 The package's version is the `version` in its `package.json`. It isn't the API's `/v1`, a voting method's spec version or a schema's version.
 
 `pnpm check:changelogs` checks every package's changelog, and so does `pnpm check`. [`scripts/lib/changelogs.ts`](scripts/lib/changelogs.ts) has the rules.
 
+## Package releases
+
+A package release gives a package a new version, by the rules in [versioning](docs/versioning.md#version-numbers). Each package is versioned on its own, and the repository's root package is never released.
+
+### When
+
+- **At the end of each roadmap phase,** for each package the phase changed. Each phase has a Jira task for this, ranked last among its tasks, so its end isn't missed ([issue tracker](docs/agents/issue-tracker.md)). Whoever works it raises the release PR, and the maintainer runs the [Windows check](#the-windows-check), even when the phase changed no package.
+- **In between,** whenever the maintainer asks for one, such as before a deployment.
+
+### The release PR
+
+One release PR releases each package it bumps, and changes nothing else:
+
+1. Bump the package's `version` in its `package.json`. A package at 0.0.0 becomes 0.1.0.
+2. Rename its changelog's `## Unreleased` section to the new version (see [Changelogs](#changelogs)).
+3. For the API, regenerate the OpenAPI document, whose `info.version` is the package's version: `pnpm --filter @polledanswer/api gen:openapi`.
+
+Before it merges, the maintainer runs the [Windows check](#the-windows-check) on its branch. The maintainer merges it.
+
+### Tags
+
+Once the release PR merges, whoever closes its task tags the merge commit for each package it released, with an annotated tag named `<package name>@<version>`, and pushes the tags:
+
+```sh
+git tag -a @polledanswer/api@0.2.0 <merge commit> -m "@polledanswer/api 0.2.0"
+git push origin @polledanswer/api@0.2.0
+```
+
+A tag is never moved or deleted ([ADR 0011](docs/adr/0011-packages-versioned-independently-and-tagged.md)). A mistake in a package release is fixed by the next one.
+
 ## Portability
 
-The tooling runs on macOS, Linux and Windows, but CI runs it only on Linux, so a change that passes there can break Windows until the check before the next package release finds it. These rules keep it portable:
+The tooling runs on macOS, Linux and Windows, but CI runs it only on Linux, so a change that passes there can break Windows until the next Windows check finds it. These rules keep it portable:
 
 - **Paths.** A path the tooling compares, matches or prints uses `/`. `path.join` and `path.relative` use `\` on Windows, so pass what they give through `toPosix`, and compare two files with `isSamePath`, which ignores case on Windows, as the file system there does, so `c:` matches `C:`. Both are in [`workspace.ts`](scripts/lib/workspace.ts). Turn a `file:` URL into a path with `fileURLToPath`, never from its `pathname`.
 - **Line endings.** [`.gitattributes`](.gitattributes) checks files out with LF, but an editor can save one with CRLF, and the pre-commit hook lints it before Prettier fixes it. Split text into lines with `/\r?\n/v`, and match a line's end with `\r?\n`.
 - **Child processes.** Run a package's tool with `process.execPath` and the path of its JavaScript, as [`check-types.ts`](scripts/check-types.ts) runs `tsc`. On Windows, a bin on the PATH is a `.cmd` shim, which `spawn` can't start without a shell, and a shell doesn't escape arguments.
 - **Signals.** Windows can't send another process a signal, so a spec that does skips Windows, and says why.
 
-### Before a package release
+### The Windows check
 
-CI checks only Linux, so before merging a PR that bumps a package's version, check the tooling on Windows ([README](README.md#supported-platforms)):
+CI checks only Linux, so the tooling is checked on Windows by hand ([README](README.md#supported-platforms)): before each [package release](#package-releases) merges, and at the end of each roadmap phase, even one that releases no package.
 
-1. Clone the PR's branch afresh on a Windows machine, with Node 26 set up as [Getting set up](README.md#getting-set-up) says.
+1. Clone the release PR's branch afresh on a Windows machine, or `main` at a phase's end with no package release. Set up Node 26 as [Getting set up](README.md#getting-set-up) says.
 2. Run `pnpm install --frozen-lockfile`, then `pnpm check`.
 3. Make a commit, to run the git hooks.
 
-Fix what fails, by the rules above, before the version bump merges.
+Fix what fails, by the rules above: in the release PR, before it merges, or at a phase's end with no package release, in a PR of its own.
