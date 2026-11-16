@@ -1,6 +1,6 @@
 # Contributing
 
-The conventions that lint and `pnpm check` hold the repository to. A few, under [Portability](#portability), are checked by hand instead, and [package releases](#package-releases) are made by hand. The [README](README.md#getting-set-up) says how to set up and run the checks.
+The conventions that lint and `pnpm check` hold the repository to. A few, such as those under [Portability](#portability), are checked by hand or in review instead, as their sections say, and [package releases](#package-releases) are made by hand. The [README](README.md#getting-set-up) says how to set up and run the checks.
 
 ## Doc comments
 
@@ -228,18 +228,23 @@ A package release gives a package a new version, by the rules in [versioning](do
 
 ### When
 
-- **At the end of each roadmap phase,** for each package the phase changed. Each phase has a Jira task for this, ranked last among its tasks, so its end isn't missed ([issue tracker](docs/agents/issue-tracker.md)). If the phase changed a package, whoever works the task raises a release PR. Either way, the maintainer runs the [Windows check](#the-windows-check).
+- **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Each phase has a Jira task for this, ranked last among its tasks, so its end isn't missed ([issue tracker](docs/agents/issue-tracker.md)). If a package has an `## Unreleased` section, whoever works the task raises a release PR. Either way, the maintainer runs the [Windows check](#the-windows-check).
 - **In between,** whenever the maintainer asks for one, such as before a deployment. It gets a Jira task too, whose closing includes [tagging](#tagging-a-package-release).
 
 ### The release PR
 
-One release PR releases each package it bumps, and changes nothing else:
+One release PR releases each package it bumps, and changes nothing but these:
 
 1. Bump the package's `version` in its `package.json`. A package at 0.0.0 becomes 0.1.0.
 2. Rename its changelog's `## Unreleased` section to the new version (see [Changelogs](#changelogs)).
 3. For the API, regenerate the OpenAPI document, whose `info.version` is the package's version: `pnpm --filter @polledanswer/api gen:openapi`.
+4. At 1.0.0, give every export in the package `@since 1.0.0`, as [Versions](#versions) requires.
 
-Before it merges, the maintainer runs the [Windows check](#the-windows-check) on its branch. The maintainer merges it.
+Before it merges, the maintainer runs the [Windows check](#the-windows-check) on its branch, which must be up to date with `main`, so the merge commit holds only what was checked. If `main` moves before the merge, update the branch and check it again. The maintainer merges it.
+
+Prereleases, such as `1.1.0-rc.1`, aren't used yet. How a release PR handles one is worked out when one is first needed.
+
+The API's 0.1.0 came before release PRs, so the PR that set them up released it, at the end of phase 1, with no version to bump.
 
 ### Tagging a package release
 

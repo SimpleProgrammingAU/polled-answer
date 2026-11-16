@@ -20,8 +20,8 @@ A package's API is what its users rely on. For `api`, that's its HTTP contract: 
 
 **Before 1.0.0, nothing is promised.**
 
-- A package release that changes the package's API, whether or not it breaks it, raises the minor version, as from 0.1.0 to 0.2.0.
-- One that only fixes bugs, or leaves the API as it was, raises the patch version, as from 0.2.0 to 0.2.1.
+- A package release that changes the package's API, whether or not it breaks it, raises the minor version, as from 0.1.0 to 0.2.0. A fix that changes the API, such as one that accepts less than before, counts as a change to it.
+- One that only fixes bugs without changing the API, or leaves the API as it was, raises the patch version, as from 0.2.0 to 0.2.1.
 
 **From 1.0.0:**
 
@@ -33,7 +33,7 @@ A package at 0.0.0 has never been released. It becomes 0.1.0 at the first packag
 
 ## Package releases
 
-Each roadmap phase ends with a package release of each package it changed. In between, a package is released when the maintainer asks for one, such as before a deployment.
+Each roadmap phase ends with a package release of each package whose changelog lists changes since its last one. In between, a package is released when the maintainer asks for one, such as before a deployment.
 
 Each package release gets an annotated git tag named `<package name>@<version>`, such as `@polledanswer/api@0.1.0`, on the commit that released it. The packages aren't published to npm yet, so a tag is how to get a version that was released.
 
@@ -44,7 +44,7 @@ A version that was released is never withdrawn. Its tag is never moved or delete
 Before 1.0.0, nothing is deprecated: a route, field or export changes or goes, and the changelog says so. From 1.0.0:
 
 - **The API:** a route being retired answers with `Deprecation` and `Sunset` headers at least 6 months before it stops, as the [API conventions](api-conventions.md#paths-and-versions) say.
-- **`engine` and `verifier`:** an export is deprecated in a minor or patch version. Its doc comment's `@deprecated` says what to use instead, and the changelog says it's deprecated. It's removed only in a major version, at least 6 months after the package release that deprecated it.
+- **`engine` and `verifier`:** an export is deprecated in a minor version, as semver requires. Its doc comment's `@deprecated` says what to use instead, and the changelog says it's deprecated. It's removed only in a major version, at least 6 months after the package release that deprecated it.
 
 ## Support for old major versions
 

@@ -15,4 +15,5 @@ status: accepted
 ## Consequences
 
 - The server deploys from `main`, which can hold engine code newer than the engine's last package release. That's harmless until phase 5, when results start to record the engine version. Phase 5 must make sure the deployed engine is always a version that was released, such as by releasing the engine before any deployment that changes it.
+- The API has the same gap from 1.0.0: a deployment from `main` can serve a contract that its `info.version` doesn't describe. Phase 5 must close it too, before the API's 1.0.0.
 - Which corrected engine version a recount uses is decided in phase 5, and how the verifier gets the engine version a result names, in phase 6.
