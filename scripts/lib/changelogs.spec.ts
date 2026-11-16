@@ -55,6 +55,16 @@ describe('changelogViolations', () => {
 			'1.1.0-rc.1',
 			changelog(section('1.1.0', '- A change.'), section('1.0.0', '- Another.')),
 		],
+		[
+			'an Unreleased section above the package’s version',
+			'0.1.0',
+			changelog(section('Unreleased', '- A change.'), section('0.1.0', '- Another.')),
+		],
+		[
+			'a package at 0.0.0 with only an Unreleased section',
+			'0.0.0',
+			changelog(section('Unreleased', '- A change.')),
+		],
 	])('accepts %s', (_, version, text) => {
 		expect(changelogViolations('packages/api', version, text)).toEqual([]);
 	});
@@ -76,7 +86,9 @@ describe('changelogViolations', () => {
 	});
 
 	it.each([
-		'Unreleased',
+		'unreleased',
+		'[Unreleased]',
+		'Unreleased changes',
 		'v0.1.0',
 		'0.1',
 		'01.0.0',
@@ -89,7 +101,40 @@ describe('changelogViolations', () => {
 		expect(
 			violations('0.1.0', section(heading, '- A change.'), section('0.1.0', '- Another.')),
 		).toEqual([
-			`${file}:5: "${heading}" isn't a version. Each ## heading names one, such as ## 0.1.0.`,
+			`${file}:5: "${heading}" isn't a version. Each ## heading names one, such as ## 0.1.0, or is ## Unreleased.`,
+		]);
+	});
+
+	it('rejects an Unreleased section below a version', () => {
+		expect(
+			violations(
+				'0.1.0',
+				section('0.1.0', '- A change.'),
+				section('Unreleased', '- Another.'),
+			),
+		).toEqual([`${file}:9: Unreleased is below 0.1.0, on line 5. Put it first.`]);
+	});
+
+	it('rejects a second Unreleased section', () => {
+		expect(
+			violations(
+				'0.1.0',
+				section('Unreleased', '- A change.'),
+				section('0.1.0', '- Another.'),
+				section('Unreleased', '- A third.'),
+			),
+		).toEqual([`${file}:13: Unreleased already has a section, on line 5. Keep one.`]);
+	});
+
+	it('rejects an empty Unreleased section', () => {
+		expect(
+			violations(
+				'0.1.0',
+				section('Unreleased', 'Nothing yet.'),
+				section('0.1.0', '- A change.'),
+			),
+		).toEqual([
+			`${file}:5: Unreleased lists no changes. List each one as a list item, or delete the section.`,
 		]);
 	});
 
@@ -104,11 +149,11 @@ describe('changelogViolations', () => {
 			violations(
 				'0.2.0',
 				section('0.1.0', '- A change.'),
-				section('Unreleased', '- Another.'),
+				section('Notes', '- Another.'),
 				section('0.2.0', '- A third.'),
 			),
 		).toEqual([
-			`${file}:9: "Unreleased" isn't a version. Each ## heading names one, such as ## 0.1.0.`,
+			`${file}:9: "Notes" isn't a version. Each ## heading names one, such as ## 0.1.0, or is ## Unreleased.`,
 			`${file}:13: 0.2.0 is newer than 0.1.0, on line 5. List versions newest first.`,
 		]);
 	});

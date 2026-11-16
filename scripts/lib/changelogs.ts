@@ -25,7 +25,10 @@ const markdown = new MarkdownLanguage({ mode: 'gfm' });
 const languageOptions = { frontmatter: 'yaml' } as const;
 
 // A package that has never been released, which needs no changelog.
-const unreleased: Version = [0, 0, 0];
+const neverReleased: Version = [0, 0, 0];
+
+// The heading of the section that lists a package's changes since its last release.
+const unreleasedHeading = 'Unreleased';
 
 // Whether a node holds a change: a list item with something in it.
 function hasChange(node: Nodes): boolean {
@@ -109,11 +112,34 @@ function orderViolations(
 }
 
 /**
+Checks that an `## Unreleased` section comes first, and only once.
+@param at - Where its heading is, as `file:line:`.
+@param first - The changelog's first section, when it's above this one.
+@param earlier - The `## Unreleased` section above this one, if there is one.
+@returns A message when another section is above it, or none.
+*/
+function unreleasedViolations(
+	at: string,
+	first: Section | undefined,
+	earlier: Section | undefined,
+): string[] {
+	if (earlier !== undefined) {
+		return [
+			`${at} Unreleased already has a section, on line ${String(earlier.line)}. Keep one.`,
+		];
+	}
+	return first === undefined
+		? []
+		: [`${at} Unreleased is below ${first.text}, on line ${String(first.line)}. Put it first.`];
+}
+
+/**
 Checks that a package's changelog covers its version (CONTRIBUTING.md, "Changelogs"). A package at
 0.0.0 has never been released, so it needs no changelog. Otherwise its `CHANGELOG.md` has a
 `## X.Y.Z` section for the package's version, ignoring any prerelease or build suffix. Every `##`
-heading names a version, written `X.Y.Z`, newest first and none newer than the package, and each
-version's section lists at least one change.
+heading names a version, written `X.Y.Z`, newest first and none newer than the package, except an
+`## Unreleased` section, which lists the changes since the package's last release and comes first,
+once. Each section lists at least one change.
 @param directory - The package's directory, from the repository's root, such as `packages/api`.
 @param version - The version in its package.json, or nothing (`''`) when it has none.
 @param changelog - Its `CHANGELOG.md`, or nothing when it has none.
@@ -137,7 +163,7 @@ export function changelogViolations(
 					`${directory}/package.json's version, ${JSON.stringify(version)}, isn't written X.Y.Z.`,
 				]
 			: [];
-	const isReleased = release !== undefined && compareVersions(release, unreleased) > 0;
+	const isReleased = release !== undefined && compareVersions(release, neverReleased) > 0;
 	if (changelog === undefined) {
 		if (isReleased) {
 			violations.push(
@@ -148,11 +174,17 @@ export function changelogViolations(
 	}
 	const sections = sectionsOf(changelog);
 	let above: Section | undefined;
+	let first: Section | undefined;
+	let unreleased: Section | undefined;
 	for (const section of sections) {
 		const at = `${file}:${String(section.line)}:`;
-		if (section.version === undefined) {
+		const isUnreleased = section.text === unreleasedHeading;
+		if (isUnreleased) {
+			violations.push(...unreleasedViolations(at, first, unreleased));
+			unreleased ??= section;
+		} else if (section.version === undefined) {
 			violations.push(
-				`${at} "${section.text}" isn't a version. Each ## heading names one, such as ## 0.1.0.`,
+				`${at} "${section.text}" isn't a version. Each ## heading names one, such as ## 0.1.0, or is ## Unreleased.`,
 			);
 		} else {
 			violations.push(...orderViolations(at, section.version, section.text, above));
@@ -165,9 +197,12 @@ export function changelogViolations(
 		}
 		if (!section.hasChanges) {
 			violations.push(
-				`${at} ${section.text} lists no changes. List each one as a list item.`,
+				isUnreleased
+					? `${at} Unreleased lists no changes. List each one as a list item, or delete the section.`
+					: `${at} ${section.text} lists no changes. List each one as a list item.`,
 			);
 		}
+		first ??= section;
 	}
 	if (isReleased && sections.every((section) => section.text !== release.join('.'))) {
 		violations.push(`${file} has no section for ${release.join('.')}, the package's version.`);
