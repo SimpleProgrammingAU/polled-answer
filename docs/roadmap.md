@@ -102,10 +102,10 @@ Each phase ends with a package release of each package it changed, and a check o
 
 **Goal:** decide exactly which voting methods to build, and specify each one before any engine code.
 
-Everything this phase writes lives in [`docs/methods/`](methods/README.md), laid out as [ADR 0012](adr/0012-what-a-spec-version-specifies-never-changes.md) decides.
+The method specs, and the pages they share, live in [`docs/methods/`](methods/README.md), laid out as [ADR 0012](adr/0012-what-a-spec-version-specifies-never-changes.md) decides.
 
 - **Catalogue.** Method families and the voting methods in each, with identifiers (such as `stv-senate`), properties (ballot type, single- or multi-winner, proportional, Condorcet-consistent) and parameters (seats, score range, maximum approvals). It has two levels: each voting method belongs to exactly one family, and a poll names a voting method, never a family.
-- **Spec template.** Each **family page** explains the shared idea, for teaching. Each **method spec** is complete on its own, never written as differences from its family. It covers:
+- **Spec template.** Each **family page** explains the shared idea, for teaching. Each **method spec** is complete on its own, read with the ballot types and tie-break framework it names, and never written as differences from its family. It covers:
     - the ballot type and parameters;
     - the exact counting rules, citing official rules where they exist;
     - ballot validity rules;
@@ -282,7 +282,7 @@ Parts can start earlier, such as a security review of the polling API.
 
 - **A poll is one question:** one set of options, one voting method and one result. It belongs to an organisation.
 - **Lifecycle:** Draft → Enrolling → Scheduled → Open → Closed → Tallied, then Annulled if the organisation declares the result void, or Cancelled at any point before Tallied. Each step from Draft towards Tallied is recorded in the poll log. Every other change after the rules freeze, including a cancellation or an annulment, is an amendment there ([ADR 0008](adr/0008-results-are-superseded-or-annulled-never-rewritten.md)).
-    - **Draft:** the rules can change. They freeze when the poll leaves Draft, and their hash is published. The frozen rules name the voting method's newest spec version.
+    - **Draft:** the rules can change. They freeze when the poll leaves Draft, and their hash is published. The frozen rules name the newest spec version of the voting method that the deployment's engine counts.
     - **Enrolling:** members obtain credentials. Polls with an unrestricted electorate skip this state.
     - **Scheduled:** enrolment is closed, and the roll and its credential set are committed, so the roll can be reviewed, by the electorate or by scrutineers (see _Roll review_). The operator, organisers and the reviewers see names and the count. The public sees only the count, and each member can check they're on the roll. An amendment can return the poll to Enrolling to fix mistakes.
     - **Open:** the electorate is final. The closing time can be extended, never brought forward, by an amendment with a reason.
