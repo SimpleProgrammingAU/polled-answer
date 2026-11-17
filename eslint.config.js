@@ -52,6 +52,7 @@ const avoided = [
 	'respondent',
 	'electoral system',
 	'tally method',
+	'method version',
 	'audit trail',
 	'ledger',
 	'returning officer',
