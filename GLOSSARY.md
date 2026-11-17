@@ -38,6 +38,22 @@ _Avoid_: Polling methodology, polling system, tally method, electoral system, su
 A group of voting methods that share a counting idea, such as STV or Condorcet. Each voting method belongs to exactly one family, and a poll always names a voting method, never a family.
 _Avoid_: Parent method, method type, category
 
+**Method spec**:
+Everything that specifies one voting method: its catalogue entry and its spec versions. Read with the ballot types and tie-break framework it names, it says exactly how the voting method counts.
+_Avoid_: Method specification, method definition, method page
+
+**Catalogue entry**:
+A voting method's entry in the method catalogue: its name, family and properties, and the voting criteria it passes and fails, each with its sources. Correcting it changes no count, so it needs no new spec version.
+_Avoid_: Method metadata, method listing
+
+**Spec version**:
+One of the numbered versions in which a method spec says how its voting method counts, which a poll's frozen rules name. What it specifies never changes: a correction is a new spec version, and a poll is still counted under the version its rules froze with, so it causes no recount.
+_Avoid_: Method version, spec revision, spec release
+
+**Family page**:
+The page that explains a method family's shared idea, for teaching. It never says how a voting method counts: each method spec says that in full.
+_Avoid_: Family spec, family overview
+
 **Trace**:
 The step-by-step account of how a count reached its result, such as which option was eliminated in each round and where its ballots went.
 _Avoid_: Log, audit trail, explanation, breakdown

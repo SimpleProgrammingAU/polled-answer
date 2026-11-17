@@ -66,5 +66,5 @@ A result records the engine version that counted it, and anyone in its audience 
 A package's version isn't the only version in Polled Answer. Each of these is versioned separately, and none of them is a package's version:
 
 - **The API's path,** `/v1`. A breaking change from 1.0.0 is served under a new one, such as `/v2` ([API conventions](api-conventions.md#paths-and-versions)).
-- **A voting method's spec version,** which a poll's frozen rules name ([roadmap §6](roadmap.md#6-poll-model)). Phase 2's spec template decides how it's written.
+- **A voting method's spec version,** which a poll's frozen rules name ([roadmap §6](roadmap.md#6-poll-model)). Each voting method's spec versions are numbered 1, 2, 3 and so on, and what a spec version specifies never changes ([ADR 0012](adr/0012-what-a-spec-version-specifies-never-changes.md)). The ballot types and the tie-break framework that spec versions rely on are versioned the same way, and the [voting methods' README](methods/README.md#spec-versions) says what makes a new version.
 - **A schema's version,** such as `trace/1` in a schema's `$id` ([ADR 0010](adr/0010-schema-ids-name-the-format.md)). It's decided with the first trace schema, in phase 3.

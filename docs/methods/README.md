@@ -1,0 +1,118 @@
+# Voting methods
+
+Each voting method Polled Answer counts is specified here before the engine counts it. The engine implements these method specs, the education API's `GET /methods` is built from them, and the engine's tests check against their worked examples. [ADR 0012](../adr/0012-what-a-spec-version-specifies-never-changes.md) records why they're laid out this way, and the [glossary](../../GLOSSARY.md) defines method spec, catalogue entry, spec version and family page.
+
+## Layout
+
+```text
+docs/methods/
+├── README.md
+├── ballot-types/
+│   ├── <n>.md               the ballot types, versioned
+│   └── <n>.json             their machine-readable parts, if they need any
+├── tie-breaks/
+│   ├── <n>.md               the tie-break framework, versioned
+│   └── <n>.json             its machine-readable parts, if it needs any
+├── criteria.md              each voting criterion, defined once
+├── datasets.md              the golden datasets, and where each comes from
+├── templates/
+│   ├── family-page.md
+│   └── spec-version.md
+├── families/
+│   ├── <family>.md          a family page
+│   └── <family>.json        the family's name
+└── specs/
+    └── <method>/
+        ├── method.json      the voting method's catalogue entry
+        ├── <n>.md           spec version n
+        └── <n>.json         spec version n's machine-readable parts
+```
+
+Phase 2 writes these files. Until a file exists, this README names it without linking to it.
+
+## Identifiers
+
+A family's identifier is its file name, without `.md` or `.json`, and a voting method's is its directory's name, such as `stv-senate`. Ballot types and voting criteria take theirs from the pages that define them. Every identifier is lowercase kebab-case. A file never repeats its own identifier, but other files refer to it, as a catalogue entry names its family. A poll names a voting method by its identifier, never a family.
+
+A voting method's identifier is fixed from its first spec version, because polls name it, and so is its ballot type's. A family's or a voting criterion's can change, since nothing a poll freezes names one. No identifier is ever reused.
+
+## What each file holds
+
+Each fact is stored once. For example, Condorcet-consistent is the Condorcet winner criterion, so a catalogue entry records it among the voting criteria and nowhere else. A page's heading repeats its family's or voting method's name, and a check will keep the two the same.
+
+The engine doesn't read these files. Whoever calls it passes it the values it needs.
+
+### A catalogue entry
+
+`specs/<method>/method.json` holds a voting method's name, family and ballot type, whether it elects one winner or several, whether it's proportional, with its sources, and the voting criteria it passes and fails, each with its sources. It describes the voting method as its newest spec version counts. Before the voting method's first spec version, the entry also lists the parameters it's expected to take, and the change that adds version 1 removes them.
+
+A catalogue entry is corrected in place, because nothing in it can change a count. Its ballot type, and whether it elects one winner or several, are fixed from the voting method's first spec version, as its identifier is: a change to either makes a separate voting method.
+
+### A spec version
+
+`specs/<method>/<n>.md` is spec version `n`. Read with the ballot types and tie-break framework it names, it says exactly how the voting method counts, and it's never written as differences from its family. Where official rules exist, it cites the edition it follows.
+
+`specs/<method>/<n>.json` holds what a poll freezes with it:
+
+- the ballot type's parameters that the voting method fixes, such as whether every preference must be marked;
+- the parameters a poll sets, such as the number of seats, in [the parameter format](#the-parameter-format);
+- its tie-break points, each defined under a heading in `<n>.md`;
+- the versions of the ballot types and the tie-break framework that it relies on.
+
+So a voting method's identifier and spec version alone say how a poll counts. The Markdown explains these values and never repeats them.
+
+### A family page
+
+`families/<family>.md` explains its family's shared idea, for teaching, and never says how a voting method counts. `families/<family>.json` holds the family's name.
+
+### Pages the method specs share
+
+- `ballot-types/<n>.md`: each ballot type's shape and parameters, and the validity rules that belong to the ballot type rather than to a voting method. Versioned as spec versions are, with a `<n>.json` beside it if its parameters need one.
+- `tie-breaks/<n>.md`: how a tie is broken, and how a spec version declares its tie-break points. Versioned as spec versions are, with a `<n>.json` beside it if it needs one.
+- `criteria.md`: each voting criterion that a catalogue entry names, defined once. Not versioned, since a voting criterion never changes a count.
+- `datasets.md`: each golden dataset, where it comes from and its terms of use. Not versioned. The datasets themselves stay outside `docs/`.
+- `templates/`: the family-page and spec-version templates.
+
+## The parameter format
+
+A poll's parameters are described in a small format of Polled Answer's own, rather than in JSON Schema. Its shape is a TypeBox schema in [`packages/api`](../../packages/api), as [ADR 0007](../adr/0007-json-schema-as-source-of-truth.md) has it, and the API derives from it the JSON Schema that checks a poll's parameter values.
+
+Each parameter has a kind, from a closed list. A kind can bound a value by something about the poll, such as its number of options, which JSON Schema can't say. The spec version states such a bound in its normative sections, so any other implementation follows it from there. The API checks it whenever a Draft poll's rules change, and again when they freeze, against the spec version they freeze under. Every number is an integer ([ADR 0006](../adr/0006-canonical-json-records.md)).
+
+The format only grows. A new kind, or a new optional field, can be added, but nothing changes what an existing kind or field means, because a spec version's `<n>.json` never changes. The first spec versions add the kinds they need, each with an example here.
+
+## Spec versions
+
+A voting method's spec versions are numbered 1, 2, 3 and so on, with no gaps, and every one stays here. A spec version exists once the reviewed change that adds it merges, and not before. So a voting method can have a catalogue entry and no spec version yet, and then no poll can name it.
+
+A poll's rules, when they freeze, name the newest spec version of its voting method that its deployment's engine counts. Each older one has been superseded by a fix, a clarification or a change to the official rules. A spec version can merge before any engine counts it, so the specs still come first. Tests and the education API's sandbox may count under any spec version.
+
+### What never changes
+
+A spec version's sections are either normative or explanatory, and the spec-version template marks each.
+
+- **Normative** sections never change. They hold everything a count depends on, and everything an engine fix is checked against: ballot validity, counting rules, tie-break points, parameters, the edition of the official rules it follows, worked examples and the golden datasets it names, with all of `<n>.json`. Any change to one is a new spec version, whether it's a fix, a clarification, an addition, a change to the official rules, or a newer version of the ballot types or the tie-break framework. A worked example that disagrees with the counting rules is an error in the spec version, fixed by a new one.
+- **Explanatory** sections are corrected in place. They hold the explanations.
+
+These are corrected in place too:
+
+- family pages, `criteria.md` and `datasets.md`;
+- catalogue entries, apart from their ballot type and whether they elect one winner or several;
+- a spec version's heading, when its voting method's name is corrected;
+- a link whose target has moved, in any section, since the check that normative sections never change compares their text, not their links' targets;
+- a note that a newer spec version supersedes this one.
+
+### The ballot types and the tie-break framework
+
+These are versioned as spec versions are: their normative sections, and their `<n>.json`, never change, and a change to one is a new version. A new version arrives in the same change as a new spec version of each voting method whose counting it changes, naming the new version. A voting method it doesn't affect keeps naming the version it has.
+
+### A new spec version, or a new voting method
+
+A change to how a voting method counts is a new spec version when it corrects or completes the same procedure, or follows a change that replaces the official rules it's based on. It's a separate voting method when it stands beside the old one, such as another jurisdiction's rules, or when it changes the ballot type, or whether the voting method elects one winner or several. Anything that only sizes the poll, such as the number of seats, is a parameter.
+
+### Making a spec version
+
+1. One commit copies `<n>.md` and `<n>.json` to `<n+1>.md` and `<n+1>.json`, unchanged.
+2. The next commit makes the changes, replaces the copied "Changes from version n−1" section, if there is one, with a "Changes from version n" section, and adds a note to `<n>.md` that version `n+1` supersedes it. If the changes alter which voting criteria the voting method passes, that section says so, and the catalogue entry follows.
+
+Review then sees the changes as an ordinary diff.
