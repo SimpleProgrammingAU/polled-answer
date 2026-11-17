@@ -39,7 +39,7 @@ A group of voting methods that share a counting idea, such as STV or Condorcet. 
 _Avoid_: Parent method, method type, category
 
 **Method spec**:
-Everything that specifies one voting method: its catalogue entry and its spec versions. Read with the ballot types and tie-break framework it names, it says exactly how the voting method counts. It is never written as differences from its family.
+Everything that specifies one voting method: its catalogue entry and its spec versions. Read with the ballot types and tie-break framework it names, it says exactly how the voting method counts.
 _Avoid_: Method specification, method definition, method page
 
 **Catalogue entry**:
@@ -47,7 +47,7 @@ A voting method's entry in the method catalogue: its name, family and properties
 _Avoid_: Method metadata, method listing
 
 **Spec version**:
-One numbered version of a method spec, which a poll's frozen rules name. What it specifies never changes: an error in it is fixed by a new spec version, and a poll is still counted under the version its rules froze with, so the fix causes no recount.
+One of the numbered versions in which a method spec says how its voting method counts, which a poll's frozen rules name. What it specifies never changes: a correction is a new spec version, and a poll is still counted under the version its rules froze with, so it causes no recount.
 _Avoid_: Method version, spec revision, spec release
 
 **Family page**:

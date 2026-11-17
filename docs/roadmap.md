@@ -102,7 +102,7 @@ Each phase ends with a package release of each package it changed, and a check o
 
 **Goal:** decide exactly which voting methods to build, and specify each one before any engine code.
 
-Everything this phase writes lives in [`docs/methods/`](methods/README.md), laid out as [ADR 0012](adr/0012-spec-versions-are-files-that-never-change.md) decides.
+Everything this phase writes lives in [`docs/methods/`](methods/README.md), laid out as [ADR 0012](adr/0012-what-a-spec-version-specifies-never-changes.md) decides.
 
 - **Catalogue.** Method families and the voting methods in each, with identifiers (such as `stv-senate`), properties (ballot type, single- or multi-winner, proportional, Condorcet-consistent) and parameters (seats, score range, maximum approvals). It has two levels: each voting method belongs to exactly one family, and a poll names a voting method, never a family.
 - **Spec template.** Each **family page** explains the shared idea, for teaching. Each **method spec** is complete on its own, never written as differences from its family. It covers:
