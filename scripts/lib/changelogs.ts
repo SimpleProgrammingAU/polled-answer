@@ -3,9 +3,9 @@
 
 import assert from 'node:assert/strict';
 
-import { MarkdownLanguage } from '@eslint/markdown';
 import type { Heading, Nodes, RootContent } from 'mdast';
 
+import { parseMarkdown, writtenText } from './markdown.ts';
 import { compareVersions, exactVersion, releaseVersion, type Version } from './versions.ts';
 
 /** A changelog's `##` heading, and what follows it up to the next `#` or `##` heading. */
@@ -19,10 +19,6 @@ interface Section {
 	/** Whether the section lists a change: a list item with something in it. */
 	readonly hasChanges: boolean;
 }
-
-// Parses Markdown as eslint.config.js does, so a heading here is a heading there.
-const markdown = new MarkdownLanguage({ mode: 'gfm' });
-const languageOptions = { frontmatter: 'yaml' } as const;
 
 // A package that has never been released, whose changelog the check doesn't require.
 const neverReleased: Version = [0, 0, 0];
@@ -38,28 +34,16 @@ function hasChange(node: Nodes): boolean {
 	);
 }
 
-// A heading's text as written, so `` ## `0.1.0` `` and `## [0.1.0](…)` don't read as versions.
-function writtenText(heading: Heading, changelog: string): string {
-	const start = heading.children.at(0)?.position?.start.offset;
-	const end = heading.children.at(-1)?.position?.end.offset;
-	return start === undefined ? '' : changelog.slice(start, end);
-}
-
 /**
-Reads a changelog's `##` sections.
+Reads a changelog's `##` sections. A heading's text is read as written, so a version in a code span or a link doesn't read as a version.
 @param changelog - The changelog's text.
 @returns Each `##` heading's section, in order.
 @throws An {@link AssertionError} when the Markdown parser fails, or gives a heading no position.
 */
 function sectionsOf(changelog: string): Section[] {
-	const result = markdown.parse(
-		{ path: 'CHANGELOG.md', physicalPath: 'CHANGELOG.md', body: changelog, bom: false },
-		{ languageOptions },
-	);
-	assert.ok(result.ok, 'The Markdown parser failed on a changelog.');
 	const sections: { heading: Heading; body: RootContent[] }[] = [];
 	let body: RootContent[] | undefined;
-	for (const node of result.ast.children) {
+	for (const node of parseMarkdown(changelog, 'CHANGELOG.md').children) {
 		if (node.type === 'heading' && node.depth <= 2) {
 			body = node.depth === 2 ? [] : undefined;
 			if (body !== undefined) {
