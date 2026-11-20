@@ -9,7 +9,7 @@ docs/methods/
 ├── README.md
 ├── ballot-types/
 │   ├── <n>.md               the ballot types, versioned
-│   └── <n>.json             each ballot type's identifier, name and parameters
+│   └── <n>.json             the parameters, and each ballot type's identifier and name
 ├── tie-breaks/
 │   ├── <n>.md               the tie-break framework, versioned
 │   └── <n>.json             its machine-readable parts, if it needs any
@@ -40,7 +40,12 @@ A voting method's identifier is fixed from its first spec version, because polls
 
 Each fact is stored once. For example, Condorcet-consistent is the Condorcet winner criterion, so a catalogue entry records it among the voting criteria and nowhere else. A page's heading repeats its family's, voting method's or ballot type's name, and a check keeps the two the same.
 
-`pnpm check:methods` is that check. So far it covers the ballot types. Each version has both its files. Its `<n>.json` must match its TypeBox schema in [`method-files.ts`](../../packages/api/src/method-files.ts), with no identifier repeated, and a parameter that two ballot types take must have the same name and kind in both. Its `<n>.md` must have a `##` heading for each ballot type's name. It grows to cover each kind of file as the first one arrives.
+`pnpm check:methods` is that check. So far it covers the ballot types, whose directory holds only each version's `<n>.json` and `<n>.md`, and every version has both:
+
+- `<n>.json` matches its TypeBox schema in [`method-files.ts`](../../packages/api/src/method-files.ts). It defines each parameter once, and each ballot type names the parameters it takes, all of them defined there. No two ballot types share an identifier or a name, and every parameter is taken by a ballot type.
+- `<n>.md` has a `##` heading for each ballot type's name, in the order `<n>.json` lists them.
+
+It grows to cover each kind of file as the first one arrives. Lint checks every JSON file here too, so none holds a key twice: `JSON.parse` keeps the last, and another language's parser may keep the first.
 
 The engine doesn't read these files. Whoever calls it passes it the values it needs.
 
@@ -69,7 +74,7 @@ So a voting method's identifier and spec version alone say how a poll counts. Th
 
 ### Pages the method specs share
 
-- `ballot-types/<n>.md`: each ballot type's shape and parameters, and the validity rules that belong to the ballot type rather than to a voting method. Versioned as spec versions are, always with a `<n>.json` beside it that lists each ballot type's identifier, name and parameters. [Version 1](ballot-types/1.md) defines single choice, multi-choice, ranked, scored and graded.
+- `ballot-types/<n>.md`: each ballot type's shape and parameters, and the validity rules that belong to the ballot type rather than to a voting method. Versioned as spec versions are, always with a `<n>.json` beside it that defines the parameters and lists each ballot type's identifier, name and the parameters it takes. [Version 1](ballot-types/1.md) defines single choice, multi-choice, ranked, scored and graded.
 - `tie-breaks/<n>.md`: how a tie is broken, and how a spec version declares its tie-break points. Versioned as spec versions are, with a `<n>.json` beside it if it needs one.
 - `criteria.md`: each voting criterion that a catalogue entry names, defined once. Not versioned, since a voting criterion never changes a count.
 - `datasets.md`: each golden dataset, where it comes from and its terms of use. Not versioned. The datasets themselves stay outside `docs/`.
@@ -81,12 +86,12 @@ A poll's parameters are described in a small format of Polled Answer's own, rath
 
 Each parameter has an identifier, a name and a kind, from a closed list. A kind says what values the parameter takes:
 
-| Kind      | A value                      | Its rules                                                                                                                                                                |
-| --------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `boolean` | `true`                       | `true` or `false`.                                                                                                                                                       |
-| `count`   | `{ "min": 1, "max": "all" }` | How many of the poll's options. `min` and `max` are each an integer from 1 to the number of options, or `"all"`, the number of options, and `min` is no more than `max`. |
-| `range`   | `{ "min": 0, "max": 5 }`     | Two safe integers, with `min` less than `max`.                                                                                                                           |
-| `labels`  | `["Good", "Fair", "Poor"]`   | Two or more strings, all different and none empty, in an order that the parameter gives a meaning to.                                                                    |
+| Kind      | A value                      | Its rules                                                                                                                                                                                                                                                |
+| --------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `boolean` | `true`                       | `true` or `false`.                                                                                                                                                                                                                                       |
+| `count`   | `{ "min": 1, "max": "all" }` | How many of the poll's options. `min` and `max` are each a safe integer of at least 1, or `"all"`, the number of options. An integer larger than the number of options stands for the number of options, and read that way, `min` is no more than `max`. |
+| `range`   | `{ "min": 0, "max": 5 }`     | Two safe integers, with `min` less than `max`.                                                                                                                                                                                                           |
+| `labels`  | `["Good", "Fair", "Poor"]`   | Two or more strings, all different and none empty, in an order that the parameter gives a meaning to.                                                                                                                                                    |
 
 [Ballot types version 1](ballot-types/1.md) added these four. Later pages add kinds as they need them, each with an example here. A kind has no fields of its own yet, so a parameter's kind alone says what values it takes. When a voting method needs to narrow a parameter, such as a scale that starts at 0, it adds an optional field for that.
 

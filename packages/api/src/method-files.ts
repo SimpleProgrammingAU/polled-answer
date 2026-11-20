@@ -3,8 +3,10 @@
 
 // The shapes of the machine-readable files in docs/methods/, which hold only values (ADR 0012). Only the ballot types' `<n>.json` has one yet. `pnpm check:methods` checks the files against them, and phase 4's `GET /methods` will read the files.
 
-import { Ajv2020 } from 'ajv/dist/2020.js';
+import { Ajv2020, type DefinedError } from 'ajv/dist/2020.js';
 import { Type, type Static } from 'typebox';
+
+import { escapeToken } from './json-pointer.ts';
 
 // A name, for a person to read, with no space at either end, so that a heading repeating it can match it exactly.
 const Name = Type.String({
@@ -12,10 +14,16 @@ const Name = Type.String({
 	description: 'For a person to read, with no space at either end.',
 });
 
+// A parameter's identifier: camelCase, since it's a field in a poll's parameter values (docs/api-conventions.md, "Resources and fields").
+const ParameterId = Type.String({
+	pattern: '^[a-z][a-zA-Z0-9]*$',
+	description: "camelCase, since it's a field in a poll's parameter values.",
+});
+
 /** What values a parameter takes: one of the parameter format's kinds, whose rules docs/methods/README.md, "The parameter format", gives. */
 export const ParameterKind = Type.Enum(['boolean', 'count', 'range', 'labels'], {
 	description:
-		'What values the parameter takes: `true` or `false` for `boolean`, how many of the poll\'s options as `{ "min", "max" }` for `count`, two integers as `{ "min", "max" }` for `range`, and a list of different strings for `labels`.',
+		'What values the parameter takes. Each kind\'s rules are in docs/methods/README.md, "The parameter format".',
 });
 
 /** A value {@link ParameterKind} accepts. */
@@ -24,11 +32,8 @@ export type ParameterKind = Static<typeof ParameterKind>;
 /** A parameter that a ballot type or a voting method takes, in the parameter format. */
 export const Parameter = Type.Object(
 	{
-		/** Its identifier: camelCase, since it's a field in a poll's parameter values (docs/api-conventions.md, "Resources and fields"). */
-		id: Type.String({
-			pattern: '^[a-z][a-zA-Z0-9]*$',
-			description: "camelCase, since it's a field in a poll's parameter values.",
-		}),
+		/** Its identifier, which is camelCase. */
+		id: ParameterId,
 		/** Its name, for a person to read. */
 		name: Name,
 		/** What values it takes. */
@@ -53,10 +58,10 @@ export const BallotType = Type.Object(
 		}),
 		/** Its name, which its section's heading repeats. */
 		name: Name,
-		/** The parameters it takes, which a voting method fixes or leaves to the poll. */
-		parameters: Type.Array(Parameter, {
+		/** The identifiers of the parameters it takes, which a voting method fixes or leaves to the poll. */
+		parameters: Type.Array(ParameterId, {
 			description:
-				'The parameters it takes, which a voting method fixes or leaves to the poll.',
+				"The identifiers of the parameters it takes, from the file's `parameters`. A voting method fixes each or leaves it to the poll.",
 		}),
 	},
 	{ additionalProperties: false, description: 'One ballot type.' },
@@ -68,6 +73,10 @@ export type BallotType = Static<typeof BallotType>;
 /** A version of the ballot types' machine-readable parts: `docs/methods/ballot-types/<n>.json`. */
 export const BallotTypesFile = Type.Object(
 	{
+		/** Every parameter that a ballot type takes, defined once. */
+		parameters: Type.Array(Parameter, {
+			description: 'Every parameter that a ballot type takes, defined once.',
+		}),
 		/** The ballot types, in the order their page defines them. */
 		ballotTypes: Type.Array(BallotType, {
 			minItems: 1,
@@ -84,76 +93,118 @@ export const BallotTypesFile = Type.Object(
 export type BallotTypesFile = Static<typeof BallotTypesFile>;
 
 const ajv = new Ajv2020({ allErrors: true });
-const isBallotTypesFile = ajv.compile<BallotTypesFile>(BallotTypesFile);
+const validate = ajv.compile<BallotTypesFile>(BallotTypesFile);
 
 /**
-Finds the identifiers that a list repeats.
-@param ids - The identifiers, in order.
-@param listPointer - A JSON Pointer to the list they come from, which each message starts with.
-@returns A message for each identifier after its first appearance, or none.
+Whether a value has {@link BallotTypesFile}'s shape. {@link ballotTypesFileErrors} checks more than the shape, and says what's wrong.
+@param value - The value, such as a file's contents, parsed.
+@returns Whether it has the shape.
+@example
+```ts
+isBallotTypesFile({ parameters: [], ballotTypes: [{ id: 'single-choice', name: 'Single choice', parameters: [] }] }); // true
+```
 */
-function repeatedIdErrors(ids: readonly string[], listPointer: string): string[] {
-	return ids.flatMap((id, index) => {
-		const first = ids.indexOf(id);
+export function isBallotTypesFile(value: unknown): value is BallotTypesFile {
+	return validate(value);
+}
+
+/**
+Says what's wrong with a value, against the schema, naming the field that's extra or missing where there is one.
+@param error - One of Ajv's errors.
+@returns The message, starting with a JSON Pointer to the place from `file`.
+*/
+function schemaError(error: DefinedError): string {
+	const at = `file${error.instancePath}`;
+	switch (error.keyword) {
+		case 'additionalProperties': {
+			return `${at}/${escapeToken(error.params.additionalProperty)} isn't a field the schema allows.`;
+		}
+		case 'required': {
+			return `${at}/${escapeToken(error.params.missingProperty)} is missing.`;
+		}
+		default: {
+			return `${at} ${String(error.message)}`;
+		}
+	}
+}
+
+/**
+Finds the values that a list repeats.
+@param values - The values, in order.
+@param pointerTo - Gives a JSON Pointer to a value from its index, for the messages.
+@returns A message for each value after its first appearance, or none.
+*/
+function repeatedValueErrors(
+	values: readonly string[],
+	pointerTo: (index: number) => string,
+): string[] {
+	return values.flatMap((value, index) => {
+		const first = values.indexOf(value);
 		return first === index
 			? []
-			: [
-					`${listPointer}/${String(index)}/id repeats "${id}", from ${listPointer}/${String(first)}.`,
-				];
+			: [`${pointerTo(index)} repeats "${value}", from ${pointerTo(first)}.`];
 	});
 }
 
 /**
-Finds the parameters that differ, in name or kind, from the first parameter with their identifier. A parameter means the same in every ballot type that takes it.
-@param ballotTypes - The ballot types, in order.
-@returns A message for each parameter that differs, or none.
+Finds the parameters that a ballot type takes but the file doesn't define, and those the file defines but no ballot type takes.
+@param file - The file, which has its shape.
+@returns A message for each, or none.
 */
-function parameterMismatchErrors(ballotTypes: readonly BallotType[]): string[] {
-	const firsts = new Map<string, { readonly parameter: Parameter; readonly pointer: string }>();
-	return ballotTypes.flatMap(({ parameters }, typeIndex) => {
-		return parameters.flatMap((parameter, index) => {
-			const pointer = `file/ballotTypes/${String(typeIndex)}/parameters/${String(index)}`;
-			const first = firsts.get(parameter.id);
-			if (first === undefined) {
-				firsts.set(parameter.id, { parameter, pointer });
-				return [];
-			}
-			return first.parameter.name === parameter.name &&
-				first.parameter.kind === parameter.kind
+function parameterReferenceErrors(file: BallotTypesFile): string[] {
+	const defined = new Set(file.parameters.map(({ id }) => id));
+	const taken = new Set(file.ballotTypes.flatMap(({ parameters }) => parameters));
+	return [
+		...file.ballotTypes.flatMap(({ parameters }, typeIndex) => {
+			return parameters.flatMap((id, index) => {
+				return defined.has(id)
+					? []
+					: [
+							`file/ballotTypes/${String(typeIndex)}/parameters/${String(index)} names "${id}", which file/parameters doesn't define.`,
+						];
+			});
+		}),
+		...file.parameters.flatMap(({ id }, index) => {
+			return taken.has(id)
 				? []
-				: [
-						`${pointer} differs from ${first.pointer}, which has the same id, "${parameter.id}". A parameter has one name and kind wherever it appears.`,
-					];
-		});
-	});
+				: [`file/parameters/${String(index)} defines "${id}", which no ballot type takes.`];
+		}),
+	];
 }
 
 /**
-Checks a version of the ballot types' machine-readable parts, as parsed from its JSON. It must have {@link BallotTypesFile}'s shape, and no two ballot types may share an identifier. No ballot type may have two parameters with one identifier, and a parameter that several ballot types take has the same name and kind in each.
+Checks a version of the ballot types' machine-readable parts, as parsed from its JSON. It must have {@link BallotTypesFile}'s shape. Each parameter is defined once, and every ballot type takes only parameters the file defines, each once. Every parameter the file defines is taken by a ballot type, and no two ballot types share an identifier or a name.
 @param file - The file's contents, parsed.
 @returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
 @example
 ```ts
-ballotTypesFileErrors({ ballotTypes: [{ id: 'Ranked', name: 'Ranked', parameters: [] }] }); // ['file/ballotTypes/0/id must match pattern "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"']
+ballotTypesFileErrors({ parameters: [], ballotTypes: [{ id: 'ranked', name: 'Ranked', parameters: ['marked'] }] }); // ['file/ballotTypes/0/parameters/0 names "marked", which file/parameters doesn\'t define.']
 ```
 */
 export function ballotTypesFileErrors(file: unknown): string[] {
 	if (!isBallotTypesFile(file)) {
-		return ajv
-			.errorsText(isBallotTypesFile.errors, { dataVar: 'file', separator: '\n' })
-			.split('\n');
+		// Ajv sets `errors` whenever a value fails, and reads them as the errors of the keywords it defines, as its docs advise for reading their params.
+		return (validate.errors as DefinedError[]).map((error) => schemaError(error));
 	}
 	return [
-		...repeatedIdErrors(
-			file.ballotTypes.map(({ id }) => id),
-			'file/ballotTypes',
+		...repeatedValueErrors(
+			file.parameters.map(({ id }) => id),
+			(index) => `file/parameters/${String(index)}/id`,
 		),
-		...file.ballotTypes.flatMap(({ parameters }, index) => {
-			return repeatedIdErrors(
-				parameters.map(({ id }) => id),
-				`file/ballotTypes/${String(index)}/parameters`,
+		...repeatedValueErrors(
+			file.ballotTypes.map(({ id }) => id),
+			(index) => `file/ballotTypes/${String(index)}/id`,
+		),
+		...repeatedValueErrors(
+			file.ballotTypes.map(({ name }) => name),
+			(index) => `file/ballotTypes/${String(index)}/name`,
+		),
+		...file.ballotTypes.flatMap(({ parameters }, typeIndex) => {
+			return repeatedValueErrors(
+				parameters,
+				(index) => `file/ballotTypes/${String(typeIndex)}/parameters/${String(index)}`,
 			);
 		}),
-		...parameterMismatchErrors(file.ballotTypes),
+		...parameterReferenceErrors(file),
 	];
 }

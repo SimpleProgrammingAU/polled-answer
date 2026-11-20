@@ -38,4 +38,14 @@ describe('writtenText', () => {
 	])('reads %s as written', (_, source, text) => {
 		expect(headingText(source)).toBe(text);
 	});
+
+	// GFM makes a link of `www.example.invalid` that the parser doesn't place (eslint/markdown#619).
+	it.each([
+		['ends', '## Ranked a/www.example.invalid', 'start'],
+		['ends after emphasis', '## *R* a/www.example.invalid\n\nText.', 'end'],
+	])('refuses a heading that a link the parser doesn’t place %s', (_, source, end) => {
+		expect(() => headingText(source)).toThrow(
+			`The parser didn't place the ${end} of a heading's text.`,
+		);
+	});
 });

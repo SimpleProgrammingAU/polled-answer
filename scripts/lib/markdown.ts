@@ -11,7 +11,7 @@ const markdown = new MarkdownLanguage({ mode: 'gfm' });
 const languageOptions = { frontmatter: 'yaml' } as const;
 
 /**
-Parses Markdown as lint does: GitHub-flavoured, with YAML front matter.
+Parses Markdown as lint does: GitHub-flavoured, with YAML front matter. Unlike lint's language (eslint/markdown-plugin.ts), it doesn't fail on a link the parser doesn't place, so a file that lint rejects for one still gives its headings.
 @param source - The text to parse, such as a page's.
 @param file - The text's path, which the parser's messages name.
 @returns Its syntax tree.
@@ -35,6 +35,7 @@ A heading's text as written, Markdown and all, rather than as it renders, so a c
 @param heading - The heading, from {@link parseMarkdown}'s tree of `source`.
 @param source - The Markdown it's in.
 @returns Its text, or `''` when it has none.
+@throws An {@link AssertionError} when the parser didn't place the heading's first or last part, as with a URL that GFM makes a link of (eslint/markdown#619), rather than give the wrong text. Lint rejects such a heading too.
 @example
 ```ts
 import type { Heading } from 'mdast';
@@ -44,7 +45,12 @@ writtenText(heading as Heading, source); // '[0.1.0](https://example.com)'
 ```
 */
 export function writtenText(heading: Heading, source: string): string {
+	if (heading.children.length === 0) {
+		return '';
+	}
 	const start = heading.children.at(0)?.position?.start.offset;
 	const end = heading.children.at(-1)?.position?.end.offset;
-	return start === undefined ? '' : source.slice(start, end);
+	assert.ok(start !== undefined, "The parser didn't place the start of a heading's text.");
+	assert.ok(end !== undefined, "The parser didn't place the end of a heading's text.");
+	return source.slice(start, end);
 }
