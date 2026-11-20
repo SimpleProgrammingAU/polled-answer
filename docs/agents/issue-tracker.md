@@ -25,7 +25,7 @@ In Claude Code, run `/mcp`, choose `atlassian-spau` and authenticate with the ac
 ## Conventions
 
 - **Create an issue**: `createJiraIssue` with `projectKey: "KAN"`, `parent: "KAN-10"`, and `issueType` `Task` (`Bug` for defects, `Story` for user-facing behaviour). Descriptions are markdown. New issues start in **Idea**.
-- **Read an issue**: `getJiraIssue` with `view: "evidence"` (includes links). Comments come from `listJiraIssueComments` via `executeRead`.
+- **Read an issue**: `getJiraIssue` with `view: "evidence"` (includes links). Comments come from `listJiraIssueComments`, which is called directly.
 - **List issues**: `searchJiraIssuesUsingJql`, always scoped with `parent = KAN-10 AND status != Shelved`, e.g. `parent = KAN-10 AND status != Shelved AND statusCategory != Done AND labels = ready-for-agent ORDER BY created ASC`. Untriaged: `parent = KAN-10 AND status != Shelved AND statusCategory != Done AND labels is EMPTY`.
 - **List Subtasks**: a Subtask's parent is a Task, so `parent = KAN-10` misses it. No single query reaches it on this site (checked 2026-10-18: `portfolioChildIssuesOf` needs Jira Premium, and `parentEpic = KAN-10` returns only KAN-10, because its type is `Project`). Run two queries: `parent = KAN-10 AND status != Shelved AND statusCategory != Done` for the open Tasks, then `parent in (<their keys>) AND status != Shelved AND statusCategory != Done ORDER BY rank ASC` for their Subtasks.
 - **Unblocked only**: JQL can't see whether a blocker is done. `issueLinkType != "is blocked by"` drops a ticket even after all its blockers are Done. So check each candidate's "is blocked by" links with `getJiraIssue` (`view: "evidence"`): a ticket is unblocked when every one of them is Done or Cancelled.
