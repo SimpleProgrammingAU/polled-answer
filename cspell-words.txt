@@ -50,4 +50,3 @@ untriaged
 VVSG
 wayfinder
 wayfinding
-xhigh

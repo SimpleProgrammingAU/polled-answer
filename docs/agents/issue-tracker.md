@@ -6,15 +6,21 @@ Issues and specs for this repo live in Jira on simpleprogramming.atlassian.net, 
 - **Project key**: `KAN`
 - **Parent**: `KAN-10`
 
-## Setting up the MCP server
+## Setting up a workstation
 
-On a new workstation, add Atlassian's remote MCP server under this name, at user scope, then sign in:
+A new workstation needs three things before it works a ticket.
+
+**The MCP server.** Add Atlassian's remote MCP server under this name, at user scope, then sign in:
 
 ```sh
 claude mcp add --scope user --transport http atlassian-spau https://mcp.atlassian.com/v2/mcp
 ```
 
 In Claude Code, run `/mcp`, choose `atlassian-spau` and authenticate with the account that has access to simpleprogramming.atlassian.net. The v1 endpoints, such as `https://mcp.atlassian.com/v1/mcp`, are retired, and their credentials don't carry over to v2.
+
+**The KAN task workflow** (see [Workflow](#workflow)). It lives in the maintainer's Claude Code user instructions, `~/.claude/CLAUDE.md`, and no repository holds it, so copy it there from a workstation that has it. An agent whose instructions don't include it asks the maintainer for it before planning a task, rather than working without it.
+
+**`/grill-with-docs`**, which the workflow's grilling step runs. It comes from the `mattpocock-skills` plugin in the `claude-plugins-official` marketplace, so install that if it's missing: `/plugin install mattpocock-skills@claude-plugins-official`.
 
 ## Conventions
 
@@ -34,7 +40,18 @@ In Claude Code, run `/mcp`, choose `atlassian-spau` and authenticate with the ac
 
 ## Workflow
 
-Checked 2026-10-17. Task, Story, Bug and Subtask share this workflow.
+Every KAN task follows the **KAN task workflow** in the maintainer's Claude Code user instructions (`~/.claude/CLAUDE.md`, see [Setting up a workstation](#setting-up-a-workstation)). It sets each task's steps from plan to Done, its hold points, its code reviews, and the Jira status for each step, including for a task with a server deploy. Claude Code loads it into every session on a workstation set up as above, so this doc doesn't repeat its steps: it gives this repo's parts of them. Where the two differ, the workflow wins. A wayfinding ticket that ends with an answer skips it (see [Wayfinding operations](#wayfinding-operations)).
+
+This repo's parts:
+
+- **The main branch** is `main`. Pull requests target it, and `mattpocock-skills:code-review` reviews against it.
+- **The checks** are `pnpm check` ([README](../../README.md#getting-set-up)).
+- **A ticket still in Idea** moves to To Do before it moves to In Progress.
+- **Only a human merges pull requests.** An agent never merges, whether through Bitbucket, by merging locally into `main`, or by pushing to `main`, even when asked. It gives the PR's link instead.
+- **A release PR** ([CONTRIBUTING](../../CONTRIBUTING.md#the-release-pr)) adds to two steps. At the hold point for the merge, the agent also asks the maintainer for the [Windows check](../../CONTRIBUTING.md#the-windows-check) on the PR's branch, up to date with `main`. Closing the task, the agent tags the merge commit for each package the PR released and pushes the tags ([CONTRIBUTING](../../CONTRIBUTING.md#tagging-a-package-release)), then moves the task to Done.
+- **A phase release task with nothing to release**, where no package's changelog has an `## Unreleased` section, has no pull request, so it skips the workflow. Whoever works it claims it and moves it to In Progress, confirms that no changelog has an `## Unreleased` section, and asks the maintainer for the Windows check on `main`. Once the check passes, they comment and move the task to In Review, then Done. Whatever the check finds is fixed in a task and pull request of its own, then checked again.
+
+The Jira statuses, checked 2026-10-17, which Task, Story, Bug and Subtask share:
 
 | From           | To                                       |
 | -------------- | ---------------------------------------- |
@@ -66,9 +83,11 @@ Create a Jira issue in `KAN` with `parent: "KAN-10"`.
 
 Used by `/wayfinder`. The **map** is a Task under KAN-10; its **child** tickets are Subtasks of the map.
 
+A `research`, `prototype` or `grilling` ticket ends with an answer, not a pull request, so it skips the KAN task workflow: it is claimed and resolved as below. A `task` ticket's work lands in a pull request, so once claimed it follows the workflow from plan to Done.
+
 - **Map**: a `Task` with `parent: "KAN-10"` and label `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body in its description.
 - **Child ticket**: a `Subtask` with `parent: <map key>` and label `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, it is assigned to the driving dev.
 - **Blocking**: the `Blocks` link type via `createJiraIssueLink` (`executeWrite`), with `inwardIssue` = the blocker and `outwardIssue` = the blocked ticket. A ticket is unblocked when every "is blocked by" issue is Done or Cancelled.
 - **Frontier query**: `parent = <map> AND statusCategory != Done AND status != Shelved AND assignee is EMPTY ORDER BY rank ASC`, then drop any with an open "is blocked by" link (`getJiraIssue` with `view: "evidence"`). The first one wins.
-- **Claim**: set yourself as assignee with `editJiraIssue` (accountId from `atlassianUserInfo`); this is the session's first write. Then Idea → To Do → In Progress.
-- **Resolve**: comment the answer, In Progress → In Review → Done, then append a context pointer (gist + key) to the map's Decisions-so-far. Done is terminal, so resolve only once the answer is final.
+- **Claim**: set yourself as assignee with `editJiraIssue` (accountId from `atlassianUserInfo`); this is the session's first write. An answer ticket then moves Idea → To Do → In Progress. A `task` ticket moves when the workflow says.
+- **Resolve** an answer ticket: comment the answer, In Progress → In Review → Done, then append a context pointer (gist + key) to the map's Decisions-so-far. Done is terminal, so resolve only once the answer is final. A `task` ticket appends its pointer once the workflow has taken it to Done.
