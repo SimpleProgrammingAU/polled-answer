@@ -120,6 +120,23 @@ describe('ballotTypesFileErrors', () => {
 		).toEqual(['file/ballotTypes/2/id repeats "ranked", from file/ballotTypes/0.']);
 	});
 
+	it.each([
+		['name', { ...marked, name: 'Marked' }],
+		['kind', { ...marked, kind: 'range' }],
+	])('rejects a parameter whose %s differs in another ballot type', (_, other) => {
+		expect(
+			ballotTypesFileErrors({
+				ballotTypes: [
+					ballotType('multi-choice', marked),
+					ballotType('ranked', marked),
+					ballotType('scored', other),
+				],
+			}),
+		).toEqual([
+			'file/ballotTypes/2/parameters/0 differs from file/ballotTypes/0/parameters/0, which has the same id, "marked". A parameter has one name and kind wherever it appears.',
+		]);
+	});
+
 	it('rejects a parameter identifier repeated within a ballot type', () => {
 		expect(
 			ballotTypesFileErrors({

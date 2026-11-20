@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 
 import { ballotTypesViolations } from './methods.ts';
 
-const file = 'docs/methods/ballot-types/1.json';
+// The violations in version 1 of the ballot types, with these files.
+function violations(jsonText: string | undefined, pageText: string | undefined): string[] {
+	return ballotTypesViolations('docs/methods/ballot-types', '1', jsonText, pageText);
+}
 
 // The JSON for ballot types with these identifiers and names, without parameters.
 function json(...ballotTypes: [id: string, name: string][]): string {
@@ -28,13 +31,11 @@ describe('ballotTypesViolations', () => {
 		],
 		['a heading underlined with dashes', page('Ranked', '------', '', '## Scored')],
 	])('accepts %s', (_, text) => {
-		expect(
-			ballotTypesViolations(file, json(['ranked', 'Ranked'], ['scored', 'Scored']), text),
-		).toEqual([]);
+		expect(violations(json(['ranked', 'Ranked'], ['scored', 'Scored']), text)).toEqual([]);
 	});
 
 	it('rejects a file that isn’t JSON', () => {
-		expect(ballotTypesViolations(file, '{ "ballotTypes": [', page())).toEqual([
+		expect(violations('{ "ballotTypes": [', page())).toEqual([
 			expect.stringMatching(
 				/^docs\/methods\/ballot-types\/1\.json isn't valid JSON: SyntaxError: /v,
 			),
@@ -42,31 +43,27 @@ describe('ballotTypesViolations', () => {
 	});
 
 	it('rejects a file that breaks the schema, naming each problem', () => {
-		expect(
-			ballotTypesViolations(
-				file,
-				json(['Ranked', 'Ranked'], ['ranked', 'Ranked']),
-				undefined,
-			),
-		).toEqual([
+		expect(violations(json(['Ranked', 'Ranked'], ['ranked', 'Ranked']), undefined)).toEqual([
 			'docs/methods/ballot-types/1.json: file/ballotTypes/0/id must match pattern "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"',
 		]);
 	});
 
 	it('rejects a repeated identifier', () => {
 		expect(
-			ballotTypesViolations(
-				file,
-				json(['ranked', 'Ranked'], ['ranked', 'Ranked']),
-				page('## Ranked'),
-			),
+			violations(json(['ranked', 'Ranked'], ['ranked', 'Ranked']), page('## Ranked')),
 		).toEqual([
 			'docs/methods/ballot-types/1.json: file/ballotTypes/1/id repeats "ranked", from file/ballotTypes/0.',
 		]);
 	});
 
+	it('rejects a missing JSON file', () => {
+		expect(violations(undefined, page('## Ranked'))).toEqual([
+			'docs/methods/ballot-types/1.json is missing. Each version of the ballot types lists its ballot types there, beside its page.',
+		]);
+	});
+
 	it('rejects a missing page', () => {
-		expect(ballotTypesViolations(file, json(['ranked', 'Ranked']), undefined)).toEqual([
+		expect(violations(json(['ranked', 'Ranked']), undefined)).toEqual([
 			'docs/methods/ballot-types/1.md is missing. Each version of the ballot types has a page beside its JSON.',
 		]);
 	});
@@ -79,15 +76,14 @@ describe('ballotTypesViolations', () => {
 		['a heading in a code span', page('## `Ranked`')],
 		['a heading inside a code block', page('```md', '## Ranked', '```')],
 	])('rejects %s', (_, text) => {
-		expect(ballotTypesViolations(file, json(['ranked', 'Ranked']), text)).toEqual([
+		expect(violations(json(['ranked', 'Ranked']), text)).toEqual([
 			'docs/methods/ballot-types/1.md has no ## heading for ranked, whose name is "Ranked". Each ballot type\'s heading is its name.',
 		]);
 	});
 
 	it('names each ballot type without a heading', () => {
 		expect(
-			ballotTypesViolations(
-				file,
+			violations(
 				json(['ranked', 'Ranked'], ['scored', 'Scored'], ['graded', 'Graded']),
 				page('## Scored'),
 			),

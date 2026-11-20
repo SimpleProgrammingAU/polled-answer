@@ -9,7 +9,7 @@ Polled Answer checks every ballot against its ballot type's validity rules and i
 ## Considered Options
 
 - **Counting informal ballots, as paper elections do**: rejected. On paper, an informal ballot is cast and counts towards turnout but for no option, whether its voter meant it or made a mistake. Accepting invalid ballots would bring back that question of which it was, which a voting page otherwise removes, and the answer would depend on rules applied after the fact.
-- **An engine that skips invalid ballots and reports how many it skipped**: rejected. A count that skips ballots can change a result without anyone seeing why, and a recount from a poll's export must count exactly the ballots its result counted. Nor would the number mean much: a voter who fixes a mistake, or a client that retries, adds to it.
+- **An engine that skips invalid ballots and reports how many it skipped**: rejected. A count that skips ballots can change a result without anyone seeing why, and anyone recomputing a poll's result from its export must count exactly the ballots its result counted. Nor would the number mean much: a voter who fixes a mistake, or a client that retries, adds to it.
 
 ## Consequences
 

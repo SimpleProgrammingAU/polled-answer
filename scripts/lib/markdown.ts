@@ -31,7 +31,7 @@ export function parseMarkdown(source: string, file: string): Root {
 }
 
 /**
-A heading's text as written, Markdown and all, so that a version in a code span or a link doesn't read as the version itself.
+A heading's text as written, Markdown and all, rather than as it renders, so a check that compares it with a name or a version tells plain text from a code span or a link.
 @param heading - The heading, from {@link parseMarkdown}'s tree of `source`.
 @param source - The Markdown it's in.
 @returns Its text, or `''` when it has none.

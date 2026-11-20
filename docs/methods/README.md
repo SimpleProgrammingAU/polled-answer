@@ -9,7 +9,7 @@ docs/methods/
 ├── README.md
 ├── ballot-types/
 │   ├── <n>.md               the ballot types, versioned
-│   └── <n>.json             their machine-readable parts, if they need any
+│   └── <n>.json             each ballot type's identifier, name and parameters
 ├── tie-breaks/
 │   ├── <n>.md               the tie-break framework, versioned
 │   └── <n>.json             its machine-readable parts, if it needs any
@@ -32,7 +32,7 @@ Phase 2 writes these files. Until a file exists, this README names it without li
 
 ## Identifiers
 
-A family's identifier is its file name, without `.md` or `.json`, and a voting method's is its directory's name, such as `stv-senate`. A ballot type's is in `ballot-types/<n>.json`, and a voting criterion's comes from `criteria.md`, which defines it. Every identifier is lowercase kebab-case, except a parameter's, which is camelCase because it's a field in a poll's parameter values ([API conventions](../api-conventions.md#resources-and-fields)). A file never repeats its own identifier, but other files refer to it, as a catalogue entry names its family. A poll names a voting method by its identifier, never a family.
+A family's identifier is its file name, without `.md` or `.json`, and a voting method's is its directory's name, such as `stv-senate`. A ballot type's comes from the version of the ballot types that defines it, which lists it in its `<n>.json`, and a voting criterion's comes from `criteria.md`, which defines it. Every identifier is lowercase kebab-case, except a parameter's, which is camelCase because it's a field in a poll's parameter values ([API conventions](../api-conventions.md#resources-and-fields)). A file never repeats its own identifier, but other files refer to it, as a catalogue entry names its family. A poll names a voting method by its identifier, never a family.
 
 A voting method's identifier is fixed from its first spec version, because polls name it, and so is its ballot type's. A family's or a voting criterion's can change, since nothing a poll freezes names one. No identifier is ever reused.
 
@@ -40,7 +40,7 @@ A voting method's identifier is fixed from its first spec version, because polls
 
 Each fact is stored once. For example, Condorcet-consistent is the Condorcet winner criterion, so a catalogue entry records it among the voting criteria and nowhere else. A page's heading repeats its family's, voting method's or ballot type's name, and a check keeps the two the same.
 
-`pnpm check:methods` is that check. So far it covers the ballot types: each `ballot-types/<n>.json` must match its TypeBox schema in [`method-files.ts`](../../packages/api/src/method-files.ts), with no identifier repeated, and `<n>.md` must have a `##` heading for each ballot type's name. It grows to cover each kind of file as the first one arrives.
+`pnpm check:methods` is that check. So far it covers the ballot types. Each version has both its files. Its `<n>.json` must match its TypeBox schema in [`method-files.ts`](../../packages/api/src/method-files.ts), with no identifier repeated, and a parameter that two ballot types take must have the same name and kind in both. Its `<n>.md` must have a `##` heading for each ballot type's name. It grows to cover each kind of file as the first one arrives.
 
 The engine doesn't read these files. Whoever calls it passes it the values it needs.
 
@@ -69,7 +69,7 @@ So a voting method's identifier and spec version alone say how a poll counts. Th
 
 ### Pages the method specs share
 
-- `ballot-types/<n>.md`: each ballot type's shape and parameters, and the validity rules that belong to the ballot type rather than to a voting method. Versioned as spec versions are, with a `<n>.json` beside it if its parameters need one. [Version 1](ballot-types/1.md) defines single choice, multi-choice, ranked, scored and graded.
+- `ballot-types/<n>.md`: each ballot type's shape and parameters, and the validity rules that belong to the ballot type rather than to a voting method. Versioned as spec versions are, always with a `<n>.json` beside it that lists each ballot type's identifier, name and parameters. [Version 1](ballot-types/1.md) defines single choice, multi-choice, ranked, scored and graded.
 - `tie-breaks/<n>.md`: how a tie is broken, and how a spec version declares its tie-break points. Versioned as spec versions are, with a `<n>.json` beside it if it needs one.
 - `criteria.md`: each voting criterion that a catalogue entry names, defined once. Not versioned, since a voting criterion never changes a count.
 - `datasets.md`: each golden dataset, where it comes from and its terms of use. Not versioned. The datasets themselves stay outside `docs/`.
@@ -85,7 +85,7 @@ Each parameter has an identifier, a name and a kind, from a closed list. A kind 
 | --------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `boolean` | `true`                       | `true` or `false`.                                                                                                                                                       |
 | `count`   | `{ "min": 1, "max": "all" }` | How many of the poll's options. `min` and `max` are each an integer from 1 to the number of options, or `"all"`, the number of options, and `min` is no more than `max`. |
-| `range`   | `{ "min": 0, "max": 5 }`     | Two integers, with `min` less than `max`.                                                                                                                                |
+| `range`   | `{ "min": 0, "max": 5 }`     | Two safe integers, with `min` less than `max`.                                                                                                                           |
 | `labels`  | `["Good", "Fair", "Poor"]`   | Two or more strings, all different and none empty, in an order that the parameter gives a meaning to.                                                                    |
 
 [Ballot types version 1](ballot-types/1.md) added these four. Later pages add kinds as they need them, each with an example here. A kind has no fields of its own yet, so a parameter's kind alone says what values it takes. When a voting method needs to narrow a parameter, such as a scale that starts at 0, it adds an optional field for that.
