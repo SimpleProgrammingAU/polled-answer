@@ -104,6 +104,7 @@ Each phase ends with a package release of each package it changed, and a check o
 
 The method specs, and the pages they share, live in [`docs/methods/`](methods/README.md), laid out as [ADR 0012](adr/0012-what-a-spec-version-specifies-never-changes.md) decides.
 
+- **Ballot types.** Each ballot type's shape, parameters and validity rules, which every method spec names: single choice, multi-choice, ranked, scored and graded, as [ballot types version 1](methods/ballot-types/1.md) defines them.
 - **Catalogue.** Method families and the voting methods in each, with identifiers (such as `stv-senate`), properties (ballot type, single- or multi-winner, proportional, Condorcet-consistent) and parameters (seats, score range, maximum approvals). It has two levels: each voting method belongs to exactly one family, and a poll names a voting method, never a family.
 - **Spec template.** Each **family page** explains the shared idea, for teaching. Each **method spec** is complete on its own, read with the ballot types and tie-break framework it names, and never written as differences from its family. It covers:
     - the ballot type and parameters;
@@ -130,16 +131,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 
 **Goal:** implement the approved specs as a pure library.
 
-- **Ballot types:**
-
-    | Ballot type   | Shape            | Parameters                                                  |
-    | ------------- | ---------------- | ----------------------------------------------------------- |
-    | Single choice | one option       | —                                                           |
-    | Multi-choice  | a set of options | minimum and maximum selections                              |
-    | Ranked        | an ordered list  | full or optional preferences, equal rankings allowed or not |
-    | Scored        | option → number  | scale                                                       |
-    | Graded        | option → grade   | grade labels                                                |
-
+- **Ballot types,** validated as [ballot types version 1](methods/ballot-types/1.md) defines them.
 - **Voting methods 1a–1c**, implemented from their specs. 1d trails as its specs are approved.
 - **Exact arithmetic:** integers and BigInt fractions only, with rounding only where a method's rules specify it. Identical ballots are grouped before counting.
 - **Trace schema v1:** `RoundStarted`, `CountsComputed`, `QuotaComputed`, `CandidateElected`, `CandidateEliminated`, `VotesTransferred`, `TieBroken`, `BallotExhausted` and `ResultDeclared`.

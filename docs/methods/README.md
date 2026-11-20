@@ -32,13 +32,15 @@ Phase 2 writes these files. Until a file exists, this README names it without li
 
 ## Identifiers
 
-A family's identifier is its file name, without `.md` or `.json`, and a voting method's is its directory's name, such as `stv-senate`. Ballot types and voting criteria take theirs from the pages that define them. Every identifier is lowercase kebab-case. A file never repeats its own identifier, but other files refer to it, as a catalogue entry names its family. A poll names a voting method by its identifier, never a family.
+A family's identifier is its file name, without `.md` or `.json`, and a voting method's is its directory's name, such as `stv-senate`. A ballot type's is in `ballot-types/<n>.json`, and a voting criterion's comes from `criteria.md`, which defines it. Every identifier is lowercase kebab-case, except a parameter's, which is camelCase because it's a field in a poll's parameter values ([API conventions](../api-conventions.md#resources-and-fields)). A file never repeats its own identifier, but other files refer to it, as a catalogue entry names its family. A poll names a voting method by its identifier, never a family.
 
 A voting method's identifier is fixed from its first spec version, because polls name it, and so is its ballot type's. A family's or a voting criterion's can change, since nothing a poll freezes names one. No identifier is ever reused.
 
 ## What each file holds
 
-Each fact is stored once. For example, Condorcet-consistent is the Condorcet winner criterion, so a catalogue entry records it among the voting criteria and nowhere else. A page's heading repeats its family's or voting method's name, and a check will keep the two the same.
+Each fact is stored once. For example, Condorcet-consistent is the Condorcet winner criterion, so a catalogue entry records it among the voting criteria and nowhere else. A page's heading repeats its family's, voting method's or ballot type's name, and a check keeps the two the same.
+
+`pnpm check:methods` is that check. So far it covers the ballot types: each `ballot-types/<n>.json` must match its TypeBox schema in [`method-files.ts`](../../packages/api/src/method-files.ts), with no identifier repeated, and `<n>.md` must have a `##` heading for each ballot type's name. It grows to cover each kind of file as the first one arrives.
 
 The engine doesn't read these files. Whoever calls it passes it the values it needs.
 
@@ -67,7 +69,7 @@ So a voting method's identifier and spec version alone say how a poll counts. Th
 
 ### Pages the method specs share
 
-- `ballot-types/<n>.md`: each ballot type's shape and parameters, and the validity rules that belong to the ballot type rather than to a voting method. Versioned as spec versions are, with a `<n>.json` beside it if its parameters need one.
+- `ballot-types/<n>.md`: each ballot type's shape and parameters, and the validity rules that belong to the ballot type rather than to a voting method. Versioned as spec versions are, with a `<n>.json` beside it if its parameters need one. [Version 1](ballot-types/1.md) defines single choice, multi-choice, ranked, scored and graded.
 - `tie-breaks/<n>.md`: how a tie is broken, and how a spec version declares its tie-break points. Versioned as spec versions are, with a `<n>.json` beside it if it needs one.
 - `criteria.md`: each voting criterion that a catalogue entry names, defined once. Not versioned, since a voting criterion never changes a count.
 - `datasets.md`: each golden dataset, where it comes from and its terms of use. Not versioned. The datasets themselves stay outside `docs/`.
@@ -75,11 +77,22 @@ So a voting method's identifier and spec version alone say how a poll counts. Th
 
 ## The parameter format
 
-A poll's parameters are described in a small format of Polled Answer's own, rather than in JSON Schema. Its shape is a TypeBox schema in [`packages/api`](../../packages/api), as [ADR 0007](../adr/0007-json-schema-as-source-of-truth.md) has it, and the API derives from it the JSON Schema that checks a poll's parameter values.
+A poll's parameters are described in a small format of Polled Answer's own, rather than in JSON Schema. Its shape is a TypeBox schema in [`method-files.ts`](../../packages/api/src/method-files.ts), as [ADR 0007](../adr/0007-json-schema-as-source-of-truth.md) has it, and the API derives from it the JSON Schema that checks a poll's parameter values.
 
-Each parameter has a kind, from a closed list. A kind can bound a value by something about the poll, such as its number of options, which JSON Schema can't say. The spec version states such a bound in its normative sections, so any other implementation follows it from there. The API checks it whenever a Draft poll's rules change, and again when they freeze, against the spec version they freeze under. Every number is an integer ([ADR 0006](../adr/0006-canonical-json-records.md)).
+Each parameter has an identifier, a name and a kind, from a closed list. A kind says what values the parameter takes:
 
-The format only grows. A new kind, or a new optional field, can be added, but nothing changes what an existing kind or field means, because a spec version's `<n>.json` never changes. The first spec versions add the kinds they need, each with an example here.
+| Kind      | A value                      | Its rules                                                                                                                                                                |
+| --------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `boolean` | `true`                       | `true` or `false`.                                                                                                                                                       |
+| `count`   | `{ "min": 1, "max": "all" }` | How many of the poll's options. `min` and `max` are each an integer from 1 to the number of options, or `"all"`, the number of options, and `min` is no more than `max`. |
+| `range`   | `{ "min": 0, "max": 5 }`     | Two integers, with `min` less than `max`.                                                                                                                                |
+| `labels`  | `["Good", "Fair", "Poor"]`   | Two or more strings, all different and none empty, in an order that the parameter gives a meaning to.                                                                    |
+
+[Ballot types version 1](ballot-types/1.md) added these four. Later pages add kinds as they need them, each with an example here. A kind has no fields of its own yet, so a parameter's kind alone says what values it takes. When a voting method needs to narrow a parameter, such as a scale that starts at 0, it adds an optional field for that.
+
+A kind can bound a value by something about the poll, as `count` does by its number of options, which JSON Schema can't say. The page that defines the parameter states the bound in its normative sections, so any other implementation follows it from there. The API checks it whenever a Draft poll's rules change, and again when they freeze, against the spec version they freeze under. Every number is an integer ([ADR 0006](../adr/0006-canonical-json-records.md)).
+
+The format only grows. A new kind, or a new optional field, can be added, but nothing changes what an existing kind or field means, because a versioned page's `<n>.json` never changes.
 
 ## Spec versions
 
@@ -89,7 +102,7 @@ A poll's rules, when they freeze, name the newest spec version of its voting met
 
 ### What never changes
 
-A spec version's sections are either normative or explanatory, and the spec-version template marks each.
+A spec version's sections are either normative or explanatory. Its sections are its `##` headings and those below them, and its title is followed directly by its first section. Each section is normative unless its first paragraph is `_This section is explanatory._`, and its subsections share its status. A normative section may hold an explanatory subsection, marked the same way, but an explanatory section's subsections are all explanatory. So a forgotten marker makes a section stricter, never looser. The ballot types and the tie-break framework mark their sections the same way, and the spec-version template marks each of its sections.
 
 - **Normative** sections never change. They hold everything a count depends on, and everything an engine fix is checked against: ballot validity, counting rules, tie-break points, parameters, the edition of the official rules it follows, worked examples and the golden datasets it names, with all of `<n>.json`. Any change to one is a new spec version, whether it's a fix, a clarification, an addition, a change to the official rules, or a newer version of the ballot types or the tie-break framework. A worked example that disagrees with the counting rules is an error in the spec version, fixed by a new one.
 - **Explanatory** sections are corrected in place. They hold the explanations.

@@ -68,6 +68,10 @@ _Avoid_: Engine release, engine build
 One voter's submitted preferences in one poll.
 _Avoid_: Vote, response, submission
 
+**Ballot type**:
+The shape of a poll's ballots, such as ranked or scored, and the rules every ballot of that shape follows. Each voting method counts one ballot type, so several voting methods can count the same ballots.
+_Avoid_: Ballot format, ballot style, vote type
+
 **Superseded ballot**:
 A ballot replaced by the same voter's later ballot, in a poll that allows revoting. It stays in the poll log but is not counted.
 _Avoid_: Overwritten ballot, deleted ballot
