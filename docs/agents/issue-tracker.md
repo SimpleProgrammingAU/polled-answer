@@ -67,6 +67,21 @@ The Jira statuses, checked 2026-10-17, which Task, Story, Bug and Subtask share:
 
 Shelved is in the "To Do" status category, so open-work queries exclude it explicitly.
 
+## Pull requests
+
+The workflow says when a pull request opens as a draft, when it goes ready and when its ticket moves. Here, pull requests are on Bitbucket, in `simpleprogrammerau/polled-answer`, and target `main`. They're managed through `atlassian-spau`: its Bitbucket operations run through `executeRead` and `executeWrite`, and take `workspaceId: "simpleprogrammerau"` and `repoId: "polled-answer"` instead of a cloudId.
+
+- **The branch** comes off `main` as `<type>/KAN-<n>-<short-kebab-summary>`, such as `feature/KAN-63-ballot-types`. The type is `feature` for most work, as it has been on every branch so far. Another type is used when it fits the ticket better, such as `bugfix` for a `Bug`.
+- **Commit messages** are one short line starting with the ticket key, such as `KAN-63 Fix what review found`. They have no body and no Claude or AI trailer: no `Co-Authored-By`, no `Claude-Session`. The pull request's description carries the session link instead.
+- **The draft:** run `pnpm check`, then push the branch and create the draft with `createBitbucketRepoPullRequest`, with `targetBranch: "main"`, `draft: true` and `closeSourceBranch: true`. Then comment its link on the ticket.
+- **Ready:** `updateBitbucketRepoPullRequest` with `draft: false`.
+- **The description** has three sections, as [pull request #31](https://bitbucket.org/simpleprogrammerau/polled-answer/pull-requests/31)'s does:
+    - **Summary:** the ticket, linked; the files changed; the commits, numbered; what the grilling decided; a section for each review's fixes; and a section for any change outside the ticket, which lists its files.
+    - **Evidence:** the checks run, on which commits, and what they gave.
+    - **Merge Danger:** the Door, one-way or two-way, and the Blast Radius.
+
+    It ends with the Claude Code line and the session link. When the pull request leaves draft, the description is rewritten to cover the revisions agreed since it opened.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if external PRs on this repo's code host should be triaged as requests; `/triage` reads this flag.)_
