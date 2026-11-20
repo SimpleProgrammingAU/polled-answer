@@ -11,11 +11,12 @@
 	},
 	"scripts": {
 		"prepare": "lefthook install",
-		"check": "pnpm -r check && pnpm check:types && pnpm check:dependencies && pnpm check:changelogs && pnpm lint && pnpm check:spelling && pnpm check:docs && pnpm format:check && pnpm test",
+		"check": "pnpm -r check && pnpm check:types && pnpm check:dependencies && pnpm check:changelogs && pnpm check:methods && pnpm lint && pnpm check:spelling && pnpm check:docs && pnpm format:check && pnpm test",
 		"check:changelogs": "node scripts/check-changelogs.ts",
 		"check:dependencies": "node scripts/check-dependencies.ts",
 		"check:docs": "typedoc --emit none",
 		"check:links": "node scripts/check-links.ts",
+		"check:methods": "node scripts/check-methods.ts",
 		"check:spelling": "cspell --no-progress",
 		"check:types": "node scripts/check-types.ts",
 		"docs": "typedoc",
