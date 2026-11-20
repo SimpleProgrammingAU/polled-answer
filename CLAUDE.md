@@ -14,4 +14,4 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 ## Task workflow
 
-Every Jira task follows the KAN task workflow in `~/.claude/CLAUDE.md`, stopping at each hold point for the user. This repo's parts of it are in `docs/agents/issue-tracker.md`, "Workflow".
+Jira tasks follow the KAN task workflow in `~/.claude/CLAUDE.md`, stopping at each hold point for the user. `docs/agents/issue-tracker.md` gives this repo's parts of it, and the tickets that skip it.
