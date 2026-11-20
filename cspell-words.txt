@@ -24,6 +24,7 @@ lefthook
 mattpocock
 misspelt
 mixnet
+overvotes
 polledanswer
 revote
 revotes
@@ -43,6 +44,8 @@ tsdoc
 typebox
 undescribed
 unlinkable
+unranked
+unscored
 untriaged
 VVSG
 wayfinder

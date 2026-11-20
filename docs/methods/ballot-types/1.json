@@ -1,0 +1,15 @@
+{
+	"parameters": [
+		{ "id": "marked", "name": "Options marked", "kind": "count" },
+		{ "id": "equalRankings", "name": "Equal rankings", "kind": "boolean" },
+		{ "id": "scale", "name": "Scale", "kind": "range" },
+		{ "id": "grades", "name": "Grades", "kind": "labels" }
+	],
+	"ballotTypes": [
+		{ "id": "single-choice", "name": "Single choice", "parameters": [] },
+		{ "id": "multi-choice", "name": "Multi-choice", "parameters": ["marked"] },
+		{ "id": "ranked", "name": "Ranked", "parameters": ["marked", "equalRankings"] },
+		{ "id": "scored", "name": "Scored", "parameters": ["marked", "scale"] },
+		{ "id": "graded", "name": "Graded", "parameters": ["marked", "grades"] }
+	]
+}

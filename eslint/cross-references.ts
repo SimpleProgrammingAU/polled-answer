@@ -5,14 +5,13 @@
 // a citation takes (CONTRIBUTING.md, "Links and citations"). Files are read each time a file is
 // linted, so an editor sees a renamed heading at once.
 
-import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import { MarkdownLanguage } from '@eslint/markdown';
 import GithubSlugger from 'github-slugger';
 import type { Nodes, Root } from 'mdast';
 
+import { parseMarkdown } from '../scripts/lib/markdown.ts';
 import type { Match } from './prose.ts';
 
 /** A heading in a Markdown file. */
@@ -69,10 +68,6 @@ export interface Prose {
 	/** Where each code span's text is in it. */
 	readonly quotes: readonly Match[];
 }
-
-// Parses Markdown as eslint.config.js does, so a heading here is a heading there.
-const markdown = new MarkdownLanguage({ mode: 'gfm' });
-const languageOptions = { frontmatter: 'yaml' } as const;
 
 // A heading's own id, written after its text, as in `## Title {#id}`.
 const customId = /\{#(?<id>[^\s\}]+)\}\s*$/v;
@@ -188,16 +183,9 @@ headingsOf('docs/roadmap.md'); // [{ text: 'Polled Answer: Development Roadmap',
 ```
 */
 export function headingsOf(file: string): Heading[] | undefined {
-	if (statSync(file, { throwIfNoEntry: false })?.isFile() !== true) {
-		return undefined;
-	}
-	const body = readFileSync(file, 'utf8');
-	const result = markdown.parse(
-		{ path: file, physicalPath: file, body, bom: false },
-		{ languageOptions },
-	);
-	assert.ok(result.ok, `The Markdown parser failed on ${file}.`);
-	return headingsIn(result.ast);
+	return statSync(file, { throwIfNoEntry: false })?.isFile() === true
+		? headingsIn(parseMarkdown(readFileSync(file, 'utf8'), file))
+		: undefined;
 }
 
 /**

@@ -3,7 +3,7 @@ pre-commit:
   jobs:
     # Before Prettier, so Prettier formats what eslint's fixes change, such as a table's widths.
     - name: eslint
-      glob: '*.{js,mjs,cjs,ts,mts,cts,md}'
+      glob: '*.{js,mjs,cjs,ts,mts,cts,md,json}'
       run: pnpm exec eslint --fix --no-warn-ignored {staged_files}
       stage_fixed: true
     - name: prettier

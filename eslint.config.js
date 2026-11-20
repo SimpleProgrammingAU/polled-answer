@@ -1,11 +1,12 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); Markdown with @eslint/markdown's recommended rules and a few more; links and citations between them with two local rules (CONTRIBUTING.md, "Links and citations"); and the glossary's terms in both with another (CONTRIBUTING.md, "Glossary terms"). It rejects an API spec that imports buildApp rather than injecting through testApp() (eslint/api-specs.ts). Prettier does the formatting.
+// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); Markdown with @eslint/markdown's recommended rules and a few more; links and citations between them with two local rules (CONTRIBUTING.md, "Links and citations"); and the glossary's terms in both with another (CONTRIBUTING.md, "Glossary terms"); and the machine-readable files in docs/methods/ with @eslint/json's recommended rules. It rejects an API spec that imports buildApp rather than injecting through testApp() (eslint/api-specs.ts). Prettier does the formatting.
 
 import path from 'node:path';
 
 import js from '@eslint/js';
+import json from '@eslint/json';
 import prettier from 'eslint-config-prettier';
 import jsdoc from 'eslint-plugin-jsdoc';
 import tsdoc from 'eslint-plugin-tsdoc';
@@ -317,5 +318,13 @@ export default defineConfig(
 			// Text uses the glossary's terms, not the words it avoids.
 			'local/avoided-terms': 'error',
 		},
+	},
+	{
+		// The machine-readable files in docs/methods/, which never change once merged (ADR 0012).
+		// JSON.parse keeps the last of two keys with one name, and another language's parser may keep
+		// the first, so no-duplicate-keys makes sure every reader reads the same file.
+		files: ['docs/methods/**/*.json'],
+		extends: [json.configs.recommended],
+		language: 'json/json',
 	},
 );
