@@ -54,3 +54,19 @@ export function writtenText(heading: Heading, source: string): string {
 	assert.ok(end !== undefined, "The parser didn't place the end of a heading's text.");
 	return source.slice(start, end);
 }
+
+// A heading's own id, written after its text, as in `## Title {#id}`.
+const customId = /\{#(?<id>[^\s\}]+)\}\s*$/v;
+
+/**
+The id a heading gives itself, written after its text as in `## Title {#id}`, which markdown/no-missing-link-fragments honours as GitHub's renderer does.
+@param text - The heading's text, as it renders.
+@returns The id it gives, or nothing when it gives none.
+@example
+```ts
+customHeadingId('Condorcet winner criterion {#condorcet-winner}'); // 'condorcet-winner'
+```
+*/
+export function customHeadingId(text: string): string | undefined {
+	return customId.exec(text)?.groups?.id;
+}

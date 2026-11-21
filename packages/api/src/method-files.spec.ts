@@ -3,7 +3,17 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { ballotTypesFileErrors, isBallotTypesFile, type Parameter } from './method-files.ts';
+import {
+	ballotTypesFileErrors,
+	catalogueEntryErrors,
+	familyFileErrors,
+	isBallotTypesFile,
+	isCatalogueEntry,
+	isFamilyFile,
+	isReferencesFile,
+	referencesFileErrors,
+	type Parameter,
+} from './method-files.ts';
 
 const marked: Parameter = { id: 'marked', name: 'Options marked', kind: 'count' };
 const equalRankings: Parameter = { id: 'equalRankings', name: 'Equal rankings', kind: 'boolean' };
@@ -215,5 +225,314 @@ describe('ballotTypesFileErrors', () => {
 				ballotTypes: [ballotType('multi-choice', 'marked')],
 			}),
 		).toEqual(['file/parameters/1 defines "equalRankings", which no ballot type takes.']);
+	});
+});
+
+const felsenthal = {
+	id: 'felsenthal-2012',
+	type: 'chapter',
+	authors: [{ family: 'Felsenthal', given: 'Dan S.' }],
+	year: 2012,
+	title: 'Review of paradoxes afflicting procedures for electing a single candidate',
+	editors: [
+		{ family: 'Felsenthal', given: 'Dan S.' },
+		{ family: 'Machover', given: 'Moshé' },
+	],
+	// eslint-disable-next-line local/avoided-terms -- Quotes the book's title as published.
+	containerTitle: 'Electoral systems: Paradoxes, assumptions, and procedures',
+	pages: '19–91',
+	publisher: 'Springer',
+	doi: '10.1007/978-3-642-20441-8_3',
+};
+const schulze = {
+	id: 'schulze-2011',
+	type: 'article',
+	authors: [{ family: 'Schulze', given: 'Markus' }],
+	year: 2011,
+	title: 'A new monotonic, clone-independent, reversal symmetric, and Condorcet-consistent single-winner election method',
+	containerTitle: 'Social Choice and Welfare',
+	volume: '36',
+	issue: '2',
+	pages: '267–303',
+	doi: '10.1007/s00355-010-0475-4',
+};
+const pukelsheim = {
+	id: 'pukelsheim-2017',
+	type: 'book',
+	authors: [{ family: 'Pukelsheim', given: 'Friedrich' }],
+	year: 2017,
+	title: 'Proportional representation: Apportionment methods and their applications',
+	edition: 2,
+	publisher: 'Springer',
+};
+const act = {
+	id: 'electoral-act-1918',
+	type: 'legislation',
+	title: 'Commonwealth Electoral Act 1918',
+	jurisdiction: 'Cth',
+	version: 'Compilation No. 79',
+	url: 'https://www.legislation.gov.au/C1918A00027/latest',
+};
+const aec = {
+	id: 'aec-counting',
+	type: 'webpage',
+	title: 'Counting the votes',
+	publisher: 'Australian Electoral Commission',
+	accessed: '2026-11-21',
+	url: 'https://www.aec.gov.au/',
+};
+
+describe('isReferencesFile', () => {
+	it('accepts a file with the shape, and rejects one without it', () => {
+		expect(isReferencesFile({ references: [aec] })).toBe(true);
+		expect(isReferencesFile({ references: [] })).toBe(false);
+	});
+});
+
+describe('referencesFileErrors', () => {
+	it('accepts every kind of reference, with and without its optional fields', () => {
+		const { accessed: _, ...unread } = aec;
+		const { edition: __, ...firstEdition } = pukelsheim;
+		expect(
+			referencesFileErrors({
+				references: [
+					felsenthal,
+					schulze,
+					pukelsheim,
+					act,
+					aec,
+					{ ...unread, id: 'aec-unread', authors: [{ family: 'Condorcet' }], year: 2024 },
+					{ ...firstEdition, id: 'pukelsheim-2014', year: 2014 },
+				],
+			}),
+		).toEqual([]);
+	});
+
+	it.each([
+		['nothing', null, ['file must be object']],
+		[
+			'a list that isn’t one',
+			{ references: 'felsenthal-2012' },
+			['file/references must be array'],
+		],
+		['no list', {}, ['file/references is missing.']],
+		['no references', { references: [] }, ['file/references must NOT have fewer than 1 items']],
+		[
+			'a field the file doesn’t have',
+			{ references: [aec], sorted: true },
+			["file/sorted isn't a field the schema allows."],
+		],
+		[
+			'a reference that isn’t an object',
+			{ references: [aec, 'aec'] },
+			['file/references/1 must be object'],
+		],
+		[
+			'a reference without a type',
+			{ references: [{ id: 'aec' }] },
+			['file/references/0/type is missing.'],
+		],
+		[
+			'a type the list doesn’t have',
+			{ references: [{ ...aec, type: 'podcast' }] },
+			['file/references/0/type must be equal to one of the allowed values'],
+		],
+		[
+			'a field missing for its type',
+			{ references: [aec, { ...schulze, volume: undefined }] },
+			['file/references/1/volume is missing.'],
+		],
+		[
+			'a field another type has, but its type doesn’t',
+			{ references: [{ ...pukelsheim, editors: felsenthal.editors }] },
+			["file/references/0/editors isn't a field the schema allows."],
+		],
+		[
+			'a DOI written as a URL',
+			{ references: [{ ...schulze, doi: 'https://doi.org/10.1007/s00355-010-0475-4' }] },
+			[String.raw`file/references/0/doi must match pattern "^10\.\d{4,9}/\S+$"`],
+		],
+		[
+			'a URL that isn’t https',
+			// eslint-disable-next-line unicorn/prefer-https -- The URL is http to show that it's rejected.
+			{ references: [{ ...act, url: 'http://www.legislation.gov.au/' }] },
+			[String.raw`file/references/0/url must match pattern "^https://\S+$"`],
+		],
+		[
+			'a first edition, which goes unsaid',
+			{ references: [{ ...pukelsheim, edition: 1 }] },
+			['file/references/0/edition must be >= 2'],
+		],
+		[
+			'a book without authors',
+			{ references: [{ ...pukelsheim, authors: [] }] },
+			['file/references/0/authors must NOT have fewer than 1 items'],
+		],
+		[
+			'an author with a field a person doesn’t have',
+			{ references: [{ ...schulze, authors: [{ name: 'Markus Schulze' }] }] },
+			[
+				'file/references/0/authors/0/family is missing.',
+				"file/references/0/authors/0/name isn't a field the schema allows.",
+			],
+		],
+		[
+			'a date read that isn’t written as one',
+			{ references: [{ ...aec, accessed: '21 November 2026' }] },
+			[String.raw`file/references/0/accessed must match pattern "^\d{4}-\d{2}-\d{2}$"`],
+		],
+	])('rejects %s', (_, file, errors) => {
+		expect(referencesFileErrors(file)).toEqual(errors);
+	});
+
+	it.each(['2026-02-30', '2026-13-01', '2025-02-29'])(
+		'rejects %s as the date a webpage was read',
+		(accessed) => {
+			expect(referencesFileErrors({ references: [{ ...aec, accessed }] })).toEqual([
+				`file/references/0/accessed is "${accessed}", which isn't a date the calendar has.`,
+			]);
+		},
+	);
+
+	it('rejects a repeated identifier, after its first appearance', () => {
+		expect(
+			referencesFileErrors({ references: [schulze, aec, { ...felsenthal, id: aec.id }] }),
+		).toEqual(['file/references/2/id repeats "aec-counting", from file/references/1/id.']);
+	});
+
+	it.each(['Felsenthal-2012', 'felsenthal_2012', 'felsenthal 2012', '2012', ''])(
+		'rejects the identifier "%s"',
+		(id) => {
+			expect(referencesFileErrors({ references: [{ ...aec, id }] })).toEqual([
+				'file/references/0/id must match pattern "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"',
+			]);
+		},
+	);
+});
+
+describe('familyFileErrors', () => {
+	it('accepts a name', () => {
+		expect(familyFileErrors({ name: 'Single transferable vote' })).toEqual([]);
+		expect(isFamilyFile({ name: 'Condorcet' })).toBe(true);
+	});
+
+	it.each([
+		['no name', {}, ['file/name is missing.']],
+		[
+			'a name with a space at its end',
+			{ name: 'Condorcet ' },
+			[String.raw`file/name must match pattern "^\S(?:.*\S)?$"`],
+		],
+		[
+			'its voting methods',
+			{ name: 'Condorcet', methods: [] },
+			["file/methods isn't a field the schema allows."],
+		],
+	])('rejects %s', (_, file, errors) => {
+		expect(familyFileErrors(file)).toEqual(errors);
+		expect(isFamilyFile(file)).toBe(false);
+	});
+});
+
+const citation = { reference: 'felsenthal-2012', at: 'p. 52' };
+const condorcet = { criterion: 'condorcet-winner', passes: false, sources: [citation] };
+const seats: Parameter = { id: 'seats', name: 'Seats', kind: 'size' };
+const plurality = {
+	name: 'Plurality',
+	family: 'plurality',
+	ballotType: 'single-choice',
+	elects: 'one',
+	criteria: [condorcet],
+	expectedParameters: [],
+};
+const senate = {
+	name: 'Australian Senate STV',
+	family: 'stv',
+	ballotType: 'ranked',
+	elects: 'several',
+	proportional: { value: true, sources: [{ reference: 'tideman-1995' }] },
+	criteria: [],
+	expectedParameters: [seats],
+};
+
+describe('isCatalogueEntry', () => {
+	it('accepts an entry with the shape, and rejects one without it', () => {
+		expect(isCatalogueEntry(plurality)).toBe(true);
+		expect(isCatalogueEntry({ ...plurality, elects: 'two' })).toBe(false);
+	});
+});
+
+describe('catalogueEntryErrors', () => {
+	it.each([
+		['an entry that elects one', plurality],
+		['an entry that elects several', senate],
+		[
+			'an entry with no expected parameters, as once it has a spec version',
+			{ ...senate, expectedParameters: undefined },
+		],
+	])('accepts %s', (_, entry) => {
+		expect(catalogueEntryErrors(entry)).toEqual([]);
+	});
+
+	it.each([
+		['nothing', null, ['file must be object']],
+		[
+			'a field the entry doesn’t have',
+			{ ...plurality, condorcetConsistent: false },
+			["file/condorcetConsistent isn't a field the schema allows."],
+		],
+		[
+			'a number of winners rather than one or several',
+			{ ...plurality, elects: 1 },
+			['file/elects must be equal to one of the allowed values'],
+		],
+		[
+			'a family that isn’t an identifier',
+			{ ...plurality, family: 'Plurality voting' },
+			['file/family must match pattern "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"'],
+		],
+		[
+			'a verdict without sources',
+			{ ...plurality, criteria: [{ ...condorcet, sources: [] }] },
+			['file/criteria/0/sources must NOT have fewer than 1 items'],
+		],
+		[
+			'a citation with a field a citation doesn’t have',
+			{ ...plurality, criteria: [{ ...condorcet, sources: [{ ...citation, page: 52 }] }] },
+			["file/criteria/0/sources/0/page isn't a field the schema allows."],
+		],
+		[
+			'an expected parameter of a kind the format doesn’t have',
+			{ ...senate, expectedParameters: [{ ...seats, kind: 'integer' }] },
+			['file/expectedParameters/0/kind must be equal to one of the allowed values'],
+		],
+		[
+			'an entry that elects several, without saying whether it’s proportional',
+			{ ...senate, proportional: undefined },
+			[
+				"file/proportional is missing. A voting method that elects several says whether it's proportional.",
+			],
+		],
+		[
+			'an entry that elects one, saying whether it’s proportional',
+			{ ...plurality, proportional: senate.proportional },
+			[
+				"file/proportional isn't allowed. Only a voting method that elects several can be proportional.",
+			],
+		],
+		[
+			'a repeated voting criterion',
+			{ ...plurality, criteria: [condorcet, { ...condorcet, passes: true }] },
+			[
+				'file/criteria/1/criterion repeats "condorcet-winner", from file/criteria/0/criterion.',
+			],
+		],
+		[
+			'a repeated expected parameter',
+			{ ...senate, expectedParameters: [seats, { ...seats, name: 'Places' }] },
+			['file/expectedParameters/1/id repeats "seats", from file/expectedParameters/0/id.'],
+		],
+	])('rejects %s', (_, entry, errors) => {
+		expect(catalogueEntryErrors(entry)).toEqual(errors);
 	});
 });

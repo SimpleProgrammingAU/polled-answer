@@ -1,0 +1,300 @@
+// Copyright 2026 Sam Janda
+// SPDX-License-Identifier: Apache-2.0
+
+/* eslint-disable local/avoided-terms -- The references quote their works' titles, as published. */
+
+import { format, resolveConfig } from 'prettier';
+import { describe, expect, it } from 'vitest';
+
+import type { Person, Reference } from '../../packages/api/src/method-files.ts';
+import { apaReference, narrativeCitation, referencesPage } from './references.ts';
+
+const felsenthal: Reference = {
+	id: 'felsenthal-2012',
+	type: 'chapter',
+	authors: [{ family: 'Felsenthal', given: 'Dan S.' }],
+	year: 2012,
+	title: 'Review of paradoxes afflicting procedures for electing a single candidate',
+	editors: [
+		{ family: 'Felsenthal', given: 'Dan S.' },
+		{ family: 'Machover', given: 'Moshé' },
+	],
+	containerTitle: 'Electoral systems: Paradoxes, assumptions, and procedures',
+	pages: '19–91',
+	publisher: 'Springer',
+	doi: '10.1007/978-3-642-20441-8_3',
+};
+const schulze: Reference = {
+	id: 'schulze-2011',
+	type: 'article',
+	authors: [{ family: 'Schulze', given: 'Markus' }],
+	year: 2011,
+	title: 'A new monotonic, clone-independent, reversal symmetric, and Condorcet-consistent single-winner election method',
+	containerTitle: 'Social Choice and Welfare',
+	volume: '36',
+	issue: '2',
+	pages: '267–303',
+	doi: '10.1007/s00355-010-0475-4',
+};
+const pukelsheim: Reference = {
+	id: 'pukelsheim-2017',
+	type: 'book',
+	authors: [{ family: 'Pukelsheim', given: 'Friedrich' }],
+	year: 2017,
+	title: 'Proportional representation: Apportionment methods and their applications',
+	edition: 2,
+	publisher: 'Springer',
+	doi: '10.1007/978-3-319-64707-4',
+};
+const act: Reference = {
+	id: 'electoral-act-1918',
+	type: 'legislation',
+	title: 'Commonwealth Electoral Act 1918',
+	jurisdiction: 'Cth',
+	version: 'Compilation No. 79',
+	url: 'https://www.legislation.gov.au/C1918A00027/latest',
+};
+const aec: Reference = {
+	id: 'aec-counting',
+	type: 'webpage',
+	title: 'Counting the votes',
+	publisher: 'Australian Electoral Commission',
+	url: 'https://www.aec.gov.au/',
+};
+
+// A reference with these fields left out.
+function without(reference: Reference, ...fields: readonly string[]): Reference {
+	return Object.fromEntries(
+		Object.entries(reference).filter(([field]) => !fields.includes(field)),
+	) as Reference;
+}
+
+// A person with the given name Ann.
+function ann(family: string): Person {
+	return { family, given: 'Ann' };
+}
+
+// People named A, B, C and so on, each with the given name Ann.
+function people(count: number): Person[] {
+	return Array.from('ABCDEFGHIJKLMNOPQRSTU'.slice(0, count), (letter) => ann(letter));
+}
+
+describe('apaReference', () => {
+	it.each([
+		[
+			'a chapter in an edited book',
+			felsenthal,
+			'Felsenthal, D. S. (2012). Review of paradoxes afflicting procedures for electing a single candidate. In D. S. Felsenthal & M. Machover (Eds.), _Electoral systems: Paradoxes, assumptions, and procedures_ (pp. 19–91). Springer. <https://doi.org/10.1007/978-3-642-20441-8_3>',
+		],
+		[
+			'a journal article',
+			schulze,
+			'Schulze, M. (2011). A new monotonic, clone-independent, reversal symmetric, and Condorcet-consistent single-winner election method. _Social Choice and Welfare_, _36_(2), 267–303. <https://doi.org/10.1007/s00355-010-0475-4>',
+		],
+		[
+			'a book in its second edition',
+			pukelsheim,
+			'Pukelsheim, F. (2017). _Proportional representation: Apportionment methods and their applications_ (2nd ed.). Springer. <https://doi.org/10.1007/978-3-319-64707-4>',
+		],
+		[
+			'an Act, in a version',
+			act,
+			'_Commonwealth Electoral Act 1918_ (Cth). Compilation No. 79. <https://www.legislation.gov.au/C1918A00027/latest>',
+		],
+		[
+			'a webpage whose publisher is its author, with no date',
+			aec,
+			'Australian Electoral Commission. (n.d.). _Counting the votes_. <https://www.aec.gov.au/>',
+		],
+	])('writes %s', (_, reference, written) => {
+		expect(apaReference(reference)).toBe(written);
+	});
+
+	it.each([
+		[
+			'an article with no issue, DOI or URL',
+			without(schulze, 'issue', 'doi'),
+			'Schulze, M. (2011). A new monotonic, clone-independent, reversal symmetric, and Condorcet-consistent single-winner election method. _Social Choice and Welfare_, _36_, 267–303.',
+		],
+		[
+			'a chapter in a later edition, with one editor and a URL',
+			{
+				...without(felsenthal, 'doi'),
+				editors: [{ family: 'Machover', given: 'Moshé' }],
+				edition: 3,
+				url: 'https://example.com/chapter',
+			} as Reference,
+			'Felsenthal, D. S. (2012). Review of paradoxes afflicting procedures for electing a single candidate. In M. Machover (Ed.), _Electoral systems: Paradoxes, assumptions, and procedures_ (3rd ed., pp. 19–91). Springer. <https://example.com/chapter>',
+		],
+		[
+			'a chapter whose title asks a question, with three editors, one known by one name',
+			{
+				...felsenthal,
+				title: 'Which is fair?',
+				editors: [...people(2), { family: 'Condorcet' }],
+			},
+			'Felsenthal, D. S. (2012). Which is fair? In A. A, A. B, & Condorcet (Eds.), _Electoral systems: Paradoxes, assumptions, and procedures_ (pp. 19–91). Springer. <https://doi.org/10.1007/978-3-642-20441-8_3>',
+		],
+		[
+			'a first edition, with no DOI',
+			without(pukelsheim, 'edition', 'doi'),
+			'Pukelsheim, F. (2017). _Proportional representation: Apportionment methods and their applications_. Springer.',
+		],
+		[
+			'an Act in no particular version',
+			without(act, 'version'),
+			'_Commonwealth Electoral Act 1918_ (Cth). <https://www.legislation.gov.au/C1918A00027/latest>',
+		],
+		[
+			'a webpage with authors, a year and the date it was read',
+			{
+				...aec,
+				authors: [{ family: 'Green', given: 'Antony' }],
+				year: 2024,
+				accessed: '2026-03-05',
+			},
+			'Green, A. (2024). _Counting the votes_. Australian Electoral Commission. Retrieved March 5, 2026, from <https://www.aec.gov.au/>',
+		],
+	])('writes %s', (_, reference, written) => {
+		expect(apaReference(reference)).toBe(written);
+	});
+
+	it.each([
+		['one author', people(1), 'A, A.'],
+		['two authors', people(2), 'A, A., & B, A.'],
+		['three authors', people(3), 'A, A., B, A., & C, A.'],
+		[
+			'20 authors',
+			people(20),
+			'A, A., B, A., C, A., D, A., E, A., F, A., G, A., H, A., I, A., J, A., K, A., L, A., M, A., N, A., O, A., P, A., Q, A., R, A., S, A., & T, A.',
+		],
+		[
+			'21 authors, as the first 19, an ellipsis and the last',
+			people(21),
+			'A, A., B, A., C, A., D, A., E, A., F, A., G, A., H, A., I, A., J, A., K, A., L, A., M, A., N, A., O, A., P, A., Q, A., R, A., S, A., . . . U, A.',
+		],
+		['someone known by one name', [{ family: 'Condorcet' }], 'Condorcet.'],
+		[
+			'given names with hyphens, initials and a character outside the Basic Multilingual Plane',
+			[{ family: 'Doe', given: 'Jean-Paul T. 𝒜da' }],
+			'Doe, J.-P. T. 𝒜.',
+		],
+	])('lists %s', (_, authors, listed) => {
+		expect(apaReference({ ...pukelsheim, authors })).toMatch(
+			new RegExp(String.raw`^${RegExp.escape(listed)} \(2017\)`, 'v'),
+		);
+	});
+
+	it.each([
+		[2, '2nd'],
+		[3, '3rd'],
+		[4, '4th'],
+		[11, '11th'],
+		[12, '12th'],
+		[13, '13th'],
+		[21, '21st'],
+		[22, '22nd'],
+		[111, '111th'],
+	])('writes edition %i as %s', (edition, ordinal) => {
+		expect(apaReference({ ...pukelsheim, edition })).toContain(`(${ordinal} ed.)`);
+	});
+
+	it('escapes what Markdown would read as formatting', () => {
+		expect(
+			apaReference({
+				...pukelsheim,
+				title: String.raw`A *b* _c_ [d] <e> \f ${'`g`'}`,
+			}),
+		).toContain(String.raw`_A \*b\* \_c\_ \[d\] \<e> \\f \`g\`_`);
+	});
+
+	it('gives the letter that tells a reference apart after its year', () => {
+		expect(apaReference(schulze, 'b')).toMatch(/^Schulze, M\. \(2011b\)\./v);
+		expect(apaReference(aec, 'a')).toContain('(n.d.-a).');
+	});
+});
+
+describe('narrativeCitation', () => {
+	it.each([
+		['one author', felsenthal, '', 'Felsenthal (2012)'],
+		['two authors', { ...felsenthal, authors: people(2) }, '', 'A and B (2012)'],
+		['three authors', { ...felsenthal, authors: people(3) }, '', 'A et al. (2012)'],
+		['an organisation, with a letter', aec, 'b', 'Australian Electoral Commission (n.d.-b)'],
+		['an Act', act, '', '_Commonwealth Electoral Act 1918_ (Cth)'],
+	])('cites %s', (_, reference, letter, cited) => {
+		expect(narrativeCitation(reference as Reference, letter)).toBe(cited);
+	});
+});
+
+// The headings of the reference list's page, in order.
+function headings(page: string): string[] {
+	return page.split('\n').filter((line) => line.startsWith('## '));
+}
+
+describe('referencesPage', () => {
+	it('lists references by first author, with their identifiers as ids', () => {
+		expect(headings(referencesPage({ references: [schulze, act, felsenthal, aec] }))).toEqual([
+			'## Australian Electoral Commission (n.d.) {#aec-counting}',
+			'## _Commonwealth Electoral Act 1918_ (Cth) {#electoral-act-1918}',
+			'## Felsenthal (2012) {#felsenthal-2012}',
+			'## Schulze (2011) {#schulze-2011}',
+		]);
+	});
+
+	it('orders by name without accents or case, then by who the text names, then by year, with no year first, then by title', () => {
+		const references = [
+			{ ...schulze, id: 'b-2011', authors: [{ family: 'Éa', given: 'Ann' }] },
+			{ ...schulze, id: 'a-2011-z', authors: [{ family: 'ea', given: 'Ann' }], title: 'Z' },
+			{ ...schulze, id: 'a-2010', authors: [{ family: 'Ea', given: 'Ann' }], year: 2010 },
+			{
+				...schulze,
+				id: 'a-and-b',
+				authors: [
+					{ family: 'Ea', given: 'Ann' },
+					{ family: 'Ba', given: 'Bo' },
+				],
+				year: 2000,
+			},
+			{ ...aec, id: 'dated', year: 2024 },
+			aec,
+		] as Reference[];
+		expect(headings(referencesPage({ references }))).toEqual([
+			'## Australian Electoral Commission (n.d.) {#aec-counting}',
+			'## Australian Electoral Commission (2024) {#dated}',
+			'## Ea (2010) {#a-2010}',
+			'## Éa (2011) {#b-2011}',
+			'## ea (2011) {#a-2011-z}',
+			'## Ea and Ba (2000) {#a-and-b}',
+		]);
+	});
+
+	it('gives letters to references with the same authors and year, in title order', () => {
+		const references = [
+			{ ...schulze, id: 'later', title: 'Second' },
+			{ ...schulze, id: 'earlier', title: 'First' },
+			{ ...felsenthal },
+		] as Reference[];
+		expect(headings(referencesPage({ references }))).toEqual([
+			'## Felsenthal (2012) {#felsenthal-2012}',
+			'## Schulze (2011a) {#earlier}',
+			'## Schulze (2011b) {#later}',
+		]);
+	});
+
+	it('writes a page that Prettier leaves as it is', async () => {
+		const page = referencesPage({
+			references: [
+				felsenthal,
+				schulze,
+				pukelsheim,
+				act,
+				aec,
+				{ ...aec, id: 'escaped', title: String.raw`A *b* [c] <d> \e` },
+			],
+		});
+		const options = await resolveConfig('docs/methods/references.md');
+		expect(await format(page, { ...options, filepath: 'docs/methods/references.md' })).toBe(
+			page,
+		);
+	});
+});

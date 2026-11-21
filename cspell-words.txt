@@ -2,6 +2,7 @@
 accessors
 actioned
 adrs
+Aziz
 backticks
 Benaloh
 blockquotes
@@ -10,10 +11,12 @@ canonicalisation
 canonicalised
 CBOR
 commonmark
+Conitzer
 COSE
 D'Hondt
 drand
 explainers
+Felsenthal
 homomorphic
 ianvs
 initialiser
@@ -21,11 +24,16 @@ IPFS
 Janda
 Laguë
 lefthook
+Machover
+Markus
 mattpocock
 misspelt
 mixnet
+Moshé
+Nicolaus
 overvotes
 polledanswer
+Pukelsheim
 revote
 revotes
 revoting
@@ -41,8 +49,10 @@ subschema
 subschemas
 subtask
 subtasks
+Tideman
 tsdoc
 typebox
+uncited
 undescribed
 unlinkable
 unranked
@@ -51,3 +61,4 @@ untriaged
 VVSG
 wayfinder
 wayfinding
+Zotero

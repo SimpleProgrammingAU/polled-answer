@@ -11,7 +11,7 @@ import path from 'node:path';
 import GithubSlugger from 'github-slugger';
 import type { Nodes, Root } from 'mdast';
 
-import { parseMarkdown } from '../scripts/lib/markdown.ts';
+import { customHeadingId, parseMarkdown } from '../scripts/lib/markdown.ts';
 import type { Match } from './prose.ts';
 
 /** A heading in a Markdown file. */
@@ -68,9 +68,6 @@ export interface Prose {
 	/** Where each code span's text is in it. */
 	readonly quotes: readonly Match[];
 }
-
-// A heading's own id, written after its text, as in `## Title {#id}`.
-const customId = /\{#(?<id>[^\s\}]+)\}\s*$/v;
 
 // An ADR's file, named for its number.
 const adrFile = /^(?<number>\d{4})-.*\.md$/v;
@@ -161,7 +158,7 @@ export function headingsIn(tree: Root): Heading[] {
 	const visit = (node: Nodes): void => {
 		if (node.type === 'heading') {
 			const text = textOf(node);
-			headings.push({ text, id: slugger.slug(customId.exec(text)?.groups?.id ?? text) });
+			headings.push({ text, id: slugger.slug(customHeadingId(text) ?? text) });
 		} else if ('children' in node) {
 			for (const child of node.children) {
 				visit(child);

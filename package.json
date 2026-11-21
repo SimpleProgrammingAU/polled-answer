@@ -19,6 +19,7 @@
 		"check:methods": "node scripts/check-methods.ts",
 		"check:spelling": "cspell --no-progress",
 		"check:types": "node scripts/check-types.ts",
+		"gen:references": "node scripts/gen-references.ts",
 		"docs": "typedoc",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",

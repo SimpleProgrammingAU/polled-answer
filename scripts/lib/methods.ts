@@ -1,17 +1,26 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
+import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
-import type { Heading } from 'mdast';
+import type { Heading, Nodes } from 'mdast';
 
+import { textOf } from '../../eslint/cross-references.ts';
 import {
 	ballotTypesFileErrors,
+	catalogueEntryErrors,
+	familyFileErrors,
 	isBallotTypesFile,
+	isCatalogueEntry,
+	isFamilyFile,
+	isReferencesFile,
+	referencesFileErrors,
 	type BallotType,
-	type BallotTypesFile,
+	type CatalogueEntry,
 } from '../../packages/api/src/method-files.ts';
-import { parseMarkdown, writtenText } from './markdown.ts';
+import { customHeadingId, parseMarkdown, writtenText } from './markdown.ts';
+import { referencesPage } from './references.ts';
 
 /** An entry in a directory, as `readdirSync` gives it with `withFileTypes`. */
 export interface DirectoryEntry {
@@ -37,20 +46,28 @@ function quoted(names: readonly string[]): string {
 }
 
 /**
-Reads a version's JSON file and checks it.
+Reads a JSON file and checks what it holds against its schema in packages/api/src/method-files.ts.
+@typeParam Value - What the file holds when nothing is wrong with it: an object, never an array.
 @param file - The file's path from the repository's root, for the messages.
 @param json - The file's text.
+@param errorsOf - The schema's function that says what's wrong with a file's contents.
+@param hasShape - The schema's function that says whether contents have the file's shape.
 @returns The file's contents, when nothing is wrong with them, or a message for each problem.
 */
-function checkedFile(file: string, json: string): BallotTypesFile | string[] {
+function checkedFile<Value extends object>(
+	file: string,
+	json: string,
+	errorsOf: (value: unknown) => string[],
+	hasShape: (value: unknown) => value is Value,
+): Value | string[] {
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(json);
 	} catch (error) {
 		return [`${file} isn't valid JSON: ${String(error)}`];
 	}
-	const errors = ballotTypesFileErrors(parsed);
-	return errors.length === 0 && isBallotTypesFile(parsed)
+	const errors = errorsOf(parsed);
+	return errors.length === 0 && hasShape(parsed)
 		? parsed
 		: errors.map((error) => `${file}: ${error}`);
 }
@@ -115,7 +132,7 @@ export function ballotTypesViolations(
 			? [
 					`${file} is missing. Each version of the ballot types lists its ballot types there, beside its page.`,
 				]
-			: checkedFile(file, json);
+			: checkedFile(file, json, ballotTypesFileErrors, isBallotTypesFile);
 	if (page === undefined) {
 		return [
 			...(Array.isArray(checked) ? checked : []),
@@ -170,5 +187,475 @@ export function ballotTypesDirectoryViolations(
 					read(`${name}.md`),
 				);
 			}),
+	];
+}
+
+/** What the check reads: the files in docs/methods/, and the pages in docs/ that may link to the reference list. */
+export interface MethodsFiles {
+	/**
+	Lists what's in a directory.
+	@param directory - Its path from the repository's root, such as `docs/methods/families`.
+	@returns Its entries, or none when there's no such directory.
+	*/
+	list(directory: string): readonly DirectoryEntry[];
+	/**
+	Reads a file.
+	@param file - Its path from the repository's root, such as `docs/methods/criteria.md`.
+	@returns Its text, or nothing when there's no such file.
+	*/
+	read(file: string): string | undefined;
+	/** The path of every Markdown page in docs/, from the repository's root, with `/` between its parts. */
+	readonly pages: readonly string[];
+}
+
+const methodsDirectory = 'docs/methods';
+const ballotTypesDirectory = `${methodsDirectory}/ballot-types`;
+const familiesDirectory = `${methodsDirectory}/families`;
+const specsDirectory = `${methodsDirectory}/specs`;
+const criteriaFile = `${methodsDirectory}/criteria.md`;
+const referencesFile = `${methodsDirectory}/references.json`;
+const referencesPageFile = `${methodsDirectory}/references.md`;
+
+// A lowercase kebab-case identifier (docs/methods/README.md, "Identifiers").
+const kebabCase = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/v;
+
+// A family's file: its identifier, then `.json` or `.md`.
+const familyFile = /^(?<id>.+)\.(?<extension>json|md)$/v;
+
+// A link's target that names a scheme, such as `https:` or `mailto:`, so isn't a file in the repository.
+const scheme = /^[a-z][a-z\d+.\-]*:/iv;
+
+/** What the catalogue entries' references are checked against. */
+interface Known {
+	/** The families, by identifier, each with the path of its JSON file. */
+	readonly families: ReadonlyMap<string, string>;
+	/** The ballot types that a version of the ballot types lists, by identifier, each with the parameters it takes there. */
+	readonly ballotTypes: ReadonlyMap<string, ReadonlySet<string>>;
+	/** The voting criteria that criteria.md defines. */
+	readonly criteria: ReadonlySet<string>;
+	/** The references that references.json lists, or nothing when the file is missing or has problems of its own, so citations aren't checked against it. */
+	readonly references: ReadonlySet<string> | undefined;
+}
+
+/**
+Lists every ballot type that a version of the ballot types defines without problems, with the parameters it takes in any of them.
+@param files - The files the check reads.
+@returns The parameters, by the ballot type's identifier.
+*/
+function listedBallotTypes(files: MethodsFiles): ReadonlyMap<string, ReadonlySet<string>> {
+	const listed = new Map<string, Set<string>>();
+	for (const entry of files.list(ballotTypesDirectory)) {
+		const json = /^[1-9]\d*\.json$/v.test(entry.name)
+			? files.read(`${ballotTypesDirectory}/${entry.name}`)
+			: undefined;
+		const checked =
+			json === undefined
+				? []
+				: checkedFile(entry.name, json, ballotTypesFileErrors, isBallotTypesFile);
+		const ballotTypes = Array.isArray(checked) ? [] : checked.ballotTypes;
+		for (const { id, parameters } of ballotTypes) {
+			listed.set(id, (listed.get(id) ?? new Set()).union(new Set(parameters)));
+		}
+	}
+	return listed;
+}
+
+/**
+Checks that a page's title, its first heading, is a `#` heading whose text is exactly the name its JSON file gives.
+@param pageFile - The page's path from the repository's root.
+@param page - The page's text.
+@param file - The JSON file's path from the repository's root, for the messages.
+@param name - The name the JSON file gives.
+@returns A message when the title is missing or differs, or none.
+@throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
+*/
+function titleViolations(pageFile: string, page: string, file: string, name: string): string[] {
+	const first = parseMarkdown(page, pageFile).children.find(
+		(node): node is Heading => node.type === 'heading',
+	);
+	if (first?.depth !== 1) {
+		return [
+			`${pageFile} has no # title. Its first heading is a # heading whose text is the name ${file} gives, "${name}".`,
+		];
+	}
+	const title = writtenText(first, page);
+	return title === name
+		? []
+		: [
+				`${pageFile}'s title is "${title}", but ${file} gives the name "${name}". The title is the name.`,
+			];
+}
+
+/**
+Checks the families' directory (docs/methods/README.md, "A family page"). Each file in it is a family's `<family>.json` or its page, `<family>.md`, where `<family>` is the family's identifier in lowercase kebab-case, and every family has both. The JSON is a family file that `familyFileErrors` accepts, and the page's title is the name it gives. No two families share a name.
+@param files - The files the check reads.
+@returns A message for each problem, and the families whose JSON file exists, by identifier, each with that file's path.
+@throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
+*/
+function familiesCheck(files: MethodsFiles): {
+	readonly violations: string[];
+	readonly families: ReadonlyMap<string, string>;
+} {
+	const violations: string[] = [];
+	const found = new Map<string, Set<string>>();
+	for (const entry of files.list(familiesDirectory)) {
+		const groups = entry.isFile() ? familyFile.exec(entry.name)?.groups : undefined;
+		if (groups?.id !== undefined && kebabCase.test(groups.id)) {
+			found.set(groups.id, (found.get(groups.id) ?? new Set()).add(String(groups.extension)));
+		} else {
+			violations.push(
+				`${familiesDirectory}/${entry.name} isn't a family's page or JSON. Each family is <family>.md and <family>.json, where <family> is its identifier in lowercase kebab-case.`,
+			);
+		}
+	}
+	const families = new Map<string, string>();
+	const names = new Map<string, string>();
+	const sorted = found
+		.entries()
+		.toArray()
+		.toSorted(([one], [other]) => Number(one > other) - Number(one < other));
+	for (const [id, extensions] of sorted) {
+		const file = `${familiesDirectory}/${id}.json`;
+		const pageFile = `${familiesDirectory}/${id}.md`;
+		const page = extensions.has('md') ? files.read(pageFile) : undefined;
+		if (page === undefined) {
+			violations.push(`${pageFile} is missing. Each family has a page beside its JSON.`);
+		}
+		const json = extensions.has('json') ? files.read(file) : undefined;
+		if (json === undefined) {
+			violations.push(`${file} is missing. Each family's name is there, beside its page.`);
+			continue;
+		}
+		families.set(id, file);
+		const checked = checkedFile(file, json, familyFileErrors, isFamilyFile);
+		if (Array.isArray(checked)) {
+			violations.push(...checked);
+			continue;
+		}
+		if (page !== undefined) {
+			violations.push(...titleViolations(pageFile, page, file, checked.name));
+		}
+		const other = names.get(checked.name);
+		if (other === undefined) {
+			names.set(checked.name, file);
+		} else {
+			violations.push(
+				`${file} gives the name "${checked.name}", as ${other} does. No two families share a name.`,
+			);
+		}
+	}
+	return { violations, families };
+}
+
+/**
+Checks the voting criteria's page, criteria.md (docs/methods/README.md, "Identifiers"). Each `##` heading is a voting criterion's, and gives its identifier as its own id, as in `## Condorcet winner criterion {#condorcet-winner}`. Each identifier is lowercase kebab-case, and none repeats.
+@param page - The page's text, or nothing when there's no such page.
+@returns A message for each problem, and the voting criteria's identifiers.
+@throws An {@link AssertionError} when the Markdown parser fails.
+*/
+function criteriaCheck(page: string | undefined): {
+	readonly violations: string[];
+	readonly criteria: ReadonlySet<string>;
+} {
+	const violations: string[] = [];
+	const criteria = new Set<string>();
+	const headings =
+		page === undefined
+			? []
+			: parseMarkdown(page, criteriaFile).children.filter(
+					(node): node is Heading => node.type === 'heading' && node.depth === 2,
+				);
+	for (const heading of headings) {
+		const text = textOf(heading);
+		const id = customHeadingId(text);
+		if (id === undefined) {
+			violations.push(
+				`${criteriaFile} has the ## heading "${text}", which gives no {#id}. Each voting criterion's heading gives its identifier, as in "## Condorcet winner criterion {#condorcet-winner}".`,
+			);
+		} else if (!kebabCase.test(id)) {
+			violations.push(
+				`${criteriaFile} has the ## heading "${text}", whose identifier, "${id}", isn't lowercase kebab-case.`,
+			);
+		} else if (criteria.has(id)) {
+			violations.push(
+				`${criteriaFile} has the ## heading "${text}", whose identifier, "${id}", an earlier heading gives too.`,
+			);
+		} else {
+			criteria.add(id);
+		}
+	}
+	return { violations, criteria };
+}
+
+/**
+Checks the reference list (docs/methods/README.md, "References"): `references.json` is a reference list that `referencesFileErrors` accepts, and `references.md` is exactly the page that `pnpm gen:references` writes from it.
+@param files - The files the check reads.
+@returns A message for each problem, and the references' identifiers, or nothing in their place when the list is missing or has problems.
+*/
+function referencesCheck(files: MethodsFiles): {
+	readonly violations: string[];
+	readonly references: ReadonlySet<string> | undefined;
+} {
+	const json = files.read(referencesFile);
+	const page = files.read(referencesPageFile);
+	if (json === undefined) {
+		return {
+			violations:
+				page === undefined
+					? []
+					: [
+							`${referencesPageFile} has no ${referencesFile} to be written from. pnpm gen:references writes the page from the list.`,
+						],
+			references: undefined,
+		};
+	}
+	const checked = checkedFile(referencesFile, json, referencesFileErrors, isReferencesFile);
+	if (Array.isArray(checked)) {
+		return { violations: checked, references: undefined };
+	}
+	const expected = referencesPage(checked);
+	const stale =
+		page === expected
+			? []
+			: [
+					`${referencesPageFile} isn't the page that ${referencesFile} gives. Run pnpm gen:references to write it again, and change the list rather than the page.`,
+				];
+	return {
+		violations:
+			page === undefined
+				? [
+						`${referencesPageFile} is missing. Run pnpm gen:references to write it from ${referencesFile}.`,
+					]
+				: stale,
+		references: new Set(checked.references.map(({ id }) => id)),
+	};
+}
+
+/**
+Lists each reference a catalogue entry cites, with a JSON Pointer to the citation.
+@param entry - The catalogue entry, which has its shape.
+@returns The citations, in the file's order.
+*/
+function citationsOf(
+	entry: CatalogueEntry,
+): { readonly pointer: string; readonly reference: string }[] {
+	const proportional = entry.proportional === undefined ? [] : entry.proportional.sources;
+	return [
+		...proportional.map(({ reference }, index) => {
+			const pointer = `file/proportional/sources/${String(index)}/reference`;
+			return { pointer, reference };
+		}),
+		...entry.criteria.flatMap(({ sources }, criterionIndex) => {
+			return sources.map(({ reference }, index) => {
+				const pointer = `file/criteria/${String(criterionIndex)}/sources/${String(index)}/reference`;
+				return { pointer, reference };
+			});
+		}),
+	];
+}
+
+/**
+Checks what a catalogue entry names against what exists: its family, its ballot type, each voting criterion and each reference it cites. Until its first spec version, it lists the parameters it's expected to add, and none is one its ballot type already takes.
+@param file - The entry's path from the repository's root, for the messages.
+@param entry - The entry, which has its shape.
+@param known - What exists.
+@returns A message for each problem, or none.
+*/
+function entryReferenceViolations(file: string, entry: CatalogueEntry, known: Known): string[] {
+	const violations: string[] = [];
+	if (!known.families.has(entry.family)) {
+		violations.push(
+			`${file}: file/family names "${entry.family}", which ${familiesDirectory} has no family for.`,
+		);
+	}
+	const parameters = known.ballotTypes.get(entry.ballotType);
+	if (parameters === undefined) {
+		violations.push(
+			`${file}: file/ballotType names "${entry.ballotType}", which no version of the ballot types lists.`,
+		);
+	}
+	for (const [index, { criterion }] of entry.criteria.entries()) {
+		if (!known.criteria.has(criterion)) {
+			violations.push(
+				`${file}: file/criteria/${String(index)}/criterion names "${criterion}", which ${criteriaFile} doesn't define.`,
+			);
+		}
+	}
+	for (const { pointer, reference } of citationsOf(entry)) {
+		if (known.references?.has(reference) === false) {
+			violations.push(
+				`${file}: ${pointer} names "${reference}", which ${referencesFile} doesn't list.`,
+			);
+		}
+	}
+	if (entry.expectedParameters === undefined) {
+		violations.push(
+			`${file}: file/expectedParameters is missing. Until its first spec version, a catalogue entry lists the parameters it's expected to add to its ballot type's, even when there are none.`,
+		);
+		return violations;
+	}
+	for (const [index, { id }] of entry.expectedParameters.entries()) {
+		if (parameters?.has(id) === true) {
+			violations.push(
+				`${file}: file/expectedParameters/${String(index)}/id is "${id}", which its ballot type, "${entry.ballotType}", takes already. Expected parameters are those it adds to its ballot type's.`,
+			);
+		}
+	}
+	return violations;
+}
+
+/**
+Checks the catalogue: each entry in docs/methods/specs/ is a voting method's directory, named for its identifier in lowercase kebab-case, holding only its catalogue entry, `method.json`, for now. Each entry is one that `catalogueEntryErrors` accepts, and what it names exists. No two voting methods share a name.
+@param files - The files the check reads.
+@param known - What exists, for the entries' references.
+@returns A message for each problem, the families the entries name, the references they cite, and whether every entry could be read, so that what they name and cite is known in full.
+*/
+function catalogueCheck(
+	files: MethodsFiles,
+	known: Known,
+): {
+	readonly violations: string[];
+	readonly named: ReadonlySet<string>;
+	readonly cited: ReadonlySet<string>;
+	readonly isComplete: boolean;
+} {
+	let isComplete = true;
+	const violations: string[] = [];
+	const named = new Set<string>();
+	const cited = new Set<string>();
+	const names = new Map<string, string>();
+	for (const method of files.list(specsDirectory)) {
+		const directory = `${specsDirectory}/${method.name}`;
+		if (method.isFile() || !kebabCase.test(method.name)) {
+			violations.push(
+				`${directory} isn't a voting method's directory. Each voting method has a directory in ${specsDirectory}, named for its identifier in lowercase kebab-case.`,
+			);
+			continue;
+		}
+		const strays = files.list(directory).filter(({ name }) => name !== 'method.json');
+		violations.push(
+			...strays.map(
+				({ name }) =>
+					`${directory}/${name} isn't the voting method's catalogue entry, method.json, which is all its directory holds so far.`,
+			),
+		);
+		const file = `${directory}/method.json`;
+		const json = files.read(file);
+		const checked =
+			json === undefined
+				? [`${file} is missing. Each voting method's directory holds its catalogue entry.`]
+				: checkedFile(file, json, catalogueEntryErrors, isCatalogueEntry);
+		if (Array.isArray(checked)) {
+			violations.push(...checked);
+			isComplete = false;
+			continue;
+		}
+		named.add(checked.family);
+		for (const { reference } of citationsOf(checked)) {
+			cited.add(reference);
+		}
+		violations.push(...entryReferenceViolations(file, checked, known));
+		const other = names.get(checked.name);
+		if (other === undefined) {
+			names.set(checked.name, file);
+		} else {
+			violations.push(
+				`${file} gives the name "${checked.name}", as ${other} does. No two voting methods share a name.`,
+			);
+		}
+	}
+	return { violations, named, cited, isComplete };
+}
+
+/**
+Lists every link and link definition in a Markdown tree.
+@param node - The tree, or a node in it.
+@returns Each link's target, as written.
+*/
+function linkTargets(node: Nodes): string[] {
+	const own = node.type === 'link' || node.type === 'definition' ? [node.url] : [];
+	return 'children' in node
+		? [...own, ...node.children.flatMap((child) => linkTargets(child))]
+		: own;
+}
+
+/**
+Finds the references that the pages in docs/ link to, as `references.md#<id>` from wherever each page is. The reference list's own page doesn't count.
+@param files - The files the check reads.
+@returns The references' identifiers.
+@throws An {@link AssertionError} when the Markdown parser fails.
+*/
+function linkedReferences(files: MethodsFiles): ReadonlySet<string> {
+	const linked = new Set<string>();
+	const pages = files.pages.filter((file) => file !== referencesPageFile);
+	for (const page of pages) {
+		const text = files.read(page);
+		const targets = text === undefined ? [] : linkTargets(parseMarkdown(text, page));
+		for (const target of targets) {
+			const hash = target.indexOf('#');
+			const file = target.slice(0, Math.max(hash, 0));
+			if (
+				hash > 0 &&
+				!scheme.test(file) &&
+				path.posix.join(path.posix.dirname(page), file) === referencesPageFile
+			) {
+				linked.add(target.slice(hash + 1));
+			}
+		}
+	}
+	return linked;
+}
+
+/**
+Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds"): the ballot types, as {@link ballotTypesDirectoryViolations} does, the families, the voting criteria, the reference list and the catalogue. Every family has a voting method, and every reference is cited by a catalogue entry or linked from a page in docs/. Those two are checked only once every catalogue entry can be read, so that a problem in an entry isn't reported again as a family or a reference that nothing uses.
+@param files - The files the check reads.
+@returns A message for each problem, or none.
+@throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
+@example
+```ts
+const files = new Map([['docs/methods/families/stv.json', '{ "name": "Single transferable vote" }'], ['docs/methods/families/stv.md', '# Single transferable vote']]);
+methodsViolations({ list: (directory) => (directory === 'docs/methods/families' ? [{ name: 'stv.json', isFile: () => true }, { name: 'stv.md', isFile: () => true }] : []), read: (file) => files.get(file), pages: [] }); // ['docs/methods/families/stv.json is a family with no voting method. Each family has at least one, whose catalogue entry names it.']
+```
+*/
+export function methodsViolations(files: MethodsFiles): string[] {
+	const ballotTypes = ballotTypesDirectoryViolations(
+		ballotTypesDirectory,
+		files.list(ballotTypesDirectory),
+		(name) => files.read(`${ballotTypesDirectory}/${name}`),
+	);
+	const families = familiesCheck(files);
+	const criteria = criteriaCheck(files.read(criteriaFile));
+	const references = referencesCheck(files);
+	const catalogue = catalogueCheck(files, {
+		families: families.families,
+		ballotTypes: listedBallotTypes(files),
+		criteria: criteria.criteria,
+		references: references.references,
+	});
+	const unnamed = [...(catalogue.isComplete ? families.families : [])]
+		.filter(([id]) => !catalogue.named.has(id))
+		.map(
+			([, file]) =>
+				`${file} is a family with no voting method. Each family has at least one, whose catalogue entry names it.`,
+		);
+	const linked = linkedReferences(files);
+	const listed =
+		references.references === undefined || !catalogue.isComplete
+			? []
+			: [...references.references];
+	const uncited = listed
+		.filter((id) => !catalogue.cited.has(id) && !linked.has(id))
+		.map(
+			(id) =>
+				`${referencesFile} lists "${id}", which nothing cites. A catalogue entry cites it, or a page in docs/ links to ${referencesPageFile}#${id}.`,
+		);
+	return [
+		...ballotTypes,
+		...families.violations,
+		...unnamed,
+		...criteria.violations,
+		...references.violations,
+		...uncited,
+		...catalogue.violations,
 	];
 }

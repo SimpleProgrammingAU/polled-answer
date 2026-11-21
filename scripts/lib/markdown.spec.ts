@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import type { Heading } from 'mdast';
 import { describe, expect, it } from 'vitest';
 
-import { parseMarkdown, writtenText } from './markdown.ts';
+import { customHeadingId, parseMarkdown, writtenText } from './markdown.ts';
 
 // The first heading in some Markdown, and its text as written.
 function headingText(source: string): string {
@@ -47,5 +47,23 @@ describe('writtenText', () => {
 		expect(() => headingText(source)).toThrow(
 			`The parser didn't place the ${end} of a heading's text.`,
 		);
+	});
+});
+
+describe('customHeadingId', () => {
+	it.each([
+		['an id', 'Condorcet winner criterion {#condorcet-winner}', 'condorcet-winner'],
+		['an id with spaces after it', 'Notes {#notes}  ', 'notes'],
+	])('reads %s', (_, text, id) => {
+		expect(customHeadingId(text)).toBe(id);
+	});
+
+	it.each([
+		['no id', 'Condorcet winner criterion'],
+		['an id before the end', 'A {#a} heading'],
+		['an id with a space in it', 'Notes {#my notes}'],
+		['an empty id', 'Notes {#}'],
+	])('finds nothing in a heading with %s', (_, text) => {
+		expect(customHeadingId(text)).toBeUndefined();
 	});
 });
