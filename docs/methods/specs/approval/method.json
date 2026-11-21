@@ -8,8 +8,8 @@
 			"criterion": "condorcet-winner",
 			"passes": false,
 			"sources": [
-				{ "reference": "felsenthal-2010", "at": "Example 5" },
-				{ "reference": "pacuit-2019", "at": "Section 2.2" }
+				{ "reference": "pacuit-2019", "at": "Section 2.2" },
+				{ "reference": "felsenthal-2010", "at": "Example 5" }
 			]
 		}
 	],

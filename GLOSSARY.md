@@ -36,7 +36,7 @@ _Avoid_: Polling methodology, polling system, tally method, electoral system, su
 
 **Seat**:
 One of the places a poll's result fills. A single-winner voting method fills one, and a multi-winner one fills several, where under a party-list method one option can win more than one.
-_Avoid_: Position, place, vacancy
+_Avoid_: Position, vacancy
 
 **Method family**:
 A group of voting methods that share a counting idea, such as STV or Condorcet. Each voting method belongs to exactly one family, and a poll always names a voting method, never a family.
@@ -51,7 +51,7 @@ A voting method's entry in the method catalogue: its name, family and properties
 _Avoid_: Method metadata, method listing
 
 **Voting criterion**:
-A property that a voting method has, or fails, across every possible set of voters' preferences, such as always electing the Condorcet winner when there is one.
+A standard that a voting method meets, or fails, across every possible set of voters' preferences, such as always electing the Condorcet winner when there is one.
 _Avoid_: Axiom, fairness criterion, property
 
 **Spec version**:

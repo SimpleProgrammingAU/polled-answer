@@ -11,8 +11,8 @@ import { escapeToken } from './json-pointer.ts';
 // Text with no space at either end, so that a heading repeating it can match it exactly.
 const textPattern = String.raw`^\S(?:.*\S)?$`;
 
-// A lowercase kebab-case identifier (docs/methods/README.md, "Identifiers").
-const identifierPattern = '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$';
+/** The pattern of every identifier in docs/methods/ but a parameter's: lowercase kebab-case, as docs/methods/README.md, "Identifiers", has it. */
+export const identifierPattern = '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$';
 
 /**
 A string for a person to read, with no space at either end.
@@ -139,7 +139,7 @@ function people(description: string) {
 
 // The fields every reference has.
 const referenceId = identifier(
-	'Lowercase kebab-case, such as `felsenthal-2012`. Catalogue entries cite the reference by it, and pages link to it as `references.md#<id>`.',
+	'Lowercase kebab-case, such as `zwicker-2016`. Catalogue entries cite the reference by it, and pages link to it as `references.md#<id>`.',
 );
 const year = Type.Integer({ minimum: 1, maximum: 9999, description: 'The year it was published.' });
 const title = text('Its title, in the case the reference list gives it.');
@@ -447,6 +447,7 @@ Compiles a schema, once, for checking values against it.
 @typeParam Schema - The schema's type, which gives the type of the values it accepts.
 @param schema - One of this module's TypeBox schemas.
 @returns The function that checks a value, and narrows its type when it passes.
+@throws An {@link Error} from Ajv when it can't compile the schema, which would be a mistake in this module.
 */
 function compile<Schema extends TSchema>(schema: Schema): ValidateFunction<Static<Schema>> {
 	return ajv.compile<Static<Schema>>(schema);
@@ -456,7 +457,7 @@ const validateBallotTypes = compile(BallotTypesFile);
 const validateReferences = compile(ReferencesFile);
 const validateFamily = compile(FamilyFile);
 const validateEntry = compile(CatalogueEntry);
-const validateKind = new Map(
+const validateByType = new Map(
 	Object.entries(referenceKinds).map(([type, schema]) => [type, compile(schema)]),
 );
 
@@ -640,7 +641,7 @@ function referenceShapeErrors(file: unknown): string[] {
 		...references.flatMap((reference, index) => {
 			const kind =
 				typeof reference === 'object' && reference !== null && 'type' in reference
-					? validateKind.get(String(reference.type))
+					? validateByType.get(String(reference.type))
 					: undefined;
 			return kind === undefined
 				? []
@@ -745,21 +746,21 @@ export function catalogueEntryErrors(file: unknown): string[] {
 	if (!isCatalogueEntry(file)) {
 		return schemaErrors(validateEntry, file);
 	}
-	const proportional =
+	const missingProportional =
 		file.elects === 'several' && file.proportional === undefined
 			? [
 					"file/proportional is missing. A voting method that elects several says whether it's proportional.",
 				]
 			: [];
-	const notProportional =
+	const extraProportional =
 		file.elects === 'one' && file.proportional !== undefined
 			? [
 					"file/proportional isn't allowed. Only a voting method that elects several can be proportional.",
 				]
 			: [];
 	return [
-		...proportional,
-		...notProportional,
+		...missingProportional,
+		...extraProportional,
 		...repeatedValueErrors(
 			file.criteria.map(({ criterion }) => criterion),
 			(index) => `file/criteria/${String(index)}/criterion`,

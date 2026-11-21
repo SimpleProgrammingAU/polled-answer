@@ -77,18 +77,26 @@ function direct(person: Person): string {
 }
 
 /**
+Lists names as APA's reference list does: one alone, or all but the last separated by commas, then a comma, `&` and the last.
+@param names - The names, as written, at least one.
+@returns The list, such as `A, B, & C`.
+*/
+function ampersandList(names: readonly string[]): string {
+	return names.length === 1
+		? String(names[0])
+		: `${names.slice(0, -1).join(', ')}, & ${String(names.at(-1))}`;
+}
+
+/**
 Lists authors as APA 7's reference list does: up to 20, with `&` before the last, or the first 19, an ellipsis and the last.
 @param people - The authors, in the work's order.
 @returns The list, such as `Aziz, H., Brill, M., & Conitzer, V.`.
 */
 function authorList(people: readonly Person[]): string {
 	const names = people.map((person) => inverted(person));
-	if (names.length > 20) {
-		return `${names.slice(0, 19).join(', ')}, . . . ${String(names.at(-1))}`;
-	}
-	return names.length === 1
-		? String(names[0])
-		: `${names.slice(0, -1).join(', ')}, & ${String(names.at(-1))}`;
+	return names.length > 20
+		? `${names.slice(0, 19).join(', ')}, . . . ${String(names.at(-1))}`
+		: ampersandList(names);
 }
 
 /**
@@ -98,13 +106,7 @@ Lists editors as APA 7's reference list does inside a chapter's reference.
 */
 function editorList(people: readonly Person[]): string {
 	const names = people.map((person) => direct(person));
-	const last = String(names.at(-1));
-	const listed =
-		names.length === 1
-			? last
-			: names.length === 2
-				? `${String(names[0])} & ${last}`
-				: `${names.slice(0, -1).join(', ')}, & ${last}`;
+	const listed = names.length === 2 ? names.join(' & ') : ampersandList(names);
 	return `${listed} (${names.length === 1 ? 'Ed.' : 'Eds.'})`;
 }
 
@@ -168,7 +170,7 @@ A date a webpage was read, as APA writes it.
 @param accessed - The date, as `YYYY-MM-DD`.
 @returns The date, such as `November 21, 2026`.
 */
-function readOn(accessed: string): string {
+function retrievalDate(accessed: string): string {
 	const [year, month, day] = accessed.split('-', 3);
 	return `${String(months[Number(month) - 1])} ${String(Number(day))}, ${String(year)}`;
 }
@@ -219,7 +221,7 @@ export function apaReference(reference: Reference, letter = ''): string {
 			const where =
 				reference.accessed === undefined
 					? `<${reference.url}>`
-					: `Retrieved ${readOn(reference.accessed)}, from <${reference.url}>`;
+					: `Retrieved ${retrievalDate(reference.accessed)}, from <${reference.url}>`;
 			return `${sentence(author)} (${date(reference.year, letter)}). ${italicSentence(reference.title)}${site} ${where}`;
 		}
 	}
@@ -327,17 +329,80 @@ function listOrder(references: readonly Reference[]): Reference[] {
 }
 
 /**
-Gives each reference that shares its narrative citation with another a letter after its year, `a`, `b` and so on, in the list's order, as APA does.
+Says who wrote a work and when, so that two works by the same authors in the same year can be told apart: its authors, or the organisation that stands in their place, and its year. For legislation, its title and jurisdiction.
+@param reference - The work.
+@returns A string that's the same for two works exactly when APA gives them the same authors and year.
+*/
+function authorship(reference: Reference): string {
+	return reference.type === 'legislation'
+		? JSON.stringify([reference.title, reference.jurisdiction])
+		: JSON.stringify([authorsOf(reference), reference.year]);
+}
+
+/**
+Gives each reference that has the same authors and year as another a letter after its year, `a`, `b` and so on, in the list's order, as APA does.
 @param references - The references, in the list's order.
 @returns Each reference's letter, in the same order, or `''` where none is needed.
 */
 function letters(references: readonly Reference[]): string[] {
-	const citations = references.map((reference) => narrativeCitation(reference));
-	return citations.map((citation, index) => {
-		const same = citations.filter((other) => other === citation).length;
-		const before = citations.slice(0, index).filter((other) => other === citation).length;
+	const keys = references.map((reference) => authorship(reference));
+	return keys.map((key, index) => {
+		const same = keys.filter((other) => other === key).length;
+		const before = keys.slice(0, index).filter((other) => other === key).length;
 		return same > 1 ? String.fromCodePoint(97 + before) : '';
 	});
+}
+
+/**
+Puts the references in the list's order, each with how a heading cites it.
+@param file - The reference list.
+@returns Each reference, with its narrative citation and the letter after its year, if any.
+*/
+function cited(
+	file: ReferencesFile,
+): { readonly reference: Reference; readonly letter: string; readonly citation: string }[] {
+	const ordered = listOrder(file.references);
+	const letterOf = letters(ordered);
+	return ordered.map((reference, index) => {
+		const letter = String(letterOf[index]);
+		return { reference, letter, citation: narrativeCitation(reference, letter) };
+	});
+}
+
+/**
+Finds the references that two or more different works would share a heading with, such as two authors named Smith in 2017. APA tells those apart with initials or more of the authors' names, which this renderer doesn't write yet.
+@param file - The reference list.
+@returns Each narrative citation that more than one reference has, with their identifiers, in the list's order.
+@example
+```ts
+const smith = { type: 'book', year: 2017, title: 'Votes', publisher: 'Springer' } as const;
+repeatedCitations({ references: [{ ...smith, id: 'smith-jo-2017', authors: [{ family: 'Smith', given: 'Jo' }] }, { ...smith, id: 'smith-al-2017', authors: [{ family: 'Smith', given: 'Al' }] }] }); // [['Smith (2017)', ['smith-al-2017', 'smith-jo-2017']]]
+```
+*/
+export function repeatedCitations(file: ReferencesFile): [citation: string, ids: string[]][] {
+	const byCitation = new Map<string, string[]>();
+	for (const { reference, citation } of cited(file)) {
+		byCitation.set(citation, [...(byCitation.get(citation) ?? []), reference.id]);
+	}
+	return [...byCitation].filter(([, ids]) => ids.length > 1);
+}
+
+/**
+One reference's lines on the reference list's page: a heading that cites it and gives its identifier as its id, then the reference itself.
+@param entry - A reference, with its narrative citation and the letter after its year, or `''`, as {@link cited} gives them.
+@returns The lines, each followed by a blank one.
+*/
+function section(entry: {
+	readonly reference: Reference;
+	readonly letter: string;
+	readonly citation: string;
+}): string[] {
+	return [
+		`## ${entry.citation} {#${entry.reference.id}}`,
+		'',
+		apaReference(entry.reference, entry.letter),
+		'',
+	];
 }
 
 /**
@@ -351,17 +416,7 @@ const last = page.split('\n').slice(-4); // ['## Australian Electoral Commission
 ```
 */
 export function referencesPage(file: ReferencesFile): string {
-	const ordered = listOrder(file.references);
-	const letterOf = letters(ordered);
-	const entries = ordered.flatMap((reference, index) => {
-		const letter = String(letterOf[index]);
-		return [
-			`## ${narrativeCitation(reference, letter)} {#${reference.id}}`,
-			'',
-			apaReference(reference, letter),
-			'',
-		];
-	});
+	const entries = cited(file).flatMap((entry) => section(entry));
 	return [
 		'# References',
 		'',

@@ -7,6 +7,7 @@ import { globSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { methodsViolations } from './lib/methods.ts';
+import { toPosix } from './lib/workspace.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -23,7 +24,7 @@ const violations = methodsViolations({
 			? readFileSync(full, 'utf8')
 			: undefined;
 	},
-	pages: globSync('docs/**/*.md', { cwd: root }).map((page) => page.split(path.sep).join('/')),
+	pages: globSync('docs/**/*.md', { cwd: root }).map((page) => toPosix(page)),
 });
 for (const violation of violations) {
 	console.error(violation);

@@ -1,6 +1,6 @@
 # Voting criteria
 
-A voting criterion is a property that a voting method has, or fails, across every possible set of voters' preferences. Each catalogue entry lists the voting criteria that its voting method passes and fails, each by its identifier here, with the sources that say so ([README](README.md#a-catalogue-entry)).
+A voting criterion is a standard that a voting method meets, or fails, across every possible set of voters' preferences. Each catalogue entry lists the voting criteria that its voting method passes and fails, each by its identifier here, with the sources that say so ([README](README.md#a-catalogue-entry)).
 
 A voting criterion is about what voters prefer, not what their ballots show. Each voter ranks the options in their own mind, and fills in the ballot that their poll's voting method asks for sincerely: a single-choice ballot marks their favourite, a multi-choice ballot never approves of an option without approving of every option they prefer to it, and a scored or graded ballot never puts an option above one they prefer to it. A voting method passes a criterion when every such set of sincere ballots meets it, and fails it when one set doesn't.
 

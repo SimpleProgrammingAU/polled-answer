@@ -408,6 +408,29 @@ describe('methodsViolations', () => {
 			]);
 		});
 
+		it('reports two references that a heading would cite the same way', () => {
+			const twin = {
+				...list,
+				references: [
+					...list.references,
+					{
+						...list.references[0],
+						id: 'felsenthal-other',
+						authors: [{ family: 'Felsenthal', given: 'Ann' }],
+					},
+				],
+			} as ReferencesFile;
+			expect(
+				changed({
+					'docs/methods/references.json': JSON.stringify(twin),
+					'docs/methods/references.md': referencesPage(twin),
+					'docs/methods/criteria.md': `${String(tree['docs/methods/criteria.md'])} See [F](references.md#felsenthal-other).`,
+				}),
+			).toEqual([
+				'docs/methods/references.json has "felsenthal-other", "felsenthal-2012", which a heading would each cite as "Felsenthal (2012)". APA tells different authors apart with initials or more of their names, which pnpm gen:references doesn\'t write yet: add that to scripts/lib/references.ts first.',
+			]);
+		});
+
 		it('reports a missing page, and a page that isn’t what the list gives', () => {
 			expect(changed({ 'docs/methods/references.md': undefined })).toEqual([
 				'docs/methods/references.md is missing. Run pnpm gen:references to write it from docs/methods/references.json.',

@@ -7,7 +7,12 @@ import { format, resolveConfig } from 'prettier';
 import { describe, expect, it } from 'vitest';
 
 import type { Person, Reference } from '../../packages/api/src/method-files.ts';
-import { apaReference, narrativeCitation, referencesPage } from './references.ts';
+import {
+	apaReference,
+	narrativeCitation,
+	referencesPage,
+	repeatedCitations,
+} from './references.ts';
 
 const felsenthal: Reference = {
 	id: 'felsenthal-2012',
@@ -304,6 +309,33 @@ describe('referencesPage', () => {
 			'## Schulze (2011a) {#earlier}',
 			'## Schulze (2011b) {#later}',
 		]);
+	});
+
+	it('gives no letters to different authors with one family name, and reports them', () => {
+		const references = [
+			{ ...schulze, id: 'schulze-jo', authors: [ann('Schulze')] },
+			{ ...schulze, id: 'schulze-markus' },
+			{ ...act, id: 'act-79' },
+			{ ...act, id: 'act-80', version: 'Compilation No. 80' },
+		] as Reference[];
+		expect(headings(referencesPage({ references }))).toEqual([
+			'## _Commonwealth Electoral Act 1918_ (Cth) {#act-79}',
+			'## _Commonwealth Electoral Act 1918_ (Cth) {#act-80}',
+			'## Schulze (2011) {#schulze-jo}',
+			'## Schulze (2011) {#schulze-markus}',
+		]);
+		expect(repeatedCitations({ references })).toEqual([
+			['_Commonwealth Electoral Act 1918_ (Cth)', ['act-79', 'act-80']],
+			['Schulze (2011)', ['schulze-jo', 'schulze-markus']],
+		]);
+	});
+
+	it('reports no repeated citations when letters tell the works apart', () => {
+		const references = [
+			{ ...schulze, id: 'later', title: 'Second' },
+			{ ...schulze, id: 'earlier', title: 'First' },
+		] as Reference[];
+		expect(repeatedCitations({ references })).toEqual([]);
 	});
 
 	it('writes a page that Prettier leaves as it is', async () => {

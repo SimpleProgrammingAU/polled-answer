@@ -10,6 +10,7 @@ import {
 	ballotTypesFileErrors,
 	catalogueEntryErrors,
 	familyFileErrors,
+	identifierPattern,
 	isBallotTypesFile,
 	isCatalogueEntry,
 	isFamilyFile,
@@ -19,7 +20,7 @@ import {
 	type CatalogueEntry,
 } from '../../packages/api/src/method-files.ts';
 import { customHeadingId, parseMarkdown, textOf, writtenText } from './markdown.ts';
-import { referencesPage } from './references.ts';
+import { referencesPage, repeatedCitations } from './references.ts';
 
 /** An entry in a directory, as `readdirSync` gives it with `withFileTypes`. */
 export interface DirectoryEntry {
@@ -215,8 +216,8 @@ const criteriaFile = `${methodsDirectory}/criteria.md`;
 const referencesFile = `${methodsDirectory}/references.json`;
 const referencesPageFile = `${methodsDirectory}/references.md`;
 
-// A lowercase kebab-case identifier (docs/methods/README.md, "Identifiers").
-const kebabCase = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/v;
+// A lowercase kebab-case identifier, as the schemas' identifiers are.
+const kebabCase = new RegExp(identifierPattern, 'v');
 
 // A family's file: its identifier, then `.json` or `.md`.
 const familyFile = /^(?<id>.+)\.(?<extension>json|md)$/v;
@@ -224,8 +225,8 @@ const familyFile = /^(?<id>.+)\.(?<extension>json|md)$/v;
 // A link's target that names a scheme, such as `https:` or `mailto:`, so isn't a file in the repository.
 const scheme = /^[a-z][a-z\d+.\-]*:/iv;
 
-/** What the catalogue entries' references are checked against. */
-interface Known {
+/** What exists, for checking what the catalogue entries name. */
+interface Existing {
 	/** The families, by identifier, each with the path of its JSON file. */
 	readonly families: ReadonlyMap<string, string>;
 	/** The ballot types that a version of the ballot types lists, by identifier, each with the parameters it takes there. */
@@ -244,9 +245,10 @@ Lists every ballot type that a version of the ballot types defines without probl
 function listedBallotTypes(files: MethodsFiles): ReadonlyMap<string, ReadonlySet<string>> {
 	const listed = new Map<string, Set<string>>();
 	for (const entry of files.list(ballotTypesDirectory)) {
-		const json = /^[1-9]\d*\.json$/v.test(entry.name)
-			? files.read(`${ballotTypesDirectory}/${entry.name}`)
-			: undefined;
+		const json =
+			entry.name.endsWith('.json') && versionFile.test(entry.name)
+				? files.read(`${ballotTypesDirectory}/${entry.name}`)
+				: undefined;
 		const checked =
 			json === undefined
 				? []
@@ -261,14 +263,14 @@ function listedBallotTypes(files: MethodsFiles): ReadonlyMap<string, ReadonlySet
 
 /**
 Checks that a page's title, its first heading, is a `#` heading whose text is exactly the name its JSON file gives.
+@param file - The JSON file's path from the repository's root, for the messages.
 @param pageFile - The page's path from the repository's root.
 @param page - The page's text.
-@param file - The JSON file's path from the repository's root, for the messages.
 @param name - The name the JSON file gives.
 @returns A message when the title is missing or differs, or none.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
 */
-function titleViolations(pageFile: string, page: string, file: string, name: string): string[] {
+function titleViolations(file: string, pageFile: string, page: string, name: string): string[] {
 	const first = parseMarkdown(page, pageFile).children.find(
 		(node): node is Heading => node.type === 'heading',
 	);
@@ -283,6 +285,26 @@ function titleViolations(pageFile: string, page: string, file: string, name: str
 		: [
 				`${pageFile}'s title is "${title}", but ${file} gives the name "${name}". The title is the name.`,
 			];
+}
+
+/**
+Finds the files that give a name an earlier file gave.
+@param named - Each file's path from the repository's root, with the name it gives, in the order they were read.
+@param kind - What the files name, in the plural, such as `families`, for the messages.
+@returns A message for each file whose name an earlier one gave, or none.
+*/
+function sharedNameViolations(
+	named: readonly (readonly [file: string, name: string])[],
+	kind: string,
+): string[] {
+	return named.flatMap(([file, name], index) => {
+		const first = named.findIndex(([, other]) => other === name);
+		return first === index
+			? []
+			: [
+					`${file} gives the name "${name}", as ${String(named[first]?.[0])} does. No two ${kind} share a name.`,
+				];
+	});
 }
 
 /**
@@ -308,7 +330,7 @@ function familiesCheck(files: MethodsFiles): {
 		}
 	}
 	const families = new Map<string, string>();
-	const names = new Map<string, string>();
+	const named: [file: string, name: string][] = [];
 	const sorted = found
 		.entries()
 		.toArray()
@@ -332,18 +354,11 @@ function familiesCheck(files: MethodsFiles): {
 			continue;
 		}
 		if (page !== undefined) {
-			violations.push(...titleViolations(pageFile, page, file, checked.name));
+			violations.push(...titleViolations(file, pageFile, page, checked.name));
 		}
-		const other = names.get(checked.name);
-		if (other === undefined) {
-			names.set(checked.name, file);
-		} else {
-			violations.push(
-				`${file} gives the name "${checked.name}", as ${other} does. No two families share a name.`,
-			);
-		}
+		named.push([file, checked.name]);
 	}
-	return { violations, families };
+	return { violations: [...violations, ...sharedNameViolations(named, 'families')], families };
 }
 
 /**
@@ -413,19 +428,24 @@ function referencesCheck(files: MethodsFiles): {
 		return { violations: checked, references: undefined };
 	}
 	const expected = referencesPage(checked);
+	const repeated = repeatedCitations(checked).map(
+		([citation, ids]) =>
+			`${referencesFile} has ${quoted(ids)}, which a heading would each cite as "${citation}". APA tells different authors apart with initials or more of their names, which pnpm gen:references doesn't write yet: add that to scripts/lib/references.ts first.`,
+	);
 	const stale =
 		page === expected
 			? []
 			: [
 					`${referencesPageFile} isn't the page that ${referencesFile} gives. Run pnpm gen:references to write it again, and change the list rather than the page.`,
 				];
+	const written =
+		page === undefined
+			? [
+					`${referencesPageFile} is missing. Run pnpm gen:references to write it from ${referencesFile}.`,
+				]
+			: stale;
 	return {
-		violations:
-			page === undefined
-				? [
-						`${referencesPageFile} is missing. Run pnpm gen:references to write it from ${referencesFile}.`,
-					]
-				: stale,
+		violations: [...repeated, ...written],
 		references: new Set(checked.references.map(({ id }) => id)),
 	};
 }
@@ -454,49 +474,35 @@ function citationsOf(
 }
 
 /**
-Checks what a catalogue entry names against what exists: its family, its ballot type, each voting criterion and each reference it cites. Until its first spec version, it lists the parameters it's expected to add, and none is one its ballot type already takes.
+Checks what a catalogue entry names against what exists: its family, its ballot type, each voting criterion and each reference it cites.
 @param file - The entry's path from the repository's root, for the messages.
 @param entry - The entry, which has its shape.
-@param known - What exists.
-@returns A message for each problem, or none.
+@param existing - What exists.
+@returns A message for each name that names nothing, or none.
 */
-function entryReferenceViolations(file: string, entry: CatalogueEntry, known: Known): string[] {
+function unknownNameViolations(file: string, entry: CatalogueEntry, existing: Existing): string[] {
 	const violations: string[] = [];
-	if (!known.families.has(entry.family)) {
+	if (!existing.families.has(entry.family)) {
 		violations.push(
 			`${file}: file/family names "${entry.family}", which ${familiesDirectory} has no family for.`,
 		);
 	}
-	const parameters = known.ballotTypes.get(entry.ballotType);
-	if (parameters === undefined) {
+	if (!existing.ballotTypes.has(entry.ballotType)) {
 		violations.push(
 			`${file}: file/ballotType names "${entry.ballotType}", which no version of the ballot types lists.`,
 		);
 	}
 	for (const [index, { criterion }] of entry.criteria.entries()) {
-		if (!known.criteria.has(criterion)) {
+		if (!existing.criteria.has(criterion)) {
 			violations.push(
 				`${file}: file/criteria/${String(index)}/criterion names "${criterion}", which ${criteriaFile} doesn't define.`,
 			);
 		}
 	}
 	for (const { pointer, reference } of citationsOf(entry)) {
-		if (known.references?.has(reference) === false) {
+		if (existing.references?.has(reference) === false) {
 			violations.push(
 				`${file}: ${pointer} names "${reference}", which ${referencesFile} doesn't list.`,
-			);
-		}
-	}
-	if (entry.expectedParameters === undefined) {
-		violations.push(
-			`${file}: file/expectedParameters is missing. Until its first spec version, a catalogue entry lists the parameters it's expected to add to its ballot type's, even when there are none.`,
-		);
-		return violations;
-	}
-	for (const [index, { id }] of entry.expectedParameters.entries()) {
-		if (parameters?.has(id) === true) {
-			violations.push(
-				`${file}: file/expectedParameters/${String(index)}/id is "${id}", which its ballot type, "${entry.ballotType}", takes already. Expected parameters are those it adds to its ballot type's.`,
 			);
 		}
 	}
@@ -504,25 +510,52 @@ function entryReferenceViolations(file: string, entry: CatalogueEntry, known: Kn
 }
 
 /**
+Checks a catalogue entry's expected parameters: until its first spec version, it lists the parameters it's expected to add to its ballot type's, and none is one its ballot type already takes.
+@param file - The entry's path from the repository's root, for the messages.
+@param entry - The entry, which has its shape.
+@param existing - What exists, for its ballot type's parameters.
+@returns A message for each problem, or none.
+*/
+function expectedParameterViolations(
+	file: string,
+	entry: CatalogueEntry,
+	existing: Existing,
+): string[] {
+	if (entry.expectedParameters === undefined) {
+		return [
+			`${file}: file/expectedParameters is missing. Until its first spec version, a catalogue entry lists the parameters it's expected to add to its ballot type's, even when there are none.`,
+		];
+	}
+	const taken = existing.ballotTypes.get(entry.ballotType);
+	return entry.expectedParameters.flatMap(({ id }, index) => {
+		return taken?.has(id) === true
+			? [
+					`${file}: file/expectedParameters/${String(index)}/id is "${id}", which its ballot type, "${entry.ballotType}", takes already. Expected parameters are those it adds to its ballot type's.`,
+				]
+			: [];
+	});
+}
+
+/**
 Checks the catalogue: each entry in docs/methods/specs/ is a voting method's directory, named for its identifier in lowercase kebab-case, holding only its catalogue entry, `method.json`, for now. Each entry is one that `catalogueEntryErrors` accepts, and what it names exists. No two voting methods share a name.
 @param files - The files the check reads.
-@param known - What exists, for the entries' references.
+@param existing - What exists, for what the entries name.
 @returns A message for each problem, the families the entries name, the references they cite, and whether every entry could be read, so that what they name and cite is known in full.
 */
 function catalogueCheck(
 	files: MethodsFiles,
-	known: Known,
+	existing: Existing,
 ): {
 	readonly violations: string[];
-	readonly named: ReadonlySet<string>;
-	readonly cited: ReadonlySet<string>;
+	readonly namedFamilies: ReadonlySet<string>;
+	readonly citedReferences: ReadonlySet<string>;
 	readonly isComplete: boolean;
 } {
 	let isComplete = true;
 	const violations: string[] = [];
-	const named = new Set<string>();
-	const cited = new Set<string>();
-	const names = new Map<string, string>();
+	const namedFamilies = new Set<string>();
+	const citedReferences = new Set<string>();
+	const named: [file: string, name: string][] = [];
 	for (const method of files.list(specsDirectory)) {
 		const directory = `${specsDirectory}/${method.name}`;
 		if (method.isFile() || !kebabCase.test(method.name)) {
@@ -549,21 +582,22 @@ function catalogueCheck(
 			isComplete = false;
 			continue;
 		}
-		named.add(checked.family);
+		namedFamilies.add(checked.family);
 		for (const { reference } of citationsOf(checked)) {
-			cited.add(reference);
+			citedReferences.add(reference);
 		}
-		violations.push(...entryReferenceViolations(file, checked, known));
-		const other = names.get(checked.name);
-		if (other === undefined) {
-			names.set(checked.name, file);
-		} else {
-			violations.push(
-				`${file} gives the name "${checked.name}", as ${other} does. No two voting methods share a name.`,
-			);
-		}
+		violations.push(
+			...unknownNameViolations(file, checked, existing),
+			...expectedParameterViolations(file, checked, existing),
+		);
+		named.push([file, checked.name]);
 	}
-	return { violations, named, cited, isComplete };
+	return {
+		violations: [...violations, ...sharedNameViolations(named, 'voting methods')],
+		namedFamilies,
+		citedReferences,
+		isComplete,
+	};
 }
 
 /**
@@ -593,6 +627,7 @@ function linkedReferences(files: MethodsFiles): ReadonlySet<string> {
 		for (const target of targets) {
 			const hash = target.indexOf('#');
 			const file = target.slice(0, Math.max(hash, 0));
+			// A link's target is a URL, which Bitbucket and GitHub match case and all, so the paths are compared exactly, not as files on disk are (isSamePath).
 			if (
 				hash > 0 &&
 				!scheme.test(file) &&
@@ -632,7 +667,7 @@ export function methodsViolations(files: MethodsFiles): string[] {
 		references: references.references,
 	});
 	const unnamed = [...(catalogue.isComplete ? families.families : [])]
-		.filter(([id]) => !catalogue.named.has(id))
+		.filter(([id]) => !catalogue.namedFamilies.has(id))
 		.map(
 			([, file]) =>
 				`${file} is a family with no voting method. Each family has at least one, whose catalogue entry names it.`,
@@ -643,7 +678,7 @@ export function methodsViolations(files: MethodsFiles): string[] {
 			? []
 			: [...references.references];
 	const uncited = listed
-		.filter((id) => !catalogue.cited.has(id) && !linked.has(id))
+		.filter((id) => !catalogue.citedReferences.has(id) && !linked.has(id))
 		.map(
 			(id) =>
 				`${referencesFile} lists "${id}", which nothing cites. A catalogue entry cites it, or a page in docs/ links to ${referencesPageFile}#${id}.`,
