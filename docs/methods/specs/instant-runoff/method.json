@@ -1,0 +1,17 @@
+{
+	"name": "Instant-runoff",
+	"family": "stv",
+	"ballotType": "ranked",
+	"elects": "one",
+	"criteria": [
+		{
+			"criterion": "condorcet-winner-criterion",
+			"passes": false,
+			"sources": [
+				{ "reference": "tideman-1987", "at": "p. 186" },
+				{ "reference": "zwicker-2016", "at": "p. 38" }
+			]
+		}
+	],
+	"expectedParameters": []
+}

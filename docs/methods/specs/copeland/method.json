@@ -1,0 +1,17 @@
+{
+	"name": "Copeland",
+	"family": "condorcet",
+	"ballotType": "ranked",
+	"elects": "one",
+	"criteria": [
+		{
+			"criterion": "condorcet-winner-criterion",
+			"passes": true,
+			"sources": [
+				{ "reference": "zwicker-2016", "at": "p. 36" },
+				{ "reference": "pacuit-2019", "at": "Section 3.1.1" }
+			]
+		}
+	],
+	"expectedParameters": []
+}

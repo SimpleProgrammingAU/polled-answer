@@ -1,6 +1,6 @@
 # Voting methods
 
-Each voting method Polled Answer counts is specified here before the engine counts it. The engine implements these method specs, the education API's `GET /methods` is built from them, and the engine's tests check against their worked examples. [ADR 0012](../adr/0012-what-a-spec-version-specifies-never-changes.md) records why they're laid out this way, and the [glossary](../../GLOSSARY.md) defines method spec, catalogue entry, spec version and family page.
+Each voting method Polled Answer counts is specified here before the engine counts it. The engine implements these method specs, the education API's `GET /methods` is built from them, and the engine's tests check against their worked examples. [ADR 0012](../adr/0012-what-a-spec-version-specifies-never-changes.md) records why they're laid out this way, and the [glossary](../../GLOSSARY.md) defines method spec, catalogue entry, spec version, family page and voting criterion.
 
 ## Layout
 
@@ -15,6 +15,8 @@ docs/methods/
 │   └── <n>.json             its machine-readable parts, if it needs any
 ├── criteria.md              each voting criterion, defined once
 ├── datasets.md              the golden datasets, and where each comes from
+├── references.json          every work the method specs cite, each once
+├── references.md            the same works in APA 7 style, written from references.json
 ├── templates/
 │   ├── family-page.md
 │   └── spec-version.md
@@ -32,18 +34,23 @@ Phase 2 writes these files. Until a file exists, this README names it without li
 
 ## Identifiers
 
-A family's identifier is its file name, without `.md` or `.json`, and a voting method's is its directory's name, such as `stv-senate`. A ballot type's comes from the version of the ballot types that defines it, which lists it in its `<n>.json`, and a voting criterion's comes from `criteria.md`, which defines it. Every identifier is lowercase kebab-case, except a parameter's, which is camelCase because it's a field in a poll's parameter values ([API conventions](../api-conventions.md#resources-and-fields)). A file never repeats its own identifier, but other files refer to it, as a catalogue entry names its family. A poll names a voting method by its identifier, never a family.
+A family's identifier is its file name, without `.md` or `.json`, and a voting method's is its directory's name, such as `au-stv-senate`. A ballot type's comes from the version of the ballot types that defines it, which lists it in its `<n>.json`. A voting criterion's is the id GitHub gives its `##` heading in `criteria.md`, so `## Condorcet winner criterion` gives `condorcet-winner-criterion`. A reference's is the id GitHub gives its heading in `references.md`, such as `zwicker-2016` for `## Zwicker (2016)`, and its `id` in `references.json` repeats it. So a page links to either by its identifier, as `criteria.md#condorcet-winner-criterion` or `references.md#zwicker-2016`. Neither heading gives itself an id with `{#…}`, which GitHub doesn't honour. Every identifier is lowercase kebab-case, except a parameter's, which is camelCase because it's a field in a poll's parameter values ([API conventions](../api-conventions.md#resources-and-fields)). A file never repeats its own identifier, but other files refer to it, as a catalogue entry names its family. A poll names a voting method by its identifier, never a family.
 
-A voting method's identifier is fixed from its first spec version, because polls name it, and so is its ballot type's. A family's or a voting criterion's can change, since nothing a poll freezes names one. No identifier is ever reused.
+A voting method that follows one jurisdiction's official rules starts its identifier with that jurisdiction's code, in lowercase: the ISO 3166-1 code for a country's rules, such as `au-stv-senate` for the Australian Senate's, and the ISO 3166-2 code for a state's or a territory's, such as `au-tas-hare-clark` for Tasmania's. Another jurisdiction's rules make another voting method beside it. A voting method that follows no one jurisdiction's rules, such as `schulze`, has no code.
+
+A voting method's identifier is fixed from its first spec version, because polls name it, and so is its ballot type's. A family's, a voting criterion's or a reference's can change, since nothing a poll freezes names one. No identifier is ever reused.
 
 ## What each file holds
 
 Each fact is stored once. For example, Condorcet-consistent is the Condorcet winner criterion, so a catalogue entry records it among the voting criteria and nowhere else. A page's heading repeats its family's, voting method's or ballot type's name, and a check keeps the two the same.
 
-`pnpm check:methods` is that check. So far it covers the ballot types, whose directory holds only each version's `<n>.json` and `<n>.md`, and every version has both:
+`pnpm check:methods` is that check. Each JSON file matches its TypeBox schema in [`method-files.ts`](../../packages/api/src/method-files.ts), and everything a file names exists. So far it covers:
 
-- `<n>.json` matches its TypeBox schema in [`method-files.ts`](../../packages/api/src/method-files.ts). It defines each parameter once, and each ballot type names the parameters it takes, all of them defined there. No two ballot types share an identifier or a name, and every parameter is taken by a ballot type.
-- `<n>.md` has a `##` heading for each ballot type's name, in the order `<n>.json` lists them.
+- **The ballot types**, whose directory holds only each version's `<n>.json` and `<n>.md`, and every version has both. `<n>.json` defines each parameter once, and each ballot type names the parameters it takes, all of them defined there. No two ballot types share an identifier or a name, and every parameter is taken by a ballot type. `<n>.md` has a `##` heading for each ballot type's name, in the order `<n>.json` lists them.
+- **The families**, whose directory holds only each family's `<family>.json` and `<family>.md`, and every family has both. The page's title, its first heading, is the name the JSON gives. No two families share a name, and every family has a voting method.
+- **The voting criteria**: the id GitHub gives each `##` heading in `criteria.md` is lowercase kebab-case, no heading gives itself an id with `{#…}`, and no two criteria share a heading.
+- **The reference list**: no two references share an identifier or a heading, each reference's identifier is its heading's id, and `references.md` is exactly the page `pnpm gen:references` writes from `references.json`. A catalogue entry cites each reference, or a page in `docs/` links to it, as the link rules read a link.
+- **The catalogue**: each directory in `specs/` holds only its catalogue entry, `method.json`, for now. The family, ballot type, voting criteria and references that the entry names exist, it lists its expected parameters, and none of them is one its ballot type takes already. No two voting methods share a name.
 
 It grows to cover each kind of file as the first one arrives. Lint checks every JSON file here too, so none holds a key twice: `JSON.parse` keeps the last, and another language's parser may keep the first.
 
@@ -51,7 +58,36 @@ The engine doesn't read these files. Whoever calls it passes it the values it ne
 
 ### A catalogue entry
 
-`specs/<method>/method.json` holds a voting method's name, family and ballot type, whether it elects one winner or several, whether it's proportional, with its sources, and the voting criteria it passes and fails, each with its sources. It describes the voting method as its newest spec version counts. Before the voting method's first spec version, the entry also lists the parameters it's expected to take, and the change that adds version 1 removes them.
+`specs/<method>/method.json` holds:
+
+- `name`: the voting method's name, which its spec versions' titles repeat;
+- `family` and `ballotType`: the identifiers of its family and of the ballot type it counts;
+- `elects`: `"one"` when it fills one seat, and `"several"` when it fills more. Under a party-list method, one option can win several seats;
+- `proportional`, only when it elects several: whether it's proportional, as `value`, with its `sources`. A voting method is proportional when every group of voters large enough to fill a share of the seats, who back the same options above the others, wins about that share. Each verdict is its sources', since they differ on how near is near enough;
+- `criteria`: the voting criteria it passes and fails, each as its `criterion`'s identifier, whether it `passes`, and its `sources`. A criterion that's only for voting methods that elect one, or only for those that elect several, says so in the first paragraph of its section in `criteria.md`, as `_For voting methods that elect one._` or `_For voting methods that elect several._`, and the check rejects an entry for the other kind that lists it. Condorcet-consistent is the Condorcet winner criterion, which is only for voting methods that elect one;
+- `expectedParameters`, before its first spec version: the parameters it's expected to add to its ballot type's, in [the parameter format](#the-parameter-format), such as the number of seats. A poll sets each of its ballot type's parameters that a spec version doesn't fix, so those aren't listed again.
+
+Each source is a citation: the identifier of a `reference` in the [reference list](#references), and `at`, where in the work the claim is made, in APA's forms, such as `p. 52`, `pp. 52–53`, `Section 4.2` or `Table 3`, when it's made in one place.
+
+```json
+{
+	"name": "Australian Senate STV",
+	"family": "stv",
+	"ballotType": "ranked",
+	"elects": "several",
+	"proportional": {
+		"value": true,
+		"sources": [
+			{ "reference": "australian-electoral-commission-nd", "at": "p. 1" },
+			{ "reference": "tideman-1995" }
+		]
+	},
+	"criteria": [],
+	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]
+}
+```
+
+A catalogue entry describes the voting method as its newest spec version counts. The change that adds its first spec version moves its expected parameters into `1.json`, and removes `expectedParameters`.
 
 A catalogue entry is corrected in place, because nothing in it can change a count. Its ballot type, and whether it elects one winner or several, are fixed from the voting method's first spec version, as its identifier is: a change to either makes a separate voting method.
 
@@ -70,15 +106,34 @@ So a voting method's identifier and spec version alone say how a poll counts. Th
 
 ### A family page
 
-`families/<family>.md` explains its family's shared idea, for teaching, and never says how a voting method counts. `families/<family>.json` holds the family's name.
+`families/<family>.md` explains its family's shared idea, for teaching, and never says how a voting method counts. `families/<family>.json` holds the family's name, which the page's title repeats, as `{ "name": "Single transferable vote" }`.
 
 ### Pages the method specs share
 
 - `ballot-types/<n>.md`: each ballot type's shape and parameters, and the validity rules that belong to the ballot type rather than to a voting method. Versioned as spec versions are, always with a `<n>.json` beside it that defines the parameters and lists each ballot type's identifier, name and the parameters it takes. [Version 1](ballot-types/1.md) defines single choice, multi-choice, ranked, scored and graded.
 - `tie-breaks/<n>.md`: how a tie is broken, and how a spec version declares its tie-break points. Versioned as spec versions are, with a `<n>.json` beside it if it needs one.
-- `criteria.md`: each voting criterion that a catalogue entry names, defined once. Not versioned, since a voting criterion never changes a count.
+- [`criteria.md`](criteria.md): each voting criterion that a catalogue entry names, defined once. Not versioned, since a voting criterion never changes a count.
+- [`references.json`](references.json) and [`references.md`](references.md): every work that a method spec or catalogue entry cites, as the next section says. Not versioned.
 - `datasets.md`: each golden dataset, where it comes from and its terms of use. Not versioned. The datasets themselves stay outside `docs/`.
 - `templates/`: the family-page and spec-version templates.
+
+### References
+
+`references.json` lists every work that a method spec or catalogue entry cites, each once, in fields modelled on [CSL-JSON](https://github.com/citation-style-language/schema), the format that reference managers such as Zotero use, with its field names in camelCase as the API's are. [`method-files.ts`](../../packages/api/src/method-files.ts) has their schema. Each reference has an `id`, which entries cite and pages link to, and a `type`, which says what other fields it has:
+
+| `type`        | Required fields                                                                          | Optional fields                 |
+| ------------- | ---------------------------------------------------------------------------------------- | ------------------------------- |
+| `article`     | `authors`, `year`, `title`, `containerTitle` (the journal), `pages`                      | `volume`, `issue`, `doi`, `url` |
+| `chapter`     | `authors`, `year`, `title`, `editors`, `containerTitle` (the book), `pages`, `publisher` | `edition`, `doi`, `url`         |
+| `book`        | `authors`, `year`, `title`, `publisher`                                                  | `edition`, `doi`, `url`         |
+| `legislation` | `title`, with its year, `jurisdiction`, `url`                                            | `version`                       |
+| `webpage`     | `title`, `publisher` (the website, or the organisation that publishes it), `url`         | `authors`, `year`, `accessed`   |
+
+A person is `{ "family", "given" }`, without `given` for someone known by one name. A webpage that names no authors has its publisher as its author. Another type is added when a work needs one.
+
+`pnpm gen:references` writes `references.md` from the list, in APA 7 style. Each reference sits under a heading that cites it, such as `## Zwicker (2016)`, in APA's order, and two works by the same authors in the same year are `2016a` and `2016b`. An Act's heading gives its version too, if it cites one. A page cites a work by linking to its heading, as `references.md#zwicker-2016`, and the check requires each reference's `id` to be its heading's id, so a second work by the same authors in the same year renames the first: `zwicker-2016` becomes `zwicker-2016a`, in every citation too. APA tells works by different authors who share a heading apart with initials or more of their names, which `pnpm gen:references` doesn't write yet, so the check fails on them. Change the list, never the page: the check fails when the page isn't what the list gives.
+
+A reference is corrected in place only to fix how it's written. A different edition or version of a work is a different reference, with its own identifier. A spec version that cites the edition of the official rules it follows never changes, so neither may what its citation leads to.
 
 ## The parameter format
 
@@ -92,8 +147,9 @@ Each parameter has an identifier, a name and a kind, from a closed list. A kind 
 | `count`   | `{ "min": 1, "max": "all" }` | How many of the poll's options. `min` and `max` are each a safe integer of at least 1, or `"all"`, the number of options. An integer larger than the number of options stands for the number of options, and read that way, `min` is no more than `max`. |
 | `range`   | `{ "min": 0, "max": 5 }`     | Two safe integers, with `min` less than `max`.                                                                                                                                                                                                           |
 | `labels`  | `["Good", "Fair", "Poor"]`   | Two or more strings, all different and none empty, in an order that the parameter gives a meaning to.                                                                                                                                                    |
+| `size`    | `3`                          | A safe integer of at least 1, such as a number of seats. Unlike `count`, it isn't bounded by the poll's number of options, since a party-list method can fill more seats than it has options.                                                            |
 
-[Ballot types version 1](ballot-types/1.md) added these four. Later pages add kinds as they need them, each with an example here. A kind has no fields of its own yet, so a parameter's kind alone says what values it takes. When a voting method needs to narrow a parameter, such as a scale that starts at 0, it adds an optional field for that.
+[Ballot types version 1](ballot-types/1.md) added the first four, and the catalogue added `size` for the voting methods that elect several. Later pages add kinds as they need them, each with an example here. A kind has no fields of its own yet, so a parameter's kind alone says what values it takes. When a voting method needs to narrow a parameter, such as a scale that starts at 0, it adds an optional field for that.
 
 A kind can bound a value by something about the poll, as `count` does by its number of options, which JSON Schema can't say. The page that defines the parameter states the bound in its normative sections, so any other implementation follows it from there. The API checks it whenever a Draft poll's rules change, and again when they freeze, against the spec version they freeze under. Every number is an integer ([ADR 0006](../adr/0006-canonical-json-records.md)).
 

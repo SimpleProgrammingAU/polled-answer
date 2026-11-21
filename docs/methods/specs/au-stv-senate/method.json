@@ -1,0 +1,15 @@
+{
+	"name": "Australian Senate STV",
+	"family": "stv",
+	"ballotType": "ranked",
+	"elects": "several",
+	"proportional": {
+		"value": true,
+		"sources": [
+			{ "reference": "australian-electoral-commission-nd", "at": "p. 1" },
+			{ "reference": "tideman-1995" }
+		]
+	},
+	"criteria": [],
+	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]
+}

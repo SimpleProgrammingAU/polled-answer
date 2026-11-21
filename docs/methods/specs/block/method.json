@@ -1,0 +1,12 @@
+{
+	"name": "Block voting",
+	"family": "plurality",
+	"ballotType": "multi-choice",
+	"elects": "several",
+	"proportional": {
+		"value": false,
+		"sources": [{ "reference": "elkind-et-al-2017", "at": "pp. 613, 618" }]
+	},
+	"criteria": [],
+	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]
+}

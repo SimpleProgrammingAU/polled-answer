@@ -1,0 +1,15 @@
+{
+	"name": "Proportional Approval",
+	"family": "approval",
+	"ballotType": "multi-choice",
+	"elects": "several",
+	"proportional": {
+		"value": true,
+		"sources": [
+			{ "reference": "lackner-and-skowron-2023", "at": "p. 53" },
+			{ "reference": "aziz-et-al-2017" }
+		]
+	},
+	"criteria": [],
+	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]
+}

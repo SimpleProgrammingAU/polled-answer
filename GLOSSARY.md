@@ -9,7 +9,7 @@ A single question put to an electorate, with one set of options, one voting meth
 _Avoid_: Election, vote, survey, referendum
 
 **Option**:
-Something a voter can choose in a poll. A candidate is one kind of option.
+Something a voter can choose in a poll. A candidate or a party is one kind of option.
 _Avoid_: Candidate, choice, answer
 
 **Secret poll**:
@@ -34,6 +34,10 @@ _Avoid_: Public summary
 The rules that turn a poll's ballots into its result, such as plurality, instant-runoff or Schulze.
 _Avoid_: Polling methodology, polling system, tally method, electoral system, sub-method, variant, rule set
 
+**Seat**:
+One of the places a poll's result fills. A single-winner voting method fills one, and a multi-winner one fills several, where under a party-list method one option can win more than one.
+_Avoid_: Position, vacancy
+
 **Method family**:
 A group of voting methods that share a counting idea, such as STV or Condorcet. Each voting method belongs to exactly one family, and a poll always names a voting method, never a family.
 _Avoid_: Parent method, method type, category
@@ -45,6 +49,10 @@ _Avoid_: Method specification, method definition, method page
 **Catalogue entry**:
 A voting method's entry in the method catalogue: its name, family and properties, and the voting criteria it passes and fails, each with its sources. Correcting it changes no count, so it needs no new spec version.
 _Avoid_: Method metadata, method listing
+
+**Voting criterion**:
+A standard that a voting method meets, or fails, across every possible set of voters' preferences, such as always electing the Condorcet winner when there is one.
+_Avoid_: Axiom, fairness criterion, property
 
 **Spec version**:
 One of the numbered versions in which a method spec says how its voting method counts, which a poll's frozen rules name. What it specifies never changes: a correction is a new spec version, and a poll is still counted under the version its rules froze with, so it causes no recount.

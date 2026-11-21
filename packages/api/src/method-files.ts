@@ -1,18 +1,39 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The shapes of the machine-readable files in docs/methods/, which hold only values (ADR 0012). Only the ballot types' `<n>.json` has one yet. `pnpm check:methods` checks the files against them, and phase 4's `GET /methods` will read the files.
+// The shapes of the machine-readable files in docs/methods/, which hold only values (ADR 0012): the ballot types' `<n>.json`, each family's `<family>.json`, each voting method's catalogue entry, `method.json`, and the reference list, `references.json`. `pnpm check:methods` checks the files against them, and phase 4's `GET /methods` will read the files.
 
-import { Ajv2020, type DefinedError } from 'ajv/dist/2020.js';
-import { Type, type Static } from 'typebox';
+import { Ajv2020, type DefinedError, type ValidateFunction } from 'ajv/dist/2020.js';
+import { Type, type Static, type TSchema } from 'typebox';
 
 import { escapeToken } from './json-pointer.ts';
 
+// Text with no space at either end, so that a heading repeating it can match it exactly.
+const textPattern = String.raw`^\S(?:.*\S)?$`;
+
+/** The pattern of every identifier in docs/methods/ but a parameter's: lowercase kebab-case, as docs/methods/README.md, "Identifiers", has it. */
+export const identifierPattern = '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$';
+
+/**
+A string for a person to read, with no space at either end.
+@param description - What it holds, for the schema's description.
+@returns Its schema.
+*/
+function text(description: string) {
+	return Type.String({ pattern: textPattern, description });
+}
+
+/**
+A lowercase kebab-case identifier, such as a family's or a reference's.
+@param description - What it identifies, for the schema's description.
+@returns Its schema.
+*/
+function identifier(description: string) {
+	return Type.String({ pattern: identifierPattern, description });
+}
+
 // A name, for a person to read, with no space at either end, so that a heading repeating it can match it exactly.
-const Name = Type.String({
-	pattern: String.raw`^\S(?:.*\S)?$`,
-	description: 'For a person to read, with no space at either end.',
-});
+const Name = text('For a person to read, with no space at either end.');
 
 // A parameter's identifier: camelCase, since it's a field in a poll's parameter values (docs/api-conventions.md, "Resources and fields").
 const ParameterId = Type.String({
@@ -21,7 +42,7 @@ const ParameterId = Type.String({
 });
 
 /** What values a parameter takes: one of the parameter format's kinds, whose rules docs/methods/README.md, "The parameter format", gives. */
-export const ParameterKind = Type.Enum(['boolean', 'count', 'range', 'labels'], {
+export const ParameterKind = Type.Enum(['boolean', 'count', 'range', 'labels', 'size'], {
 	description:
 		'What values the parameter takes. Each kind\'s rules are in docs/methods/README.md, "The parameter format".',
 });
@@ -52,10 +73,7 @@ export type Parameter = Static<typeof Parameter>;
 export const BallotType = Type.Object(
 	{
 		/** Its identifier, which catalogue entries name: lowercase kebab-case (docs/methods/README.md, "Identifiers"). */
-		id: Type.String({
-			pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$',
-			description: 'Lowercase kebab-case. Catalogue entries name the ballot type by it.',
-		}),
+		id: identifier('Lowercase kebab-case. Catalogue entries name the ballot type by it.'),
 		/** Its name, which its section's heading repeats. */
 		name: Name,
 		/** The identifiers of the parameters it takes, which a voting method fixes or leaves to the poll. */
@@ -92,40 +110,416 @@ export const BallotTypesFile = Type.Object(
 /** A value {@link BallotTypesFile} accepts. */
 export type BallotTypesFile = Static<typeof BallotTypesFile>;
 
-const ajv = new Ajv2020({ allErrors: true });
-const validate = ajv.compile<BallotTypesFile>(BallotTypesFile);
+/** A person who wrote or edited a work that a reference cites. */
+export const Person = Type.Object(
+	{
+		/** Their family name, as the work gives it. */
+		family: text('Their family name, as the work gives it.'),
+		/** Their given names or initials, which the reference list shortens to initials. Left out for someone known by one name. */
+		given: Type.Optional(
+			text(
+				'Their given names or initials, which the reference list shortens to initials. Left out for someone known by one name.',
+			),
+		),
+	},
+	{ additionalProperties: false, description: 'A person who wrote or edited a work.' },
+);
+
+/** A value {@link Person} accepts. */
+export type Person = Static<typeof Person>;
 
 /**
-Whether a value has {@link BallotTypesFile}'s shape. {@link ballotTypesFileErrors} checks more than the shape, and says what's wrong.
-@param value - The value, such as a file's contents, parsed.
-@returns Whether it has the shape.
-@example
-```ts
-isBallotTypesFile({ parameters: [], ballotTypes: [{ id: 'single-choice', name: 'Single choice', parameters: [] }] }); // true
-```
+A list of people, in the order the work gives them.
+@param description - Who they are, for the schema's description.
+@returns Its schema.
 */
-export function isBallotTypesFile(value: unknown): value is BallotTypesFile {
-	return validate(value);
+function people(description: string) {
+	return Type.Array(Person, { minItems: 1, description });
 }
+
+// The fields every reference has.
+const referenceId = identifier(
+	'Lowercase kebab-case, such as `zwicker-2016`. Catalogue entries cite the reference by it, and pages link to it as `references.md#<id>`.',
+);
+const year = Type.Integer({ minimum: 1, maximum: 9999, description: 'The year it was published.' });
+const title = text('Its title, in the case the reference list gives it.');
+const doi = Type.String({
+	pattern: String.raw`^10\.\d{4,9}/[^\s<>]+$`,
+	description:
+		'Its DOI, without `https://doi.org/`, such as `10.1007/978-3-642-20441-8_3`, with no `<` or `>`, which would end its link.',
+});
+const url = Type.String({
+	pattern: String.raw`^https://[^\s<>]+$`,
+	description: 'Where to read it: an https URL, with no `<` or `>`, which would end its link.',
+});
+const edition = Type.Integer({
+	minimum: 2,
+	description: "Its edition, when it isn't the first.",
+});
+
+/** A reference to a journal article. */
+export const ArticleReference = Type.Object(
+	{
+		/** Its identifier. */
+		id: referenceId,
+		/** What kind of work it is. */
+		type: Type.Literal('article', { description: 'A journal article.' }),
+		/** Its authors. */
+		authors: people('Its authors.'),
+		/** The year it was published. */
+		year,
+		/** Its title. */
+		title,
+		/** The journal's name. */
+		containerTitle: text("The journal's name."),
+		/** The journal's volume, if it numbers its volumes. */
+		volume: Type.Optional(text("The journal's volume, if it numbers its volumes.")),
+		/** The journal's issue, if it numbers its issues. */
+		issue: Type.Optional(text("The journal's issue, if it numbers its issues.")),
+		/** Its pages, such as `267–303`. */
+		pages: text('Its pages, such as `267–303`.'),
+		/** Its DOI, if it has one. */
+		doi: Type.Optional(doi),
+		/** Where to read it, if it has no DOI. */
+		url: Type.Optional(url),
+	},
+	{ additionalProperties: false, description: 'A journal article.' },
+);
+
+/** A reference to a chapter in an edited book. */
+export const ChapterReference = Type.Object(
+	{
+		/** Its identifier. */
+		id: referenceId,
+		/** What kind of work it is. */
+		type: Type.Literal('chapter', { description: 'A chapter in an edited book.' }),
+		/** The chapter's authors. */
+		authors: people("The chapter's authors."),
+		/** The year the book was published. */
+		year,
+		/** The chapter's title. */
+		title,
+		/** The book's editors. */
+		editors: people("The book's editors."),
+		/** The book's title. */
+		containerTitle: text("The book's title."),
+		/** The book's edition, when it isn't the first. */
+		edition: Type.Optional(edition),
+		/** The chapter's pages in the book, such as `19–91`. */
+		pages: text("The chapter's pages in the book, such as `19–91`."),
+		/** The book's publisher. */
+		publisher: text("The book's publisher."),
+		/** The chapter's DOI, if it has one. */
+		doi: Type.Optional(doi),
+		/** Where to read it, if it has no DOI. */
+		url: Type.Optional(url),
+	},
+	{ additionalProperties: false, description: 'A chapter in an edited book.' },
+);
+
+/** A reference to a book. */
+export const BookReference = Type.Object(
+	{
+		/** Its identifier. */
+		id: referenceId,
+		/** What kind of work it is. */
+		type: Type.Literal('book', { description: 'A book.' }),
+		/** Its authors. */
+		authors: people('Its authors.'),
+		/** The year it was published. */
+		year,
+		/** Its title. */
+		title,
+		/** Its edition, when it isn't the first. */
+		edition: Type.Optional(edition),
+		/** Its publisher. */
+		publisher: text('Its publisher.'),
+		/** Its DOI, if it has one. */
+		doi: Type.Optional(doi),
+		/** Where to read it, if it has no DOI. */
+		url: Type.Optional(url),
+	},
+	{ additionalProperties: false, description: 'A book.' },
+);
+
+/** A reference to an Act, or another piece of legislation. */
+export const LegislationReference = Type.Object(
+	{
+		/** Its identifier. */
+		id: referenceId,
+		/** What kind of work it is. */
+		type: Type.Literal('legislation', {
+			description: 'An Act, or another piece of legislation.',
+		}),
+		/** Its title, with its year, such as `Commonwealth Electoral Act 1918`. */
+		title: text('Its title, with its year, such as `Commonwealth Electoral Act 1918`.'),
+		/** Its jurisdiction, abbreviated as Australian citations do, such as `Cth` or `Tas`. */
+		jurisdiction: text(
+			'Its jurisdiction, abbreviated as Australian citations do, such as `Cth` or `Tas`.',
+		),
+		/** The version it cites, such as `Compilation No. 79`, when it cites one. */
+		version: Type.Optional(
+			text('The version it cites, such as `Compilation No. 79`, when it cites one.'),
+		),
+		/** Where to read it. */
+		url,
+	},
+	{ additionalProperties: false, description: 'An Act, or another piece of legislation.' },
+);
+
+/** A reference to a page on a website. */
+export const WebpageReference = Type.Object(
+	{
+		/** Its identifier. */
+		id: referenceId,
+		/** What kind of work it is. */
+		type: Type.Literal('webpage', { description: 'A page on a website.' }),
+		/** Its authors, when it names any. Otherwise its publisher is its author. */
+		authors: Type.Optional(
+			people('Its authors, when it names any. Otherwise its publisher is its author.'),
+		),
+		/** The year it was published, when it gives one. */
+		year: Type.Optional(year),
+		/** Its title. */
+		title,
+		/** The website's name, or the organisation that publishes it. */
+		publisher: text("The website's name, or the organisation that publishes it."),
+		/** When it was read, as `YYYY-MM-DD`, for a page whose content changes. */
+		accessed: Type.Optional(
+			Type.String({
+				pattern: String.raw`^\d{4}-\d{2}-\d{2}$`,
+				description: 'When it was read, as `YYYY-MM-DD`, for a page whose content changes.',
+			}),
+		),
+		/** Where to read it. */
+		url,
+	},
+	{ additionalProperties: false, description: 'A page on a website.' },
+);
+
+// Each kind of reference, by its `type`.
+const referenceKinds = {
+	article: ArticleReference,
+	chapter: ChapterReference,
+	book: BookReference,
+	legislation: LegislationReference,
+	webpage: WebpageReference,
+} as const;
+
+/** A work that the method specs and catalogue entries cite, in fields that the reference list renders in APA 7 style. Its `type` says which fields it has. */
+export const Reference = Type.Union(
+	[ArticleReference, ChapterReference, BookReference, LegislationReference, WebpageReference],
+	{
+		description: 'A work that the method specs and catalogue entries cite.',
+	},
+);
+
+/** A value {@link Reference} accepts. */
+export type Reference = Static<typeof Reference>;
+
+/** The reference list: `docs/methods/references.json`. */
+export const ReferencesFile = Type.Object(
+	{
+		/** Every work that a method spec or catalogue entry cites, each once. */
+		references: Type.Array(Reference, {
+			minItems: 1,
+			description: 'Every work that a method spec or catalogue entry cites, each once.',
+		}),
+	},
+	{ additionalProperties: false, description: 'The reference list.' },
+);
+
+/** A value {@link ReferencesFile} accepts. */
+export type ReferencesFile = Static<typeof ReferencesFile>;
+
+/** A citation of a reference, by its identifier, at a place in the work when the claim sits in one. */
+export const Citation = Type.Object(
+	{
+		/** The reference's identifier, from the reference list. */
+		reference: identifier("The reference's identifier, from the reference list."),
+		/** Where in the work, in APA's forms, such as `p. 52`, `pp. 52–53`, `Section 4.2` or `Table 3`. */
+		at: Type.Optional(
+			text(
+				"Where in the work, in APA's forms, such as `p. 52`, `pp. 52–53` or `Section 4.2`.",
+			),
+		),
+	},
+	{ additionalProperties: false, description: 'A citation of a reference.' },
+);
+
+/** A value {@link Citation} accepts. */
+export type Citation = Static<typeof Citation>;
+
+// The citations that support a claim: at least one.
+const sources = Type.Array(Citation, {
+	minItems: 1,
+	description: 'The citations that support it.',
+});
+
+/** A family's machine-readable parts: `docs/methods/families/<family>.json`. */
+export const FamilyFile = Type.Object(
+	{
+		/** Its name, which its page's title repeats. */
+		name: Name,
+	},
+	{ additionalProperties: false, description: "A family's machine-readable parts." },
+);
+
+/** A value {@link FamilyFile} accepts. */
+export type FamilyFile = Static<typeof FamilyFile>;
+
+/** Whether a voting method passes a voting criterion, with the sources that say so. */
+export const CriterionVerdict = Type.Object(
+	{
+		/** The voting criterion's identifier, from `criteria.md`. */
+		criterion: identifier("The voting criterion's identifier, from `criteria.md`."),
+		/** Whether the voting method passes it. */
+		passes: Type.Boolean({ description: 'Whether the voting method passes it.' }),
+		/** The citations that say so. */
+		sources,
+	},
+	{
+		additionalProperties: false,
+		description: 'Whether a voting method passes a voting criterion.',
+	},
+);
+
+/** A value {@link CriterionVerdict} accepts. */
+export type CriterionVerdict = Static<typeof CriterionVerdict>;
+
+/** Whether a voting method that elects several is proportional, with the sources that say so. */
+export const Proportionality = Type.Object(
+	{
+		/** Whether it's proportional, as docs/methods/README.md, "A catalogue entry", means it. */
+		value: Type.Boolean({
+			description:
+				'Whether it\'s proportional, as docs/methods/README.md, "A catalogue entry", means it.',
+		}),
+		/** The citations that say so. */
+		sources,
+	},
+	{
+		additionalProperties: false,
+		description: 'Whether a voting method that elects several is proportional.',
+	},
+);
+
+/** A value {@link Proportionality} accepts. */
+export type Proportionality = Static<typeof Proportionality>;
+
+/** A voting method's catalogue entry: `docs/methods/specs/<method>/method.json`. */
+export const CatalogueEntry = Type.Object(
+	{
+		/** Its name, which its spec versions' titles repeat. */
+		name: Name,
+		/** Its family's identifier. */
+		family: identifier("Its family's identifier."),
+		/** The identifier of the ballot type it counts. */
+		ballotType: identifier('The identifier of the ballot type it counts.'),
+		/** Whether it fills one seat or several. Under a party-list method, one option can win several. */
+		elects: Type.Enum(['one', 'several'], {
+			description:
+				'Whether it fills one seat or several. Under a party-list method, one option can win several.',
+		}),
+		/** Whether it's proportional: only for a voting method that elects several. */
+		proportional: Type.Optional(Proportionality),
+		/** The voting criteria it passes and fails. */
+		criteria: Type.Array(CriterionVerdict, {
+			description: 'The voting criteria it passes and fails.',
+		}),
+		/** The parameters it's expected to add to its ballot type's, until its first spec version defines them. */
+		expectedParameters: Type.Optional(
+			Type.Array(Parameter, {
+				description:
+					"The parameters it's expected to add to its ballot type's, until its first spec version defines them.",
+			}),
+		),
+	},
+	{ additionalProperties: false, description: "A voting method's catalogue entry." },
+);
+
+/** A value {@link CatalogueEntry} accepts. */
+export type CatalogueEntry = Static<typeof CatalogueEntry>;
+
+const ajv = new Ajv2020({ allErrors: true });
+
+/**
+Compiles a schema, once, for checking values against it.
+@typeParam Schema - The schema's type, which gives the type of the values it accepts.
+@param schema - One of this module's TypeBox schemas.
+@returns The function that checks a value, and narrows its type when it passes.
+@throws An {@link Error} from Ajv when it can't compile the schema, which would be a mistake in this module.
+*/
+function compile<Schema extends TSchema>(schema: Schema): ValidateFunction<Static<Schema>> {
+	return ajv.compile<Static<Schema>>(schema);
+}
+
+const validateBallotTypes = compile(BallotTypesFile);
+const validateReferences = compile(ReferencesFile);
+const validateFamily = compile(FamilyFile);
+const validateEntry = compile(CatalogueEntry);
+const validateByType = new Map(
+	Object.entries(referenceKinds).map(([type, schema]) => [type, compile(schema)]),
+);
+
+// A reference with only its `type` checked, and any other fields allowed.
+const ListedReference = Type.Object(
+	{
+		/** Which kind of reference it is. */
+		type: Type.Enum(Object.keys(referenceKinds), {
+			description: 'Which kind of reference it is.',
+		}),
+	},
+	{ description: 'A reference, with only its `type` checked.' },
+);
+
+// The reference list's shape with each reference's own fields left out, so that a reference's errors come from the kind its `type` names, rather than from every kind.
+const validateReferenceList = compile(
+	Type.Object(
+		{
+			/** The references, each with only its `type` checked. */
+			references: Type.Array(ListedReference, {
+				minItems: 1,
+				description: 'The references, each with only its `type` checked.',
+			}),
+		},
+		{ additionalProperties: false, description: 'The reference list.' },
+	),
+);
 
 /**
 Says what's wrong with a value, against the schema, naming the field that's extra or missing where there is one.
 @param error - One of Ajv's errors.
+@param at - A JSON Pointer, from `file`, to the value that was checked.
 @returns The message, starting with a JSON Pointer to the place from `file`.
 */
-function schemaError(error: DefinedError): string {
-	const at = `file${error.instancePath}`;
+function schemaError(error: DefinedError, at = ''): string {
+	const place = `file${at}${error.instancePath}`;
 	switch (error.keyword) {
 		case 'additionalProperties': {
-			return `${at}/${escapeToken(error.params.additionalProperty)} isn't a field the schema allows.`;
+			return `${place}/${escapeToken(error.params.additionalProperty)} isn't a field the schema allows.`;
 		}
 		case 'required': {
-			return `${at}/${escapeToken(error.params.missingProperty)} is missing.`;
+			return `${place}/${escapeToken(error.params.missingProperty)} is missing.`;
 		}
 		default: {
-			return `${at} ${String(error.message)}`;
+			return `${place} ${String(error.message)}`;
 		}
 	}
+}
+
+/**
+Checks a value against a compiled schema.
+@param validate - The function {@link compile} gave for the schema.
+@param value - What to check, such as a file's contents, parsed.
+@param at - A JSON Pointer, from `file`, to the value.
+@returns A message for each problem, or none.
+*/
+function schemaErrors(validate: ValidateFunction, value: unknown, at = ''): string[] {
+	// Ajv sets `errors` whenever a value fails, and reads them as the errors of the keywords it defines, as its docs advise for reading their params.
+	return validate(value)
+		? []
+		: (validate.errors as DefinedError[]).map((error) => schemaError(error, at));
 }
 
 /**
@@ -144,6 +538,19 @@ function repeatedValueErrors(
 			? []
 			: [`${pointerTo(index)} repeats "${value}", from ${pointerTo(first)}.`];
 	});
+}
+
+/**
+Whether a value has {@link BallotTypesFile}'s shape. {@link ballotTypesFileErrors} checks more than the shape, and says what's wrong.
+@param value - The value, such as a file's contents, parsed.
+@returns Whether it has the shape.
+@example
+```ts
+isBallotTypesFile({ parameters: [], ballotTypes: [{ id: 'single-choice', name: 'Single choice', parameters: [] }] }); // true
+```
+*/
+export function isBallotTypesFile(value: unknown): value is BallotTypesFile {
+	return validateBallotTypes(value);
 }
 
 /**
@@ -183,8 +590,7 @@ ballotTypesFileErrors({ parameters: [], ballotTypes: [{ id: 'ranked', name: 'Ran
 */
 export function ballotTypesFileErrors(file: unknown): string[] {
 	if (!isBallotTypesFile(file)) {
-		// Ajv sets `errors` whenever a value fails, and reads them as the errors of the keywords it defines, as its docs advise for reading their params.
-		return (validate.errors as DefinedError[]).map((error) => schemaError(error));
+		return schemaErrors(validateBallotTypes, file);
 	}
 	return [
 		...repeatedValueErrors(
@@ -206,5 +612,163 @@ export function ballotTypesFileErrors(file: unknown): string[] {
 			);
 		}),
 		...parameterReferenceErrors(file),
+	];
+}
+
+/**
+Whether a value has {@link ReferencesFile}'s shape. {@link referencesFileErrors} checks more than the shape, and says what's wrong.
+@param value - The value, such as a file's contents, parsed.
+@returns Whether it has the shape.
+@example
+```ts
+isReferencesFile({ references: [{ id: 'aec', type: 'webpage', title: 'Counting the votes', publisher: 'Australian Electoral Commission', url: 'https://www.aec.gov.au/' }] }); // true
+```
+*/
+export function isReferencesFile(value: unknown): value is ReferencesFile {
+	return validateReferences(value);
+}
+
+/**
+Checks each reference in a reference list that fails its shape against the kind its `type` names, so the messages speak to that kind alone.
+@param file - The file's contents, parsed, which don't have the shape.
+@returns A message for each problem, or none.
+*/
+function referenceShapeErrors(file: unknown): string[] {
+	const listed =
+		typeof file === 'object' && file !== null && 'references' in file ? file.references : [];
+	const references: readonly unknown[] = Array.isArray(listed) ? listed : [];
+	return [
+		...schemaErrors(validateReferenceList, file),
+		...references.flatMap((reference, index) => {
+			const kind =
+				typeof reference === 'object' && reference !== null && 'type' in reference
+					? validateByType.get(String(reference.type))
+					: undefined;
+			return kind === undefined
+				? []
+				: schemaErrors(kind, reference, `/references/${String(index)}`);
+		}),
+	];
+}
+
+/**
+Whether a date written as `YYYY-MM-DD` is one the calendar has.
+@param date - Four digits, two and two, separated by hyphens.
+@returns Whether it's a real date, so not 2026-02-30.
+*/
+function isRealDate(date: string): boolean {
+	try {
+		Temporal.PlainDate.from(date, { overflow: 'reject' });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
+Checks the reference list, as parsed from its JSON. It must have {@link ReferencesFile}'s shape, and each reference is checked against the fields its `type` gives it. No two references share an identifier, and each date a webpage was read is a real one.
+@param file - The file's contents, parsed.
+@returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
+@example
+```ts
+referencesFileErrors({ references: [{ id: 'aec', type: 'webpage', title: 'Counting the votes', url: 'https://www.aec.gov.au/' }] }); // ['file/references/0/publisher is missing.']
+```
+*/
+export function referencesFileErrors(file: unknown): string[] {
+	if (!isReferencesFile(file)) {
+		return referenceShapeErrors(file);
+	}
+	return [
+		...repeatedValueErrors(
+			file.references.map(({ id }) => id),
+			(index) => `file/references/${String(index)}/id`,
+		),
+		...file.references.flatMap((reference, index) => {
+			return reference.type === 'webpage' &&
+				reference.accessed !== undefined &&
+				!isRealDate(reference.accessed)
+				? [
+						`file/references/${String(index)}/accessed is "${reference.accessed}", which isn't a date the calendar has.`,
+					]
+				: [];
+		}),
+	];
+}
+
+/**
+Checks a family's machine-readable parts, as parsed from its JSON. It must have {@link FamilyFile}'s shape.
+@param file - The file's contents, parsed.
+@returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
+@example
+```ts
+familyFileErrors({ name: 'Condorcet', methods: ['schulze'] }); // ["file/methods isn't a field the schema allows."]
+```
+*/
+export function familyFileErrors(file: unknown): string[] {
+	return schemaErrors(validateFamily, file);
+}
+
+/**
+Whether a value has {@link FamilyFile}'s shape.
+@param value - The value, such as a file's contents, parsed.
+@returns Whether it has the shape.
+@example
+```ts
+isFamilyFile({ name: 'Condorcet' }); // true
+```
+*/
+export function isFamilyFile(value: unknown): value is FamilyFile {
+	return validateFamily(value);
+}
+
+/**
+Whether a value has {@link CatalogueEntry}'s shape. {@link catalogueEntryErrors} checks more than the shape, and says what's wrong.
+@param value - The value, such as a file's contents, parsed.
+@returns Whether it has the shape.
+@example
+```ts
+isCatalogueEntry({ name: 'Plurality', family: 'plurality', ballotType: 'single-choice', elects: 'one', criteria: [] }); // true
+```
+*/
+export function isCatalogueEntry(value: unknown): value is CatalogueEntry {
+	return validateEntry(value);
+}
+
+/**
+Checks a voting method's catalogue entry, as parsed from its JSON. It must have {@link CatalogueEntry}'s shape. It says whether it's proportional exactly when it elects several, and lists no voting criterion and no expected parameter twice.
+@param file - The file's contents, parsed.
+@returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
+@example
+```ts
+catalogueEntryErrors({ name: 'Block voting', family: 'plurality', ballotType: 'multi-choice', elects: 'several', criteria: [] }); // ["file/proportional is missing. A voting method that elects several says whether it's proportional."]
+```
+*/
+export function catalogueEntryErrors(file: unknown): string[] {
+	if (!isCatalogueEntry(file)) {
+		return schemaErrors(validateEntry, file);
+	}
+	const missingProportional =
+		file.elects === 'several' && file.proportional === undefined
+			? [
+					"file/proportional is missing. A voting method that elects several says whether it's proportional.",
+				]
+			: [];
+	const extraProportional =
+		file.elects === 'one' && file.proportional !== undefined
+			? [
+					"file/proportional isn't allowed. Only a voting method that elects several can be proportional.",
+				]
+			: [];
+	return [
+		...missingProportional,
+		...extraProportional,
+		...repeatedValueErrors(
+			file.criteria.map(({ criterion }) => criterion),
+			(index) => `file/criteria/${String(index)}/criterion`,
+		),
+		...repeatedValueErrors(
+			(file.expectedParameters ?? []).map(({ id }) => id),
+			(index) => `file/expectedParameters/${String(index)}/id`,
+		),
 	];
 }

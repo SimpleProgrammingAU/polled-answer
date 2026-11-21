@@ -1,0 +1,17 @@
+{
+	"name": "Score",
+	"family": "score",
+	"ballotType": "scored",
+	"elects": "one",
+	"criteria": [
+		{
+			"criterion": "condorcet-winner-criterion",
+			"passes": false,
+			"sources": [
+				{ "reference": "felsenthal-and-machover-2008", "at": "Section 3" },
+				{ "reference": "pacuit-2019", "at": "Section 2.2" }
+			]
+		}
+	],
+	"expectedParameters": []
+}

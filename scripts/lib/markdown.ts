@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 
 import { MarkdownLanguage } from '@eslint/markdown';
-import type { Heading, Root } from 'mdast';
+import GithubSlugger from 'github-slugger';
+import type { Heading, Nodes, Root } from 'mdast';
 
 // Parses Markdown as eslint.config.js does, so a heading here is a heading there.
 const markdown = new MarkdownLanguage({ mode: 'gfm' });
@@ -53,4 +54,84 @@ export function writtenText(heading: Heading, source: string): string {
 	assert.ok(start !== undefined, "The parser didn't place the start of a heading's text.");
 	assert.ok(end !== undefined, "The parser didn't place the end of a heading's text.");
 	return source.slice(start, end);
+}
+
+// A heading's own id, written after its text, as in `## Title {#id}`.
+const customId = /\{#(?<id>[^\s\}]+)\}\s*$/v;
+
+/**
+The id a heading gives itself, written after its text as in `## Title {#id}`, which markdown/no-missing-link-fragments honours. GitHub's renderer doesn't: it shows the `{#id}` and makes it part of the heading's own id, so the docs don't use it.
+@param text - The heading's text, as it renders.
+@returns The id it gives, or nothing when it gives none.
+@example
+```ts
+customHeadingId('Condorcet winner criterion {#condorcet-winner}'); // 'condorcet-winner'
+```
+*/
+export function customHeadingId(text: string): string | undefined {
+	return customId.exec(text)?.groups?.id;
+}
+
+/**
+Reads a node's text as it renders, as markdown/no-missing-link-fragments reads a heading's: every
+value under it except raw HTML's.
+@param node - A node in a Markdown tree.
+@returns What a reader sees of it, without its formatting.
+@example
+```ts
+textOf({ type: 'link', url: 'docs/adr/0009-json-schema-2020-12.md', children: [{ type: 'text', value: 'ADR 0009' }] }); // 'ADR 0009'
+```
+*/
+export function textOf(node: Nodes): string {
+	if (node.type === 'html') {
+		return '';
+	}
+	if ('children' in node) {
+		return node.children.map((child) => textOf(child)).join('');
+	}
+	return 'value' in node ? node.value : '';
+}
+
+/** A heading in a Markdown file, with the id a link's fragment names it by. */
+export interface PageHeading {
+	/** Its level, from 1 for `#` to 6. */
+	readonly depth: number;
+	/** Its text as it renders, without Markdown's formatting. */
+	readonly text: string;
+	/** The id GitHub gives it, which a link's fragment names. */
+	readonly id: string;
+}
+
+/**
+Lists a Markdown tree's headings, with the ids GitHub gives them: a repeated heading's id gains `-1`,
+`-2` and so on. A heading may name its own id, as in `## Title {#id}`, which
+markdown/no-missing-link-fragments honours too, though GitHub doesn't ({@link customHeadingId}).
+@param tree - The parsed file.
+@returns The headings, in order.
+@example
+```ts
+import type { RootContent } from 'mdast';
+const notes: RootContent = { type: 'heading', depth: 2, children: [{ type: 'text', value: 'Notes' }] };
+headingsIn({ type: 'root', children: [notes, notes] }); // [{ depth: 2, text: 'Notes', id: 'notes' }, { depth: 2, text: 'Notes', id: 'notes-1' }]
+```
+*/
+export function headingsIn(tree: Root): PageHeading[] {
+	const slugger = new GithubSlugger();
+	const headings: PageHeading[] = [];
+	const visit = (node: Nodes): void => {
+		if (node.type === 'heading') {
+			const text = textOf(node);
+			headings.push({
+				depth: node.depth,
+				text,
+				id: slugger.slug(customHeadingId(text) ?? text),
+			});
+		} else if ('children' in node) {
+			for (const child of node.children) {
+				visit(child);
+			}
+		}
+	};
+	visit(tree);
+	return headings;
 }

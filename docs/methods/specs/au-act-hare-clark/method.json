@@ -1,0 +1,12 @@
+{
+	"name": "ACT Hare-Clark",
+	"family": "stv",
+	"ballotType": "ranked",
+	"elects": "several",
+	"proportional": {
+		"value": true,
+		"sources": [{ "reference": "elections-act-nd" }]
+	},
+	"criteria": [],
+	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]
+}

@@ -1,0 +1,17 @@
+{
+	"name": "Approval",
+	"family": "approval",
+	"ballotType": "multi-choice",
+	"elects": "one",
+	"criteria": [
+		{
+			"criterion": "condorcet-winner-criterion",
+			"passes": false,
+			"sources": [
+				{ "reference": "pacuit-2019", "at": "Section 2.2" },
+				{ "reference": "felsenthal-2010", "at": "Example 5" }
+			]
+		}
+	],
+	"expectedParameters": []
+}
