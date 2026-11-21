@@ -105,7 +105,7 @@ Each phase ends with a package release of each package it changed, and a check o
 The method specs, and the pages they share, live in [`docs/methods/`](methods/README.md), laid out as [ADR 0012](adr/0012-what-a-spec-version-specifies-never-changes.md) decides.
 
 - **Ballot types.** Each ballot type's shape, parameters and validity rules, which every method spec names: single choice, multi-choice, ranked, scored and graded, as [ballot types version 1](methods/ballot-types/1.md) defines them.
-- **Catalogue.** Method families and the voting methods in each, with identifiers (such as `stv-senate`), properties (ballot type, single- or multi-winner, proportional, Condorcet-consistent) and parameters (seats, score range, maximum approvals). It has two levels: each voting method belongs to exactly one family, and a poll names a voting method, never a family.
+- **Catalogue.** Method families and the voting methods in each, with identifiers (such as `au-stv-senate`), properties (ballot type, single- or multi-winner, proportional, Condorcet-consistent) and parameters (seats, score range, maximum approvals), each in its [catalogue entry](methods/README.md#a-catalogue-entry). It has two levels: each voting method belongs to exactly one family, and a poll names a voting method, never a family.
 - **Spec template.** Each **family page** explains the shared idea, for teaching. Each **method spec** is complete on its own, read with the ballot types and tie-break framework it names, and never written as differences from its family. It covers:
     - the ballot type and parameters;
     - the exact counting rules, citing official rules where they exist;
@@ -115,13 +115,15 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
     - its golden datasets.
 - **Tie-break framework.** How random tie-breaks are resolved from a seed committed before the poll opens, with drand as an optional extra, and how each method declares its tie-break points.
 - **Golden datasets.** Each source located and its terms of use checked: Burlington 2009, the Alaska 2022 special election, the AEC's Senate formal-preference data and PrefLib.
-- **Specs, in build order:**
-    - **1a.** Plurality, Approval, Score.
-    - **1b.** Instant-runoff, Condorcet (Schulze, Ranked Pairs, Copeland), Borda.
-    - **1c.** STV under the Australian Senate's counting rules.
-    - **1d (specified later).** Other STV methods such as Meek, plus STAR, Majority Judgment, two-round runoff, party-list (D'Hondt, Sainte-Laguë, largest remainder), Block and Proportional Approval.
+- **Specs, in build order,** confirmed once the catalogue showed what each voting method needs. 1a to 1c need only the ballot types [version 1](methods/ballot-types/1.md) defines, and 1c a number of seats as well.
+    - **1a.** Plurality (`plurality`), Approval (`approval`), Score (`score`).
+    - **1b.** Instant-runoff (`instant-runoff`), Condorcet (Schulze `schulze`, Ranked Pairs `ranked-pairs`, Copeland `copeland`), Borda (`borda`).
+    - **1c.** STV under the Australian Senate's counting rules (`au-stv-senate`).
+    - **1d (specified later).** Meek STV (`stv-meek`), Hare-Clark under Tasmania's and the ACT's rules (`au-tas-hare-clark`, `au-act-hare-clark`), STAR (`star`), Majority Judgment (`majority-judgment`), party-list (D'Hondt `dhondt`, Sainte-Laguë `sainte-lague`, largest remainder with the Hare quota `largest-remainder-hare`), Block (`block`) and Proportional Approval (`proportional-approval`). Two of them ask more of later phases:
+        - **Proportional Approval:** finding its exact winners is NP-hard, since it compares every set of as many options as there are seats: 184,756 sets for 10 seats among 20 options. Its spec bounds a poll's size, or follows sequential Proportional Approval, which would be a separate voting method.
+        - **Party-list methods** can give one option several seats, so phase 3's result and trace allow for an option that holds more than one.
 
-    The phase confirms or changes this order.
+    Two-round runoff moved to [Later](#later), since a runoff is a second poll, and a poll has one question and one result.
 
 **Exit:** specs for 1a–1c approved.
 
@@ -263,6 +265,7 @@ Parts can start earlier, such as a security review of the polling API.
 ### Later
 
 - 1d voting methods
+- Runoff polls: when a poll's result calls for a runoff, Polled Answer creates the next poll, linked to it, and can open it automatically. Two-round runoff, and the other voting methods that need more than one round of voting, such as the exhaustive ballot, wait for it.
 - Ethereum wallet credentials
 - EAS export of records
 - Integrators forwarding signed identity assertions for Polled Answer to verify

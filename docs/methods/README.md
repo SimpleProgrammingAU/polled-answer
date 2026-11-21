@@ -1,6 +1,6 @@
 # Voting methods
 
-Each voting method Polled Answer counts is specified here before the engine counts it. The engine implements these method specs, the education API's `GET /methods` is built from them, and the engine's tests check against their worked examples. [ADR 0012](../adr/0012-what-a-spec-version-specifies-never-changes.md) records why they're laid out this way, and the [glossary](../../GLOSSARY.md) defines method spec, catalogue entry, spec version and family page.
+Each voting method Polled Answer counts is specified here before the engine counts it. The engine implements these method specs, the education API's `GET /methods` is built from them, and the engine's tests check against their worked examples. [ADR 0012](../adr/0012-what-a-spec-version-specifies-never-changes.md) records why they're laid out this way, and the [glossary](../../GLOSSARY.md) defines method spec, catalogue entry, spec version, family page and voting criterion.
 
 ## Layout
 
@@ -75,7 +75,13 @@ Each source is a citation: the identifier of a `reference` in the [reference lis
 	"family": "stv",
 	"ballotType": "ranked",
 	"elects": "several",
-	"proportional": { "value": true, "sources": [{ "reference": "tideman-1995" }] },
+	"proportional": {
+		"value": true,
+		"sources": [
+			{ "reference": "aec-senate-count", "at": "p. 1" },
+			{ "reference": "tideman-1995" }
+		]
+	},
 	"criteria": [],
 	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]
 }
@@ -106,8 +112,8 @@ So a voting method's identifier and spec version alone say how a poll counts. Th
 
 - `ballot-types/<n>.md`: each ballot type's shape and parameters, and the validity rules that belong to the ballot type rather than to a voting method. Versioned as spec versions are, always with a `<n>.json` beside it that defines the parameters and lists each ballot type's identifier, name and the parameters it takes. [Version 1](ballot-types/1.md) defines single choice, multi-choice, ranked, scored and graded.
 - `tie-breaks/<n>.md`: how a tie is broken, and how a spec version declares its tie-break points. Versioned as spec versions are, with a `<n>.json` beside it if it needs one.
-- `criteria.md`: each voting criterion that a catalogue entry names, defined once. Not versioned, since a voting criterion never changes a count.
-- `references.json` and `references.md`: every work that a method spec or catalogue entry cites, as the next section says. Not versioned.
+- [`criteria.md`](criteria.md): each voting criterion that a catalogue entry names, defined once. Not versioned, since a voting criterion never changes a count.
+- [`references.json`](references.json) and [`references.md`](references.md): every work that a method spec or catalogue entry cites, as the next section says. Not versioned.
 - `datasets.md`: each golden dataset, where it comes from and its terms of use. Not versioned. The datasets themselves stay outside `docs/`.
 - `templates/`: the family-page and spec-version templates.
 
