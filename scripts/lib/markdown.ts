@@ -103,6 +103,29 @@ export interface PageHeading {
 }
 
 /**
+Pairs each of a Markdown tree's headings with the id GitHub gives it: a repeated heading's id gains `-1`, `-2` and so on. A heading may name its own id, as in `## Title {#id}`, which markdown/no-missing-link-fragments honours too, though GitHub doesn't ({@link customHeadingId}).
+@param tree - The parsed file.
+@returns Each heading node, in order, with its level, text and id.
+*/
+function pairedHeadings(tree: Root): [Heading, PageHeading][] {
+	const slugger = new GithubSlugger();
+	const headings: [Heading, PageHeading][] = [];
+	const visit = (node: Nodes): void => {
+		if (node.type === 'heading') {
+			const text = textOf(node);
+			const id = slugger.slug(customHeadingId(text) ?? text);
+			headings.push([node, { depth: node.depth, text, id }]);
+		} else if ('children' in node) {
+			for (const child of node.children) {
+				visit(child);
+			}
+		}
+	};
+	visit(tree);
+	return headings;
+}
+
+/**
 Lists a Markdown tree's headings, with the ids GitHub gives them: a repeated heading's id gains `-1`,
 `-2` and so on. A heading may name its own id, as in `## Title {#id}`, which
 markdown/no-missing-link-fragments honours too, though GitHub doesn't ({@link customHeadingId}).
@@ -116,24 +139,21 @@ headingsIn({ type: 'root', children: [notes, notes] }); // [{ depth: 2, text: 'N
 ```
 */
 export function headingsIn(tree: Root): PageHeading[] {
-	const slugger = new GithubSlugger();
-	const headings: PageHeading[] = [];
-	const visit = (node: Nodes): void => {
-		if (node.type === 'heading') {
-			const text = textOf(node);
-			headings.push({
-				depth: node.depth,
-				text,
-				id: slugger.slug(customHeadingId(text) ?? text),
-			});
-		} else if ('children' in node) {
-			for (const child of node.children) {
-				visit(child);
-			}
-		}
-	};
-	visit(tree);
-	return headings;
+	return pairedHeadings(tree).map(([, heading]) => heading);
+}
+
+/**
+Maps each of a Markdown tree's headings to the id GitHub gives it, as {@link headingsIn} lists them, so a check that walks the tree's nodes can find a heading's id.
+@param tree - The parsed file.
+@returns Each heading node, with its level, text and id.
+@example
+```ts
+const tree = parseMarkdown('## Notes\n\n## Notes', 'page.md');
+const ids = headingsByNode(tree).values().map(({ id }) => id).toArray(); // ['notes', 'notes-1']
+```
+*/
+export function headingsByNode(tree: Root): Map<Heading, PageHeading> {
+	return new Map(pairedHeadings(tree));
 }
 
 /** A section of a page: a `##` heading, or a deeper one, and what follows it up to the next heading. */

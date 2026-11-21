@@ -32,7 +32,7 @@ function page(...lines: string[]): string {
 
 // The violations in version 1 of the ballot types, with these files.
 function violations(jsonText: string, pageText: string): string[] {
-	return ballotTypesViolations(directory, '1', jsonText, pageText).violations;
+	return ballotTypesViolations(directory, 1, jsonText, pageText).violations;
 }
 
 const schemaError =
@@ -83,10 +83,10 @@ describe('ballotTypesViolations', () => {
 
 	it('gives the ballot types it lists, or nothing when the JSON has problems', () => {
 		const text = json(['ranked', 'Ranked']);
-		expect(ballotTypesViolations(directory, '1', text, page('## Ranked')).ballotTypes).toEqual([
+		expect(ballotTypesViolations(directory, 1, text, page('## Ranked')).ballotTypes).toEqual([
 			{ id: 'ranked', name: 'Ranked', parameters: [] },
 		]);
-		expect(ballotTypesViolations(directory, '1', '[', page()).ballotTypes).toBeUndefined();
+		expect(ballotTypesViolations(directory, 1, '[', page()).ballotTypes).toBeUndefined();
 	});
 
 	it.each([
@@ -886,6 +886,31 @@ describe('methodsViolations', () => {
 			]);
 		});
 
+		it('reports a heading under the tie-break points that gives itself an id', () => {
+			const page = specPage().replace('### Tie for first', '### Tie {#tie-for-first}');
+			expect(specChanged({ [pageFile]: page })).toEqual([
+				`${pageFile} has the ### heading "Tie {#tie-for-first}" under ## Tie-break points, which gives itself an id with {#…}. GitHub doesn't honour that, so a tie-break point's identifier is the id GitHub gives its heading's words.`,
+				`${specFile}: file/tieBreakPoints/0/id is "tie-for-first", but ${pageFile} has no ### heading under ## Tie-break points whose id is "tie-for-first". Each tie-break point is defined under its own heading.`,
+			]);
+		});
+
+		it('checks the directory of a voting method whose entry has problems, but not its titles', () => {
+			expect(
+				specChanged({
+					'docs/methods/specs/plurality/method.json': '{}',
+					'docs/methods/specs/plurality/3.md': '# Anything',
+				}),
+			).toEqual([
+				'docs/methods/specs/plurality/3.json is missing. Each spec version has its JSON beside its page.',
+				'docs/methods/specs/plurality has no spec version numbered 2, though it has 3. Versions are numbered from 1, with no gaps.',
+				'docs/methods/specs/plurality/method.json: file/name is missing.',
+				'docs/methods/specs/plurality/method.json: file/family is missing.',
+				'docs/methods/specs/plurality/method.json: file/ballotType is missing.',
+				'docs/methods/specs/plurality/method.json: file/elects is missing.',
+				'docs/methods/specs/plurality/method.json: file/criteria is missing.',
+			]);
+		});
+
 		it('reports a tie-break point in an explanatory section', () => {
 			const page = specPage().replace(
 				'## Tie-break points',
@@ -979,10 +1004,18 @@ describe('methodsViolations', () => {
 			]);
 		});
 
-		it('skips a file the main branch lists but can’t read', () => {
+		it('reports a file the main branch lists but can’t read, and skips files that aren’t a version’s', () => {
 			const unread = new Map<string, string>();
-			const base = { files: [frameworkFile], read: (file: string) => unread.get(file) };
-			expect(changed({}, pages, base)).toEqual([]);
+			const files = [
+				frameworkFile,
+				'docs/methods/criteria.md',
+				'docs/methods/specs/plurality/method.json',
+				'docs/methods/templates/1.md',
+			];
+			const base = { files, read: (file: string) => unread.get(file) };
+			expect(changed({}, pages, base)).toEqual([
+				`${frameworkFile} can't be read where the branch left the main branch, so nothing checks that it hasn't changed since it was merged.`,
+			]);
 		});
 
 		it('reports that there’s no main branch to compare with', () => {

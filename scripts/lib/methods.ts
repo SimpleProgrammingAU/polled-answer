@@ -25,7 +25,7 @@ import {
 import { isAt, linkTarget } from './links.ts';
 import {
 	customHeadingId,
-	headingsIn,
+	headingsByNode,
 	parseMarkdown,
 	sectionsIn,
 	textOf,
@@ -35,7 +35,7 @@ import { headingIds, referencesPage, repeatedCitations } from './references.ts';
 import {
 	unchangedViolations,
 	versionedDirectoryCheck,
-	versionTitleViolations,
+	versionFileName,
 	type DirectoryEntry,
 	type VersionedLayout,
 	type VersionFiles,
@@ -114,30 +114,30 @@ function headingViolations(
 /**
 Checks a version of the ballot types (docs/methods/README.md, "What each file holds"): its JSON, `<n>.json`, is JSON that {@link ballotTypesFileErrors} accepts, and its page, `<n>.md`, has a `##` heading for each ballot type, whose text is exactly the ballot type's name, in the order the JSON lists them.
 @param directory - The ballot types' directory, from the repository's root: `docs/methods/ballot-types`.
-@param version - The version, as its files are named, such as `1`.
+@param version - The version's number.
 @param json - The text of `<n>.json`.
 @param page - The text of `<n>.md`.
 @returns A message for each problem, and the ballot types, or nothing in their place when the JSON has problems.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
 @example
 ```ts
-const { violations } = ballotTypesViolations('docs/methods/ballot-types', '1', '{ "parameters": [], "ballotTypes": [{ "id": "ranked", "name": "Ranked", "parameters": [] }] }', '# Ballot types, version 1\n\n## Ranking'); // ['docs/methods/ballot-types/1.md has no ## heading for ranked, whose name is "Ranked". Each ballot type\'s heading is its name.']
+const { violations } = ballotTypesViolations('docs/methods/ballot-types', 1, '{ "parameters": [], "ballotTypes": [{ "id": "ranked", "name": "Ranked", "parameters": [] }] }', '# Ballot types, version 1\n\n## Ranking'); // ['docs/methods/ballot-types/1.md has no ## heading for ranked, whose name is "Ranked". Each ballot type\'s heading is its name.']
 ```
 */
 export function ballotTypesViolations(
 	directory: string,
-	version: string,
+	version: number,
 	json: string,
 	page: string,
 ): { readonly violations: string[]; readonly ballotTypes: readonly BallotType[] | undefined } {
-	const file = `${directory}/${version}.json`;
+	const file = `${directory}/${String(version)}.json`;
 	const checked = checkedFile(file, json, ballotTypesFileErrors, isBallotTypesFile);
 	return Array.isArray(checked)
 		? { violations: checked, ballotTypes: undefined }
 		: {
 				violations: headingViolations(
 					file,
-					`${directory}/${version}.md`,
+					`${directory}/${String(version)}.md`,
 					page,
 					checked.ballotTypes,
 				),
@@ -192,28 +192,23 @@ const referencesPageFile = `${methodsDirectory}/references.md`;
 // The versions of the ballot types: each one's page, and its JSON listing its ballot types.
 const ballotTypesLayout: VersionedLayout = {
 	directory: ballotTypesDirectory,
-	what: 'version of the ballot types',
+	kind: 'version of the ballot types',
 	hasJson: true,
 	others: [],
+	title: (version) => `Ballot types, version ${String(version)}`,
 };
 
 // The versions of the tie-break framework: each one's page, with no JSON until a version needs one.
 const tieBreaksLayout: VersionedLayout = {
 	directory: tieBreaksDirectory,
-	what: 'version of the tie-break framework',
+	kind: 'version of the tie-break framework',
 	hasJson: false,
 	others: [],
+	title: (version) => `Tie-break framework, version ${String(version)}`,
 };
 
 // The templates, which are all their directory holds.
 const templates = ['family-page.md', 'spec-version.md'];
-
-// A version's file in a versioned directory: the ballot types', the tie-break framework's or a voting method's.
-const versionedFile =
-	/^docs\/methods\/(?:ballot-types|tie-breaks|specs\/[^\/]+)\/[1-9]\d*\.(?:json|md)$/v;
-
-// A spec version's JSON, by its name in its voting method's directory.
-const specVersionJson = /^[1-9]\d*\.json$/v;
 
 // The heading of the section in which a spec version defines its tie-break points (docs/methods/tie-breaks/1.md, "Tie-break points").
 const tieBreakPointsHeading = 'Tie-break points';
@@ -227,17 +222,17 @@ const familyFile = /^(?<id>.+)\.(?<extension>json|md)$/v;
 // A voting criterion's first paragraph, set in emphasis, when it's only for voting methods that elect one, or only for those that elect several (docs/methods/README.md, "A catalogue entry").
 const appliesTo = /^For voting methods that elect (?<elects>one|several)\.$/v;
 
-// A version's ballot types, by identifier, each with the parameters it takes.
-type BallotTypesOf = ReadonlyMap<string, ReadonlySet<string>>;
+// Ballot types, by identifier, each with the parameters it takes.
+type BallotTypeParameters = ReadonlyMap<string, ReadonlySet<string>>;
 
 /** What exists, for checking what the catalogue entries name. */
 interface Existing {
 	/** The families, by identifier, each with the path of its JSON file. */
 	readonly families: ReadonlyMap<string, string>;
-	/** The ballot types that a version of the ballot types lists, by identifier, each with the parameters it takes there. */
-	readonly ballotTypes: ReadonlyMap<string, ReadonlySet<string>>;
+	/** The ballot types that a version of the ballot types lists, by identifier, each with the parameters it takes in any version. */
+	readonly ballotTypes: BallotTypeParameters;
 	/** Each version of the ballot types that has both its files, by number: its ballot types, each with the parameters it takes, or nothing when its JSON has problems. */
-	readonly ballotTypeVersions: ReadonlyMap<number, BallotTypesOf | undefined>;
+	readonly ballotTypeVersions: ReadonlyMap<number, BallotTypeParameters | undefined>;
 	/** The versions of the tie-break framework that have a page. */
 	readonly tieBreakVersions: ReadonlySet<number>;
 	/** The voting criteria that criteria.md defines, by identifier, each with `one` or `several` when it's only for voting methods that elect that many. */
@@ -247,15 +242,15 @@ interface Existing {
 }
 
 /**
-Checks the ballot types' directory: it holds only each version's page and JSON, the versions run from 1 with no gaps, each page starts with its title, and each version passes {@link ballotTypesViolations}. Versions are checked in order.
+Checks the ballot types' directory, as `versionedDirectoryCheck` does, and each version, as {@link ballotTypesViolations} does, in order.
 @param files - The files the check reads.
 @returns A message for each problem, every ballot type that a version defines without problems, with the parameters it takes in any of them, and each version's ballot types.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
 */
 function ballotTypesCheck(files: MethodsFiles): {
 	readonly violations: string[];
-	readonly ballotTypes: ReadonlyMap<string, ReadonlySet<string>>;
-	readonly versions: ReadonlyMap<number, BallotTypesOf | undefined>;
+	readonly ballotTypes: BallotTypeParameters;
+	readonly versions: ReadonlyMap<number, BallotTypeParameters | undefined>;
 } {
 	const directory = versionedDirectoryCheck(
 		ballotTypesLayout,
@@ -264,19 +259,10 @@ function ballotTypesCheck(files: MethodsFiles): {
 	);
 	const violations = [...directory.violations];
 	const listed = new Map<string, Set<string>>();
-	const versions = new Map<number, BallotTypesOf | undefined>();
-	for (const { version, pageFile, page, json } of directory.versions) {
-		const name = String(version);
-		const checked = ballotTypesViolations(ballotTypesDirectory, name, json, page);
-		violations.push(
-			...versionTitleViolations(
-				pageFile,
-				page,
-				`Ballot types, version ${name}`,
-				ballotTypesLayout.what,
-			),
-			...checked.violations,
-		);
+	const versions = new Map<number, BallotTypeParameters | undefined>();
+	for (const { version, page, json } of directory.versions) {
+		const checked = ballotTypesViolations(ballotTypesDirectory, version, json, page);
+		violations.push(...checked.violations);
 		if (checked.ballotTypes === undefined) {
 			versions.set(version, undefined);
 			continue;
@@ -293,7 +279,7 @@ function ballotTypesCheck(files: MethodsFiles): {
 }
 
 /**
-Checks the tie-break framework's directory: it holds only each version's page, the versions run from 1 with no gaps, and each page starts with its title.
+Checks the tie-break framework's directory, as `versionedDirectoryCheck` does: it holds only each version's page, the versions run from 1 with no gaps, and each page starts with its title.
 @param files - The files the check reads.
 @returns A message for each problem, and the versions that have a page.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
@@ -307,12 +293,8 @@ function tieBreaksCheck(files: MethodsFiles): {
 		files.list(tieBreaksDirectory),
 		(name) => files.read(`${tieBreaksDirectory}/${name}`),
 	);
-	const titles = directory.versions.flatMap(({ version, pageFile, page }) => {
-		const title = `Tie-break framework, version ${String(version)}`;
-		return versionTitleViolations(pageFile, page, title, tieBreaksLayout.what);
-	});
 	return {
-		violations: [...directory.violations, ...titles],
+		violations: directory.violations,
 		versions: new Set(directory.versions.map(({ version }) => version)),
 	};
 }
@@ -418,18 +400,6 @@ function familiesCheck(files: MethodsFiles): {
 }
 
 /**
-Lists a Markdown tree's headings, in the order {@link headingsIn} lists them.
-@param node - The tree, or a node in it.
-@returns The headings.
-*/
-function headingNodes(node: Nodes): Heading[] {
-	if (node.type === 'heading') {
-		return [node];
-	}
-	return 'children' in node ? node.children.flatMap((child) => headingNodes(child)) : [];
-}
-
-/**
 Says which voting methods a voting criterion is only for, from its section's first paragraph: `_For voting methods that elect one._` or `_For voting methods that elect several._`, in emphasis and nothing else.
 @param node - What follows the criterion's heading, if anything.
 @returns `one` or `several`, or nothing when the criterion is for every voting method.
@@ -458,15 +428,12 @@ function criteriaCheck(page: string | undefined): {
 		return { violations, criteria };
 	}
 	const tree = parseMarkdown(page, criteriaFile);
-	const ids = headingsIn(tree).map(({ id }) => id);
 	const texts = new Set<string>();
-	for (const [index, heading] of headingNodes(tree).entries()) {
+	for (const [heading, { text, id }] of headingsByNode(tree)) {
 		const at = tree.children.indexOf(heading);
 		if (at === -1 || heading.depth !== 2) {
 			continue;
 		}
-		const text = textOf(heading);
-		const id = String(ids[index]);
 		if (customHeadingId(text) !== undefined) {
 			violations.push(
 				`${criteriaFile} has the ## heading "${text}", which gives itself an id with {#…}. GitHub doesn't honour that, so a voting criterion's identifier is the id GitHub gives its heading's words.`,
@@ -648,12 +615,20 @@ function expectedParameterViolations(
 }
 
 /**
-Gives the layout of a voting method's directory: its catalogue entry, and its spec versions' pages and JSON.
+Gives the layout of a voting method's directory: its catalogue entry, and its spec versions' pages and JSON, each titled with its voting method's name and its number.
 @param directory - The directory, from the repository's root, such as `docs/methods/specs/plurality`.
+@param name - The voting method's name, or nothing when its catalogue entry has problems, so no title is checked.
 @returns Its layout.
 */
-function specsLayout(directory: string): VersionedLayout {
-	return { directory, what: 'spec version', hasJson: true, others: ['method.json'] };
+function specsLayout(directory: string, name: string | undefined): VersionedLayout {
+	return {
+		directory,
+		kind: 'spec version',
+		hasJson: true,
+		others: ['method.json'],
+		title: (version) =>
+			name === undefined ? undefined : `${name}, spec version ${String(version)}`,
+	};
 }
 
 /**
@@ -668,8 +643,7 @@ function tieBreakHeadings(
 	page: string,
 ): { readonly text: string; readonly id: string; readonly isExplanatory: boolean }[] {
 	const tree = parseMarkdown(page, pageFile);
-	const nodes = headingNodes(tree);
-	const idOf = new Map(headingsIn(tree).map(({ id }, index) => [nodes[index], id]));
+	const ids = headingsByNode(tree);
 	const sections = sectionsIn(tree);
 	const start = sections.findIndex(
 		({ heading }) => heading.depth === 2 && textOf(heading) === tieBreakPointsHeading,
@@ -683,13 +657,13 @@ function tieBreakHeadings(
 	return inside
 		.filter(({ heading }) => heading.depth === 3)
 		.map(({ heading, isExplanatory }) => {
-			const id = String(idOf.get(heading));
+			const id = String(ids.get(heading)?.id);
 			return { text: textOf(heading), id, isExplanatory };
 		});
 }
 
 /**
-Checks that a spec version defines each tie-break point its JSON declares under a `###` heading in its page's normative `## Tie-break points` section, whose id is the tie-break point's identifier, and that each heading there is a tie-break point the JSON declares (docs/methods/tie-breaks/1.md, "Tie-break points").
+Checks that a spec version defines each tie-break point its JSON declares under a `###` heading in its page's normative `## Tie-break points` section, whose id is the tie-break point's identifier, and that each heading there is a tie-break point the JSON declares (docs/methods/tie-breaks/1.md, "Tie-break points"). No heading there gives itself an id with `{#…}`, which GitHub doesn't honour.
 @param spec - The spec version's files.
 @param declared - Its JSON, which has its shape.
 @returns A message for each problem, or none.
@@ -697,7 +671,14 @@ Checks that a spec version defines each tie-break point its JSON declares under 
 */
 function tieBreakPointViolations(spec: VersionFiles, declared: SpecVersionFile): string[] {
 	const { pageFile, page, jsonFile } = spec;
-	const headings = tieBreakHeadings(pageFile, page);
+	const found = tieBreakHeadings(pageFile, page);
+	const headings = found.filter(({ text }) => customHeadingId(text) === undefined);
+	const selfNamed = found
+		.filter(({ text }) => customHeadingId(text) !== undefined)
+		.map(
+			({ text }) =>
+				`${pageFile} has the ### heading "${text}" under ## ${tieBreakPointsHeading}, which gives itself an id with {#…}. GitHub doesn't honour that, so a tie-break point's identifier is the id GitHub gives its heading's words.`,
+		);
 	const ids = new Set(declared.tieBreakPoints.map(({ id }) => id));
 	const undefinedPoints = declared.tieBreakPoints.flatMap(({ id }, index) => {
 		const heading = headings.find((each) => each.id === id);
@@ -718,7 +699,7 @@ function tieBreakPointViolations(spec: VersionFiles, declared: SpecVersionFile):
 			({ text, id }) =>
 				`${pageFile} has the ### heading "${text}" under ## ${tieBreakPointsHeading}, but ${jsonFile} doesn't declare a tie-break point "${id}". Each heading there defines one that the JSON declares.`,
 		);
-	return [...undefinedPoints, ...undeclared];
+	return [...selfNamed, ...undefinedPoints, ...undeclared];
 }
 
 /**
@@ -766,7 +747,7 @@ function namedVersionViolations(
 }
 
 /**
-Checks a spec version (docs/methods/README.md, "A spec version"): its page's title is its voting method's name and its number, its JSON is one that `specVersionFileErrors` accepts, the versions it names exist, and its tie-break points each have their heading.
+Checks a spec version (docs/methods/README.md, "A spec version"): its JSON is one that `specVersionFileErrors` accepts, the versions it names exist, and its tie-break points each have their heading. Its title is checked with its directory, by `versionedDirectoryCheck`.
 @param entry - The voting method's catalogue entry, which has its shape.
 @param spec - The spec version's files.
 @param existing - What exists.
@@ -778,14 +759,11 @@ function specVersionViolations(
 	spec: VersionFiles,
 	existing: Existing,
 ): string[] {
-	const { version, pageFile, page, jsonFile, json } = spec;
-	const title = `${entry.name}, spec version ${String(version)}`;
-	const titled = versionTitleViolations(pageFile, page, title, 'spec version');
+	const { jsonFile, json } = spec;
 	const checked = checkedFile(jsonFile, json, specVersionFileErrors, isSpecVersionFile);
 	return Array.isArray(checked)
-		? [...titled, ...checked]
+		? checked
 		: [
-				...titled,
 				...namedVersionViolations(entry, jsonFile, checked, existing),
 				...tieBreakPointViolations(spec, checked),
 			];
@@ -833,10 +811,8 @@ function fixedFieldViolations(
 	}
 	const directory = path.posix.dirname(file);
 	const wasSpecified = base.files.some((each) => {
-		return (
-			path.posix.dirname(each) === directory &&
-			specVersionJson.test(path.posix.basename(each))
-		);
+		const named = versionFileName(path.posix.basename(each));
+		return path.posix.dirname(each) === directory && named?.extension === 'json';
 	});
 	const text = wasSpecified ? base.read(file) : undefined;
 	const was =
@@ -887,18 +863,18 @@ function catalogueCheck(
 			isComplete = false;
 			continue;
 		}
-		const versioned = versionedDirectoryCheck(
-			specsLayout(directory),
-			files.list(directory),
-			(name) => files.read(`${directory}/${name}`),
-		);
-		violations.push(...versioned.violations);
 		const file = `${directory}/method.json`;
 		const json = files.read(file);
 		const checked =
 			json === undefined
 				? [`${file} is missing. Each voting method's directory holds its catalogue entry.`]
 				: checkedFile(file, json, catalogueEntryErrors, isCatalogueEntry);
+		const versioned = versionedDirectoryCheck(
+			specsLayout(directory, Array.isArray(checked) ? undefined : checked.name),
+			files.list(directory),
+			(name) => files.read(`${directory}/${name}`),
+		);
+		violations.push(...versioned.violations);
 		if (Array.isArray(checked)) {
 			violations.push(...checked);
 			isComplete = false;
@@ -910,7 +886,7 @@ function catalogueCheck(
 		}
 		violations.push(
 			...unknownNameViolations(file, checked, existing),
-			...expectedParameterViolations(file, checked, existing, versioned.numbered.length > 0),
+			...expectedParameterViolations(file, checked, existing, versioned.present.length > 0),
 			...versioned.versions.flatMap((spec) => specVersionViolations(checked, spec, existing)),
 			...criteriaLinkViolations(files.root, checked, versioned.versions.at(-1)),
 			...fixedFieldViolations(file, checked, files.base),
@@ -998,9 +974,24 @@ function templatesCheck(files: MethodsFiles): string[] {
 }
 
 /**
+Whether a file is a version's page or JSON in one of docs/methods/'s versioned directories: the ballot types', the tie-break framework's, or a voting method's.
+@param file - The file's path from the repository's root.
+@returns Whether it's a version's file.
+*/
+function isVersionedFile(file: string): boolean {
+	const directory = path.posix.dirname(file);
+	return (
+		versionFileName(path.posix.basename(file)) !== undefined &&
+		(directory === ballotTypesDirectory ||
+			directory === tieBreaksDirectory ||
+			path.posix.dirname(directory) === specsDirectory)
+	);
+}
+
+/**
 Checks that no merged version's file has changed, by comparing each one in the files where the branch left the main branch with what's there now, as `unchangedViolations` does.
 @param files - The files the check reads.
-@returns A message for each version's file that changed, or one when there's no main branch to compare with.
+@returns A message for each version's file that changed, or that can't be read where the branch left the main branch, or one when there's no main branch to compare with.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
 function unchangedCheck(files: MethodsFiles): string[] {
@@ -1011,10 +1002,14 @@ function unchangedCheck(files: MethodsFiles): string[] {
 		];
 	}
 	return base.files
-		.filter((file) => versionedFile.test(file))
+		.filter((file) => isVersionedFile(file))
 		.flatMap((file) => {
 			const before = base.read(file);
-			return before === undefined ? [] : unchangedViolations(file, before, files.read(file));
+			return before === undefined
+				? [
+						`${file} can't be read where the branch left the main branch, so nothing checks that it hasn't changed since it was merged.`,
+					]
+				: unchangedViolations(file, before, files.read(file));
 		});
 }
 

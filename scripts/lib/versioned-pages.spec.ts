@@ -7,28 +7,36 @@ import {
 	normativeSections,
 	unchangedViolations,
 	versionedDirectoryCheck,
+	versionFileName,
 	versionTitleViolations,
 	type DirectoryEntry,
 	type VersionedLayout,
 } from './versioned-pages.ts';
 
+// No titles, so the layouts below leave them unchecked.
+const noTitles = new Map<number, string>();
+
+// Layouts whose titles these tests leave unchecked, apart from those that say otherwise.
 const ballotTypes: VersionedLayout = {
 	directory: 'docs/methods/ballot-types',
-	what: 'version of the ballot types',
+	kind: 'version of the ballot types',
 	hasJson: true,
 	others: [],
+	title: (version) => noTitles.get(version),
 };
 const tieBreaks: VersionedLayout = {
 	directory: 'docs/methods/tie-breaks',
-	what: 'version of the tie-break framework',
+	kind: 'version of the tie-break framework',
 	hasJson: false,
 	others: [],
+	title: (version) => noTitles.get(version),
 };
 const specs: VersionedLayout = {
 	directory: 'docs/methods/specs/plurality',
-	what: 'spec version',
+	kind: 'spec version',
 	hasJson: true,
 	others: ['method.json'],
+	title: (version) => noTitles.get(version),
 };
 
 // No files: each one the check reads is missing.
@@ -69,12 +77,12 @@ describe('versionedDirectoryCheck', () => {
 					json: `Text of ${name}.json`,
 				};
 			}),
-			numbered: [1, 2, 10],
+			present: [1, 2, 10],
 		});
 	});
 
 	it('accepts an empty directory, and a layout without JSON', () => {
-		expect(checked(ballotTypes)).toEqual({ violations: [], versions: [], numbered: [] });
+		expect(checked(ballotTypes)).toEqual({ violations: [], versions: [], present: [] });
 		expect(checked(tieBreaks, '1.md').versions).toEqual([
 			{
 				version: 1,
@@ -102,7 +110,7 @@ describe('versionedDirectoryCheck', () => {
 				`docs/methods/ballot-types/${stray.name} isn't a version's page or JSON. Each version of the ballot types is <n>.md and <n>.json, where n is a whole number from 1.`,
 			],
 			versions: [],
-			numbered: [],
+			present: [],
 		});
 	});
 
@@ -132,7 +140,7 @@ describe('versionedDirectoryCheck', () => {
 				'docs/methods/ballot-types/2.md is missing. Each version of the ballot types has a page beside its JSON.',
 			],
 			versions: [],
-			numbered: [1, 2],
+			present: [1, 2],
 		});
 	});
 
@@ -145,7 +153,7 @@ describe('versionedDirectoryCheck', () => {
 				'docs/methods/tie-breaks/1.md is missing. Each version of the tie-break framework has a page beside its JSON.',
 			],
 			versions: [],
-			numbered: [1],
+			present: [1],
 		});
 	});
 
@@ -161,6 +169,21 @@ describe('versionedDirectoryCheck', () => {
 		]);
 	});
 
+	it('checks each complete version’s title, when the layout knows it', () => {
+		const titled = {
+			...tieBreaks,
+			title: (version: number) => `Ties, version ${String(version)}`,
+		};
+		const pages = new Map([
+			['1.md', '# Ties, version 1\n\n## About'],
+			['2.md', '# Ties\n\n## About'],
+		]);
+		const entries = [entry('1.md'), entry('2.md')];
+		expect(
+			versionedDirectoryCheck(titled, entries, (name) => pages.get(name)).violations,
+		).toEqual(['docs/methods/tie-breaks/2.md\'s title is "Ties", not "Ties, version 2".']);
+	});
+
 	it('reports strays, then missing files by version, then gaps', () => {
 		expect(checked(ballotTypes, '3.md', 'notes.txt', '1.json').violations).toEqual([
 			expect.stringMatching(/^docs\/methods\/ballot-types\/notes\.txt /v),
@@ -168,6 +191,19 @@ describe('versionedDirectoryCheck', () => {
 			expect.stringMatching(/^docs\/methods\/ballot-types\/3\.json is missing/v),
 			expect.stringMatching(/^docs\/methods\/ballot-types has no version .* numbered 2,/v),
 		]);
+	});
+});
+
+describe('versionFileName', () => {
+	it.each([
+		['1.md', { version: 1, extension: 'md' }],
+		['12.json', { version: 12, extension: 'json' }],
+		['01.md', undefined],
+		['0.json', undefined],
+		['method.json', undefined],
+		['1.yaml', undefined],
+	])('reads %s', (name, expected) => {
+		expect(versionFileName(name)).toEqual(expected);
 	});
 });
 
@@ -179,6 +215,11 @@ function titleViolations(page: string): string[] {
 		'Tie-break framework, version 1',
 		'version of the tie-break framework',
 	);
+}
+
+// The message for a # heading with this text after a page's title.
+function second(text: string): string {
+	return `docs/methods/tie-breaks/1.md has a # heading, "${text}", after its title. A versioned page has one title, and everything after it is in a ## section.`;
 }
 
 const notFollowed =
@@ -217,6 +258,16 @@ describe('versionTitleViolations', () => {
 		['nothing', '# Tie-break framework, version 1'],
 	])('reports a title followed by %s', (_, page) => {
 		expect(titleViolations(page)).toEqual([notFollowed]);
+	});
+
+	it('reports a # heading after the title, wherever it is', () => {
+		expect(
+			titleViolations('# Tie-break framework, version 1\n\n## About\n\n# Appendix\n\nText.'),
+		).toEqual([second('Appendix')]);
+		expect(titleViolations('# Tie-break framework, version 1\n\n# Again\n\n## About')).toEqual([
+			notFollowed,
+			second('Again'),
+		]);
 	});
 
 	it('reports a wrong title and what follows it at once', () => {

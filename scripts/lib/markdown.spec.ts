@@ -10,6 +10,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	comparableSection,
 	customHeadingId,
+	headingsByNode,
+	headingsIn,
 	parseMarkdown,
 	sectionsIn,
 	textOf,
@@ -74,6 +76,22 @@ describe('customHeadingId', () => {
 		['an empty id', 'Notes {#}'],
 	])('finds nothing in a heading with %s', (_, text) => {
 		expect(customHeadingId(text)).toBeUndefined();
+	});
+});
+
+describe('headingsByNode', () => {
+	it('maps each heading node to its id, as headingsIn lists them, nested ones included', () => {
+		const tree = parseMarkdown('## Notes\n\n> ## Notes\n\n## Other {#mine}', 'page.md');
+		const byNode = headingsByNode(tree);
+		const [first] = tree.children;
+		expect(byNode.values().toArray()).toEqual(headingsIn(tree));
+		expect(
+			byNode
+				.values()
+				.map(({ id }) => id)
+				.toArray(),
+		).toEqual(['notes', 'notes-1', 'mine']);
+		expect(byNode.get(first as Heading)?.id).toBe('notes');
 	});
 });
 

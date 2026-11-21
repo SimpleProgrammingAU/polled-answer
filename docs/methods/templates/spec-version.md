@@ -6,7 +6,7 @@ _This section is explanatory._
 
 _Copy this template to `specs/{method}/{n}.md`, with `{n}.json` beside it, and replace each part in braces and each paragraph in italics, keeping the sections in this order. The title is the catalogue entry's `name`, exactly, then the version's number, and it's followed directly by this section. Each section is normative unless its first paragraph is the one above, which an explanatory section keeps (`docs/methods/README.md`, "What never changes"). Once merged, a spec version's normative sections and its `{n}.json` never change, so a correction is a new spec version._
 
-_Replace this with what {Name} does, in a sentence or two, for someone meeting it for the first time, and link its family page, `../../families/{family}.md`. When a newer spec version supersedes this one, a note here says so and links it._
+_Replace this with what {Name} does, in a sentence or two, for someone meeting it for the first time, and link its family page, `../../families/{family}.md`. Say which versions of the ballot types and the tie-break framework it counts under, as `{n}.json` names them. When a newer spec version supersedes this one, a note here says so and links it._
 
 ## Official rules
 
@@ -30,7 +30,7 @@ _Which options can tie, what the count is choosing, the rules in order, then the
 
 ## Worked examples
 
-_At least two: one that shows the count's steps, and one with a tie that the lot order breaks. Each gives the poll's options, its parameters and its ballots, every step of the count with its numbers, and the result. A tie gives the seed, the lot order drawn from it, and what the trace's `TieBroken` event records. The ballot types' example poll, with the options `alice`, `bob`, `carol` and `dave`, suits most. The engine's tests check against these examples._
+_At least one that shows the count's steps and, when the count can tie, one with a tie that the lot order breaks. Each gives the poll's options, its parameters and its ballots, every step of the count with its numbers, and the result. A tie gives the seed, the lot order drawn from it, and what the trace's `TieBroken` event records. The ballot types' example poll, with the options `alice`, `bob`, `carol` and `dave`, suits most. The engine's tests check against these examples._
 
 ## Golden datasets
 

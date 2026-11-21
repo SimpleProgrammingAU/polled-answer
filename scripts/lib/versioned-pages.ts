@@ -8,6 +8,8 @@
 
 import { isDeepStrictEqual } from 'node:util';
 
+import type { Heading } from 'mdast';
+
 import { comparableSection, parseMarkdown, sectionsIn, textOf, writtenText } from './markdown.ts';
 
 /** An entry in a directory, as `readdirSync` gives it with `withFileTypes`. */
@@ -26,11 +28,17 @@ export interface VersionedLayout {
 	/** The directory, from the repository's root, such as `docs/methods/ballot-types`. */
 	readonly directory: string;
 	/** What one version is called in the messages, such as `version of the ballot types`. */
-	readonly what: string;
+	readonly kind: string;
 	/** Whether each version has its JSON, `<n>.json`, beside its page, `<n>.md`. */
 	readonly hasJson: boolean;
 	/** The other files the directory may hold, such as a voting method's `method.json`. */
 	readonly others: readonly string[];
+	/**
+	Gives a version's title, which its page starts with.
+	@param version - The version's number.
+	@returns The title, such as `Ballot types, version 1`, or nothing when it isn't known, as when a voting method's catalogue entry has problems of its own.
+	*/
+	title(version: number): string | undefined;
 }
 
 /** A version that has every file it needs. */
@@ -54,33 +62,57 @@ export interface VersionedDirectory {
 	/** The versions that have every file they need, in order. */
 	readonly versions: readonly VersionFiles[];
 	/** Every version that has a page or JSON, in order, whether or not it has every file it needs. */
-	readonly numbered: readonly number[];
+	readonly present: readonly number[];
+}
+
+/** A version's file, as {@link versionFileName} reads its name. */
+export interface VersionFileName {
+	/** The version's number. */
+	readonly version: number;
+	/** Whether it's the version's page or its JSON. */
+	readonly extension: 'md' | 'json';
 }
 
 // A version's file, `<n>.json` or `<n>.md`, where `n` is a whole number from 1 without leading zeros.
 const versionFile = /^(?<version>[1-9]\d*)\.(?<extension>json|md)$/v;
 
 /**
+Reads a version's file's name: `<n>.md` or `<n>.json`, where `n` is a whole number from 1 without leading zeros.
+@param name - The file's name, without its directory.
+@returns Its version and extension, or nothing when it isn't a version's file.
+@example
+```ts
+versionFileName('12.json'); // { version: 12, extension: 'json' }
+```
+*/
+export function versionFileName(name: string): VersionFileName | undefined {
+	const groups = versionFile.exec(name)?.groups;
+	return groups === undefined
+		? undefined
+		: { version: Number(groups.version), extension: groups.extension === 'md' ? 'md' : 'json' };
+}
+
+/**
 Lists numbers as a sentence does, such as `1, 2 or 4`.
 @param numbers - The numbers, in order, at least one.
 @returns Them, with `or` before the last.
 */
-function either(numbers: readonly number[]): string {
+function orList(numbers: readonly number[]): string {
 	const written = numbers.map(String);
 	const last = written.pop();
 	return written.length === 0 ? String(last) : `${written.join(', ')} or ${String(last)}`;
 }
 
 /**
-Checks a directory of versioned pages: it holds only each version's page, `<n>.md`, its JSON, `<n>.json`, when the layout has one, and the layout's other files. Every version has each file it needs, and the versions run from 1 with no gaps.
+Checks a directory of versioned pages: it holds only each version's page, `<n>.md`, its JSON, `<n>.json`, when the layout has one, and the layout's other files. Every version has each file it needs, the versions run from 1 with no gaps, and each page starts with its title, as {@link versionTitleViolations} checks, when the layout knows it.
 @param layout - How the directory is laid out.
 @param entries - What's in it.
 @param read - Gives the text of a file in it by name, or nothing when there's no such file.
 @returns A message for each problem, and the versions that have every file they need, with their text.
 @example
 ```ts
-const layout = { directory: 'docs/methods/tie-breaks', what: 'version of the tie-break framework', hasJson: false, others: [] };
-const { violations } = versionedDirectoryCheck(layout, [{ name: '2.md', isFile: () => true }], () => '# Tie-break framework, version 2'); // ['docs/methods/tie-breaks has no version of the tie-break framework numbered 1, though it has 2. Versions are numbered from 1, with no gaps.']
+const layout = { directory: 'docs/methods/tie-breaks', kind: 'version of the tie-break framework', hasJson: false, others: [], title: (version: number) => `Tie-break framework, version ${String(version)}` };
+const { violations } = versionedDirectoryCheck(layout, [{ name: '2.md', isFile: () => true }], () => '# Tie-break framework, version 2\n\n## About'); // ['docs/methods/tie-breaks has no version of the tie-break framework numbered 1, though it has 2. Versions are numbered from 1, with no gaps.']
 ```
 */
 export function versionedDirectoryCheck(
@@ -88,22 +120,22 @@ export function versionedDirectoryCheck(
 	entries: readonly DirectoryEntry[],
 	read: (name: string) => string | undefined,
 ): VersionedDirectory {
-	const { directory, what, hasJson, others } = layout;
+	const { directory, kind, hasJson, others } = layout;
 	const pages = new Set<number>();
 	const withJson = new Set<number>();
 	const strays: string[] = [];
 	for (const entry of entries) {
-		const groups = entry.isFile() ? versionFile.exec(entry.name)?.groups : undefined;
-		if (groups?.extension === 'md') {
-			pages.add(Number(groups.version));
-		} else if (groups !== undefined && hasJson) {
-			withJson.add(Number(groups.version));
+		const named = entry.isFile() ? versionFileName(entry.name) : undefined;
+		if (named?.extension === 'md') {
+			pages.add(named.version);
+		} else if (named !== undefined && hasJson) {
+			withJson.add(named.version);
 		} else if (!entry.isFile() || !others.includes(entry.name)) {
 			const kinds = hasJson ? 'page or JSON' : 'page';
 			const files = hasJson ? '<n>.md and <n>.json' : '<n>.md';
 			const allowed = [...others, `a version's ${kinds}`].join(', or ');
 			strays.push(
-				`${directory}/${entry.name} isn't ${allowed}. Each ${what} is ${files}, where n is a whole number from 1.`,
+				`${directory}/${entry.name} isn't ${allowed}. Each ${kind} is ${files}, where n is a whole number from 1.`,
 			);
 		}
 	}
@@ -119,10 +151,10 @@ export function versionedDirectoryCheck(
 			json = withJson.has(version) ? read(`${String(version)}.json`) : undefined;
 		}
 		if (page === undefined) {
-			missing.push(`${pageFile} is missing. Each ${what} has a page beside its JSON.`);
+			missing.push(`${pageFile} is missing. Each ${kind} has a page beside its JSON.`);
 		}
 		if (json === undefined) {
-			missing.push(`${jsonFile} is missing. Each ${what} has its JSON beside its page.`);
+			missing.push(`${jsonFile} is missing. Each ${kind} has its JSON beside its page.`);
 		}
 		if (page !== undefined && json !== undefined) {
 			versions.push({ version, pageFile, page, jsonFile, json });
@@ -136,17 +168,25 @@ export function versionedDirectoryCheck(
 		gaps.length === 0
 			? []
 			: [
-					`${directory} has no ${what} numbered ${either(gaps)}, though it has ${String(highest)}. Versions are numbered from 1, with no gaps.`,
+					`${directory} has no ${kind} numbered ${orList(gaps)}, though it has ${String(highest)}. Versions are numbered from 1, with no gaps.`,
 				];
-	return { violations: [...strays, ...missing, ...gapViolations], versions, numbered: numbers };
+	const titled = versions.flatMap(({ version, pageFile, page }) => {
+		const title = layout.title(version);
+		return title === undefined ? [] : versionTitleViolations(pageFile, page, title, kind);
+	});
+	return {
+		violations: [...strays, ...missing, ...gapViolations, ...titled],
+		versions,
+		present: numbers,
+	};
 }
 
 /**
-Checks that a versioned page starts with its title, a `#` heading whose text is exactly the title it's given, followed directly by its first `##` section, so that every part of the page is in a section that's normative or explanatory (docs/methods/README.md, "What never changes").
+Checks that a versioned page starts with its title, a `#` heading whose text is exactly the title it's given, followed directly by its first `##` section, and has no other `#` heading, so that every part of the page is in a section that's normative or explanatory (docs/methods/README.md, "What never changes").
 @param pageFile - The page's path from the repository's root, for the messages.
 @param page - The page's text.
 @param title - The title it has, such as `Ballot types, version 1`.
-@param what - What the page is, for the messages, such as `version of the ballot types`.
+@param kind - What the page is, for the messages, such as `version of the ballot types`.
 @returns A message for each problem, or none.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
 @example
@@ -158,12 +198,12 @@ export function versionTitleViolations(
 	pageFile: string,
 	page: string,
 	title: string,
-	what: string,
+	kind: string,
 ): string[] {
-	const [first, second] = parseMarkdown(page, pageFile).children;
+	const [first, second, ...rest] = parseMarkdown(page, pageFile).children;
 	if (first?.type !== 'heading' || first.depth !== 1) {
 		return [
-			`${pageFile} doesn't start with its title, a # heading. A ${what} starts with its title, "${title}".`,
+			`${pageFile} doesn't start with its title, a # heading. A ${kind} starts with its title, "${title}".`,
 		];
 	}
 	const written = writtenText(first, page);
@@ -174,7 +214,14 @@ export function versionTitleViolations(
 			: [
 					`${pageFile}'s title isn't followed directly by a ## section. Everything after the title is in a section, which is normative unless it says it's explanatory.`,
 				];
-	return [...named, ...sectioned];
+	const titles = [second, ...rest].filter(
+		(node): node is Heading => node?.type === 'heading' && node.depth === 1,
+	);
+	const retitled = titles.map(
+		(node) =>
+			`${pageFile} has a # heading, "${textOf(node)}", after its title. A versioned page has one title, and everything after it is in a ## section.`,
+	);
+	return [...named, ...sectioned, ...retitled];
 }
 
 /** A normative section of a versioned page, as {@link normativeSections} gives it. */

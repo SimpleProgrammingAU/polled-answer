@@ -32,7 +32,7 @@ function git(...parts: string[]): string | undefined {
 
 /**
 Finds where this branch left the main branch: the merge base of `HEAD` with `origin/main`, or with `main` when there's no `origin/main`.
-@returns The files in docs/methods/ there, or nothing when there's no main branch, or no merge base with it.
+@returns The files in docs/methods/ there, or nothing when there's no main branch, no merge base with it, or Git can't list the files there.
 */
 function baseFiles(): BaseFiles | undefined {
 	const main = ['origin/main', 'main'].find(
@@ -43,8 +43,11 @@ function baseFiles(): BaseFiles | undefined {
 		return undefined;
 	}
 	const listed = git('ls-tree', '-r', '--name-only', commit, '--', 'docs/methods');
+	if (listed === undefined) {
+		return undefined;
+	}
 	return {
-		files: listed === undefined ? [] : listed.split('\n').filter((file) => file !== ''),
+		files: listed.split(/\r?\n/v).filter((file) => file !== ''),
 		read: (file) => git('show', `${commit}:${file}`),
 	};
 }
