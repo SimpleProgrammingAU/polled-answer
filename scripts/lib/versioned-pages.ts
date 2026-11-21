@@ -3,9 +3,12 @@
 
 // What docs/methods/'s versioned pages share (docs/methods/README.md, "Spec versions"): the ballot
 // types, the tie-break framework and each voting method's spec versions are numbered from 1 with no
-// gaps, and each version's page starts with its title, followed directly by its first section.
+// gaps, each version's page starts with its title, followed directly by its first section, and once
+// a version is merged, its normative sections and its JSON never change.
 
-import { parseMarkdown, writtenText } from './markdown.ts';
+import { isDeepStrictEqual } from 'node:util';
+
+import { comparableSection, parseMarkdown, sectionsIn, textOf, writtenText } from './markdown.ts';
 
 /** An entry in a directory, as `readdirSync` gives it with `withFileTypes`. */
 export interface DirectoryEntry {
@@ -170,4 +173,102 @@ export function versionTitleViolations(
 					`${pageFile}'s title isn't followed directly by a ## section. Everything after the title is in a section, which is normative unless it says it's explanatory.`,
 				];
 	return [...named, ...sectioned];
+}
+
+/** A normative section of a versioned page, as {@link normativeSections} gives it. */
+export interface NormativeSection {
+	/** Its heading's text, for the messages. */
+	readonly heading: string;
+	/** The section as data to compare, as `comparableSection` gives it. */
+	readonly comparable: unknown;
+}
+
+/**
+Lists a versioned page's normative sections: every section that isn't explanatory, as `sectionsIn` reads them.
+@param pageFile - The page's path from the repository's root, for the parser's messages.
+@param page - The page's text.
+@returns Its normative sections, in order.
+@throws An {@link AssertionError} when the Markdown parser fails.
+@example
+```ts
+const headings = normativeSections('docs/methods/tie-breaks/1.md', '# Tie-break framework, version 1\n\n## About\n\n_This section is explanatory._\n\n## The seed\n\n32 bytes.').map(({ heading }) => heading); // ['The seed']
+```
+*/
+export function normativeSections(pageFile: string, page: string): NormativeSection[] {
+	return sectionsIn(parseMarkdown(page, pageFile))
+		.filter(({ isExplanatory }) => !isExplanatory)
+		.map((section) => {
+			const heading = textOf(section.heading);
+			return { heading, comparable: comparableSection(section) };
+		});
+}
+
+/**
+Parses JSON, or gives nothing when it isn't JSON.
+@param json - The text.
+@returns What it holds, or nothing.
+*/
+function parsed(json: string): unknown {
+	try {
+		return JSON.parse(json) as unknown;
+	} catch {
+		return undefined;
+	}
+}
+
+// Where docs/methods/README.md says what never changes.
+const neverChanges = 'docs/methods/README.md, "What never changes"';
+
+/**
+Checks that a merged version's file hasn't changed (docs/methods/README.md, "What never changes"). A page's normative sections are the same, comparing their text rather than where their links lead, and JSON holds the same values. Its title and its explanatory sections may change.
+@param file - The file's path from the repository's root: a version's `<n>.md` or `<n>.json`.
+@param before - Its text where the branch left the main branch.
+@param after - Its text now, or nothing when it's gone.
+@returns A message for the first change, or none.
+@throws An {@link AssertionError} when the Markdown parser fails.
+@example
+```ts
+unchangedViolations('docs/methods/tie-breaks/1.md', '# Tie-break framework, version 1\n\n## The seed\n\n32 bytes.', '# Tie-break framework, version 1\n\n## The seed\n\n64 bytes.'); // ['docs/methods/tie-breaks/1.md\'s normative section "The seed" has changed since it was merged. A normative section never changes: a change is a new version (docs/methods/README.md, "What never changes").']
+```
+*/
+export function unchangedViolations(
+	file: string,
+	before: string,
+	after: string | undefined,
+): string[] {
+	if (after === undefined) {
+		return [
+			`${file} is gone, though it was merged. A version's files stay, so that whatever names the version can still be checked against it (docs/methods/README.md, "Spec versions").`,
+		];
+	}
+	if (file.endsWith('.json')) {
+		const was = parsed(before);
+		const is = parsed(after);
+		const isSame =
+			was === undefined || is === undefined ? before === after : isDeepStrictEqual(was, is);
+		return isSame
+			? []
+			: [
+					`${file} has changed since it was merged. A version's JSON never changes: a change is a new version (${neverChanges}).`,
+				];
+	}
+	const was = normativeSections(file, before);
+	const is = normativeSections(file, after);
+	const at = Array.from({ length: Math.max(was.length, is.length) }, (_, index) => index).find(
+		(index) => !isDeepStrictEqual(was[index]?.comparable, is[index]?.comparable),
+	);
+	if (at === undefined) {
+		return [];
+	}
+	const old = was[at];
+	const now = is[at];
+	let change = `${file}'s normative section "${String(old?.heading)}" has changed since it was merged.`;
+	if (now === undefined) {
+		change = `${file} no longer has the normative section "${String(old?.heading)}", which it had when it was merged.`;
+	} else if (old === undefined) {
+		change = `${file} has a normative section, "${now.heading}", that it didn't have when it was merged.`;
+	}
+	return [
+		`${change} A normative section never changes: a change is a new version (${neverChanges}).`,
+	];
 }
