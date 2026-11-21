@@ -115,13 +115,13 @@ So a voting method's identifier and spec version alone say how a poll counts. Th
 
 `references.json` lists every work that a method spec or catalogue entry cites, each once, in fields modelled on [CSL-JSON](https://github.com/citation-style-language/schema), the format that reference managers such as Zotero use, with its field names in camelCase as the API's are. [`method-files.ts`](../../packages/api/src/method-files.ts) has their schema. Each reference has an `id`, which entries cite and pages link to, and a `type`, which says what other fields it has:
 
-| `type`        | Required fields                                                                          | Optional fields               |
-| ------------- | ---------------------------------------------------------------------------------------- | ----------------------------- |
-| `article`     | `authors`, `year`, `title`, `containerTitle` (the journal), `volume`, `pages`            | `issue`, `doi`, `url`         |
-| `chapter`     | `authors`, `year`, `title`, `editors`, `containerTitle` (the book), `pages`, `publisher` | `edition`, `doi`, `url`       |
-| `book`        | `authors`, `year`, `title`, `publisher`                                                  | `edition`, `doi`, `url`       |
-| `legislation` | `title`, with its year, `jurisdiction`, `url`                                            | `version`                     |
-| `webpage`     | `title`, `publisher` (the website, or the organisation that publishes it), `url`         | `authors`, `year`, `accessed` |
+| `type`        | Required fields                                                                          | Optional fields                 |
+| ------------- | ---------------------------------------------------------------------------------------- | ------------------------------- |
+| `article`     | `authors`, `year`, `title`, `containerTitle` (the journal), `pages`                      | `volume`, `issue`, `doi`, `url` |
+| `chapter`     | `authors`, `year`, `title`, `editors`, `containerTitle` (the book), `pages`, `publisher` | `edition`, `doi`, `url`         |
+| `book`        | `authors`, `year`, `title`, `publisher`                                                  | `edition`, `doi`, `url`         |
+| `legislation` | `title`, with its year, `jurisdiction`, `url`                                            | `version`                       |
+| `webpage`     | `title`, `publisher` (the website, or the organisation that publishes it), `url`         | `authors`, `year`, `accessed`   |
 
 A person is `{ "family", "given" }`, without `given` for someone known by one name. A webpage that names no authors has its publisher as its author. A type is added when a work needs one.
 

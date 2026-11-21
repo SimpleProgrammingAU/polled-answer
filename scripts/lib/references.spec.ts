@@ -117,6 +117,16 @@ describe('apaReference', () => {
 			'Schulze, M. (2011). A new monotonic, clone-independent, reversal symmetric, and Condorcet-consistent single-winner election method. _Social Choice and Welfare_, _36_, 267–303.',
 		],
 		[
+			'an article in a journal that numbers its issues but not its volumes, with a URL',
+			{ ...without(schulze, 'volume', 'doi'), issue: '3', url: 'https://example.com/3' },
+			'Schulze, M. (2011). A new monotonic, clone-independent, reversal symmetric, and Condorcet-consistent single-winner election method. _Social Choice and Welfare_, (3), 267–303. <https://example.com/3>',
+		],
+		[
+			'an article with neither a volume nor an issue',
+			without(schulze, 'volume', 'issue', 'doi'),
+			'Schulze, M. (2011). A new monotonic, clone-independent, reversal symmetric, and Condorcet-consistent single-winner election method. _Social Choice and Welfare_, 267–303.',
+		],
+		[
 			'a chapter in a later edition, with one editor and a URL',
 			{
 				...without(felsenthal, 'doi'),

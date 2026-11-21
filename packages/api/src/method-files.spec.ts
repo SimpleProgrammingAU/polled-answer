@@ -339,8 +339,8 @@ describe('referencesFileErrors', () => {
 		],
 		[
 			'a field missing for its type',
-			{ references: [aec, { ...schulze, volume: undefined }] },
-			['file/references/1/volume is missing.'],
+			{ references: [aec, { ...schulze, pages: undefined }] },
+			['file/references/1/pages is missing.'],
 		],
 		[
 			'a field another type has, but its type doesn’t',

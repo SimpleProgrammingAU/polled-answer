@@ -171,10 +171,10 @@ export const ArticleReference = Type.Object(
 		title,
 		/** The journal's name. */
 		containerTitle: text("The journal's name."),
-		/** The journal's volume. */
-		volume: text("The journal's volume."),
-		/** The journal's issue, if it has them. */
-		issue: Type.Optional(text("The journal's issue, if it has them.")),
+		/** The journal's volume, if it numbers its volumes. */
+		volume: Type.Optional(text("The journal's volume, if it numbers its volumes.")),
+		/** The journal's issue, if it numbers its issues. */
+		issue: Type.Optional(text("The journal's issue, if it numbers its issues.")),
 		/** Its pages, such as `267–303`. */
 		pages: text('Its pages, such as `267–303`.'),
 		/** Its DOI, if it has one. */

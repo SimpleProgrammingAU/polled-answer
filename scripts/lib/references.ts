@@ -176,8 +176,11 @@ apaReference({ id: 'pukelsheim-2017', type: 'book', authors: [{ family: 'Pukelsh
 export function apaReference(reference: Reference, letter = ''): string {
 	switch (reference.type) {
 		case 'article': {
+			const volume = reference.volume === undefined ? '' : `_${escaped(reference.volume)}_`;
 			const issue = reference.issue === undefined ? '' : `(${escaped(reference.issue)})`;
-			return `${sentence(authorList(reference.authors))} (${date(reference.year, letter)}). ${sentence(escaped(reference.title))} _${escaped(reference.containerTitle)}_, _${escaped(reference.volume)}_${issue}, ${escaped(reference.pages)}.${link(reference)}`;
+			const numbers = `${volume}${issue}`;
+			const where = numbers === '' ? '' : ` ${numbers},`;
+			return `${sentence(authorList(reference.authors))} (${date(reference.year, letter)}). ${sentence(escaped(reference.title))} _${escaped(reference.containerTitle)}_,${where} ${escaped(reference.pages)}.${link(reference)}`;
 		}
 		case 'chapter': {
 			const edition =
