@@ -12,7 +12,7 @@ docs/methods/
 │   └── <n>.json             the parameters, and each ballot type's identifier and name
 ├── tie-breaks/
 │   ├── <n>.md               the tie-break framework, versioned
-│   └── <n>.json             its machine-readable parts, if it needs any
+│   └── <n>.json             its machine-readable parts, once a version needs any
 ├── criteria.md              each voting criterion, defined once
 ├── datasets.md              the golden datasets, and where each comes from
 ├── references.json          every work the method specs cite, each once
@@ -34,7 +34,7 @@ Phase 2 writes these files. Until a file exists, this README names it without li
 
 ## Identifiers
 
-A family's identifier is its file name, without `.md` or `.json`, and a voting method's is its directory's name, such as `au-stv-senate`. A ballot type's comes from the version of the ballot types that defines it, which lists it in its `<n>.json`. A voting criterion's is the id GitHub gives its `##` heading in `criteria.md`, so `## Condorcet winner criterion` gives `condorcet-winner-criterion`. A reference's is the id GitHub gives its heading in `references.md`, such as `zwicker-2016` for `## Zwicker (2016)`, and its `id` in `references.json` repeats it. So a page links to either by its identifier, as `criteria.md#condorcet-winner-criterion` or `references.md#zwicker-2016`. Neither heading gives itself an id with `{#…}`, which GitHub doesn't honour. Every identifier is lowercase kebab-case, except a parameter's, which is camelCase because it's a field in a poll's parameter values ([API conventions](../api-conventions.md#resources-and-fields)). A file never repeats its own identifier, but other files refer to it, as a catalogue entry names its family. A poll names a voting method by its identifier, never a family.
+A family's identifier is its file name, without `.md` or `.json`, and a voting method's is its directory's name, such as `au-stv-senate`. A ballot type's comes from the version of the ballot types that defines it, which lists it in its `<n>.json`. A voting criterion's is the id GitHub gives its `##` heading in `criteria.md`, so `## Condorcet winner criterion` gives `condorcet-winner-criterion`. A reference's is the id GitHub gives its heading in `references.md`, such as `zwicker-2016` for `## Zwicker (2016)`, and its `id` in `references.json` repeats it. So a page links to either by its identifier, as `criteria.md#condorcet-winner-criterion` or `references.md#zwicker-2016`. A tie-break point's is likewise the id GitHub gives its `###` heading in its spec version's page, such as `tie-for-first` for `### Tie for first`. Neither heading gives itself an id with `{#…}`, which GitHub doesn't honour. Every identifier is lowercase kebab-case, except a parameter's, which is camelCase because it's a field in a poll's parameter values ([API conventions](../api-conventions.md#resources-and-fields)). A file never repeats its own identifier, but other files refer to it, as a catalogue entry names its family. A poll names a voting method by its identifier, never a family.
 
 A voting method that follows one jurisdiction's official rules starts its identifier with that jurisdiction's code, in lowercase: the ISO 3166-1 code for a country's rules, such as `au-stv-senate` for the Australian Senate's, and the ISO 3166-2 code for a state's or a territory's, such as `au-tas-hare-clark` for Tasmania's. Another jurisdiction's rules make another voting method beside it. A voting method that follows no one jurisdiction's rules, such as `schulze`, has no code.
 
@@ -46,11 +46,15 @@ Each fact is stored once. For example, Condorcet-consistent is the Condorcet win
 
 `pnpm check:methods` is that check. Each JSON file matches its TypeBox schema in [`method-files.ts`](../../packages/api/src/method-files.ts), and everything a file names exists. So far it covers:
 
-- **The ballot types**, whose directory holds only each version's `<n>.json` and `<n>.md`, and every version has both. `<n>.json` defines each parameter once, and each ballot type names the parameters it takes, all of them defined there. No two ballot types share an identifier or a name, and every parameter is taken by a ballot type. `<n>.md` has a `##` heading for each ballot type's name, in the order `<n>.json` lists them.
+- **The ballot types**, whose directory holds only each version's `<n>.json` and `<n>.md`, and every version has both. Versions are numbered from 1 with no gaps, as every versioned page's are, and each page's title is `Ballot types, version <n>`, followed directly by its first section. `<n>.json` defines each parameter once, and each ballot type names the parameters it takes, all of them defined there. No two ballot types share an identifier or a name, and every parameter is taken by a ballot type. `<n>.md` has a `##` heading for each ballot type's name, in the order `<n>.json` lists them.
+- **The tie-break framework**, whose directory holds only each version's `<n>.md`, titled `Tie-break framework, version <n>`, until a version needs a `<n>.json`.
+- **The templates**: `templates/` holds only the two templates.
 - **The families**, whose directory holds only each family's `<family>.json` and `<family>.md`, and every family has both. The page's title, its first heading, is the name the JSON gives. No two families share a name, and every family has a voting method.
 - **The voting criteria**: the id GitHub gives each `##` heading in `criteria.md` is lowercase kebab-case, no heading gives itself an id with `{#…}`, and no two criteria share a heading.
 - **The reference list**: no two references share an identifier or a heading, each reference's identifier is its heading's id, and `references.md` is exactly the page `pnpm gen:references` writes from `references.json`. A catalogue entry cites each reference, or a page in `docs/` links to it, as the link rules read a link.
-- **The catalogue**: each directory in `specs/` holds only its catalogue entry, `method.json`, for now. The family, ballot type, voting criteria and references that the entry names exist, it lists its expected parameters, and none of them is one its ballot type takes already. No two voting methods share a name.
+- **The catalogue**: each directory in `specs/` holds its catalogue entry, `method.json`, and its spec versions. The family, ballot type, voting criteria and references that the entry names exist. Until its first spec version, it lists its expected parameters, none of them one its ballot type takes already, and from then on it lists none. No two voting methods share a name.
+- **The spec versions**: each `<n>.md` has its `<n>.json`, and its title is its voting method's name and number, as `Plurality, spec version 1`, followed directly by its first section. The versions of the ballot types and the tie-break framework that `<n>.json` names exist, the first defines its voting method's ballot type, and none of its parameters is one that ballot type takes. Each tie-break point it declares has its `###` heading under `## Tie-break points`, in a normative section, and each `###` there is a tie-break point it declares. The newest spec version links each voting criterion its catalogue entry lists.
+- **What never changes**, compared with Git's copy where the branch left the main branch, `origin/main`, or `main` when there's no `origin`. Each merged version's files are still there, with the same normative sections, compared as [What never changes](#what-never-changes) says, and its JSON holds the same values. A voting method that had a spec version there still counts the same ballot type, and still elects one or several. Without a main branch to compare with, the check fails.
 
 It grows to cover each kind of file as the first one arrives. Lint checks every JSON file here too, so none holds a key twice: `JSON.parse` keeps the last, and another language's parser may keep the first.
 
@@ -97,25 +101,26 @@ A catalogue entry is corrected in place, because nothing in it can change a coun
 
 `specs/<method>/<n>.json` holds what a poll freezes with it:
 
-- the ballot type's parameters that the voting method fixes, such as whether every preference must be marked;
-- the parameters a poll sets, such as the number of seats, in [the parameter format](#the-parameter-format);
-- its tie-break points, each defined under a heading in `<n>.md`;
-- the versions of the ballot types and the tie-break framework that it relies on.
+- `ballotTypesVersion` and `tieBreaksVersion`: the versions of the ballot types and the tie-break framework that it relies on;
+- `parameters`: the parameters a poll sets besides its ballot type's, such as the number of seats, in [the parameter format](#the-parameter-format);
+- `tieBreakPoints`: its tie-break points, each as `{ "id": … }`, defined under its `###` heading in `<n>.md`'s `## Tie-break points` section ([tie-break framework version 1](tie-breaks/1.md#tie-break-points)).
 
-So a voting method's identifier and spec version alone say how a poll counts. The Markdown explains these values and never repeats them.
+The ballot type's parameters that the voting method fixes or narrows, such as whether every preference must be marked, get a field of their own with the first spec version that fixes one, since single choice, the first ballot type with a spec version, takes none.
+
+So a voting method's identifier and spec version alone say how a poll counts. The Markdown explains these values and never repeats them. [Plurality's spec version 1](specs/plurality/1.md), with [its JSON](specs/plurality/1.json), is the first, written from [the spec-version template](templates/spec-version.md).
 
 ### A family page
 
-`families/<family>.md` explains its family's shared idea, for teaching, and never says how a voting method counts. `families/<family>.json` holds the family's name, which the page's title repeats, as `{ "name": "Single transferable vote" }`.
+`families/<family>.md` explains its family's shared idea, for teaching, and never says how a voting method counts. It follows [the family-page template](templates/family-page.md), as [Plurality voting's](families/plurality.md) does. `families/<family>.json` holds the family's name, which the page's title repeats, as `{ "name": "Single transferable vote" }`.
 
 ### Pages the method specs share
 
 - `ballot-types/<n>.md`: each ballot type's shape and parameters, and the validity rules that belong to the ballot type rather than to a voting method. Versioned as spec versions are, always with a `<n>.json` beside it that defines the parameters and lists each ballot type's identifier, name and the parameters it takes. [Version 1](ballot-types/1.md) defines single choice, multi-choice, ranked, scored and graded.
-- `tie-breaks/<n>.md`: how a tie is broken, and how a spec version declares its tie-break points. Versioned as spec versions are, with a `<n>.json` beside it if it needs one.
+- `tie-breaks/<n>.md`: how a tie is broken, and how a spec version declares its tie-break points. Versioned as spec versions are, with a `<n>.json` beside it once a version needs one. [Version 1](tie-breaks/1.md) breaks whatever a spec version's own rules leave by a lot order, drawn from a seed fixed before the poll opens.
 - [`criteria.md`](criteria.md): each voting criterion that a catalogue entry names, defined once. Not versioned, since a voting criterion never changes a count.
 - [`references.json`](references.json) and [`references.md`](references.md): every work that a method spec or catalogue entry cites, as the next section says. Not versioned.
 - `datasets.md`: each golden dataset, where it comes from and its terms of use. Not versioned. The datasets themselves stay outside `docs/`.
-- `templates/`: the family-page and spec-version templates.
+- `templates/`: the [family-page](templates/family-page.md) and [spec-version](templates/spec-version.md) templates.
 
 ### References
 
@@ -174,7 +179,7 @@ These are corrected in place too:
 - catalogue entries, apart from their ballot type and whether they elect one winner or several;
 - a spec version's heading, when its voting method's name is corrected;
 - a link whose target has moved, in any section, since the check that normative sections never change compares their text, not their links' targets;
-- a note that a newer spec version supersedes this one.
+- a note that a newer spec version supersedes this one, in its first section, which is explanatory.
 
 ### The ballot types and the tie-break framework
 
@@ -185,6 +190,8 @@ These are versioned as spec versions are: their normative sections, and their `<
 A change to how a voting method counts is a new spec version when it corrects or completes the same procedure, or follows a change that replaces the official rules it's based on. It's a separate voting method when it stands beside the old one, such as another jurisdiction's rules, or when it changes the ballot type, or whether the voting method elects one winner or several. Anything that only sizes the poll, such as the number of seats, is a parameter.
 
 ### Making a spec version
+
+A voting method's first spec version is copied from [the spec-version template](templates/spec-version.md), and the change that adds it moves the catalogue entry's expected parameters into `1.json`. Each later one is made in two commits:
 
 1. One commit copies `<n>.md` and `<n>.json` to `<n+1>.md` and `<n+1>.json`, unchanged.
 2. The next commit makes the changes, replaces the copied "Changes from version n−1" section, if there is one, with a "Changes from version n" section, and adds a note to `<n>.md` that version `n+1` supersedes it. If the changes alter which voting criteria the voting method passes, that section says so, and the catalogue entry follows.

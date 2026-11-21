@@ -113,6 +113,9 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
     - which voting criteria it passes and fails, with sources;
     - worked examples;
     - its golden datasets.
+
+    The [family-page](methods/templates/family-page.md) and [spec-version](methods/templates/spec-version.md) templates lay each out, and [Plurality's spec version 1](methods/specs/plurality/1.md) is the first method spec written from them.
+
 - **Tie-break framework.** How each spec version declares its tie-break points, what the rules that break a tie may use, and the lot order that breaks whatever they leave, drawn from a seed fixed before the poll opens, as [version 1](methods/tie-breaks/1.md) sets out. drand, as an optional extra, arrives with the poll log in phase 5.
 - **Golden datasets.** Each source located and its terms of use checked: Burlington 2009, the Alaska 2022 special election, the AEC's Senate formal-preference data and PrefLib.
 - **Specs, in build order,** confirmed once the catalogue showed what each voting method needs. 1a to 1c need only the ballot types [version 1](methods/ballot-types/1.md) defines, and 1c a number of seats as well.
