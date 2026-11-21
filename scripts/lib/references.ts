@@ -118,6 +118,16 @@ function sentence(part: string): string {
 }
 
 /**
+Sets a title in italics, ending it as APA does: with a full stop, unless the title ends with a question or exclamation mark.
+@param title - The title, as the reference gives it.
+@returns The title, emphasised and escaped, with its ending.
+*/
+function italicSentence(title: string): string {
+	const italic = `_${escaped(title)}_`;
+	return /[?!]$/v.test(title) ? italic : `${italic}.`;
+}
+
+/**
 An edition, as an ordinal, such as `2nd` or `11th`.
 @param edition - The edition's number, from 2.
 @returns The number with its English suffix, such as `2nd`.
@@ -188,9 +198,11 @@ export function apaReference(reference: Reference, letter = ''): string {
 			return `${sentence(authorList(reference.authors))} (${date(reference.year, letter)}). ${sentence(escaped(reference.title))} In ${editorList(reference.editors)}, _${escaped(reference.containerTitle)}_ (${edition}pp. ${escaped(reference.pages)}). ${sentence(escaped(reference.publisher))}${link(reference)}`;
 		}
 		case 'book': {
-			const edition =
-				reference.edition === undefined ? '' : ` (${ordinal(reference.edition)} ed.)`;
-			return `${sentence(authorList(reference.authors))} (${date(reference.year, letter)}). _${escaped(reference.title)}_${edition}. ${sentence(escaped(reference.publisher))}${link(reference)}`;
+			const titled =
+				reference.edition === undefined
+					? italicSentence(reference.title)
+					: `_${escaped(reference.title)}_ (${ordinal(reference.edition)} ed.).`;
+			return `${sentence(authorList(reference.authors))} (${date(reference.year, letter)}). ${titled} ${sentence(escaped(reference.publisher))}${link(reference)}`;
 		}
 		case 'legislation': {
 			const version =
@@ -208,7 +220,7 @@ export function apaReference(reference: Reference, letter = ''): string {
 				reference.accessed === undefined
 					? `<${reference.url}>`
 					: `Retrieved ${readOn(reference.accessed)}, from <${reference.url}>`;
-			return `${sentence(author)} (${date(reference.year, letter)}). _${escaped(reference.title)}_.${site} ${where}`;
+			return `${sentence(author)} (${date(reference.year, letter)}). ${italicSentence(reference.title)}${site} ${where}`;
 		}
 	}
 }

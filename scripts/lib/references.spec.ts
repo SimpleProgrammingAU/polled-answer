@@ -151,6 +151,21 @@ describe('apaReference', () => {
 			'Pukelsheim, F. (2017). _Proportional representation: Apportionment methods and their applications_. Springer.',
 		],
 		[
+			'a book whose title asks a question',
+			{ ...without(pukelsheim, 'edition', 'doi'), title: 'Which is fair?' },
+			'Pukelsheim, F. (2017). _Which is fair?_ Springer.',
+		],
+		[
+			'a book in a later edition whose title asks a question',
+			{ ...without(pukelsheim, 'doi'), title: 'Which is fair?' },
+			'Pukelsheim, F. (2017). _Which is fair?_ (2nd ed.). Springer.',
+		],
+		[
+			'a webpage whose title exclaims',
+			{ ...aec, title: 'Count every ballot!' },
+			'Australian Electoral Commission. (n.d.). _Count every ballot!_ <https://www.aec.gov.au/>',
+		],
+		[
 			'an Act in no particular version',
 			without(act, 'version'),
 			'_Commonwealth Electoral Act 1918_ (Cth). <https://www.legislation.gov.au/C1918A00027/latest>',
