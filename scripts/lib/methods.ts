@@ -910,7 +910,7 @@ function catalogueCheck(
 		}
 		violations.push(
 			...unknownNameViolations(file, checked, existing),
-			...expectedParameterViolations(file, checked, existing, versioned.versions.length > 0),
+			...expectedParameterViolations(file, checked, existing, versioned.numbered.length > 0),
 			...versioned.versions.flatMap((spec) => specVersionViolations(checked, spec, existing)),
 			...criteriaLinkViolations(files.root, checked, versioned.versions.at(-1)),
 			...fixedFieldViolations(file, checked, files.base),

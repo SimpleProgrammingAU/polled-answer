@@ -768,6 +768,12 @@ describe('methodsViolations', () => {
 			expect(specChanged({})).toEqual([]);
 		});
 
+		it('takes a spec version without its JSON as a spec version, not asking for expected parameters', () => {
+			expect(specChanged({ [specFile]: undefined })).toEqual([
+				'docs/methods/specs/plurality/1.json is missing. Each spec version has its JSON beside its page.',
+			]);
+		});
+
 		it('reports a spec version without its JSON, a gap, and a title without its number', () => {
 			expect(
 				specChanged({

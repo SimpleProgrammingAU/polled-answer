@@ -69,11 +69,12 @@ describe('versionedDirectoryCheck', () => {
 					json: `Text of ${name}.json`,
 				};
 			}),
+			numbered: [1, 2, 10],
 		});
 	});
 
 	it('accepts an empty directory, and a layout without JSON', () => {
-		expect(checked(ballotTypes)).toEqual({ violations: [], versions: [] });
+		expect(checked(ballotTypes)).toEqual({ violations: [], versions: [], numbered: [] });
 		expect(checked(tieBreaks, '1.md').versions).toEqual([
 			{
 				version: 1,
@@ -101,6 +102,7 @@ describe('versionedDirectoryCheck', () => {
 				`docs/methods/ballot-types/${stray.name} isn't a version's page or JSON. Each version of the ballot types is <n>.md and <n>.json, where n is a whole number from 1.`,
 			],
 			versions: [],
+			numbered: [],
 		});
 	});
 
@@ -130,6 +132,7 @@ describe('versionedDirectoryCheck', () => {
 				'docs/methods/ballot-types/2.md is missing. Each version of the ballot types has a page beside its JSON.',
 			],
 			versions: [],
+			numbered: [1, 2],
 		});
 	});
 
@@ -142,6 +145,7 @@ describe('versionedDirectoryCheck', () => {
 				'docs/methods/tie-breaks/1.md is missing. Each version of the tie-break framework has a page beside its JSON.',
 			],
 			versions: [],
+			numbered: [1],
 		});
 	});
 

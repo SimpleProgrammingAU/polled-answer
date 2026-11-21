@@ -53,6 +53,8 @@ export interface VersionedDirectory {
 	readonly violations: string[];
 	/** The versions that have every file they need, in order. */
 	readonly versions: readonly VersionFiles[];
+	/** Every version that has a page or JSON, in order, whether or not it has every file it needs. */
+	readonly numbered: readonly number[];
 }
 
 // A version's file, `<n>.json` or `<n>.md`, where `n` is a whole number from 1 without leading zeros.
@@ -136,7 +138,7 @@ export function versionedDirectoryCheck(
 			: [
 					`${directory} has no ${what} numbered ${either(gaps)}, though it has ${String(highest)}. Versions are numbered from 1, with no gaps.`,
 				];
-	return { violations: [...strays, ...missing, ...gapViolations], versions };
+	return { violations: [...strays, ...missing, ...gapViolations], versions, numbered: numbers };
 }
 
 /**
