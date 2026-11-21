@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Fails when a file in docs/methods/ breaks its rules (scripts/lib/methods.ts): the ballot types, the families, the voting criteria, the reference list and the catalogue entries.
+// Fails when a file in docs/methods/ breaks its rules (scripts/lib/methods.ts): the ballot types, the tie-break framework, the families, the voting criteria, the reference list and the catalogue entries.
 
 import { globSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';

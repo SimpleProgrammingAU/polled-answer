@@ -1,0 +1,222 @@
+// Copyright 2026 Sam Janda
+// SPDX-License-Identifier: Apache-2.0
+
+import { describe, expect, it } from 'vitest';
+
+import {
+	versionedDirectoryCheck,
+	versionTitleViolations,
+	type DirectoryEntry,
+	type VersionedLayout,
+} from './versioned-pages.ts';
+
+const ballotTypes: VersionedLayout = {
+	directory: 'docs/methods/ballot-types',
+	what: 'version of the ballot types',
+	hasJson: true,
+	others: [],
+};
+const tieBreaks: VersionedLayout = {
+	directory: 'docs/methods/tie-breaks',
+	what: 'version of the tie-break framework',
+	hasJson: false,
+	others: [],
+};
+const specs: VersionedLayout = {
+	directory: 'docs/methods/specs/plurality',
+	what: 'spec version',
+	hasJson: true,
+	others: ['method.json'],
+};
+
+// No files: each one the check reads is missing.
+const unreadable = new Map<string, string>();
+
+// An entry in the directory: a file, unless it says otherwise.
+function entry(name: string, isFile = true): DirectoryEntry {
+	return { name, isFile: () => isFile };
+}
+
+// What the check finds in a directory holding files with these names, each holding its own name.
+function checked(
+	layout: VersionedLayout,
+	...names: string[]
+): ReturnType<typeof versionedDirectoryCheck> {
+	return versionedDirectoryCheck(
+		layout,
+		names.map((name) => entry(name)),
+		(name) => (names.includes(name) ? `Text of ${name}` : undefined),
+	);
+}
+
+describe('versionedDirectoryCheck', () => {
+	it('accepts versions with every file they need, giving them in order with their text', () => {
+		expect(
+			checked(ballotTypes, '2.md', '10.json', '1.json', '2.json', '1.md', '10.md'),
+		).toEqual({
+			violations: [
+				'docs/methods/ballot-types has no version of the ballot types numbered 3, 4, 5, 6, 7, 8 or 9, though it has 10. Versions are numbered from 1, with no gaps.',
+			],
+			versions: [1, 2, 10].map((version) => {
+				const name = String(version);
+				return {
+					version,
+					pageFile: `docs/methods/ballot-types/${name}.md`,
+					page: `Text of ${name}.md`,
+					jsonFile: `docs/methods/ballot-types/${name}.json`,
+					json: `Text of ${name}.json`,
+				};
+			}),
+		});
+	});
+
+	it('accepts an empty directory, and a layout without JSON', () => {
+		expect(checked(ballotTypes)).toEqual({ violations: [], versions: [] });
+		expect(checked(tieBreaks, '1.md').versions).toEqual([
+			{
+				version: 1,
+				pageFile: 'docs/methods/tie-breaks/1.md',
+				page: 'Text of 1.md',
+				jsonFile: 'docs/methods/tie-breaks/1.json',
+				json: '',
+			},
+		]);
+	});
+
+	it.each([
+		['a README', entry('README.md')],
+		['a merge tool’s leftover', entry('1_BASE_1234.md')],
+		['a version with a leading zero', entry('01.md')],
+		['a version that isn’t a number', entry('draft.json')],
+		['a version 0', entry('0.json')],
+		['another kind of file', entry('1.yaml')],
+		['a directory named as a version’s file', entry('2.json', false)],
+	])('reports %s', (_, stray) => {
+		expect(
+			versionedDirectoryCheck(ballotTypes, [stray], (name) => unreadable.get(name)),
+		).toEqual({
+			violations: [
+				`docs/methods/ballot-types/${stray.name} isn't a version's page or JSON. Each version of the ballot types is <n>.md and <n>.json, where n is a whole number from 1.`,
+			],
+			versions: [],
+		});
+	});
+
+	it('reports JSON in a layout without it', () => {
+		expect(checked(tieBreaks, '1.md', '1.json').violations).toEqual([
+			"docs/methods/tie-breaks/1.json isn't a version's page. Each version of the tie-break framework is <n>.md, where n is a whole number from 1.",
+		]);
+	});
+
+	it('accepts the layout’s other files, but not a directory named as one', () => {
+		expect(checked(specs, 'method.json', '1.md', '1.json').violations).toEqual([]);
+		const strays = [entry('notes.md'), entry('method.json', false)];
+		expect(
+			versionedDirectoryCheck(specs, strays, (name) => unreadable.get(name)).violations,
+		).toEqual(
+			['notes.md', 'method.json'].map(
+				(name) =>
+					`docs/methods/specs/plurality/${name} isn't method.json, or a version's page or JSON. Each spec version is <n>.md and <n>.json, where n is a whole number from 1.`,
+			),
+		);
+	});
+
+	it('reports a version without its page or its JSON, leaving it out', () => {
+		expect(checked(ballotTypes, '1.md', '2.json')).toEqual({
+			violations: [
+				'docs/methods/ballot-types/1.json is missing. Each version of the ballot types has its JSON beside its page.',
+				'docs/methods/ballot-types/2.md is missing. Each version of the ballot types has a page beside its JSON.',
+			],
+			versions: [],
+		});
+	});
+
+	it('reports a file it lists but can’t read as missing', () => {
+		const found = versionedDirectoryCheck(tieBreaks, [entry('1.md')], (name) =>
+			unreadable.get(name),
+		);
+		expect(found).toEqual({
+			violations: [
+				'docs/methods/tie-breaks/1.md is missing. Each version of the tie-break framework has a page beside its JSON.',
+			],
+			versions: [],
+		});
+	});
+
+	it.each([
+		[['2.md'], '1'],
+		[['3.md'], '1 or 2'],
+		[['1.md', '5.md'], '2, 3 or 4'],
+		[['1.md', '2.md', '4.md'], '3'],
+	])('reports the gaps among %j', (names, gaps) => {
+		const highest = String(names.at(-1)).replace('.md', '');
+		expect(checked(tieBreaks, ...names).violations).toEqual([
+			`docs/methods/tie-breaks has no version of the tie-break framework numbered ${gaps}, though it has ${highest}. Versions are numbered from 1, with no gaps.`,
+		]);
+	});
+
+	it('reports strays, then missing files by version, then gaps', () => {
+		expect(checked(ballotTypes, '3.md', 'notes.txt', '1.json').violations).toEqual([
+			expect.stringMatching(/^docs\/methods\/ballot-types\/notes\.txt /v),
+			expect.stringMatching(/^docs\/methods\/ballot-types\/1\.md is missing/v),
+			expect.stringMatching(/^docs\/methods\/ballot-types\/3\.json is missing/v),
+			expect.stringMatching(/^docs\/methods\/ballot-types has no version .* numbered 2,/v),
+		]);
+	});
+});
+
+// The violations in version 1 of the tie-break framework, with this page.
+function titleViolations(page: string): string[] {
+	return versionTitleViolations(
+		'docs/methods/tie-breaks/1.md',
+		page,
+		'Tie-break framework, version 1',
+		'version of the tie-break framework',
+	);
+}
+
+const notFollowed =
+	"docs/methods/tie-breaks/1.md's title isn't followed directly by a ## section. Everything after the title is in a section, which is normative unless it says it's explanatory.";
+
+describe('versionTitleViolations', () => {
+	it.each([
+		['a title and a section', '# Tie-break framework, version 1\n\n## About tie-breaks'],
+		['a title underlined', 'Tie-break framework, version 1\n===\n\n## About\n\nText.'],
+	])('accepts %s', (_, page) => {
+		expect(titleViolations(page)).toEqual([]);
+	});
+
+	it.each([
+		['no text', ''],
+		['a section first', '## About tie-breaks'],
+		['a paragraph first', 'Ties happen.\n\n# Tie-break framework, version 1'],
+	])('reports a page with %s, which doesn’t start with its title', (_, page) => {
+		expect(titleViolations(page)).toEqual([
+			'docs/methods/tie-breaks/1.md doesn\'t start with its title, a # heading. A version of the tie-break framework starts with its title, "Tie-break framework, version 1".',
+		]);
+	});
+
+	it.each([
+		['another version', '# Tie-break framework, version 2', 'Tie-break framework, version 2'],
+		['a code span', '# `Tie-break framework`, version 1', '`Tie-break framework`, version 1'],
+	])('reports a title with %s', (_, title, written) => {
+		expect(titleViolations(`${title}\n\n## About`)).toEqual([
+			`docs/methods/tie-breaks/1.md's title is "${written}", not "Tie-break framework, version 1".`,
+		]);
+	});
+
+	it.each([
+		['a paragraph', '# Tie-break framework, version 1\n\nTies happen.\n\n## About'],
+		['a ### section', '# Tie-break framework, version 1\n\n### About'],
+		['nothing', '# Tie-break framework, version 1'],
+	])('reports a title followed by %s', (_, page) => {
+		expect(titleViolations(page)).toEqual([notFollowed]);
+	});
+
+	it('reports a wrong title and what follows it at once', () => {
+		expect(titleViolations('# Ties\n\nText.')).toEqual([
+			'docs/methods/tie-breaks/1.md\'s title is "Ties", not "Tie-break framework, version 1".',
+			notFollowed,
+		]);
+	});
+});
