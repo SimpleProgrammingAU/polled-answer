@@ -11,7 +11,7 @@ These hold for every file in the package, tests included.
 - **No runtime dependencies.** `pnpm check:dependencies` fails if `package.json` gains `dependencies`, `peerDependencies`, `optionalDependencies` or `bundleDependencies`. Development dependencies are fine.
 - **No clock, randomness or locale.** Lint ([`eslint/determinism.ts`](../../eslint/determinism.ts)) rejects:
     - the clock: `Date`, `performance`, `Temporal.Now` and `node:perf_hooks`;
-    - randomness: `Math.random`, `crypto` and `node:crypto`. Random tie-breaks take a seed committed before the poll opens;
+    - randomness: `Math.random`, `crypto` and `node:crypto`. Random tie-breaks take a lot order, passed in and drawn from a seed committed before the poll opens ([tie-break framework](../../docs/methods/tie-breaks/1.md#what-the-engine-receives));
     - the locale: `Intl`, `localeCompare` and `toLocaleString`, `toLocaleUpperCase` and `toLocaleLowerCase`;
     - `sort()` and `toSorted()` without a comparator.
 - **No floating point for vote quantities** ([ADR 0003](../../docs/adr/0003-exact-arithmetic-in-counting.md)). Lint can't detect floating point, so every vote quantity (a count, a weight, a quota, a transfer value) uses the engine's own integer and fraction types, branded so that a plain `number` can't be passed where one is expected. Fractions are exact, built on `bigint`, and a voting method rounds only where its official rules say so. The types arrive with the first voting method in phase 3.
