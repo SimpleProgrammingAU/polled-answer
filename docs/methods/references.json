@@ -1,0 +1,210 @@
+{
+	"references": [
+		{
+			"id": "tideman-1995",
+			"type": "article",
+			"authors": [{ "family": "Tideman", "given": "Nicolaus" }],
+			"year": 1995,
+			"title": "The single transferable vote",
+			"containerTitle": "Journal of Economic Perspectives",
+			"volume": "9",
+			"issue": "1",
+			"pages": "27–38",
+			"doi": "10.1257/jep.9.1.27"
+		},
+		{
+			"id": "elkind-2017",
+			"type": "article",
+			"authors": [
+				{ "family": "Elkind", "given": "Edith" },
+				{ "family": "Faliszewski", "given": "Piotr" },
+				{ "family": "Skowron", "given": "Piotr" },
+				{ "family": "Slinko", "given": "Arkadii" }
+			],
+			"year": 2017,
+			"title": "Properties of multiwinner voting rules",
+			"containerTitle": "Social Choice and Welfare",
+			"volume": "48",
+			"issue": "3",
+			"pages": "599–632",
+			"doi": "10.1007/s00355-017-1026-z"
+		},
+		{
+			"id": "aec-senate-count",
+			"type": "webpage",
+			"title": "The Senate count process",
+			"publisher": "Australian Electoral Commission",
+			"accessed": "2026-11-21",
+			"url": "https://www.aec.gov.au/Voting/counting/files/senate-count-process.pdf"
+		},
+		{
+			"id": "tec-hare-clark",
+			"type": "webpage",
+			"title": "Tasmania's Hare-Clark electoral system",
+			"publisher": "Tasmanian Electoral Commission",
+			"accessed": "2026-11-21",
+			"url": "https://www.tec.tas.gov.au/info/Publications/HareClark.html"
+		},
+		{
+			"id": "elections-act-hare-clark",
+			"type": "webpage",
+			"title": "Hare-Clark electoral system",
+			"publisher": "Elections ACT",
+			"accessed": "2026-11-21",
+			"url": "https://www.elections.act.gov.au/elections/our-electoral-system/elections-in-the-act/hare-clark-voting-system"
+		},
+		{
+			"id": "woodall-1994",
+			"type": "article",
+			"authors": [{ "family": "Woodall", "given": "D. R." }],
+			"year": 1994,
+			"title": "Properties of preferential election rules",
+			"containerTitle": "Voting matters",
+			"issue": "3",
+			"pages": "8–15",
+			"url": "https://www.votingmatters.org.uk/ISSUE3/P5.HTM"
+		},
+		{
+			"id": "lackner-2023",
+			"type": "book",
+			"authors": [
+				{ "family": "Lackner", "given": "Martin" },
+				{ "family": "Skowron", "given": "Piotr" }
+			],
+			"year": 2023,
+			"title": "Multi-winner voting with approval preferences",
+			"publisher": "Springer",
+			"doi": "10.1007/978-3-031-09016-5"
+		},
+		{
+			"id": "aziz-2017",
+			"type": "article",
+			"authors": [
+				{ "family": "Aziz", "given": "Haris" },
+				{ "family": "Brill", "given": "Markus" },
+				{ "family": "Conitzer", "given": "Vincent" },
+				{ "family": "Elkind", "given": "Edith" },
+				{ "family": "Freeman", "given": "Rupert" },
+				{ "family": "Walsh", "given": "Toby" }
+			],
+			"year": 2017,
+			"title": "Justified representation in approval-based committee voting",
+			"containerTitle": "Social Choice and Welfare",
+			"volume": "48",
+			"issue": "2",
+			"pages": "461–485",
+			"doi": "10.1007/s00355-016-1019-3"
+		},
+		{
+			"id": "pacuit-2019",
+			"type": "webpage",
+			"authors": [{ "family": "Pacuit", "given": "Eric" }],
+			"year": 2019,
+			"title": "Voting methods",
+			"publisher": "The Stanford Encyclopedia of Philosophy",
+			"url": "https://plato.stanford.edu/archives/sum2024/entries/voting-methods/"
+		},
+		{
+			"id": "felsenthal-2010",
+			"type": "webpage",
+			"authors": [{ "family": "Felsenthal", "given": "Dan S." }],
+			"year": 2010,
+			"title": "Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected",
+			"publisher": "London School of Economics and Political Science",
+			"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf"
+		},
+		{
+			"id": "felsenthal-2008",
+			"type": "article",
+			"authors": [
+				{ "family": "Felsenthal", "given": "Dan S." },
+				{ "family": "Machover", "given": "Moshé" }
+			],
+			"year": 2008,
+			"title": "The Majority Judgement voting procedure: A critical evaluation",
+			"containerTitle": "Homo Oeconomicus",
+			"volume": "25",
+			"issue": "3/4",
+			"pages": "319–334",
+			"url": "https://eprints.lse.ac.uk/24213/"
+		},
+		{
+			"id": "zwicker-2016",
+			"type": "chapter",
+			"authors": [{ "family": "Zwicker", "given": "William S." }],
+			"year": 2016,
+			"title": "Introduction to the theory of voting",
+			"editors": [
+				{ "family": "Brandt", "given": "Felix" },
+				{ "family": "Conitzer", "given": "Vincent" },
+				{ "family": "Endriss", "given": "Ulle" },
+				{ "family": "Lang", "given": "Jérôme" },
+				{ "family": "Procaccia", "given": "Ariel D." }
+			],
+			"containerTitle": "Handbook of computational social choice",
+			"pages": "23–56",
+			"publisher": "Cambridge University Press",
+			"doi": "10.1017/CBO9781107446984.003"
+		},
+		{
+			"id": "tideman-1987",
+			"type": "article",
+			"authors": [{ "family": "Tideman", "given": "T. N." }],
+			"year": 1987,
+			"title": "Independence of clones as a criterion for voting rules",
+			"containerTitle": "Social Choice and Welfare",
+			"volume": "4",
+			"issue": "3",
+			"pages": "185–206",
+			"doi": "10.1007/BF00433944"
+		},
+		{
+			"id": "schulze-2011",
+			"type": "article",
+			"authors": [{ "family": "Schulze", "given": "Markus" }],
+			"year": 2011,
+			"title": "A new monotonic, clone-independent, reversal symmetric, and Condorcet-consistent single-winner election method",
+			"containerTitle": "Social Choice and Welfare",
+			"volume": "36",
+			"issue": "2",
+			"pages": "267–303",
+			"doi": "10.1007/s00355-010-0475-4"
+		},
+		{
+			"id": "tideman-2023",
+			"type": "article",
+			"authors": [{ "family": "Tideman", "given": "Nicolaus" }],
+			"year": 2023,
+			"title": "Choosing among the variety of proposed voting reforms",
+			"containerTitle": "Constitutional Political Economy",
+			"volume": "34",
+			"issue": "3",
+			"pages": "471–481",
+			"doi": "10.1007/s10602-022-09377-7"
+		},
+		{
+			"id": "balinski-2020",
+			"type": "article",
+			"authors": [
+				{ "family": "Balinski", "given": "Michel" },
+				{ "family": "Laraki", "given": "Rida" }
+			],
+			"year": 2020,
+			"title": "Majority judgment vs. majority rule",
+			"containerTitle": "Social Choice and Welfare",
+			"volume": "54",
+			"issue": "2–3",
+			"pages": "429–461",
+			"doi": "10.1007/s00355-019-01200-x"
+		},
+		{
+			"id": "darlington-2022",
+			"type": "webpage",
+			"authors": [{ "family": "Darlington", "given": "Richard B." }],
+			"year": 2022,
+			"title": "Are Condorcet and minimax voting systems the best?",
+			"publisher": "arXiv",
+			"url": "https://doi.org/10.48550/arXiv.1807.01366"
+		}
+	]
+}

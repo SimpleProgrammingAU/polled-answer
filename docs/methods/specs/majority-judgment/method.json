@@ -1,0 +1,17 @@
+{
+	"name": "Majority Judgment",
+	"family": "highest-median",
+	"ballotType": "graded",
+	"elects": "one",
+	"criteria": [
+		{
+			"criterion": "condorcet-winner",
+			"passes": false,
+			"sources": [
+				{ "reference": "balinski-2020", "at": "Section 1" },
+				{ "reference": "felsenthal-2008", "at": "Section 3" }
+			]
+		}
+	],
+	"expectedParameters": []
+}

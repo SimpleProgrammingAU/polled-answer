@@ -1,0 +1,15 @@
+# Voting criteria
+
+A voting criterion is a property that a voting method has, or fails, across every possible set of voters' preferences. Each catalogue entry lists the voting criteria that its voting method passes and fails, each by its identifier here, with the sources that say so ([README](README.md#a-catalogue-entry)).
+
+A voting criterion is about what voters prefer, not what their ballots show. Each voter ranks the options in their own mind, and fills in the ballot that their poll's voting method asks for sincerely: a single-choice ballot marks their favourite, a multi-choice ballot never approves of an option without approving of every option they prefer to it, and a scored or graded ballot never puts an option above one they prefer to it. A voting method passes a criterion when every such set of sincere ballots meets it, and fails it when one set doesn't.
+
+## Condorcet winner criterion {#condorcet-winner}
+
+An option is the Condorcet winner when, for each other option, more voters prefer it to that option than prefer that option to it. A voting method passes the Condorcet winner criterion when it elects the Condorcet winner whenever there is one, and a voting method that passes it is called Condorcet-consistent ([Zwicker, 2016, p. 35](references.md#zwicker-2016)).
+
+For example, take 12 voters: 3 prefer B to A to C, 4 prefer A to B to C, and 5 prefer C to B to A. B is the Condorcet winner, since 8 voters prefer B to A and 7 prefer B to C. Each sincere single-choice ballot marks only its voter's favourite, so Plurality counts 5 ballots for C, 4 for A and 3 for B, and elects C. Read from the ballots alone, the criterion would say that Plurality always passes, because a ballot that marks C shows no preference between A and B.
+
+There isn't always a Condorcet winner, because voters' preferences can go round in a cycle: more voters can prefer A to B, B to C and C to A. A voting method that passes the criterion still has to say who wins then, and the Condorcet methods differ in how.
+
+The criterion is about filling one seat, so only the catalogue entries of voting methods that elect one list it.

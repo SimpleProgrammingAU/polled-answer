@@ -1,0 +1,12 @@
+{
+	"name": "Tasmanian Hare-Clark",
+	"family": "stv",
+	"ballotType": "ranked",
+	"elects": "several",
+	"proportional": {
+		"value": true,
+		"sources": [{ "reference": "tec-hare-clark", "at": "\"What is Hare-Clark?\" section" }]
+	},
+	"criteria": [],
+	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]
+}

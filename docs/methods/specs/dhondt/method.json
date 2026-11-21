@@ -1,0 +1,12 @@
+{
+	"name": "D'Hondt",
+	"family": "party-list",
+	"ballotType": "single-choice",
+	"elects": "several",
+	"proportional": {
+		"value": true,
+		"sources": [{ "reference": "lackner-2023", "at": "p. 48" }]
+	},
+	"criteria": [],
+	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]
+}

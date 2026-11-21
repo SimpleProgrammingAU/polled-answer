@@ -1,0 +1,17 @@
+{
+	"name": "Plurality",
+	"family": "plurality",
+	"ballotType": "single-choice",
+	"elects": "one",
+	"criteria": [
+		{
+			"criterion": "condorcet-winner",
+			"passes": false,
+			"sources": [
+				{ "reference": "pacuit-2019", "at": "Section 3.1.1" },
+				{ "reference": "felsenthal-2010", "at": "Example 1" }
+			]
+		}
+	],
+	"expectedParameters": []
+}
