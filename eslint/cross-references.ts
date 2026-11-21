@@ -8,19 +8,10 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import GithubSlugger from 'github-slugger';
-import type { Nodes, Root } from 'mdast';
+import type { Nodes } from 'mdast';
 
-import { customHeadingId, parseMarkdown, textOf } from '../scripts/lib/markdown.ts';
+import { headingsIn, parseMarkdown, textOf, type PageHeading } from '../scripts/lib/markdown.ts';
 import type { Match } from './prose.ts';
-
-/** A heading in a Markdown file. */
-export interface Heading {
-	/** Its text as it renders, without Markdown's formatting. */
-	readonly text: string;
-	/** The id GitHub gives it, which a link's fragment names. */
-	readonly id: string;
-}
 
 /** Where a citation sits in the text it was found in. */
 interface Span {
@@ -120,46 +111,16 @@ export function proseOf(node: Nodes): Prose {
 }
 
 /**
-Lists a Markdown tree's headings, with the ids GitHub gives them: a repeated heading's id gains `-1`,
-`-2` and so on. A heading may name its own id, as in `## Title {#id}`, which
-markdown/no-missing-link-fragments honours too.
-@param tree - The parsed file.
-@returns The headings, in order.
-@example
-```ts
-import type { RootContent } from 'mdast';
-const notes: RootContent = { type: 'heading', depth: 2, children: [{ type: 'text', value: 'Notes' }] };
-headingsIn({ type: 'root', children: [notes, notes] }); // [{ text: 'Notes', id: 'notes' }, { text: 'Notes', id: 'notes-1' }]
-```
-*/
-export function headingsIn(tree: Root): Heading[] {
-	const slugger = new GithubSlugger();
-	const headings: Heading[] = [];
-	const visit = (node: Nodes): void => {
-		if (node.type === 'heading') {
-			const text = textOf(node);
-			headings.push({ text, id: slugger.slug(customHeadingId(text) ?? text) });
-		} else if ('children' in node) {
-			for (const child of node.children) {
-				visit(child);
-			}
-		}
-	};
-	visit(tree);
-	return headings;
-}
-
-/**
 Reads a Markdown file's headings.
 @param file - The file's path.
 @returns Its headings, in order, or nothing when there's no such file.
 @throws An {@link AssertionError} when the Markdown parser fails, which it does on no text.
 @example
 ```ts
-headingsOf('docs/roadmap.md'); // [{ text: 'Polled Answer: Development Roadmap', id: 'polled-answer-development-roadmap' }, …]
+headingsOf('docs/roadmap.md'); // [{ depth: 1, text: 'Polled Answer: Development Roadmap', id: 'polled-answer-development-roadmap' }, …]
 ```
 */
-export function headingsOf(file: string): Heading[] | undefined {
+export function headingsOf(file: string): PageHeading[] | undefined {
 	return statSync(file, { throwIfNoEntry: false })?.isFile() === true
 		? headingsIn(parseMarkdown(readFileSync(file, 'utf8'), file))
 		: undefined;
@@ -175,7 +136,7 @@ Whether a fragment names one of a file's headings, as a link's does. `top` names
 hasFragment(headingsOf('docs/roadmap.md') ?? [], '3-guiding-principles'); // true
 ```
 */
-export function hasFragment(headings: readonly Heading[], fragment: string): boolean {
+export function hasFragment(headings: readonly PageHeading[], fragment: string): boolean {
 	return fragment === 'top' || headings.some((heading) => heading.id === fragment);
 }
 
@@ -187,10 +148,10 @@ A heading with code in it may be cited with its backticks or without them.
 @returns The headings with that text, in order: more than one when it's repeated.
 @example
 ```ts
-const named = headingsNamed(headingsOf('docs/roadmap.md') ?? [], '3. Guiding principles'); // [{ text: '3. Guiding principles', id: '3-guiding-principles' }]
+const named = headingsNamed(headingsOf('docs/roadmap.md') ?? [], '3. Guiding principles'); // [{ depth: 2, text: '3. Guiding principles', id: '3-guiding-principles' }]
 ```
 */
-export function headingsNamed(headings: readonly Heading[], heading: string): Heading[] {
+export function headingsNamed(headings: readonly PageHeading[], heading: string): PageHeading[] {
 	const text = heading.replaceAll('`', '');
 	return headings.filter((each) => each.text.replaceAll('`', '') === text);
 }
@@ -206,7 +167,10 @@ Finds a numbered section's heading, the one whose text starts with its number, a
 sectionHeading(headingsOf('docs/roadmap.md') ?? [], '3'); // { text: '3. Guiding principles', … }
 ```
 */
-export function sectionHeading(headings: readonly Heading[], number: string): Heading | undefined {
+export function sectionHeading(
+	headings: readonly PageHeading[],
+	number: string,
+): PageHeading | undefined {
 	return headings.find((heading) => heading.text.startsWith(`${number}. `));
 }
 

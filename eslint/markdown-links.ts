@@ -3,80 +3,25 @@
 
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { MarkdownRuleDefinition } from '@eslint/markdown';
 import type { Definition, Image, Link, LinkReference } from 'mdast';
 
+import { isAt, linkTarget, type Target } from '../scripts/lib/links.ts';
+import { headingsIn, type PageHeading } from '../scripts/lib/markdown.ts';
 import { isSamePath, toPosix } from '../scripts/lib/workspace.ts';
 import {
 	citationsIn,
 	hasFragment,
-	headingsIn,
 	headingsNamed,
 	headingsOf,
 	proseOf,
 	sectionHeading,
 	type AdrCitation,
-	type Heading,
 	type HeadingCitation,
 	type SectionCitation,
 } from './cross-references.ts';
 import { outsideQuotes } from './prose.ts';
-
-/** Where a relative link leads. */
-interface Target {
-	/**
-	The file or directory, or nothing when its URL names none on this machine, as when it has a
-	host, or on Windows no drive.
-	*/
-	readonly file: string | undefined;
-	/** The fragment, decoded, or nothing when there's none. */
-	readonly fragment: string | undefined;
-}
-
-// A URL with a scheme, such as `https:` or `mailto:`, or a protocol-relative one. Lint never
-// fetches these, so it stays offline and gives the same result every time.
-const external = /^(?:[a-z][a-z\d+\-.]*:|\/\/)/iv;
-
-/**
-Percent-decodes part of a URL, as markdown/no-missing-link-fragments does a fragment.
-@param text - The part, such as a path or a fragment.
-@returns It decoded, or as written when it holds a malformed escape.
-*/
-function decode(text: string): string {
-	try {
-		return decodeURIComponent(text);
-	} catch {
-		return text;
-	}
-}
-
-/**
-Works out the file a `file:` URL names, with this platform's separators, so `/C:/docs` is `C:\docs`
-on Windows.
-@param url - A link's URL, resolved.
-@returns The file, decoded, or nothing when `fileURLToPath` can't give one: when an escape is
-malformed or encodes a separator (a `/`, and on Windows a `\`), when the URL has a host, except on
-Windows, or on Windows when it has no drive.
-*/
-function fileOf(url: URL): string | undefined {
-	try {
-		return fileURLToPath(url);
-	} catch {
-		return undefined;
-	}
-}
-
-/**
-Says whether a link leads to a file.
-@param target - Where the link leads.
-@param file - An absolute path, compared with `isSamePath`.
-@returns Whether it does.
-*/
-function isAt(target: Target | undefined, file: string): boolean {
-	return target?.file !== undefined && isSamePath(target.file, file);
-}
 
 /**
 Requires each relative link, image and link definition in Markdown to lead to a file or directory
@@ -144,35 +89,12 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			};
 
 			/**
-			Resolves a relative link's URL against the file being linted, or the repository's root
-			when it starts with `/`.
-			@param url - The link's URL, as written.
-			@returns The `file:` URL it names.
-			*/
-			const resolve = (url: string): URL => {
-				return url.startsWith('/')
-					? new URL(`.${url}`, pathToFileURL(`${root}/`))
-					: new URL(url, pathToFileURL(context.filename));
-			};
-
-			/**
-			Works out where a link leads.
+			Works out where a link leads, from the file being linted.
 			@param url - Its URL.
 			@returns Where it leads, or nothing when it's external or empty.
 			*/
-			const targetOf = (url: string): Target | undefined => {
-				if (url === '' || external.test(url)) {
-					return undefined;
-				}
-				const resolved = resolve(url);
-				return {
-					// When the link's escapes can't be decoded, it keeps them as written, so it names a
-					// file that doesn't exist. Only its own are kept, not those of the folder it's in, such
-					// as the `%20` of a space.
-					file: fileOf(resolved) ?? fileOf(resolve(url.replaceAll('%', '%25'))),
-					fragment: resolved.hash === '' ? undefined : decode(resolved.hash.slice(1)),
-				};
-			};
+			const targetOf = (url: string): Target | undefined =>
+				linkTarget(root, context.filename, url);
 
 			/**
 			Checks that a link, image or definition leads somewhere that exists. A link to a heading
@@ -237,7 +159,7 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			): void => {
 				const file =
 					citation.file === undefined ? context.filename : path.join(root, citation.file);
-				const headings: readonly Heading[] =
+				const headings: readonly PageHeading[] =
 					citation.file === undefined
 						? headingsIn(sourceCode.ast)
 						: (headingsOf(file) ?? []);
@@ -271,7 +193,7 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			): void => {
 				const file = path.join(root, citation.file);
 				// The file being linted is read as it is, which in an editor may not be saved yet.
-				const all: readonly Heading[] = isSamePath(file, context.filename)
+				const all: readonly PageHeading[] = isSamePath(file, context.filename)
 					? headingsIn(sourceCode.ast)
 					: (headingsOf(file) ?? []);
 				// A repeated heading's text names each of them.
