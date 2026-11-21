@@ -6,7 +6,7 @@
 	"proportional": {
 		"value": true,
 		"sources": [
-			{ "reference": "aec-senate-count", "at": "p. 1" },
+			{ "reference": "australian-electoral-commission-nd", "at": "p. 1" },
 			{ "reference": "tideman-1995" }
 		]
 	},

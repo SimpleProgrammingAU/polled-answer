@@ -4,7 +4,7 @@
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
-import type { Heading, Nodes } from 'mdast';
+import type { Heading, Nodes, RootContent } from 'mdast';
 
 import {
 	ballotTypesFileErrors,
@@ -19,8 +19,9 @@ import {
 	type BallotType,
 	type CatalogueEntry,
 } from '../../packages/api/src/method-files.ts';
-import { customHeadingId, parseMarkdown, textOf, writtenText } from './markdown.ts';
-import { referencesPage, repeatedCitations } from './references.ts';
+import { isAt, linkTarget } from './links.ts';
+import { customHeadingId, headingsIn, parseMarkdown, textOf, writtenText } from './markdown.ts';
+import { headingIds, referencesPage, repeatedCitations } from './references.ts';
 
 /** An entry in a directory, as `readdirSync` gives it with `withFileTypes`. */
 export interface DirectoryEntry {
@@ -206,6 +207,8 @@ export interface MethodsFiles {
 	read(file: string): string | undefined;
 	/** The path of every Markdown page in docs/, from the repository's root, with `/` between its parts. */
 	readonly pages: readonly string[];
+	/** The repository's root, an absolute path, which the pages' links resolve against. */
+	readonly root: string;
 }
 
 const methodsDirectory = 'docs/methods';
@@ -222,8 +225,8 @@ const kebabCase = new RegExp(identifierPattern, 'v');
 // A family's file: its identifier, then `.json` or `.md`.
 const familyFile = /^(?<id>.+)\.(?<extension>json|md)$/v;
 
-// A link's target that names a scheme, such as `https:` or `mailto:`, so isn't a file in the repository.
-const scheme = /^[a-z][a-z\d+.\-]*:/iv;
+// A voting criterion's first paragraph, set in emphasis, when it's only for voting methods that elect one, or only for those that elect several (docs/methods/README.md, "A catalogue entry").
+const appliesTo = /^For voting methods that elect (?<elects>one|several)\.$/v;
 
 /** What exists, for checking what the catalogue entries name. */
 interface Existing {
@@ -231,9 +234,9 @@ interface Existing {
 	readonly families: ReadonlyMap<string, string>;
 	/** The ballot types that a version of the ballot types lists, by identifier, each with the parameters it takes there. */
 	readonly ballotTypes: ReadonlyMap<string, ReadonlySet<string>>;
-	/** The voting criteria that criteria.md defines. */
-	readonly criteria: ReadonlySet<string>;
-	/** The references that references.json lists, or nothing when the file is missing or has problems of its own, so citations aren't checked against it. */
+	/** The voting criteria that criteria.md defines, by identifier, each with `one` or `several` when it's only for voting methods that elect that many. */
+	readonly criteria: ReadonlyMap<string, string | undefined>;
+	/** The references that references.json lists, none when there's no such file, or nothing when it has problems of its own, so that citations aren't checked against it. */
 	readonly references: ReadonlySet<string> | undefined;
 }
 
@@ -362,49 +365,79 @@ function familiesCheck(files: MethodsFiles): {
 }
 
 /**
-Checks the voting criteria's page, criteria.md (docs/methods/README.md, "Identifiers"). Each `##` heading is a voting criterion's, and gives its identifier as its own id, as in `## Condorcet winner criterion {#condorcet-winner}`. Each identifier is lowercase kebab-case, and none repeats.
+Lists a Markdown tree's headings, in the order {@link headingsIn} lists them.
+@param node - The tree, or a node in it.
+@returns The headings.
+*/
+function headingNodes(node: Nodes): Heading[] {
+	if (node.type === 'heading') {
+		return [node];
+	}
+	return 'children' in node ? node.children.flatMap((child) => headingNodes(child)) : [];
+}
+
+/**
+Says which voting methods a voting criterion is only for, from its section's first paragraph: `_For voting methods that elect one._` or `_For voting methods that elect several._`, in emphasis and nothing else.
+@param node - What follows the criterion's heading, if anything.
+@returns `one` or `several`, or nothing when the criterion is for every voting method.
+*/
+function limitOf(node: RootContent | undefined): string | undefined {
+	if (node?.type !== 'paragraph' || node.children.length !== 1) {
+		return undefined;
+	}
+	const [only] = node.children;
+	return only?.type === 'emphasis' ? appliesTo.exec(textOf(only))?.groups?.elects : undefined;
+}
+
+/**
+Checks the voting criteria's page, criteria.md (docs/methods/README.md, "Identifiers"). Each `##` heading on the page is a voting criterion's, and the id GitHub gives it is the criterion's identifier, so it gives itself no `{#id}`, which GitHub doesn't honour. Each identifier is lowercase kebab-case, and no two criteria share a heading. A criterion's first paragraph may keep it for voting methods that elect one, or several.
 @param page - The page's text, or nothing when there's no such page.
-@returns A message for each problem, and the voting criteria's identifiers.
+@returns A message for each problem, and the voting criteria, by identifier, each with `one` or `several` when it's only for voting methods that elect that many.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
 function criteriaCheck(page: string | undefined): {
 	readonly violations: string[];
-	readonly criteria: ReadonlySet<string>;
+	readonly criteria: ReadonlyMap<string, string | undefined>;
 } {
 	const violations: string[] = [];
-	const criteria = new Set<string>();
-	const headings =
-		page === undefined
-			? []
-			: parseMarkdown(page, criteriaFile).children.filter(
-					(node): node is Heading => node.type === 'heading' && node.depth === 2,
-				);
-	for (const heading of headings) {
+	const criteria = new Map<string, string | undefined>();
+	if (page === undefined) {
+		return { violations, criteria };
+	}
+	const tree = parseMarkdown(page, criteriaFile);
+	const ids = headingsIn(tree).map(({ id }) => id);
+	const texts = new Set<string>();
+	for (const [index, heading] of headingNodes(tree).entries()) {
+		const at = tree.children.indexOf(heading);
+		if (at === -1 || heading.depth !== 2) {
+			continue;
+		}
 		const text = textOf(heading);
-		const id = customHeadingId(text);
-		if (id === undefined) {
+		const id = String(ids[index]);
+		if (customHeadingId(text) !== undefined) {
 			violations.push(
-				`${criteriaFile} has the ## heading "${text}", which gives no {#id}. Each voting criterion's heading gives its identifier, as in "## Condorcet winner criterion {#condorcet-winner}".`,
+				`${criteriaFile} has the ## heading "${text}", which gives itself an id with {#…}. GitHub doesn't honour that, so a voting criterion's identifier is the id GitHub gives its heading's words.`,
 			);
 		} else if (!kebabCase.test(id)) {
 			violations.push(
-				`${criteriaFile} has the ## heading "${text}", whose identifier, "${id}", isn't lowercase kebab-case.`,
+				`${criteriaFile} has the ## heading "${text}", whose id, "${id}", isn't lowercase kebab-case. A voting criterion's identifier is the id GitHub gives its heading, so word the heading to give one.`,
 			);
-		} else if (criteria.has(id)) {
+		} else if (texts.has(text)) {
 			violations.push(
-				`${criteriaFile} has the ## heading "${text}", whose identifier, "${id}", an earlier heading gives too.`,
+				`${criteriaFile} has the ## heading "${text}" twice. Each voting criterion has one section.`,
 			);
 		} else {
-			criteria.add(id);
+			criteria.set(id, limitOf(tree.children[at + 1]));
 		}
+		texts.add(text);
 	}
 	return { violations, criteria };
 }
 
 /**
-Checks the reference list (docs/methods/README.md, "References"): `references.json` is a reference list that `referencesFileErrors` accepts, and `references.md` is exactly the page that `pnpm gen:references` writes from it.
+Checks the reference list (docs/methods/README.md, "References"): `references.json` is a reference list that `referencesFileErrors` accepts, no two of its references share a heading, and each one's identifier is the id GitHub gives its heading. `references.md` is exactly the page that `pnpm gen:references` writes from it.
 @param files - The files the check reads.
-@returns A message for each problem, and the references' identifiers, or nothing in their place when the list is missing or has problems.
+@returns A message for each problem, and the references' identifiers: none when the list is missing, or nothing in their place when it has problems.
 */
 function referencesCheck(files: MethodsFiles): {
 	readonly violations: string[];
@@ -420,7 +453,7 @@ function referencesCheck(files: MethodsFiles): {
 					: [
 							`${referencesPageFile} has no ${referencesFile} to be written from. pnpm gen:references writes the page from the list.`,
 						],
-			references: undefined,
+			references: new Set(),
 		};
 	}
 	const checked = checkedFile(referencesFile, json, referencesFileErrors, isReferencesFile);
@@ -432,6 +465,15 @@ function referencesCheck(files: MethodsFiles): {
 		([citation, ids]) =>
 			`${referencesFile} has ${quoted(ids)}, which a heading would each cite as "${citation}". APA tells different authors apart with initials or more of their names, which pnpm gen:references doesn't write yet: add that to scripts/lib/references.ts first.`,
 	);
+	const ids = headingIds(checked);
+	const misnamed = checked.references.flatMap(({ id }, index) => {
+		const heading = String(ids.get(id));
+		return heading === id
+			? []
+			: [
+					`${referencesFile}: file/references/${String(index)}/id is "${id}", but GitHub gives its heading on ${referencesPageFile} the id "${heading}". A reference's identifier is its heading's id, so that a page can link to it: rename it "${heading}", in every citation too.`,
+				];
+	});
 	const stale =
 		page === expected
 			? []
@@ -445,7 +487,7 @@ function referencesCheck(files: MethodsFiles): {
 				]
 			: stale;
 	return {
-		violations: [...repeated, ...written],
+		violations: [...repeated, ...(repeated.length === 0 ? misnamed : []), ...written],
 		references: new Set(checked.references.map(({ id }) => id)),
 	};
 }
@@ -493,9 +535,16 @@ function unknownNameViolations(file: string, entry: CatalogueEntry, existing: Ex
 		);
 	}
 	for (const [index, { criterion }] of entry.criteria.entries()) {
+		const pointer = `file/criteria/${String(index)}/criterion`;
 		if (!existing.criteria.has(criterion)) {
 			violations.push(
-				`${file}: file/criteria/${String(index)}/criterion names "${criterion}", which ${criteriaFile} doesn't define.`,
+				`${file}: ${pointer} names "${criterion}", which ${criteriaFile} doesn't define.`,
+			);
+		}
+		const limit = existing.criteria.get(criterion);
+		if (limit !== undefined && limit !== entry.elects) {
+			violations.push(
+				`${file}: ${pointer} names "${criterion}", which ${criteriaFile} keeps for voting methods that elect ${limit}, but this one elects ${entry.elects}.`,
 			);
 		}
 	}
@@ -562,6 +611,7 @@ function catalogueCheck(
 			violations.push(
 				`${directory} isn't a voting method's directory. Each voting method has a directory in ${specsDirectory}, named for its identifier in lowercase kebab-case.`,
 			);
+			isComplete = false;
 			continue;
 		}
 		const strays = files.list(directory).filter(({ name }) => name !== 'method.json');
@@ -613,27 +663,22 @@ function linkTargets(node: Nodes): string[] {
 }
 
 /**
-Finds the references that the pages in docs/ link to, as `references.md#<id>` from wherever each page is. The reference list's own page doesn't count.
+Finds the references that the pages in docs/ link to, as `references.md#<id>`, worked out as the link rules work out a link (scripts/lib/links.ts).
 @param files - The files the check reads.
 @returns The references' identifiers.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
 function linkedReferences(files: MethodsFiles): ReadonlySet<string> {
+	const list = path.join(files.root, referencesPageFile);
 	const linked = new Set<string>();
-	const pages = files.pages.filter((file) => file !== referencesPageFile);
-	for (const page of pages) {
+	for (const page of files.pages) {
 		const text = files.read(page);
-		const targets = text === undefined ? [] : linkTargets(parseMarkdown(text, page));
-		for (const target of targets) {
-			const hash = target.indexOf('#');
-			const file = target.slice(0, Math.max(hash, 0));
-			// A link's target is a URL, which Bitbucket and GitHub match case and all, so the paths are compared exactly, not as files on disk are (isSamePath).
-			if (
-				hash > 0 &&
-				!scheme.test(file) &&
-				path.posix.join(path.posix.dirname(page), file) === referencesPageFile
-			) {
-				linked.add(target.slice(hash + 1));
+		const from = path.join(files.root, page);
+		const urls = text === undefined ? [] : linkTargets(parseMarkdown(text, page));
+		for (const url of urls) {
+			const target = linkTarget(files.root, from, url);
+			if (target?.fragment !== undefined && isAt(target, list)) {
+				linked.add(target.fragment);
 			}
 		}
 	}
@@ -648,7 +693,7 @@ Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds
 @example
 ```ts
 const files = new Map([['docs/methods/families/stv.json', '{ "name": "Single transferable vote" }'], ['docs/methods/families/stv.md', '# Single transferable vote']]);
-methodsViolations({ list: (directory) => (directory === 'docs/methods/families' ? [{ name: 'stv.json', isFile: () => true }, { name: 'stv.md', isFile: () => true }] : []), read: (file) => files.get(file), pages: [] }); // ['docs/methods/families/stv.json is a family with no voting method. Each family has at least one, whose catalogue entry names it.']
+methodsViolations({ list: (directory) => (directory === 'docs/methods/families' ? [{ name: 'stv.json', isFile: () => true }, { name: 'stv.md', isFile: () => true }] : []), read: (file) => files.get(file), pages: [], root: process.cwd() }); // ['docs/methods/families/stv.json is a family with no voting method. Each family has at least one, whose catalogue entry names it.']
 ```
 */
 export function methodsViolations(files: MethodsFiles): string[] {
@@ -672,11 +717,11 @@ export function methodsViolations(files: MethodsFiles): string[] {
 			([, file]) =>
 				`${file} is a family with no voting method. Each family has at least one, whose catalogue entry names it.`,
 		);
-	const linked = linkedReferences(files);
 	const listed =
 		references.references === undefined || !catalogue.isComplete
 			? []
 			: [...references.references];
+	const linked = listed.length === 0 ? new Set<string>() : linkedReferences(files);
 	const uncited = listed
 		.filter((id) => !catalogue.citedReferences.has(id) && !linked.has(id))
 		.map(

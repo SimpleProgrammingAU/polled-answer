@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { Person, Reference } from '../../packages/api/src/method-files.ts';
 import {
 	apaReference,
+	headingIds,
 	narrativeCitation,
 	referencesPage,
 	repeatedCitations,
@@ -229,6 +230,21 @@ describe('apaReference', () => {
 		expect(apaReference({ ...pukelsheim, edition })).toContain(`(${ordinal} ed.)`);
 	});
 
+	it('adds no full stop after an italic title that ends with one', () => {
+		expect(
+			apaReference({ ...without(pukelsheim, 'edition', 'doi'), title: 'Rules, etc.' }),
+		).toBe('Pukelsheim, F. (2017). _Rules, etc._ Springer.');
+	});
+
+	it('escapes what Markdown would read as formatting in authors’ and editors’ names', () => {
+		const written = apaReference({
+			...felsenthal,
+			authors: [{ family: 'A*b', given: 'Ann' }],
+			editors: [{ family: 'C_d' }],
+		});
+		expect(written).toMatch(/^A\\\*b, A\. \(2012\)\. .* In C\\_d \(Ed\.\)/v);
+	});
+
 	it('escapes what Markdown would read as formatting', () => {
 		expect(
 			apaReference({
@@ -250,9 +266,20 @@ describe('narrativeCitation', () => {
 		['two authors', { ...felsenthal, authors: people(2) }, '', 'A and B (2012)'],
 		['three authors', { ...felsenthal, authors: people(3) }, '', 'A et al. (2012)'],
 		['an organisation, with a letter', aec, 'b', 'Australian Electoral Commission (n.d.-b)'],
-		['an Act', act, '', '_Commonwealth Electoral Act 1918_ (Cth)'],
+		[
+			'an Act, in a version',
+			act,
+			'',
+			'_Commonwealth Electoral Act 1918_ (Cth), Compilation No. 79',
+		],
+		[
+			'an Act in no particular version',
+			without(act, 'version'),
+			'',
+			'_Commonwealth Electoral Act 1918_ (Cth)',
+		],
 	])('cites %s', (_, reference, letter, cited) => {
-		expect(narrativeCitation(reference as Reference, letter)).toBe(cited);
+		expect(narrativeCitation(reference, letter)).toBe(cited);
 	});
 });
 
@@ -262,53 +289,59 @@ function headings(page: string): string[] {
 }
 
 describe('referencesPage', () => {
-	it('lists references by first author, with their identifiers as ids', () => {
+	it('lists references by first author, under headings that give no ids of their own', () => {
 		expect(headings(referencesPage({ references: [schulze, act, felsenthal, aec] }))).toEqual([
-			'## Australian Electoral Commission (n.d.) {#aec-counting}',
-			'## _Commonwealth Electoral Act 1918_ (Cth) {#electoral-act-1918}',
-			'## Felsenthal (2012) {#felsenthal-2012}',
-			'## Schulze (2011) {#schulze-2011}',
+			'## Australian Electoral Commission (n.d.)',
+			'## _Commonwealth Electoral Act 1918_ (Cth), Compilation No. 79',
+			'## Felsenthal (2012)',
+			'## Schulze (2011)',
 		]);
 	});
 
-	it('orders by name without accents or case, then by who the text names, then by year, with no year first, then by title', () => {
+	it('orders by name without accents or case, then by the other authors, then by year, with no year first, then by title', () => {
 		const references = [
 			{ ...schulze, id: 'b-2011', authors: [{ family: 'Éa', given: 'Ann' }] },
 			{ ...schulze, id: 'a-2011-z', authors: [{ family: 'ea', given: 'Ann' }], title: 'Z' },
 			{ ...schulze, id: 'a-2010', authors: [{ family: 'Ea', given: 'Ann' }], year: 2010 },
-			{
-				...schulze,
-				id: 'a-and-b',
-				authors: [
-					{ family: 'Ea', given: 'Ann' },
-					{ family: 'Ba', given: 'Bo' },
-				],
-				year: 2000,
-			},
+			{ ...schulze, id: 'a-and-z', authors: [ann('Ea'), ann('Zz'), ann('Yy')], year: 2000 },
+			{ ...schulze, id: 'a-and-b', authors: [ann('Ea'), ann('Bb'), ann('Cc')], year: 2010 },
 			{ ...aec, id: 'dated', year: 2024 },
 			aec,
 		] as Reference[];
 		expect(headings(referencesPage({ references }))).toEqual([
-			'## Australian Electoral Commission (n.d.) {#aec-counting}',
-			'## Australian Electoral Commission (2024) {#dated}',
-			'## Ea (2010) {#a-2010}',
-			'## Éa (2011) {#b-2011}',
-			'## ea (2011) {#a-2011-z}',
-			'## Ea and Ba (2000) {#a-and-b}',
+			'## Australian Electoral Commission (n.d.)',
+			'## Australian Electoral Commission (2024)',
+			'## Ea (2010)',
+			'## Éa (2011)',
+			'## ea (2011)',
+			'## Ea et al. (2010)',
+			'## Ea et al. (2000)',
 		]);
 	});
 
 	it('gives letters to references with the same authors and year, in title order', () => {
 		const references = [
 			{ ...schulze, id: 'later', title: 'Second' },
-			{ ...schulze, id: 'earlier', title: 'First' },
+			{
+				...schulze,
+				id: 'earlier',
+				title: 'First',
+				authors: [{ given: 'Markus', family: 'Schulze' }],
+			},
 			{ ...felsenthal },
 		] as Reference[];
 		expect(headings(referencesPage({ references }))).toEqual([
-			'## Felsenthal (2012) {#felsenthal-2012}',
-			'## Schulze (2011a) {#earlier}',
-			'## Schulze (2011b) {#later}',
+			'## Felsenthal (2012)',
+			'## Schulze (2011a)',
+			'## Schulze (2011b)',
 		]);
+		expect(headingIds({ references })).toEqual(
+			new Map([
+				['felsenthal-2012', 'felsenthal-2012'],
+				['earlier', 'schulze-2011a'],
+				['later', 'schulze-2011b'],
+			]),
+		);
 	});
 
 	it('gives no letters to different authors with one family name, and reports them', () => {
@@ -319,15 +352,15 @@ describe('referencesPage', () => {
 			{ ...act, id: 'act-80', version: 'Compilation No. 80' },
 		] as Reference[];
 		expect(headings(referencesPage({ references }))).toEqual([
-			'## _Commonwealth Electoral Act 1918_ (Cth) {#act-79}',
-			'## _Commonwealth Electoral Act 1918_ (Cth) {#act-80}',
-			'## Schulze (2011) {#schulze-jo}',
-			'## Schulze (2011) {#schulze-markus}',
+			'## _Commonwealth Electoral Act 1918_ (Cth), Compilation No. 79',
+			'## _Commonwealth Electoral Act 1918_ (Cth), Compilation No. 80',
+			'## Schulze (2011)',
+			'## Schulze (2011)',
 		]);
 		expect(repeatedCitations({ references })).toEqual([
-			['_Commonwealth Electoral Act 1918_ (Cth)', ['act-79', 'act-80']],
 			['Schulze (2011)', ['schulze-jo', 'schulze-markus']],
 		]);
+		expect(headingIds({ references }).get('schulze-markus')).toBe('schulze-2011-1');
 	});
 
 	it('reports no repeated citations when letters tell the works apart', () => {
@@ -336,6 +369,21 @@ describe('referencesPage', () => {
 			{ ...schulze, id: 'earlier', title: 'First' },
 		] as Reference[];
 		expect(repeatedCitations({ references })).toEqual([]);
+	});
+
+	it('gives each heading the id GitHub would', () => {
+		expect(
+			headingIds({
+				references: [act, aec, felsenthal, { ...schulze, authors: [ann('Ea'), ann('Bb')] }],
+			}),
+		).toEqual(
+			new Map([
+				['aec-counting', 'australian-electoral-commission-nd'],
+				['electoral-act-1918', 'commonwealth-electoral-act-1918-cth-compilation-no-79'],
+				['schulze-2011', 'ea-and-bb-2011'],
+				['felsenthal-2012', 'felsenthal-2012'],
+			]),
+		);
 	});
 
 	it('writes a page that Prettier leaves as it is', async () => {

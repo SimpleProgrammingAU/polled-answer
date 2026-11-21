@@ -25,6 +25,7 @@ const violations = methodsViolations({
 			: undefined;
 	},
 	pages: globSync('docs/**/*.md', { cwd: root }).map((page) => toPosix(page)),
+	root,
 });
 for (const violation of violations) {
 	console.error(violation);

@@ -34,7 +34,7 @@ Phase 2 writes these files. Until a file exists, this README names it without li
 
 ## Identifiers
 
-A family's identifier is its file name, without `.md` or `.json`, and a voting method's is its directory's name, such as `au-stv-senate`. A ballot type's comes from the version of the ballot types that defines it, which lists it in its `<n>.json`. A voting criterion's is the id its heading in `criteria.md` gives itself, as in `## Condorcet winner criterion {#condorcet-winner}`, and a reference's is its `id` in `references.json`, so a page links to either as `criteria.md#condorcet-winner` or `references.md#zwicker-2016`. Every identifier is lowercase kebab-case, except a parameter's, which is camelCase because it's a field in a poll's parameter values ([API conventions](../api-conventions.md#resources-and-fields)). A file never repeats its own identifier, but other files refer to it, as a catalogue entry names its family. A poll names a voting method by its identifier, never a family.
+A family's identifier is its file name, without `.md` or `.json`, and a voting method's is its directory's name, such as `au-stv-senate`. A ballot type's comes from the version of the ballot types that defines it, which lists it in its `<n>.json`. A voting criterion's is the id GitHub gives its `##` heading in `criteria.md`, so `## Condorcet winner criterion` gives `condorcet-winner-criterion`. A reference's is the id GitHub gives its heading in `references.md`, such as `zwicker-2016` for `## Zwicker (2016)`, and its `id` in `references.json` repeats it. So a page links to either by its identifier, as `criteria.md#condorcet-winner-criterion` or `references.md#zwicker-2016`. Neither heading gives itself an id with `{#…}`, which GitHub doesn't honour. Every identifier is lowercase kebab-case, except a parameter's, which is camelCase because it's a field in a poll's parameter values ([API conventions](../api-conventions.md#resources-and-fields)). A file never repeats its own identifier, but other files refer to it, as a catalogue entry names its family. A poll names a voting method by its identifier, never a family.
 
 A voting method that follows one jurisdiction's official rules starts its identifier with that jurisdiction's code, in lowercase: the ISO 3166-1 code for a country's rules, such as `au-stv-senate` for the Australian Senate's, and the ISO 3166-2 code for a state's or a territory's, such as `au-tas-hare-clark` for Tasmania's. Another jurisdiction's rules make another voting method beside it. A voting method that follows no one jurisdiction's rules, such as `schulze`, has no code.
 
@@ -48,8 +48,8 @@ Each fact is stored once. For example, Condorcet-consistent is the Condorcet win
 
 - **The ballot types**, whose directory holds only each version's `<n>.json` and `<n>.md`, and every version has both. `<n>.json` defines each parameter once, and each ballot type names the parameters it takes, all of them defined there. No two ballot types share an identifier or a name, and every parameter is taken by a ballot type. `<n>.md` has a `##` heading for each ballot type's name, in the order `<n>.json` lists them.
 - **The families**, whose directory holds only each family's `<family>.json` and `<family>.md`, and every family has both. The page's title, its first heading, is the name the JSON gives. No two families share a name, and every family has a voting method.
-- **The voting criteria**: each `##` heading in `criteria.md` gives its identifier as its own id, and no two give the same one.
-- **The reference list**: no two references share an identifier or a heading, and `references.md` is exactly the page `pnpm gen:references` writes from `references.json`. A catalogue entry cites each reference, or a page in `docs/` links to it.
+- **The voting criteria**: the id GitHub gives each `##` heading in `criteria.md` is lowercase kebab-case, no heading gives itself an id with `{#…}`, and no two criteria share a heading.
+- **The reference list**: no two references share an identifier or a heading, each reference's identifier is its heading's id, and `references.md` is exactly the page `pnpm gen:references` writes from `references.json`. A catalogue entry cites each reference, or a page in `docs/` links to it, as the link rules read a link.
 - **The catalogue**: each directory in `specs/` holds only its catalogue entry, `method.json`, for now. The family, ballot type, voting criteria and references that the entry names exist, it lists its expected parameters, and none of them is one its ballot type takes already. No two voting methods share a name.
 
 It grows to cover each kind of file as the first one arrives. Lint checks every JSON file here too, so none holds a key twice: `JSON.parse` keeps the last, and another language's parser may keep the first.
@@ -64,7 +64,7 @@ The engine doesn't read these files. Whoever calls it passes it the values it ne
 - `family` and `ballotType`: the identifiers of its family and of the ballot type it counts;
 - `elects`: `"one"` when it fills one seat, and `"several"` when it fills more. Under a party-list method, one option can win several seats;
 - `proportional`, only when it elects several: whether it's proportional, as `value`, with its `sources`. A voting method is proportional when every group of voters large enough to fill a share of the seats, who back the same options above the others, wins about that share. Each verdict is its sources', since they differ on how near is near enough;
-- `criteria`: the voting criteria it passes and fails, each as its `criterion`'s identifier, whether it `passes`, and its `sources`. Condorcet-consistent is the Condorcet winner criterion, which a voting method that elects several doesn't list;
+- `criteria`: the voting criteria it passes and fails, each as its `criterion`'s identifier, whether it `passes`, and its `sources`. A criterion that's only for voting methods that elect one, or only for those that elect several, says so in the first paragraph of its section in `criteria.md`, as `_For voting methods that elect one._` or `_For voting methods that elect several._`, and the check rejects an entry for the other kind that lists it. Condorcet-consistent is the Condorcet winner criterion, which is only for voting methods that elect one;
 - `expectedParameters`, before its first spec version: the parameters it's expected to add to its ballot type's, in [the parameter format](#the-parameter-format), such as the number of seats. A poll sets each of its ballot type's parameters that a spec version doesn't fix, so those aren't listed again.
 
 Each source is a citation: the identifier of a `reference` in the [reference list](#references), and `at`, where in the work the claim is made, in APA's forms, such as `p. 52`, `pp. 52–53`, `Section 4.2` or `Table 3`, when it's made in one place.
@@ -78,7 +78,7 @@ Each source is a citation: the identifier of a `reference` in the [reference lis
 	"proportional": {
 		"value": true,
 		"sources": [
-			{ "reference": "aec-senate-count", "at": "p. 1" },
+			{ "reference": "australian-electoral-commission-nd", "at": "p. 1" },
 			{ "reference": "tideman-1995" }
 		]
 	},
@@ -131,7 +131,7 @@ So a voting method's identifier and spec version alone say how a poll counts. Th
 
 A person is `{ "family", "given" }`, without `given` for someone known by one name. A webpage that names no authors has its publisher as its author. Another type is added when a work needs one.
 
-`pnpm gen:references` writes `references.md` from the list, in APA 7 style. Each reference sits under a heading that cites it, such as `## Zwicker (2016) {#zwicker-2016}`, in APA's order, and two works by the same authors in the same year are `2016a` and `2016b`. A page cites a work by linking to its heading, as `references.md#zwicker-2016`. APA tells works by different authors who share a heading apart with initials or more of their names, which `pnpm gen:references` doesn't write yet, so the check fails on them. Change the list, never the page: the check fails when the page isn't what the list gives.
+`pnpm gen:references` writes `references.md` from the list, in APA 7 style. Each reference sits under a heading that cites it, such as `## Zwicker (2016)`, in APA's order, and two works by the same authors in the same year are `2016a` and `2016b`. An Act's heading gives its version too, if it cites one. A page cites a work by linking to its heading, as `references.md#zwicker-2016`, and the check requires each reference's `id` to be its heading's id, so a second work by the same authors in the same year renames the first: `zwicker-2016` becomes `zwicker-2016a`, in every citation too. APA tells works by different authors who share a heading apart with initials or more of their names, which `pnpm gen:references` doesn't write yet, so the check fails on them. Change the list, never the page: the check fails when the page isn't what the list gives.
 
 A reference is corrected in place only to fix how it's written. A different edition or version of a work is a different reference, with its own identifier. A spec version that cites the edition of the official rules it follows never changes, so neither may what its citation leads to.
 

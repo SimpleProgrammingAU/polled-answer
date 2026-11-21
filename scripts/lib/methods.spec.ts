@@ -1,6 +1,8 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import type { ReferencesFile } from '../../packages/api/src/method-files.ts';
@@ -174,6 +176,9 @@ describe('ballotTypesDirectoryViolations', () => {
 	});
 });
 
+// The repository's root that the fake files sit in.
+const root = path.resolve('/repo');
+
 // Files by their paths from the repository's root, read as the check reads them. A path that ends in `/` is an empty directory.
 function filesFrom(
 	files: Readonly<Record<string, string | undefined>>,
@@ -194,6 +199,7 @@ function filesFrom(
 		},
 		read: (file) => files[file],
 		pages,
+		root,
 	};
 }
 
@@ -235,7 +241,7 @@ const plurality = {
 	elects: 'one',
 	criteria: [
 		{
-			criterion: 'condorcet-winner',
+			criterion: 'condorcet-winner-criterion',
 			passes: false,
 			sources: [{ reference: 'felsenthal-2012', at: 'p. 52' }],
 		},
@@ -267,7 +273,7 @@ const tree: Readonly<Record<string, string>> = {
 	'docs/methods/families/stv.json': '{ "name": "Single transferable vote" }',
 	'docs/methods/families/stv.md': '# Single transferable vote',
 	'docs/methods/criteria.md':
-		'# Voting criteria\n\n## Condorcet winner criterion {#condorcet-winner}\n\nAs [Black (1958)](references.md#black-1958) put it.',
+		'# Voting criteria\n\n## Condorcet winner criterion\n\n_For voting methods that elect one._\n\nAs [Black (1958)](references.md#black-1958) put it.',
 	'docs/methods/references.json': JSON.stringify(list),
 	'docs/methods/references.md': referencesPage(list),
 	'docs/methods/specs/plurality/method.json': JSON.stringify(plurality),
@@ -363,42 +369,101 @@ describe('methodsViolations', () => {
 	});
 
 	describe('voting criteria', () => {
+		const criteria = String(tree['docs/methods/criteria.md']);
+
 		it.each([
 			[
-				'no id',
-				'## Majority criterion',
-				'docs/methods/criteria.md has the ## heading "Majority criterion", which gives no {#id}. Each voting criterion\'s heading gives its identifier, as in "## Condorcet winner criterion {#condorcet-winner}".',
+				'an id it gives itself',
+				'## Majority criterion {#majority}',
+				"docs/methods/criteria.md has the ## heading \"Majority criterion {#majority}\", which gives itself an id with {#…}. GitHub doesn't honour that, so a voting criterion's identifier is the id GitHub gives its heading's words.",
 			],
 			[
 				'an id that isn’t kebab-case',
-				'## Majority criterion {#Majority}',
-				'docs/methods/criteria.md has the ## heading "Majority criterion {#Majority}", whose identifier, "Majority", isn\'t lowercase kebab-case.',
+				'## Majority_criterion',
+				'docs/methods/criteria.md has the ## heading "Majority_criterion", whose id, "majority_criterion", isn\'t lowercase kebab-case. A voting criterion\'s identifier is the id GitHub gives its heading, so word the heading to give one.',
 			],
 			[
-				'an id an earlier heading gives',
-				'## Condorcet criterion {#condorcet-winner}',
-				'docs/methods/criteria.md has the ## heading "Condorcet criterion {#condorcet-winner}", whose identifier, "condorcet-winner", an earlier heading gives too.',
+				'the same words as an earlier one',
+				'## Condorcet winner criterion',
+				'docs/methods/criteria.md has the ## heading "Condorcet winner criterion" twice. Each voting criterion has one section.',
 			],
 		])('reports a heading with %s', (_, heading, violation) => {
+			expect(changed({ 'docs/methods/criteria.md': `${criteria}\n\n${heading}` })).toEqual([
+				violation,
+			]);
+		});
+
+		it('reads only the page’s own ## headings as criteria', () => {
 			expect(
 				changed({
-					'docs/methods/criteria.md': `${String(tree['docs/methods/criteria.md'])}\n\n${heading}`,
+					'docs/methods/criteria.md': `${criteria}\n\n### About it\n\n> ## Quoted {#quoted}`,
 				}),
-			).toEqual([violation]);
+			).toEqual([]);
 		});
 
 		it('reports a criterion that a catalogue entry names, when there’s no criteria page', () => {
 			expect(changed({ 'docs/methods/criteria.md': undefined }, [])).toEqual([
 				'docs/methods/references.json lists "black-1958", which nothing cites. A catalogue entry cites it, or a page in docs/ links to docs/methods/references.md#black-1958.',
-				'docs/methods/specs/plurality/method.json: file/criteria/0/criterion names "condorcet-winner", which docs/methods/criteria.md doesn\'t define.',
+				'docs/methods/specs/plurality/method.json: file/criteria/0/criterion names "condorcet-winner-criterion", which docs/methods/criteria.md doesn\'t define.',
 			]);
+		});
+
+		it('reports a criterion for voting methods that elect one, in an entry that elects several', () => {
+			const verdict = {
+				criterion: 'condorcet-winner-criterion',
+				passes: false,
+				sources: [{ reference: 'tideman-1995' }],
+			};
+			expect(
+				changed({ [entryFile]: JSON.stringify({ ...senate, criteria: [verdict] }) }),
+			).toEqual([
+				`${entryFile}: file/criteria/0/criterion names "condorcet-winner-criterion", which docs/methods/criteria.md keeps for voting methods that elect one, but this one elects several.`,
+			]);
+		});
+
+		it.each([
+			[
+				'for voting methods that elect several',
+				'_For voting methods that elect several._',
+				1,
+			],
+			['last on the page, with nothing after it', '', 0],
+			['followed by a list', '- For voting methods that elect several.', 0],
+			[
+				'followed by more than its emphasis',
+				'_For voting methods that elect several._ Mostly.',
+				0,
+			],
+			['followed by plain words', 'For voting methods that elect several.', 0],
+			['followed by other emphasis', '_For every voting method._', 0],
+		])('limits a criterion %s, as its first paragraph says', (_, paragraph, count) => {
+			const verdict = {
+				criterion: 'proportionality',
+				passes: true,
+				sources: [{ reference: 'black-1958' }],
+			};
+			const violations = changed({
+				'docs/methods/criteria.md': `${criteria}\n\n## Proportionality\n\n${paragraph}`,
+				'docs/methods/specs/plurality/method.json': JSON.stringify({
+					...plurality,
+					criteria: [...plurality.criteria, verdict],
+				}),
+			});
+			expect(violations).toHaveLength(count);
+			expect(violations.join('')).toContain(
+				count === 0
+					? ''
+					: 'keeps for voting methods that elect several, but this one elects one.',
+			);
 		});
 	});
 
 	describe('references', () => {
-		it('reports a page without its list', () => {
+		it('reports a page without its list, and every citation with no list to name', () => {
 			expect(changed({ 'docs/methods/references.json': undefined })).toEqual([
 				'docs/methods/references.md has no docs/methods/references.json to be written from. pnpm gen:references writes the page from the list.',
+				'docs/methods/specs/plurality/method.json: file/criteria/0/sources/0/reference names "felsenthal-2012", which docs/methods/references.json doesn\'t list.',
+				`${entryFile}: file/proportional/sources/0/reference names "tideman-1995", which docs/methods/references.json doesn't list.`,
 			]);
 		});
 
@@ -408,7 +473,29 @@ describe('methodsViolations', () => {
 			]);
 		});
 
-		it('reports two references that a heading would cite the same way', () => {
+		it('reports a reference whose identifier isn’t its heading’s id', () => {
+			const renamed = {
+				references: list.references.map((reference) => {
+					return reference.id === 'black-1958'
+						? { ...reference, id: 'black-book' }
+						: reference;
+				}),
+			};
+			expect(
+				changed({
+					'docs/methods/references.json': JSON.stringify(renamed),
+					'docs/methods/references.md': referencesPage(renamed),
+					'docs/methods/criteria.md': String(tree['docs/methods/criteria.md']).replace(
+						'#black-1958',
+						'#black-book',
+					),
+				}),
+			).toEqual([
+				'docs/methods/references.json: file/references/2/id is "black-book", but GitHub gives its heading on docs/methods/references.md the id "black-1958". A reference\'s identifier is its heading\'s id, so that a page can link to it: rename it "black-1958", in every citation too.',
+			]);
+		});
+
+		it('reports two references that a heading would cite the same way, but not their ids', () => {
 			const twin = {
 				...list,
 				references: [
@@ -442,33 +529,30 @@ describe('methodsViolations', () => {
 			]);
 		});
 
+		const criterion =
+			'# Voting criteria\n\n## Condorcet winner criterion\n\n_For voting methods that elect one._';
+
 		it.each([
-			['no page linking to it', 'docs/methods/criteria.md', 'No links.'],
-			[
-				'only the reference list itself linking to it',
-				'docs/methods/criteria.md',
-				'No links.',
-			],
+			['no page linking to it', 'No links.'],
 			[
 				'a link to another site’s page of that name',
-				'docs/methods/criteria.md',
 				'[C](https://example.com/docs/methods/references.md#black-1958)',
 			],
-			[
-				'a link to another page of that name',
-				'docs/methods/criteria.md',
-				'[C](../references.md#black-1958)',
-			],
-			['a link to the page as a whole', 'docs/methods/criteria.md', '[C](references.md)'],
-			['a link within the page', 'docs/methods/criteria.md', '[C](#black-1958)'],
-		])('reports a reference with %s', (_, file, links) => {
-			expect(
-				changed({
-					[file]: `# Voting criteria\n\n## Condorcet winner criterion {#condorcet-winner}\n\n${links}`,
-				}),
-			).toEqual([
+			['a link to another page of that name', '[C](../references.md#black-1958)'],
+			['a link to the page as a whole', '[C](references.md)'],
+			['a link within the page', '[C](#black-1958)'],
+		])('reports a reference with %s', (_, links) => {
+			expect(changed({ 'docs/methods/criteria.md': `${criterion}\n\n${links}` })).toEqual([
 				'docs/methods/references.json lists "black-1958", which nothing cites. A catalogue entry cites it, or a page in docs/ links to docs/methods/references.md#black-1958.',
 			]);
+		});
+
+		it.each([
+			['from the repository’s root', '[C](/docs/methods/references.md#black-1958)'],
+			['with a query', '[C](references.md?plain=1#black-1958)'],
+			['percent-encoded', '[C](references.md#black%2D1958)'],
+		])('counts a link %s, as the link rules read it', (_, links) => {
+			expect(changed({ 'docs/methods/criteria.md': `${criterion}\n\n${links}` })).toEqual([]);
 		});
 
 		it('counts a link from a page elsewhere in docs/, and a link definition', () => {
@@ -479,8 +563,7 @@ describe('methodsViolations', () => {
 					filesFrom(
 						{
 							...tree,
-							'docs/methods/criteria.md':
-								'# Voting criteria\n\n## Condorcet winner criterion {#condorcet-winner}',
+							'docs/methods/criteria.md': criterion,
 							'docs/roadmap.md': roadmap,
 						},
 						['docs/gone.md', 'docs/roadmap.md'],
@@ -502,6 +585,17 @@ describe('methodsViolations', () => {
 			const name = file.split('/').slice(0, 4).join('/');
 			expect(changed({ [file]: text })).toEqual([
 				`${name} isn't a voting method's directory. Each voting method has a directory in docs/methods/specs, named for its identifier in lowercase kebab-case.`,
+			]);
+		});
+
+		it('reports nothing else about what a misnamed directory’s entry names or cites', () => {
+			expect(
+				changed({
+					[entryFile]: undefined,
+					'docs/methods/specs/AU_STV_Senate/method.json': JSON.stringify(senate),
+				}),
+			).toEqual([
+				"docs/methods/specs/AU_STV_Senate isn't a voting method's directory. Each voting method has a directory in docs/methods/specs, named for its identifier in lowercase kebab-case.",
 			]);
 		});
 
@@ -541,7 +635,7 @@ describe('methodsViolations', () => {
 				},
 				criteria: [
 					{
-						criterion: 'condorcet-winner',
+						criterion: 'condorcet-winner-criterion',
 						passes: false,
 						sources: [{ reference: 'felsenthal-2012' }],
 					},
@@ -556,6 +650,7 @@ describe('methodsViolations', () => {
 				'docs/methods/families/stv.json is a family with no voting method. Each family has at least one, whose catalogue entry names it.',
 				`${entryFile}: file/family names "transferable", which docs/methods/families has no family for.`,
 				`${entryFile}: file/ballotType names "preferential", which no version of the ballot types lists.`,
+				`${entryFile}: file/criteria/0/criterion names "condorcet-winner-criterion", which docs/methods/criteria.md keeps for voting methods that elect one, but this one elects several.`,
 				`${entryFile}: file/criteria/1/criterion names "condorcet-loser", which docs/methods/criteria.md doesn't define.`,
 				`${entryFile}: file/proportional/sources/1/reference names "hill-1987", which docs/methods/references.json doesn't list.`,
 				`${entryFile}: file/criteria/1/sources/0/reference names "smith-1973", which docs/methods/references.json doesn't list.`,

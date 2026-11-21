@@ -13,7 +13,7 @@
 			"doi": "10.1257/jep.9.1.27"
 		},
 		{
-			"id": "elkind-2017",
+			"id": "elkind-et-al-2017",
 			"type": "article",
 			"authors": [
 				{ "family": "Elkind", "given": "Edith" },
@@ -30,7 +30,7 @@
 			"doi": "10.1007/s00355-017-1026-z"
 		},
 		{
-			"id": "aec-senate-count",
+			"id": "australian-electoral-commission-nd",
 			"type": "webpage",
 			"title": "The Senate count process",
 			"publisher": "Australian Electoral Commission",
@@ -38,7 +38,7 @@
 			"url": "https://www.aec.gov.au/Voting/counting/files/senate-count-process.pdf"
 		},
 		{
-			"id": "tec-hare-clark",
+			"id": "tasmanian-electoral-commission-nd",
 			"type": "webpage",
 			"title": "Tasmania's Hare-Clark electoral system",
 			"publisher": "Tasmanian Electoral Commission",
@@ -46,7 +46,7 @@
 			"url": "https://www.tec.tas.gov.au/info/Publications/HareClark.html"
 		},
 		{
-			"id": "elections-act-hare-clark",
+			"id": "elections-act-nd",
 			"type": "webpage",
 			"title": "Hare-Clark electoral system",
 			"publisher": "Elections ACT",
@@ -65,7 +65,7 @@
 			"url": "https://www.votingmatters.org.uk/ISSUE3/P5.HTM"
 		},
 		{
-			"id": "lackner-2023",
+			"id": "lackner-and-skowron-2023",
 			"type": "book",
 			"authors": [
 				{ "family": "Lackner", "given": "Martin" },
@@ -77,7 +77,7 @@
 			"doi": "10.1007/978-3-031-09016-5"
 		},
 		{
-			"id": "aziz-2017",
+			"id": "aziz-et-al-2017",
 			"type": "article",
 			"authors": [
 				{ "family": "Aziz", "given": "Haris" },
@@ -114,7 +114,7 @@
 			"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf"
 		},
 		{
-			"id": "felsenthal-2008",
+			"id": "felsenthal-and-machover-2008",
 			"type": "article",
 			"authors": [
 				{ "family": "Felsenthal", "given": "Dan S." },
@@ -183,7 +183,7 @@
 			"doi": "10.1007/s10602-022-09377-7"
 		},
 		{
-			"id": "balinski-2020",
+			"id": "balinski-and-laraki-2020",
 			"type": "article",
 			"authors": [
 				{ "family": "Balinski", "given": "Michel" },

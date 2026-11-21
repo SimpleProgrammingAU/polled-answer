@@ -350,13 +350,30 @@ describe('referencesFileErrors', () => {
 		[
 			'a DOI written as a URL',
 			{ references: [{ ...schulze, doi: 'https://doi.org/10.1007/s00355-010-0475-4' }] },
-			[String.raw`file/references/0/doi must match pattern "^10\.\d{4,9}/\S+$"`],
+			[String.raw`file/references/0/doi must match pattern "^10\.\d{4,9}/[^\s<>]+$"`],
 		],
 		[
 			'a URL that isn’t https',
 			// eslint-disable-next-line unicorn/prefer-https -- The URL is http to show that it's rejected.
 			{ references: [{ ...act, url: 'http://www.legislation.gov.au/' }] },
-			[String.raw`file/references/0/url must match pattern "^https://\S+$"`],
+			[String.raw`file/references/0/url must match pattern "^https://[^\s<>]+$"`],
+		],
+		[
+			'a DOI with angle brackets, which would end its link',
+			{
+				references: [
+					{
+						...schulze,
+						doi: '10.1002/1099-1255(199709)12:5<533::JAE460>3.0.CO;2-E',
+					},
+				],
+			},
+			[String.raw`file/references/0/doi must match pattern "^10\.\d{4,9}/[^\s<>]+$"`],
+		],
+		[
+			'a URL with angle brackets',
+			{ references: [{ ...act, url: 'https://example.com/<x>' }] },
+			[String.raw`file/references/0/url must match pattern "^https://[^\s<>]+$"`],
 		],
 		[
 			'a first edition, which goes unsaid',

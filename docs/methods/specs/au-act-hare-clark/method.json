@@ -5,7 +5,7 @@
 	"elects": "several",
 	"proportional": {
 		"value": true,
-		"sources": [{ "reference": "elections-act-hare-clark" }]
+		"sources": [{ "reference": "elections-act-nd" }]
 	},
 	"criteria": [],
 	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]

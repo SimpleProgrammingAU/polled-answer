@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Person, Reference, ReferencesFile } from '../../packages/api/src/method-files.ts';
+import { headingsIn, parseMarkdown } from './markdown.ts';
 
 // The months, for the date a webpage was read.
 const months = [
@@ -93,7 +94,7 @@ Lists authors as APA 7's reference list does: up to 20, with `&` before the last
 @returns The list, such as `Aziz, H., Brill, M., & Conitzer, V.`.
 */
 function authorList(people: readonly Person[]): string {
-	const names = people.map((person) => inverted(person));
+	const names = people.map((person) => escaped(inverted(person)));
 	return names.length > 20
 		? `${names.slice(0, 19).join(', ')}, . . . ${String(names.at(-1))}`
 		: ampersandList(names);
@@ -105,7 +106,7 @@ Lists editors as APA 7's reference list does inside a chapter's reference.
 @returns The list, then `(Ed.)` or `(Eds.)`, such as `D. S. Felsenthal & M. Machover (Eds.)`.
 */
 function editorList(people: readonly Person[]): string {
-	const names = people.map((person) => direct(person));
+	const names = people.map((person) => escaped(direct(person)));
 	const listed = names.length === 2 ? names.join(' & ') : ampersandList(names);
 	return `${listed} (${names.length === 1 ? 'Ed.' : 'Eds.'})`;
 }
@@ -120,13 +121,13 @@ function sentence(part: string): string {
 }
 
 /**
-Sets a title in italics, ending it as APA does: with a full stop, unless the title ends with a question or exclamation mark.
+Sets a title in italics, ending it as APA does: with a full stop, unless the title already ends with one, or with a question or exclamation mark.
 @param title - The title, as the reference gives it.
 @returns The title, emphasised and escaped, with its ending.
 */
 function italicSentence(title: string): string {
 	const italic = `_${escaped(title)}_`;
-	return /[?!]$/v.test(title) ? italic : `${italic}.`;
+	return /[.?!]$/v.test(title) ? italic : `${italic}.`;
 }
 
 /**
@@ -241,17 +242,14 @@ function authorsOf(
 }
 
 /**
-The first author's name, as the reference list gives it, or the organisation's in their place.
+The authors' names, as the reference list gives them, or the organisation's in their place, for sorting.
 @param authors - The authors, or the organisation's name, from {@link authorsOf}.
-@returns The name, such as `Felsenthal, D. S.`.
+@returns The names, such as `Felsenthal, D. S.`, separated by a character that sorts before any other but the one between a sort key's parts.
 */
-function firstAuthor(authors: readonly Person[] | string): string {
+function authorNames(authors: readonly Person[] | string): string {
 	return typeof authors === 'string'
 		? authors
-		: authors
-				.slice(0, 1)
-				.map((person) => inverted(person))
-				.join('');
+		: authors.map((person) => inverted(person)).join('\u{1}');
 }
 
 /**
@@ -282,20 +280,22 @@ function citedAuthors(reference: Exclude<Reference, { readonly type: 'legislatio
 Cites a reference as APA's narrative citation does, as a heading in the reference list gives it.
 @param reference - The work to cite, of any kind.
 @param letter - The letter after its year that tells it apart from another reference with the same authors and year, or `''`.
-@returns The citation, such as `Felsenthal (2012)` or `_Commonwealth Electoral Act 1918_ (Cth)`.
+@returns The citation, such as `Felsenthal (2012)`, or `_Commonwealth Electoral Act 1918_ (Cth), Compilation No. 79` for an Act, whose version tells it apart from another version of the same Act.
 @example
 ```ts
 narrativeCitation({ id: 'tideman-1987', type: 'article', authors: [{ family: 'Tideman', given: 'T. N.' }], year: 1987, title: 'Independence of clones as a criterion for voting rules', containerTitle: 'Social Choice and Welfare', volume: '4', pages: '185–206' }, 'b'); // 'Tideman (1987b)'
 ```
 */
 export function narrativeCitation(reference: Reference, letter = ''): string {
-	return reference.type === 'legislation'
-		? `_${escaped(reference.title)}_ (${escaped(reference.jurisdiction)})`
-		: `${citedAuthors(reference)} (${date(reference.year, letter)})`;
+	if (reference.type === 'legislation') {
+		const version = reference.version === undefined ? '' : `, ${escaped(reference.version)}`;
+		return `_${escaped(reference.title)}_ (${escaped(reference.jurisdiction)})${version}`;
+	}
+	return `${citedAuthors(reference)} (${date(reference.year, letter)})`;
 }
 
 /**
-The key a reference is sorted by in the list, as APA orders it: its first author's name, or what stands in its place, then who the text names, then its year, with a work that has no year first, then its title. Accents and case are dropped, and parts are separated by a character that sorts before any other, so that the order is the same on every machine.
+The key a reference is sorted by in the list, as APA orders it: its authors' names, the first author's first, so that a work by one author comes before one by that author and others, or what stands in their place, then its year, with a work that has no year first, then its title. Accents and case are dropped, and parts are separated by characters that sort before any other, so that the order is the same on every machine.
 @param reference - The work whose place in the list to find.
 @returns A string that sorts where the work belongs.
 */
@@ -304,8 +304,7 @@ function sortKey(reference: Reference): string {
 		reference.type === 'legislation'
 			? [reference.title, reference.jurisdiction]
 			: [
-					firstAuthor(authorsOf(reference)),
-					citedAuthors(reference),
+					authorNames(authorsOf(reference)),
 					String(reference.year ?? 0).padStart(4, '0'),
 					reference.title,
 				];
@@ -329,14 +328,18 @@ function listOrder(references: readonly Reference[]): Reference[] {
 }
 
 /**
-Says who wrote a work and when, so that two works by the same authors in the same year can be told apart: its authors, or the organisation that stands in their place, and its year. For legislation, its title and jurisdiction.
+Says who wrote a work and when, so that two works by the same authors in the same year can be told apart: its authors' family and given names, or the organisation that stands in their place, and its year. For legislation, its title, jurisdiction and version.
 @param reference - The work.
 @returns A string that's the same for two works exactly when APA gives them the same authors and year.
 */
 function authorship(reference: Reference): string {
-	return reference.type === 'legislation'
-		? JSON.stringify([reference.title, reference.jurisdiction])
-		: JSON.stringify([authorsOf(reference), reference.year]);
+	if (reference.type === 'legislation') {
+		return JSON.stringify([reference.title, reference.jurisdiction, reference.version]);
+	}
+	const authors = authorsOf(reference);
+	const names =
+		typeof authors === 'string' ? authors : authors.map(({ family, given }) => [family, given]);
+	return JSON.stringify([names, reference.year]);
 }
 
 /**
@@ -388,7 +391,7 @@ export function repeatedCitations(file: ReferencesFile): [citation: string, ids:
 }
 
 /**
-One reference's lines on the reference list's page: a heading that cites it and gives its identifier as its id, then the reference itself.
+One reference's lines on the reference list's page: a heading that cites it, whose id GitHub gives is the reference's identifier, then the reference itself.
 @param entry - A reference, with its narrative citation and the letter after its year, or `''`, as {@link cited} gives them.
 @returns The lines, each followed by a blank one.
 */
@@ -397,22 +400,17 @@ function section(entry: {
 	readonly letter: string;
 	readonly citation: string;
 }): string[] {
-	return [
-		`## ${entry.citation} {#${entry.reference.id}}`,
-		'',
-		apaReference(entry.reference, entry.letter),
-		'',
-	];
+	return [`## ${entry.citation}`, '', apaReference(entry.reference, entry.letter), ''];
 }
 
 /**
-Writes the reference list's page, `docs/methods/references.md`, from `references.json`: a title, then each reference under a heading that cites it and gives its identifier as its id, in APA's order.
+Writes the reference list's page, `docs/methods/references.md`, from `references.json`: a title, then each reference under a heading that cites it, in APA's order. {@link headingIds} gives each heading's id.
 @param file - The reference list, which `referencesFileErrors` accepts.
 @returns The page's Markdown.
 @example
 ```ts
 const page = referencesPage({ references: [{ id: 'aec', type: 'webpage', title: 'Counting the votes', publisher: 'Australian Electoral Commission', url: 'https://www.aec.gov.au/' }] });
-const last = page.split('\n').slice(-4); // ['## Australian Electoral Commission (n.d.) {#aec}', '', 'Australian Electoral Commission. (n.d.). _Counting the votes_. <https://www.aec.gov.au/>', '']
+const last = page.split('\n').slice(-4); // ['## Australian Electoral Commission (n.d.)', '', 'Australian Electoral Commission. (n.d.). _Counting the votes_. <https://www.aec.gov.au/>', '']
 ```
 */
 export function referencesPage(file: ReferencesFile): string {
@@ -426,4 +424,23 @@ export function referencesPage(file: ReferencesFile): string {
 		'',
 		...entries,
 	].join('\n');
+}
+
+/**
+Gives the id that GitHub gives each reference's heading on the page {@link referencesPage} writes, which a link's fragment names, so that the check can require each reference's identifier to be it.
+@param file - The reference list.
+@returns The heading's id, by the reference's identifier.
+@example
+```ts
+const ids = headingIds({ references: [{ id: 'aec', type: 'webpage', title: 'Counting the votes', publisher: 'Australian Electoral Commission', url: 'https://www.aec.gov.au/' }] }); // new Map([['aec', 'australian-electoral-commission-nd']])
+```
+*/
+export function headingIds(file: ReferencesFile): ReadonlyMap<string, string> {
+	const page = referencesPage(file);
+	const headings = headingsIn(parseMarkdown(page, 'docs/methods/references.md')).filter(
+		({ depth }) => depth === 2,
+	);
+	return new Map(
+		cited(file).map(({ reference }, index) => [reference.id, String(headings[index]?.id)]),
+	);
 }

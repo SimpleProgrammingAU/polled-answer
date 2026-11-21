@@ -4,70 +4,70 @@
 
 The works that the method specs and catalogue entries cite, in APA 7 style. `pnpm gen:references` writes this page from [`references.json`](references.json), so change that rather than this page ([README](README.md#references)).
 
-## Australian Electoral Commission (n.d.) {#aec-senate-count}
+## Australian Electoral Commission (n.d.)
 
 Australian Electoral Commission. (n.d.). _The Senate count process_. Retrieved November 21, 2026, from <https://www.aec.gov.au/Voting/counting/files/senate-count-process.pdf>
 
-## Aziz et al. (2017) {#aziz-2017}
+## Aziz et al. (2017)
 
 Aziz, H., Brill, M., Conitzer, V., Elkind, E., Freeman, R., & Walsh, T. (2017). Justified representation in approval-based committee voting. _Social Choice and Welfare_, _48_(2), 461–485. <https://doi.org/10.1007/s00355-016-1019-3>
 
-## Balinski and Laraki (2020) {#balinski-2020}
+## Balinski and Laraki (2020)
 
 Balinski, M., & Laraki, R. (2020). Majority judgment vs. majority rule. _Social Choice and Welfare_, _54_(2–3), 429–461. <https://doi.org/10.1007/s00355-019-01200-x>
 
-## Darlington (2022) {#darlington-2022}
+## Darlington (2022)
 
 Darlington, R. B. (2022). _Are Condorcet and minimax voting systems the best?_ arXiv. <https://doi.org/10.48550/arXiv.1807.01366>
 
-## Elections ACT (n.d.) {#elections-act-hare-clark}
+## Elections ACT (n.d.)
 
 Elections ACT. (n.d.). _Hare-Clark electoral system_. Retrieved November 21, 2026, from <https://www.elections.act.gov.au/elections/our-electoral-system/elections-in-the-act/hare-clark-voting-system>
 
-## Elkind et al. (2017) {#elkind-2017}
+## Elkind et al. (2017)
 
 Elkind, E., Faliszewski, P., Skowron, P., & Slinko, A. (2017). Properties of multiwinner voting rules. _Social Choice and Welfare_, _48_(3), 599–632. <https://doi.org/10.1007/s00355-017-1026-z>
 
-## Felsenthal (2010) {#felsenthal-2010}
+## Felsenthal (2010)
 
 Felsenthal, D. S. (2010). _Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected_. London School of Economics and Political Science. <https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf>
 
-## Felsenthal and Machover (2008) {#felsenthal-2008}
+## Felsenthal and Machover (2008)
 
 Felsenthal, D. S., & Machover, M. (2008). The Majority Judgement voting procedure: A critical evaluation. _Homo Oeconomicus_, _25_(3/4), 319–334. <https://eprints.lse.ac.uk/24213/>
 
-## Lackner and Skowron (2023) {#lackner-2023}
+## Lackner and Skowron (2023)
 
 Lackner, M., & Skowron, P. (2023). _Multi-winner voting with approval preferences_. Springer. <https://doi.org/10.1007/978-3-031-09016-5>
 
-## Pacuit (2019) {#pacuit-2019}
+## Pacuit (2019)
 
 Pacuit, E. (2019). _Voting methods_. The Stanford Encyclopedia of Philosophy. <https://plato.stanford.edu/archives/sum2024/entries/voting-methods/>
 
-## Schulze (2011) {#schulze-2011}
+## Schulze (2011)
 
 Schulze, M. (2011). A new monotonic, clone-independent, reversal symmetric, and Condorcet-consistent single-winner election method. _Social Choice and Welfare_, _36_(2), 267–303. <https://doi.org/10.1007/s00355-010-0475-4>
 
-## Tasmanian Electoral Commission (n.d.) {#tec-hare-clark}
+## Tasmanian Electoral Commission (n.d.)
 
 Tasmanian Electoral Commission. (n.d.). _Tasmania's Hare-Clark electoral system_. Retrieved November 21, 2026, from <https://www.tec.tas.gov.au/info/Publications/HareClark.html>
 
-## Tideman (1995) {#tideman-1995}
+## Tideman (1995)
 
 Tideman, N. (1995). The single transferable vote. _Journal of Economic Perspectives_, _9_(1), 27–38. <https://doi.org/10.1257/jep.9.1.27>
 
-## Tideman (2023) {#tideman-2023}
+## Tideman (2023)
 
 Tideman, N. (2023). Choosing among the variety of proposed voting reforms. _Constitutional Political Economy_, _34_(3), 471–481. <https://doi.org/10.1007/s10602-022-09377-7>
 
-## Tideman (1987) {#tideman-1987}
+## Tideman (1987)
 
 Tideman, T. N. (1987). Independence of clones as a criterion for voting rules. _Social Choice and Welfare_, _4_(3), 185–206. <https://doi.org/10.1007/BF00433944>
 
-## Woodall (1994) {#woodall-1994}
+## Woodall (1994)
 
 Woodall, D. R. (1994). Properties of preferential election rules. _Voting matters_, (3), 8–15. <https://www.votingmatters.org.uk/ISSUE3/P5.HTM>
 
-## Zwicker (2016) {#zwicker-2016}
+## Zwicker (2016)
 
 Zwicker, W. S. (2016). Introduction to the theory of voting. In F. Brandt, V. Conitzer, U. Endriss, J. Lang, & A. D. Procaccia (Eds.), _Handbook of computational social choice_ (pp. 23–56). Cambridge University Press. <https://doi.org/10.1017/CBO9781107446984.003>

@@ -144,12 +144,13 @@ const referenceId = identifier(
 const year = Type.Integer({ minimum: 1, maximum: 9999, description: 'The year it was published.' });
 const title = text('Its title, in the case the reference list gives it.');
 const doi = Type.String({
-	pattern: String.raw`^10\.\d{4,9}/\S+$`,
-	description: 'Its DOI, without `https://doi.org/`, such as `10.1007/978-3-642-20441-8_3`.',
+	pattern: String.raw`^10\.\d{4,9}/[^\s<>]+$`,
+	description:
+		'Its DOI, without `https://doi.org/`, such as `10.1007/978-3-642-20441-8_3`, with no `<` or `>`, which would end its link.',
 });
 const url = Type.String({
-	pattern: String.raw`^https://\S+$`,
-	description: 'Where to read it: an https URL.',
+	pattern: String.raw`^https://[^\s<>]+$`,
+	description: 'Where to read it: an https URL, with no `<` or `>`, which would end its link.',
 });
 const edition = Type.Integer({
 	minimum: 2,

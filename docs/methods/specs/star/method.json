@@ -5,7 +5,7 @@
 	"elects": "one",
 	"criteria": [
 		{
-			"criterion": "condorcet-winner",
+			"criterion": "condorcet-winner-criterion",
 			"passes": false,
 			"sources": [{ "reference": "darlington-2022", "at": "Table 1" }]
 		}

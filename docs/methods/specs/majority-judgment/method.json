@@ -5,11 +5,11 @@
 	"elects": "one",
 	"criteria": [
 		{
-			"criterion": "condorcet-winner",
+			"criterion": "condorcet-winner-criterion",
 			"passes": false,
 			"sources": [
-				{ "reference": "balinski-2020", "at": "Section 1" },
-				{ "reference": "felsenthal-2008", "at": "Section 3" }
+				{ "reference": "balinski-and-laraki-2020", "at": "Section 1" },
+				{ "reference": "felsenthal-and-machover-2008", "at": "Section 3" }
 			]
 		}
 	],
