@@ -32,19 +32,25 @@ function git(...parts: string[]): string | undefined {
 
 /**
 Finds where this branch left the main branch: the merge base of `HEAD` with `origin/main`, or with `main` when there's no `origin/main`.
-@returns The files in docs/methods/ there, or nothing when there's no main branch, no merge base with it, or Git can't list the files there.
+@returns The files in docs/methods/ there, or why they can't be read, as a sentence that says what to do.
 */
-function baseFiles(): BaseFiles | undefined {
+function baseFiles(): BaseFiles | string {
+	if (git('rev-parse', '--git-dir') === undefined) {
+		return "Git can't read the repository here. Check that Git is installed, and that it trusts the directory, as git status shows.";
+	}
 	const main = ['origin/main', 'main'].find(
 		(branch) => git('rev-parse', '--verify', '--quiet', branch) !== undefined,
 	);
-	const commit = main === undefined ? undefined : git('merge-base', 'HEAD', main)?.trim();
+	if (main === undefined) {
+		return "there's no origin/main or main. Fetch origin/main, or create main.";
+	}
+	const commit = git('merge-base', 'HEAD', main)?.trim();
 	if (commit === undefined) {
-		return undefined;
+		return `HEAD and ${main} share no history here, as in a shallow clone. Fetch the whole history, with git fetch --unshallow.`;
 	}
 	const listed = git('ls-tree', '-r', '--name-only', commit, '--', 'docs/methods');
 	if (listed === undefined) {
-		return undefined;
+		return `Git can't list docs/methods at ${commit}, where HEAD left ${main}.`;
 	}
 	return {
 		files: listed.split(/\r?\n/v).filter((file) => file !== ''),

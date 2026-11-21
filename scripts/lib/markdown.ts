@@ -236,6 +236,36 @@ export function sectionsIn(tree: Root): Section[] {
 // The fields a comparison leaves out: where a node is in its file, where a link or an image leads, and its title, and what a plugin attached.
 const unread = new Set(['position', 'url', 'title', 'data', 'children']);
 
+// An HTML comment, which no reader sees.
+const htmlComment = /^<!--.*-->$/sv;
+
+/**
+Whether a node is something a reader sees, rather than an HTML comment.
+@param node - A node in a Markdown tree.
+@returns Whether it's anything but an HTML comment.
+*/
+function isSeen(node: Nodes): boolean {
+	return node.type !== 'html' || !htmlComment.test(node.value.trim());
+}
+
+/**
+Joins text nodes that stand next to each other, as they do once an HTML comment between them is left out.
+@param nodes - Nodes, in order.
+@returns The same nodes, with each run of text nodes joined into one.
+*/
+function joinedText(nodes: readonly Nodes[]): Nodes[] {
+	const joined: Nodes[] = [];
+	for (const node of nodes) {
+		const previous = joined.at(-1);
+		if (node.type === 'text' && previous?.type === 'text') {
+			joined[joined.length - 1] = { ...previous, value: previous.value + node.value };
+		} else {
+			joined.push(node);
+		}
+	}
+	return joined;
+}
+
 /**
 A node as data to compare with another, without what {@link comparableSection} ignores.
 @param node - A node in a Markdown tree.
@@ -247,13 +277,15 @@ function comparable(node: Nodes): unknown {
 	if (node.type === 'text') {
 		own.value = node.value.replaceAll(/\s+/gv, ' ');
 	}
-	return 'children' in node
-		? { ...own, children: node.children.map((child) => comparable(child)) }
-		: own;
+	if (!('children' in node)) {
+		return own;
+	}
+	const seen = joinedText(node.children.filter((child) => isSeen(child)));
+	return { ...own, children: seen.map((child) => comparable(child)) };
 }
 
 /**
-A section as data to compare with another, so that two sections that read the same compare the same: its heading and its own blocks, as parsed, without where each node is in its file, and without where its links lead. Each run of white space in its text is one space, so wrapping a line differently changes nothing, and neither does writing emphasis with `*` rather than `_`. A change of words, or of a code span, a code block or a table's cell, is a change.
+A section as data to compare with another, so that two sections that read the same compare the same: its heading and its own blocks, as parsed, without where each node is in its file, without where its links lead, and without HTML comments, which no reader sees. Each run of white space in its text is one space, so wrapping a line differently changes nothing, and neither does writing emphasis with `*` rather than `_`. A change of words, or of a code span, a code block or a table's cell, is a change.
 @param section - A section that `sectionsIn` gives.
 @returns Its heading and blocks as plain data, which `isDeepStrictEqual` can compare.
 @example
@@ -266,6 +298,6 @@ isDeepStrictEqual(read('## Counting\n\nAs [the README](README.md) says.'), read(
 export function comparableSection(section: Section): unknown {
 	return {
 		heading: comparable(section.heading),
-		blocks: section.blocks.map((block) => comparable(block)),
+		blocks: section.blocks.filter((block) => isSeen(block)).map((block) => comparable(block)),
 	};
 }

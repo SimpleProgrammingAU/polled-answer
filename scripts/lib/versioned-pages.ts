@@ -23,14 +23,17 @@ export interface DirectoryEntry {
 	isFile(): boolean;
 }
 
-/** How a directory of versioned pages is laid out. */
-export interface VersionedLayout {
+/**
+How a directory of versioned pages is laid out.
+@typeParam HasJson - Whether each version has its JSON beside its page.
+*/
+export interface VersionedLayout<HasJson extends boolean = boolean> {
 	/** The directory, from the repository's root, such as `docs/methods/ballot-types`. */
 	readonly directory: string;
 	/** What one version is called in the messages, such as `version of the ballot types`. */
 	readonly kind: string;
 	/** Whether each version has its JSON, `<n>.json`, beside its page, `<n>.md`. */
-	readonly hasJson: boolean;
+	readonly hasJson: HasJson;
 	/** The other files the directory may hold, such as a voting method's `method.json`. */
 	readonly others: readonly string[];
 	/**
@@ -41,26 +44,46 @@ export interface VersionedLayout {
 	title(version: number): string | undefined;
 }
 
-/** A version that has every file it needs. */
-export interface VersionFiles {
+/** A version's JSON, `<n>.json`. */
+export interface VersionJson {
+	/** Its path from the repository's root. */
+	readonly file: string;
+	/** Its text. */
+	readonly text: string;
+}
+
+/**
+A version's JSON when its layout has one, and nothing when it doesn't.
+@typeParam HasJson - Whether the layout has JSON beside each page.
+*/
+export type JsonOf<HasJson extends boolean> = HasJson extends true ? VersionJson : undefined;
+
+/**
+A version that has every file it needs.
+@typeParam File - Its JSON file, when its layout has one, or `undefined`.
+*/
+export interface VersionFiles<File extends VersionJson | undefined = VersionJson | undefined> {
 	/** Its number. */
 	readonly version: number;
 	/** Its page's path from the repository's root. */
 	readonly pageFile: string;
 	/** Its page's text. */
 	readonly page: string;
-	/** Its JSON's path from the repository's root. */
-	readonly jsonFile: string;
-	/** Its JSON's text, or `''` when the layout has no JSON. */
-	readonly json: string;
+	/** Its JSON, when its layout has one. */
+	readonly json: File;
 }
 
-/** What {@link versionedDirectoryCheck} finds. */
-export interface VersionedDirectory {
+/**
+What {@link versionedDirectoryCheck} finds.
+@typeParam File - Each version's JSON file, when its layout has one, or `undefined`.
+*/
+export interface VersionedDirectory<
+	File extends VersionJson | undefined = VersionJson | undefined,
+> {
 	/** A message for each problem. */
 	readonly violations: string[];
 	/** The versions that have every file they need, in order. */
-	readonly versions: readonly VersionFiles[];
+	readonly versions: readonly VersionFiles<File>[];
 	/** Every version that has a page or JSON, in order, whether or not it has every file it needs. */
 	readonly present: readonly number[];
 }
@@ -93,18 +116,41 @@ export function versionFileName(name: string): VersionFileName | undefined {
 }
 
 /**
-Lists numbers as a sentence does, such as `1, 2 or 4`.
-@param numbers - The numbers, in order, at least one.
+Lists items as a sentence does, such as `1, 2 or 4`.
+@param items - The items, in order, at least one.
 @returns Them, with `or` before the last.
 */
-function orList(numbers: readonly number[]): string {
-	const written = numbers.map(String);
-	const last = written.pop();
-	return written.length === 0 ? String(last) : `${written.join(', ')} or ${String(last)}`;
+function orList(items: readonly string[]): string {
+	const listed = [...items];
+	const last = listed.pop();
+	return listed.length === 0 ? String(last) : `${listed.join(', ')} or ${String(last)}`;
+}
+
+/**
+Finds the numbers missing below the highest of some numbers, from 1, without listing every one of a long run.
+@param numbers - The numbers, at least 1 each, in order.
+@returns Each missing number, or `a to b` for a run of three or more, in order.
+*/
+function gapsIn(numbers: readonly number[]): string[] {
+	const gaps: string[] = [];
+	let next = 1;
+	for (const number of numbers) {
+		const last = number - 1;
+		if (last - next >= 2) {
+			gaps.push(`${String(next)} to ${String(last)}`);
+		} else {
+			for (let missing = next; missing <= last; missing += 1) {
+				gaps.push(String(missing));
+			}
+		}
+		next = number + 1;
+	}
+	return gaps;
 }
 
 /**
 Checks a directory of versioned pages: it holds only each version's page, `<n>.md`, its JSON, `<n>.json`, when the layout has one, and the layout's other files. Every version has each file it needs, the versions run from 1 with no gaps, and each page starts with its title, as {@link versionTitleViolations} checks, when the layout knows it.
+@typeParam HasJson - Whether each version has its JSON beside its page.
 @param layout - How the directory is laid out.
 @param entries - What's in it.
 @param read - Gives the text of a file in it by name, or nothing when there's no such file.
@@ -115,11 +161,11 @@ const layout = { directory: 'docs/methods/tie-breaks', kind: 'version of the tie
 const { violations } = versionedDirectoryCheck(layout, [{ name: '2.md', isFile: () => true }], () => '# Tie-break framework, version 2\n\n## About'); // ['docs/methods/tie-breaks has no version of the tie-break framework numbered 1, though it has 2. Versions are numbered from 1, with no gaps.']
 ```
 */
-export function versionedDirectoryCheck(
-	layout: VersionedLayout,
+export function versionedDirectoryCheck<HasJson extends boolean>(
+	layout: VersionedLayout<HasJson>,
 	entries: readonly DirectoryEntry[],
 	read: (name: string) => string | undefined,
-): VersionedDirectory {
+): VersionedDirectory<JsonOf<HasJson>> {
 	const { directory, kind, hasJson, others } = layout;
 	const pages = new Set<number>();
 	const withJson = new Set<number>();
@@ -144,41 +190,37 @@ export function versionedDirectoryCheck(
 	const versions: VersionFiles[] = [];
 	for (const version of numbers) {
 		const pageFile = `${directory}/${String(version)}.md`;
-		const jsonFile = `${directory}/${String(version)}.json`;
 		const page = pages.has(version) ? read(`${String(version)}.md`) : undefined;
-		let json: string | undefined = '';
-		if (hasJson) {
-			json = withJson.has(version) ? read(`${String(version)}.json`) : undefined;
-		}
 		if (page === undefined) {
 			missing.push(`${pageFile} is missing. Each ${kind} has a page beside its JSON.`);
 		}
-		if (json === undefined) {
+		const jsonFile = `${directory}/${String(version)}.json`;
+		const text = withJson.has(version) ? read(`${String(version)}.json`) : undefined;
+		const json = text === undefined ? undefined : { file: jsonFile, text };
+		if (hasJson && json === undefined) {
 			missing.push(`${jsonFile} is missing. Each ${kind} has its JSON beside its page.`);
-		}
-		if (page !== undefined && json !== undefined) {
-			versions.push({ version, pageFile, page, jsonFile, json });
+		} else if (page !== undefined) {
+			versions.push({ version, pageFile, page, json });
 		}
 	}
-	const highest = numbers.at(-1) ?? 0;
-	const gaps = Array.from({ length: highest }, (_, index) => index + 1).filter(
-		(version) => !pages.has(version) && !withJson.has(version),
-	);
+	const gaps = gapsIn(numbers);
 	const gapViolations =
 		gaps.length === 0
 			? []
 			: [
-					`${directory} has no ${kind} numbered ${orList(gaps)}, though it has ${String(highest)}. Versions are numbered from 1, with no gaps.`,
+					`${directory} has no ${kind} numbered ${orList(gaps)}, though it has ${String(numbers.at(-1))}. Versions are numbered from 1, with no gaps.`,
 				];
 	const titled = versions.flatMap(({ version, pageFile, page }) => {
 		const title = layout.title(version);
 		return title === undefined ? [] : versionTitleViolations(pageFile, page, title, kind);
 	});
-	return {
+	// Each version has its JSON exactly when the layout says so, as the loop above makes sure.
+	const found = {
 		violations: [...strays, ...missing, ...gapViolations, ...titled],
 		versions,
 		present: numbers,
 	};
+	return found as unknown as VersionedDirectory<JsonOf<HasJson>>;
 }
 
 /**
@@ -233,7 +275,7 @@ export interface NormativeSection {
 }
 
 /**
-Lists a versioned page's normative sections: every section that isn't explanatory, as `sectionsIn` reads them.
+Lists a versioned page's normative sections: every section that isn't explanatory, as `sectionsIn` reads them. Lines that end in CRLF are read as ending in LF, as Git checks them out, so a copy saved on Windows compares the same.
 @param pageFile - The page's path from the repository's root, for the parser's messages.
 @param page - The page's text.
 @returns Its normative sections, in order.
@@ -244,7 +286,7 @@ const headings = normativeSections('docs/methods/tie-breaks/1.md', '# Tie-break 
 ```
 */
 export function normativeSections(pageFile: string, page: string): NormativeSection[] {
-	return sectionsIn(parseMarkdown(page, pageFile))
+	return sectionsIn(parseMarkdown(page.replaceAll('\r\n', '\n'), pageFile))
 		.filter(({ isExplanatory }) => !isExplanatory)
 		.map((section) => {
 			const heading = textOf(section.heading);
@@ -311,11 +353,15 @@ export function unchangedViolations(
 	}
 	const old = was[at];
 	const now = is[at];
+	// A section added before the old one moves it one place later, and a section removed moves the next one into its place.
+	const isAdded = old === undefined || isDeepStrictEqual(old.comparable, is[at + 1]?.comparable);
+	const isRemoved =
+		now === undefined || isDeepStrictEqual(was[at + 1]?.comparable, now.comparable);
 	let change = `${file}'s normative section "${String(old?.heading)}" has changed since it was merged.`;
-	if (now === undefined) {
-		change = `${file} no longer has the normative section "${String(old?.heading)}", which it had when it was merged.`;
-	} else if (old === undefined) {
+	if (isAdded && now !== undefined) {
 		change = `${file} has a normative section, "${now.heading}", that it didn't have when it was merged.`;
+	} else if (isRemoved && old !== undefined) {
+		change = `${file} no longer has the normative section "${old.heading}", which it had when it was merged.`;
 	}
 	return [
 		`${change} A normative section never changes: a change is a new version (${neverChanges}).`,

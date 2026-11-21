@@ -132,7 +132,7 @@ const emptyBase = baseFrom({});
 function filesFrom(
 	files: Readonly<Record<string, string | undefined>>,
 	pages: readonly string[] = [],
-	base: BaseFiles | undefined = emptyBase,
+	base: BaseFiles | string = emptyBase,
 ): MethodsFiles {
 	return {
 		list: (directory) => {
@@ -247,7 +247,7 @@ function treeWith(
 function changed(
 	files: Readonly<Record<string, string | undefined>>,
 	onPages = pages,
-	base: BaseFiles | undefined = emptyBase,
+	base: BaseFiles | string = emptyBase,
 ): string[] {
 	return methodsViolations(filesFrom(treeWith(files), onPages, base));
 }
@@ -1018,9 +1018,10 @@ describe('methodsViolations', () => {
 			]);
 		});
 
-		it('reports that there’s no main branch to compare with', () => {
-			expect(methodsViolations({ ...filesFrom(tree, pages), base: undefined })).toEqual([
-				"There's no main branch to compare docs/methods with, so nothing checks that a merged version hasn't changed. Fetch origin/main, or create main, and run the check again.",
+		it('says why there’s nothing to compare with', () => {
+			const why = "there's no origin/main or main. Fetch origin/main, or create main.";
+			expect(changed({}, pages, why)).toEqual([
+				`Nothing checks that a merged version in docs/methods hasn't changed, since the files where the branch left the main branch can't be read: ${why}`,
 			]);
 		});
 
@@ -1047,6 +1048,23 @@ describe('methodsViolations', () => {
 				expectedParameters: undefined,
 			});
 
+			it('compares the two fields even when today’s schema rejects the main branch’s entry', () => {
+				const old = JSON.stringify({ ...JSON.parse(entry), condorcetConsistent: false });
+				const base = baseFrom(
+					treeWith({ [frameworkFile]: framework, ...withSpec, [method]: old }),
+				);
+				const now = JSON.stringify({ ...JSON.parse(entry), ballotType: 'ranked' });
+				expect(
+					changed(
+						{ [frameworkFile]: framework, ...withSpec, [method]: now },
+						pages,
+						base,
+					),
+				).toEqual([
+					`${method}: file/ballotType is "ranked", but was "single-choice" once the voting method had a spec version. Its ballot type never changes from its first spec version: counting another makes a separate voting method.`,
+				]);
+			});
+
 			it('accepts an entry that hasn’t changed since', () => {
 				const base = baseFrom(treeWith({ [frameworkFile]: framework, ...withSpec }));
 				expect(changed({ [frameworkFile]: framework, ...withSpec }, pages, base)).toEqual(
@@ -1071,8 +1089,20 @@ describe('methodsViolations', () => {
 			it.each([
 				['had no spec version', treeWith({ [frameworkFile]: framework })],
 				[
-					'had an entry with problems',
+					'had an entry with neither field',
 					treeWith({ [frameworkFile]: framework, ...withSpec, [method]: '{}' }),
+				],
+				[
+					'had an entry that isn’t JSON',
+					treeWith({ [frameworkFile]: framework, ...withSpec, [method]: '{' }),
+				],
+				[
+					'had an entry that’s JSON null',
+					treeWith({ [frameworkFile]: framework, ...withSpec, [method]: 'null' }),
+				],
+				[
+					'had an entry that’s a JSON number',
+					treeWith({ [frameworkFile]: framework, ...withSpec, [method]: '1' }),
 				],
 				[
 					'had no entry',

@@ -65,7 +65,7 @@ describe('versionedDirectoryCheck', () => {
 			checked(ballotTypes, '2.md', '10.json', '1.json', '2.json', '1.md', '10.md'),
 		).toEqual({
 			violations: [
-				'docs/methods/ballot-types has no version of the ballot types numbered 3, 4, 5, 6, 7, 8 or 9, though it has 10. Versions are numbered from 1, with no gaps.',
+				'docs/methods/ballot-types has no version of the ballot types numbered 3 to 9, though it has 10. Versions are numbered from 1, with no gaps.',
 			],
 			versions: [1, 2, 10].map((version) => {
 				const name = String(version);
@@ -73,8 +73,10 @@ describe('versionedDirectoryCheck', () => {
 					version,
 					pageFile: `docs/methods/ballot-types/${name}.md`,
 					page: `Text of ${name}.md`,
-					jsonFile: `docs/methods/ballot-types/${name}.json`,
-					json: `Text of ${name}.json`,
+					json: {
+						file: `docs/methods/ballot-types/${name}.json`,
+						text: `Text of ${name}.json`,
+					},
 				};
 			}),
 			present: [1, 2, 10],
@@ -88,8 +90,7 @@ describe('versionedDirectoryCheck', () => {
 				version: 1,
 				pageFile: 'docs/methods/tie-breaks/1.md',
 				page: 'Text of 1.md',
-				jsonFile: 'docs/methods/tie-breaks/1.json',
-				json: '',
+				json: undefined,
 			},
 		]);
 	});
@@ -160,8 +161,10 @@ describe('versionedDirectoryCheck', () => {
 	it.each([
 		[['2.md'], '1'],
 		[['3.md'], '1 or 2'],
-		[['1.md', '5.md'], '2, 3 or 4'],
+		[['1.md', '5.md'], '2 to 4'],
 		[['1.md', '2.md', '4.md'], '3'],
+		[['2.md', '4.md', '9.md'], '1, 3 or 5 to 8'],
+		[['99999999999.md'], '1 to 99999999998'],
 	])('reports the gaps among %j', (names, gaps) => {
 		const highest = String(names.at(-1)).replace('.md', '');
 		expect(checked(tieBreaks, ...names).violations).toEqual([
@@ -327,7 +330,7 @@ describe('unchangedViolations', () => {
 		[
 			'a section marked explanatory',
 			merged.replace('32 bytes.', '_This section is explanatory._\n\n32 bytes.'),
-			`${pageFile}'s normative section "The seed" has changed since it was merged.`,
+			`${pageFile} no longer has the normative section "The seed", which it had when it was merged.`,
 		],
 		[
 			'a section removed',
@@ -341,6 +344,33 @@ describe('unchangedViolations', () => {
 		],
 	])('reports %s, once', (_, page, change) => {
 		expect(unchangedViolations(pageFile, merged, page)).toEqual([`${change} ${rule}`]);
+	});
+
+	it.each([
+		[
+			'a section added between two',
+			merged.replace(
+				'## The lot order',
+				'## The engine\n\nIt gets the order.\n\n## The lot order',
+			),
+			`${pageFile} has a normative section, "The engine", that it didn't have when it was merged.`,
+		],
+		[
+			'the first of two sections removed',
+			merged.replace('## The seed\n\n32 bytes.\n\n', ''),
+			`${pageFile} no longer has the normative section "The seed", which it had when it was merged.`,
+		],
+	])('names the right section for %s', (_, page, change) => {
+		expect(unchangedViolations(pageFile, merged, page)).toEqual([`${change} ${rule}`]);
+	});
+
+	it('reads CRLF line endings as LF, and leaves HTML comments out', () => {
+		const coded = `${merged}\n\n\`\`\`text\none\ntwo\n\`\`\``;
+		expect(unchangedViolations(pageFile, coded, coded.replaceAll('\n', '\r\n'))).toEqual([]);
+		const commented = merged
+			.replace('32 bytes.', '<!-- cspell:ignore foo -->\n\n32 bytes.')
+			.replace('By hash.', 'By <!-- a note --> hash.');
+		expect(unchangedViolations(pageFile, merged, commented)).toEqual([]);
 	});
 
 	it('reports a file that’s gone', () => {
