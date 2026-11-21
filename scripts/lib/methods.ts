@@ -6,7 +6,6 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { Heading, Nodes } from 'mdast';
 
-import { textOf } from '../../eslint/cross-references.ts';
 import {
 	ballotTypesFileErrors,
 	catalogueEntryErrors,
@@ -19,7 +18,7 @@ import {
 	type BallotType,
 	type CatalogueEntry,
 } from '../../packages/api/src/method-files.ts';
-import { customHeadingId, parseMarkdown, writtenText } from './markdown.ts';
+import { customHeadingId, parseMarkdown, textOf, writtenText } from './markdown.ts';
 import { referencesPage } from './references.ts';
 
 /** An entry in a directory, as `readdirSync` gives it with `withFileTypes`. */

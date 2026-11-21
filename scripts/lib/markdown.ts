@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 
 import { MarkdownLanguage } from '@eslint/markdown';
-import type { Heading, Root } from 'mdast';
+import type { Heading, Nodes, Root } from 'mdast';
 
 // Parses Markdown as eslint.config.js does, so a heading here is a heading there.
 const markdown = new MarkdownLanguage({ mode: 'gfm' });
@@ -69,4 +69,24 @@ customHeadingId('Condorcet winner criterion {#condorcet-winner}'); // 'condorcet
 */
 export function customHeadingId(text: string): string | undefined {
 	return customId.exec(text)?.groups?.id;
+}
+
+/**
+Reads a node's text as it renders, as markdown/no-missing-link-fragments reads a heading's: every
+value under it except raw HTML's.
+@param node - A node in a Markdown tree.
+@returns What a reader sees of it, without its formatting.
+@example
+```ts
+textOf({ type: 'link', url: 'docs/adr/0009-json-schema-2020-12.md', children: [{ type: 'text', value: 'ADR 0009' }] }); // 'ADR 0009'
+```
+*/
+export function textOf(node: Nodes): string {
+	if (node.type === 'html') {
+		return '';
+	}
+	if ('children' in node) {
+		return node.children.map((child) => textOf(child)).join('');
+	}
+	return 'value' in node ? node.value : '';
 }

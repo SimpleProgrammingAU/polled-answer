@@ -11,7 +11,7 @@ import path from 'node:path';
 import GithubSlugger from 'github-slugger';
 import type { Nodes, Root } from 'mdast';
 
-import { customHeadingId, parseMarkdown } from '../scripts/lib/markdown.ts';
+import { customHeadingId, parseMarkdown, textOf } from '../scripts/lib/markdown.ts';
 import type { Match } from './prose.ts';
 
 /** A heading in a Markdown file. */
@@ -89,26 +89,6 @@ const numberedFiles = new Map([
 	['roadmap', 'docs/roadmap.md'],
 	['threat model', 'docs/threat-model.md'],
 ]);
-
-/**
-Reads a node's text as it renders, as markdown/no-missing-link-fragments reads a heading's: every
-value under it except raw HTML's.
-@param node - A node in a Markdown tree.
-@returns What a reader sees of it, without its formatting.
-@example
-```ts
-textOf({ type: 'link', url: 'docs/adr/0009-json-schema-2020-12.md', children: [{ type: 'text', value: 'ADR 0009' }] }); // 'ADR 0009'
-```
-*/
-export function textOf(node: Nodes): string {
-	if (node.type === 'html') {
-		return '';
-	}
-	if ('children' in node) {
-		return node.children.map((child) => textOf(child)).join('');
-	}
-	return 'value' in node ? node.value : '';
-}
 
 /**
 Reads a node's text as {@link textOf} does, and where its code spans are in it, so a citation one
