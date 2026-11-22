@@ -20,7 +20,7 @@ Each section opens with the election, what makes it a good test and the voting m
 | Golden dataset                                                                          |    Ballots | Voting methods it tests                                          | May be redistributed |
 | --------------------------------------------------------------------------------------- | ---------: | ---------------------------------------------------------------- | -------------------- |
 | [Burlington mayoral election, 2009](#burlington-mayoral-election-2009)                  |      8,976 | `instant-runoff`, `schulze`, `ranked-pairs`, `copeland`, `borda` | Unclear              |
-| [Alaska special general election, 2022](#alaska-special-general-election-2022)          |    188,582 | `instant-runoff`, `schulze`, `ranked-pairs`, `copeland`, `borda` | Yes                  |
+| [Alaska special general election, 2022](#alaska-special-general-election-2022)          |    188,582 | `instant-runoff`, `schulze`, `ranked-pairs`, `copeland`, `borda` | The ballots only     |
 | [Glasgow City Council election, Govan, 2007](#glasgow-city-council-election-govan-2007) |      9,560 | `schulze`, `ranked-pairs`, `copeland`, `borda`                   | Unclear              |
 | [Debian Project Leader election, 2006](#debian-project-leader-election-2006)            |        421 | `schulze`, `ranked-pairs`, `copeland`, `borda`                   | Yes                  |
 | [Australian Senate election, 2025](#australian-senate-election-2025)                    | 15,871,189 | `au-stv-senate`                                                  | Yes                  |
@@ -49,7 +49,7 @@ Burlington, Vermont, elected its mayor by instant-runoff on 3 March 2009. Bob Ki
 **Conversion.** The city's [instant-runoff regulations](https://archive.fairvote.org/media/implementation/Burlington%20IRV%20regulations%20final.pdf), in FairVote's copy, say: "If a ballot skips a number, the skipped ranking shall be ignored", and "A ballot that gives two or more candidates the same ranking is exhausted when that ranking is reached, unless only one of the candidates so ranked has advanced to the current round of counting." PrefLib's copy has already closed up skipped rankings, and writes an overvote as a group. So:
 
 1. Each line `n: ranking` gives `n` ballots, ranking the alternatives it names, in order. Each option is the alternative's name in the header: `Bob Kiss`, `Andy Montroll`, `James Simpson`, `Dan Smith`, `Kurt Wright`, and `Write-In`, which pools every write-in, as the official count did.
-2. A group resolves as the official count treated it. If the count reached it while more than one of its candidates was continuing, the ballot ends before it. If only one was, the group is that candidate. If the count never reached it, the ballot ends before it.
+2. A group resolves as the official count treated it. If the count reached it while more than one of its candidates was continuing, the ballot ends before it. If only one was, the group is that candidate. If none was, the ballot ends before it, as the regulation reads, though no ballot here meets that case. If the count never reached it, the ballot ends before it.
 3. A ballot that ends before it ranks any option is informal.
 
 A poll for these ballots has `marked` of `{ "min": 1, "max": "all" }` and `equalRankings` of `false`.
@@ -92,7 +92,7 @@ Alaska filled its seat in the US House of Representatives in a special general e
 
 **Source.** FairVote's copy, the file `Alaska_20220816_USHouse_Special.csv` in Deb Otis's collection [Single winner ranked choice voting CVRs](https://doi.org/10.7910/DVN/AMK8PJ) on Harvard Dataverse, at version 25.0. It's comma-separated text with a header row and one row per ballot, whose columns are `ballotID`, `ballot_type`, `countingGroup`, `district`, `districtType`, `precinct`, `precinctPortion`, `votingLocation`, and `rank1` to `rank4`. Each rank holds a candidate's name as the Alaska Division of Elections writes it, `Write-in`, `skipped` or `overvote`. It comes from the Division's cast vote record, a Dominion Democracy Suite export in JSON, which the Division's site still lists but refuses to send to scripts. The Internet Archive keeps a copy.
 
-**Terms of use.** Dataverse gives the collection's licence as "[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)", so its files may be redistributed, and need no credit. The Division gives no licence for its cast vote record. Credit, though it isn't required: Deb Otis, FairVote.
+**Terms of use.** Dataverse gives the collection's licence as "[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)", so its files may be redistributed, and need no credit. The Division gives no licence for its cast vote record or its report, so only the collection's file may be redistributed. Credit, though it isn't required: Deb Otis, FairVote.
 
 **Files.**
 
