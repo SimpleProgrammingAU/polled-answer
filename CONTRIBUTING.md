@@ -228,7 +228,7 @@ A package release gives a package a new version, by the rules in [versioning](do
 
 ### When
 
-- **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Each phase has a Jira task for this, ranked last among its tasks, so its end isn't missed ([issue tracker](docs/agents/issue-tracker.md)). If a package has an `## Unreleased` section, whoever works the task raises a release PR. Either way, the maintainer runs the [Windows check](#the-windows-check).
+- **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Each phase has a Jira task for this, ranked last among its tasks, so its end isn't missed ([issue tracker](docs/agents/issue-tracker.md#phases)). If a package has an `## Unreleased` section, whoever works the task raises a release PR. Either way, the maintainer runs the [Windows check](#the-windows-check).
 - **In between,** whenever the maintainer asks for one, such as before a deployment. It gets a Jira task too, whose closing includes [tagging](#tagging-a-package-release).
 
 ### The release PR

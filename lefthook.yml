@@ -24,3 +24,10 @@ pre-commit:
     # `files`, which drop a deleted file.
     - name: links
       run: git diff --cached --quiet -- '*.md' || pnpm check:links
+
+# Refuses a first line that doesn't start with a KAN key (docs/agents/issue-tracker.md, "Commit hook"). Lefthook runs it,
+# rather than core.hooksPath pointing at .githooks/ as in other KAN repos, which would switch the hooks above off.
+commit-msg:
+  jobs:
+    - name: kan-key
+      run: sh .githooks/commit-msg {1}

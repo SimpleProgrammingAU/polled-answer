@@ -1,22 +1,12 @@
-# Triage Labels
+# Triage labels
 
-The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
+The triage labels are in `~/.claude/kan/jira.md` (Triage labels).
 
-| Label in mattpocock/skills | Label in our tracker | Meaning                                  |
-| -------------------------- | -------------------- | ---------------------------------------- |
-| `needs-triage`             | `needs-triage`       | Maintainer needs to evaluate this issue  |
-| `needs-info`               | `needs-info`         | Waiting on reporter for more information |
-| `ready-for-agent`          | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
-| `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
-| `wontfix`                  | `wontfix`            | Will not be actioned                     |
+This repo has no label of its own, so its queries find its tickets by parent, under KAN-10. Shelved is in the "To Do" status category, so each query leaves it out explicitly.
 
-When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
+- **Open tickets:** `parent = KAN-10 AND status != Shelved AND statusCategory != Done ORDER BY rank ASC`
+- **Untriaged:** `parent = KAN-10 AND status = Idea AND (labels is EMPTY OR labels not in (needs-triage, needs-info))`. A `not in` alone skips a ticket with no labels.
+- **Agent-ready:** `parent = KAN-10 AND labels = ready-for-agent AND status = "To Do"`
+- **Waiting on the maintainer:** `parent = KAN-10 AND labels = ready-for-human AND status != Shelved AND statusCategory != Done`
 
-Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
-
-## Jira notes
-
-- Labels are created on first use; nothing needs pre-creating. Colons are allowed (`wayfinder:map`).
-- Setting labels replaces the whole list; see `issue-tracker.md`.
-- `wontfix`: apply the label **and** transition the issue to **Cancelled**.
-- Category roles (`bug` / `enhancement`) map to issue type (`Bug` / `Task` or `Story`), not labels.
+None of these reach a Subtask, whose parent is a ticket under KAN-10, and no single query does on this site: checked 2026-10-18, `portfolioChildIssuesOf` needs Jira Premium, and `parentEpic = KAN-10` returns only KAN-10. So run each query again with `parent in (<the keys the first one found>)` in place of `parent = KAN-10`.
