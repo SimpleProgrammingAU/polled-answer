@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { MarkdownLanguage } from '@eslint/markdown';
 import GithubSlugger from 'github-slugger';
-import type { Heading, Nodes, Root } from 'mdast';
+import type { Heading, Nodes, Root, RootContent } from 'mdast';
 
 // Parses Markdown as eslint.config.js does, so a heading here is a heading there.
 const markdown = new MarkdownLanguage({ mode: 'gfm' });
@@ -103,6 +103,29 @@ export interface PageHeading {
 }
 
 /**
+Pairs each of a Markdown tree's headings with the id GitHub gives it: a repeated heading's id gains `-1`, `-2` and so on. A heading may name its own id, as in `## Title {#id}`, which markdown/no-missing-link-fragments honours too, though GitHub doesn't ({@link customHeadingId}).
+@param tree - The parsed file.
+@returns Each heading node, in order, with its level, text and id.
+*/
+function pairedHeadings(tree: Root): [Heading, PageHeading][] {
+	const slugger = new GithubSlugger();
+	const headings: [Heading, PageHeading][] = [];
+	const visit = (node: Nodes): void => {
+		if (node.type === 'heading') {
+			const text = textOf(node);
+			const id = slugger.slug(customHeadingId(text) ?? text);
+			headings.push([node, { depth: node.depth, text, id }]);
+		} else if ('children' in node) {
+			for (const child of node.children) {
+				visit(child);
+			}
+		}
+	};
+	visit(tree);
+	return headings;
+}
+
+/**
 Lists a Markdown tree's headings, with the ids GitHub gives them: a repeated heading's id gains `-1`,
 `-2` and so on. A heading may name its own id, as in `## Title {#id}`, which
 markdown/no-missing-link-fragments honours too, though GitHub doesn't ({@link customHeadingId}).
@@ -116,22 +139,165 @@ headingsIn({ type: 'root', children: [notes, notes] }); // [{ depth: 2, text: 'N
 ```
 */
 export function headingsIn(tree: Root): PageHeading[] {
-	const slugger = new GithubSlugger();
-	const headings: PageHeading[] = [];
-	const visit = (node: Nodes): void => {
-		if (node.type === 'heading') {
-			const text = textOf(node);
-			headings.push({
-				depth: node.depth,
-				text,
-				id: slugger.slug(customHeadingId(text) ?? text),
-			});
-		} else if ('children' in node) {
-			for (const child of node.children) {
-				visit(child);
-			}
+	return pairedHeadings(tree).map(([, heading]) => heading);
+}
+
+/**
+Maps each of a Markdown tree's headings to the id GitHub gives it, as {@link headingsIn} lists them, so a check that walks the tree's nodes can find a heading's id.
+@param tree - The parsed file.
+@returns Each heading node, with its level, text and id.
+@example
+```ts
+const tree = parseMarkdown('## Notes\n\n## Notes', 'page.md');
+const ids = headingsByNode(tree).values().map(({ id }) => id).toArray(); // ['notes', 'notes-1']
+```
+*/
+export function headingsByNode(tree: Root): Map<Heading, PageHeading> {
+	return new Map(pairedHeadings(tree));
+}
+
+/** A section of a page: a `##` heading, or a deeper one, and what follows it up to the next heading. */
+export interface Section {
+	/** Its heading. */
+	readonly heading: Heading;
+	/** The blocks after its heading, up to the next heading of any level, so none of its subsections'. */
+	readonly blocks: readonly RootContent[];
+	/** Whether it's explanatory: its first block is the paragraph `_This section is explanatory._`, or it's inside an explanatory section. */
+	readonly isExplanatory: boolean;
+}
+
+// A section as it's being read, with the section it's inside, if any.
+interface OpenSection {
+	readonly heading: Heading;
+	readonly blocks: RootContent[];
+	readonly parent: OpenSection | undefined;
+}
+
+/**
+Whether a block is the paragraph that marks a section explanatory: `_This section is explanatory._`, in emphasis and nothing else (docs/methods/README.md, "What never changes").
+@param block - A section's first block, if it has one.
+@returns Whether it's the marker.
+*/
+function isExplanatoryMarker(block: RootContent | undefined): boolean {
+	if (block?.type !== 'paragraph' || block.children.length !== 1) {
+		return false;
+	}
+	const [only] = block.children;
+	return only?.type === 'emphasis' && textOf(only) === 'This section is explanatory.';
+}
+
+/**
+Whether a section, or one it's inside, is explanatory.
+@param section - The section, or nothing.
+@returns Whether it's explanatory, which nothing isn't.
+*/
+function isExplanatory(section: OpenSection | undefined): boolean {
+	return (
+		section !== undefined &&
+		(isExplanatoryMarker(section.blocks[0]) || isExplanatory(section.parent))
+	);
+}
+
+/**
+Splits a page into its sections, as a versioned page in docs/methods/ is read (docs/methods/README.md, "What never changes"): each `##` heading or deeper one at the top level of the page starts a section, which holds the blocks up to the next heading. A section is explanatory when its first block is `_This section is explanatory._`, and so is every section inside it. What comes before the first `##`, and after a `#` heading, is in no section.
+@param tree - The parsed page.
+@returns Its sections, in order.
+@example
+```ts
+const tree = parseMarkdown('# Title\n\n## About\n\n_This section is explanatory._\n\n### Detail\n\n## Rules', 'page.md');
+const marked = sectionsIn(tree).map((section) => section.isExplanatory); // [true, true, false]
+```
+*/
+export function sectionsIn(tree: Root): Section[] {
+	const sections: OpenSection[] = [];
+	let enclosing: OpenSection[] = [];
+	for (const node of tree.children) {
+		if (node.type !== 'heading') {
+			enclosing.at(-1)?.blocks.push(node);
+			continue;
 		}
+		enclosing = enclosing.filter(({ heading }) => heading.depth < node.depth);
+		if (node.depth === 1) {
+			continue;
+		}
+		const section = { heading: node, blocks: [], parent: enclosing.at(-1) };
+		sections.push(section);
+		enclosing.push(section);
+	}
+	return sections.map((section) => {
+		return {
+			heading: section.heading,
+			blocks: section.blocks,
+			isExplanatory: isExplanatory(section),
+		};
+	});
+}
+
+// The fields a comparison leaves out: where a node is in its file, where a link or an image leads, and its title, and what a plugin attached.
+const unread = new Set(['position', 'url', 'title', 'data', 'children']);
+
+// An HTML comment, which no reader sees.
+const htmlComment = /^<!--.*-->$/sv;
+
+/**
+Whether a node is something a reader sees, rather than an HTML comment.
+@param node - A node in a Markdown tree.
+@returns Whether it's anything but an HTML comment.
+*/
+function isSeen(node: Nodes): boolean {
+	return node.type !== 'html' || !htmlComment.test(node.value.trim());
+}
+
+/**
+Joins text nodes that stand next to each other, as they do once an HTML comment between them is left out.
+@param nodes - Nodes, in order.
+@returns The same nodes, with each run of text nodes joined into one.
+*/
+function joinedText(nodes: readonly Nodes[]): Nodes[] {
+	const joined: Nodes[] = [];
+	for (const node of nodes) {
+		const previous = joined.at(-1);
+		if (node.type === 'text' && previous?.type === 'text') {
+			joined[joined.length - 1] = { ...previous, value: previous.value + node.value };
+		} else {
+			joined.push(node);
+		}
+	}
+	return joined;
+}
+
+/**
+A node as data to compare with another, without what {@link comparableSection} ignores.
+@param node - A node in a Markdown tree.
+@returns Its fields, with its children's in place of its children.
+*/
+function comparable(node: Nodes): unknown {
+	const fields = Object.entries(node).filter(([key]) => !unread.has(key));
+	const own: Record<string, unknown> = Object.fromEntries(fields);
+	if (node.type === 'text') {
+		own.value = node.value.replaceAll(/\s+/gv, ' ');
+	}
+	if (!('children' in node)) {
+		return own;
+	}
+	const seen = joinedText(node.children.filter((child) => isSeen(child)));
+	return { ...own, children: seen.map((child) => comparable(child)) };
+}
+
+/**
+A section as data to compare with another, so that two sections that read the same compare the same: its heading and its own blocks, as parsed, without where each node is in its file, without where its links lead, and without HTML comments, which no reader sees. Each run of white space in its text is one space, so wrapping a line differently changes nothing, and neither does writing emphasis with `*` rather than `_`. A change of words, or of a code span, a code block or a table's cell, is a change.
+@param section - A section that `sectionsIn` gives.
+@returns Its heading and blocks as plain data, which `isDeepStrictEqual` can compare.
+@example
+```ts
+import { isDeepStrictEqual } from 'node:util';
+const read = (page: string) => sectionsIn(parseMarkdown(page, 'page.md')).map((section) => comparableSection(section));
+isDeepStrictEqual(read('## Counting\n\nAs [the README](README.md) says.'), read('## Counting\n\nAs [the README](../README.md)\nsays.')); // true
+```
+*/
+export function comparableSection(section: Section): unknown {
+	return {
+		heading: comparable(section.heading),
+		blocks: section.blocks.filter((block) => isSeen(block)).map((block) => comparable(block)),
 	};
-	visit(tree);
-	return headings;
 }

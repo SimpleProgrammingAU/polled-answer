@@ -1,15 +1,62 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Fails when a file in docs/methods/ breaks its rules (scripts/lib/methods.ts): the ballot types, the families, the voting criteria, the reference list and the catalogue entries.
+// Fails when a file in docs/methods/ breaks its rules (scripts/lib/methods.ts): the ballot types, the tie-break framework, the templates, the families, the voting criteria, the reference list, the catalogue entries and their spec versions. A merged version is compared with Git's copy where this branch left the main branch, origin/main or else main, so that it never changes.
 
+import { execFileSync } from 'node:child_process';
 import { globSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import { methodsViolations } from './lib/methods.ts';
+import { methodsViolations, type BaseFiles } from './lib/methods.ts';
 import { toPosix } from './lib/workspace.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
+
+/**
+Runs Git in the repository.
+@param parts - Its arguments.
+@returns What it printed, or nothing when it failed.
+*/
+function git(...parts: string[]): string | undefined {
+	try {
+		return execFileSync('git', parts, {
+			cwd: root,
+			encoding: 'utf8',
+			maxBuffer: 64 * 1024 * 1024,
+			stdio: ['ignore', 'pipe', 'ignore'],
+		});
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+Finds where this branch left the main branch: the merge base of `HEAD` with `origin/main`, or with `main` when there's no `origin/main`.
+@returns The files in docs/methods/ there, or why they can't be read, as a sentence that says what to do.
+*/
+function baseFiles(): BaseFiles | string {
+	if (git('rev-parse', '--git-dir') === undefined) {
+		return "Git can't read the repository here. Check that Git is installed, and that it trusts the directory, as git status shows.";
+	}
+	const main = ['origin/main', 'main'].find(
+		(branch) => git('rev-parse', '--verify', '--quiet', branch) !== undefined,
+	);
+	if (main === undefined) {
+		return "there's no origin/main or main. Fetch origin/main, or create main.";
+	}
+	const commit = git('merge-base', 'HEAD', main)?.trim();
+	if (commit === undefined) {
+		return `HEAD and ${main} share no history here, as in a shallow clone. Fetch the whole history, with git fetch --unshallow.`;
+	}
+	const listed = git('ls-tree', '-r', '--name-only', commit, '--', 'docs/methods');
+	if (listed === undefined) {
+		return `Git can't list docs/methods at ${commit}, where HEAD left ${main}.`;
+	}
+	return {
+		files: listed.split(/\r?\n/v).filter((file) => file !== ''),
+		read: (file) => git('show', `${commit}:${file}`),
+	};
+}
 
 const violations = methodsViolations({
 	list: (directory) => {
@@ -26,6 +73,7 @@ const violations = methodsViolations({
 	},
 	pages: globSync('docs/**/*.md', { cwd: root }).map((page) => toPosix(page)),
 	root,
+	base: baseFiles(),
 });
 for (const violation of violations) {
 	console.error(violation);

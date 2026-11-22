@@ -11,7 +11,9 @@ import {
 	isCatalogueEntry,
 	isFamilyFile,
 	isReferencesFile,
+	isSpecVersionFile,
 	referencesFileErrors,
+	specVersionFileErrors,
 	type Parameter,
 } from './method-files.ts';
 
@@ -551,5 +553,74 @@ describe('catalogueEntryErrors', () => {
 		],
 	])('rejects %s', (_, entry, errors) => {
 		expect(catalogueEntryErrors(entry)).toEqual(errors);
+	});
+});
+
+const specVersion = {
+	ballotTypesVersion: 1,
+	tieBreaksVersion: 1,
+	parameters: [{ id: 'seats', name: 'Seats', kind: 'size' }],
+	tieBreakPoints: [{ id: 'tie-for-first' }, { id: 'tie-for-last' }],
+};
+
+describe('isSpecVersionFile', () => {
+	it('tells a spec version’s JSON from something else', () => {
+		expect(isSpecVersionFile(specVersion)).toBe(true);
+		expect(isSpecVersionFile({ ...specVersion, tieBreaksVersion: undefined })).toBe(false);
+	});
+});
+
+describe('specVersionFileErrors', () => {
+	it.each([
+		['a spec version with parameters and tie-break points', specVersion],
+		['a spec version with neither', { ...specVersion, parameters: [], tieBreakPoints: [] }],
+	])('accepts %s', (_, file) => {
+		expect(specVersionFileErrors(file)).toEqual([]);
+	});
+
+	it.each([
+		['nothing', null, ['file must be object']],
+		[
+			'a field a spec version doesn’t have',
+			{ ...specVersion, ballotType: 'ranked' },
+			["file/ballotType isn't a field the schema allows."],
+		],
+		[
+			'a version 0 of the ballot types',
+			{ ...specVersion, ballotTypesVersion: 0 },
+			['file/ballotTypesVersion must be >= 1'],
+		],
+		[
+			'a version of the tie-break framework that isn’t a whole number',
+			{ ...specVersion, tieBreaksVersion: '1' },
+			['file/tieBreaksVersion must be integer'],
+		],
+		[
+			'no tie-break points',
+			{ ...specVersion, tieBreakPoints: undefined },
+			['file/tieBreakPoints is missing.'],
+		],
+		[
+			'a tie-break point that isn’t kebab-case',
+			{ ...specVersion, tieBreakPoints: [{ id: 'Tie for first' }] },
+			['file/tieBreakPoints/0/id must match pattern "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"'],
+		],
+		[
+			'a tie-break point with a field it doesn’t have',
+			{ ...specVersion, tieBreakPoints: [{ id: 'tie-for-first', rules: ['lot'] }] },
+			["file/tieBreakPoints/0/rules isn't a field the schema allows."],
+		],
+		[
+			'a repeated parameter',
+			{ ...specVersion, parameters: [...specVersion.parameters, ...specVersion.parameters] },
+			['file/parameters/1/id repeats "seats", from file/parameters/0/id.'],
+		],
+		[
+			'a repeated tie-break point',
+			{ ...specVersion, tieBreakPoints: [{ id: 'tie-for-first' }, { id: 'tie-for-first' }] },
+			['file/tieBreakPoints/1/id repeats "tie-for-first", from file/tieBreakPoints/0/id.'],
+		],
+	])('rejects %s', (_, file, errors) => {
+		expect(specVersionFileErrors(file)).toEqual(errors);
 	});
 });

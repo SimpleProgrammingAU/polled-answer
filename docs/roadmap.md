@@ -23,7 +23,7 @@ Opinion-poll research (sampling, weighting, margins of error) is out of scope.
 
 ## 3. Guiding principles
 
-- **The tally engine is pure, deterministic and exact.** Same ballots and same rules give the same result on any machine. There is no clock, no randomness except a seed passed in, no locale-dependent comparison, and no floating point. ([ADR 0003](adr/0003-exact-arithmetic-in-counting.md))
+- **The tally engine is pure, deterministic and exact.** Same ballots and same rules give the same result on any machine. There is no clock, no randomness except a lot order passed in, drawn from a committed seed, no locale-dependent comparison, and no floating point. ([ADR 0003](adr/0003-exact-arithmetic-in-counting.md))
 - **Ballot type is separate from voting method.** One ranked ballot set can be counted by instant-runoff, Borda or Schulze, which powers the most useful teaching feature: _same ballots, different winners_.
 - **Every tally explains itself** with a structured, versioned trace.
 - **Rules freeze when a poll leaves Draft.** Changing the voting method after seeing ballots is manipulation.
@@ -113,7 +113,10 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
     - which voting criteria it passes and fails, with sources;
     - worked examples;
     - its golden datasets.
-- **Tie-break framework.** How random tie-breaks are resolved from a seed committed before the poll opens, with drand as an optional extra, and how each method declares its tie-break points.
+
+    The [family-page](methods/templates/family-page.md) and [spec-version](methods/templates/spec-version.md) templates lay each out, and [Plurality's spec version 1](methods/specs/plurality/1.md) is the first method spec written from them.
+
+- **Tie-break framework.** How each spec version declares its tie-break points, what the rules that break a tie may use, and the lot order that breaks whatever they leave, drawn from a seed fixed before the poll opens, as [version 1](methods/tie-breaks/1.md) sets out. drand, as an optional extra, arrives with the poll log in phase 5.
 - **Golden datasets.** Each source located and its terms of use checked: Burlington 2009, the Alaska 2022 special election, the AEC's Senate formal-preference data and PrefLib.
 - **Specs, in build order,** confirmed once the catalogue showed what each voting method needs. 1a to 1c need only the ballot types [version 1](methods/ballot-types/1.md) defines, and 1c a number of seats as well.
     - **1a.** Plurality (`plurality`), Approval (`approval`), Score (`score`).
@@ -185,6 +188,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **A poll log per poll,** holding:
     - the frozen rules;
     - each commitment of the roll and its credential set, salted per entry so nobody can test a guessed name against it, and never the names themselves;
+    - the seed's commitment before the poll opens, and the seed once it closes, or once a live result breaks a tie by it, as the [tie-break framework](methods/tie-breaks/1.md#the-seed) requires, with a drand round as an option a poll can choose;
     - ballots;
     - each step from Draft towards Tallied;
     - every amendment: an extension, a return to Enrolling, a widened disclosure, an added trust point, a cancellation, an annulment or a recount.

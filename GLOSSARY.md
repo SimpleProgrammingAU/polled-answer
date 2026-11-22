@@ -62,6 +62,18 @@ _Avoid_: Method version, spec revision, spec release
 The page that explains a method family's shared idea, for teaching. It never says how a voting method counts: each method spec says that in full.
 _Avoid_: Family spec, family overview
 
+**Tie-break framework**:
+The versioned rules that every spec version relies on for ties: how it declares its tie-break points, and how the lot order is drawn.
+_Avoid_: Tie-break rules, tie-break policy
+
+**Tie-break point**:
+A place in a voting method's count where options can tie, which its spec version declares, with the rules that break the tie there. The lot order breaks whatever those rules leave.
+_Avoid_: Tie situation, tie-break step
+
+**Lot order**:
+A poll's order of its options, drawn from its seed, which breaks any tie that a spec version's own rules leave, in favour of the option that comes first.
+_Avoid_: Random order, tie-breaking order, draw
+
 **Trace**:
 The step-by-step account of how a count reached its result, such as which option was eliminated in each round and where its ballots went.
 _Avoid_: Log, audit trail, explanation, breakdown
@@ -179,8 +191,12 @@ _Avoid_: Electorate (in the geographic sense), division, ward
 ## Integrity
 
 **Poll log**:
-The append-only history of everything that happens to one poll, in order: its frozen rules, commitments of its roll and credential set, its ballots and every later change. Nothing in it is ever changed or removed. A later entry can supersede an earlier one, but both stay, so the log always shows what changed and when.
+The append-only history of everything that happens to one poll, in order: its frozen rules, commitments of its roll, its credential set and its seed, its ballots and every later change. Nothing in it is ever changed or removed. A later entry can supersede an earlier one, but both stay, so the log always shows what changed and when.
 _Avoid_: Ballot log, ledger, chain, audit log
+
+**Seed**:
+The random value a poll commits to in its poll log before it opens, and reveals there by the time its result is published, from which its lot order is drawn.
+_Avoid_: Random seed, salt, nonce
 
 **Record**:
 Anything Polled Answer hashes or signs, such as a poll log entry, a receipt or a checkpoint.

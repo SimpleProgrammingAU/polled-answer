@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The shapes of the machine-readable files in docs/methods/, which hold only values (ADR 0012): the ballot types' `<n>.json`, each family's `<family>.json`, each voting method's catalogue entry, `method.json`, and the reference list, `references.json`. `pnpm check:methods` checks the files against them, and phase 4's `GET /methods` will read the files.
+// The shapes of the machine-readable files in docs/methods/, which hold only values (ADR 0012): the ballot types' `<n>.json`, each family's `<family>.json`, each voting method's catalogue entry, `method.json`, and its spec versions' `<n>.json`, and the reference list, `references.json`. `pnpm check:methods` checks the files against them, and phase 4's `GET /methods` will read the files.
 
 import { Ajv2020, type DefinedError, type ValidateFunction } from 'ajv/dist/2020.js';
 import { Type, type Static, type TSchema } from 'typebox';
@@ -441,6 +441,55 @@ export const CatalogueEntry = Type.Object(
 /** A value {@link CatalogueEntry} accepts. */
 export type CatalogueEntry = Static<typeof CatalogueEntry>;
 
+/** A place in a voting method's count where options can tie, which a spec version declares (docs/methods/tie-breaks/1.md, "Tie-break points"). */
+export const TieBreakPoint = Type.Object(
+	{
+		/** Its identifier: the id GitHub gives its `###` heading under `## Tie-break points`, in the spec version's page. */
+		id: identifier(
+			"The id GitHub gives its ### heading under ## Tie-break points, in the spec version's page.",
+		),
+	},
+	{
+		additionalProperties: false,
+		description: "A place in a voting method's count where options can tie.",
+	},
+);
+
+/** A value {@link TieBreakPoint} accepts. */
+export type TieBreakPoint = Static<typeof TieBreakPoint>;
+
+/** A spec version's machine-readable parts, which a poll freezes with it: `docs/methods/specs/<method>/<n>.json`. */
+export const SpecVersionFile = Type.Object(
+	{
+		/** The version of the ballot types it relies on. */
+		ballotTypesVersion: Type.Integer({
+			minimum: 1,
+			description: 'The version of the ballot types it relies on.',
+		}),
+		/** The version of the tie-break framework it relies on. */
+		tieBreaksVersion: Type.Integer({
+			minimum: 1,
+			description: 'The version of the tie-break framework it relies on.',
+		}),
+		/** The parameters a poll sets, besides its ballot type's, such as the number of seats. */
+		parameters: Type.Array(Parameter, {
+			description:
+				"The parameters a poll sets, besides its ballot type's, such as the number of seats.",
+		}),
+		/** Its tie-break points, each defined under a heading in its page. */
+		tieBreakPoints: Type.Array(TieBreakPoint, {
+			description: 'Its tie-break points, each defined under a heading in its page.',
+		}),
+	},
+	{
+		additionalProperties: false,
+		description: "A spec version's machine-readable parts, which a poll freezes with it.",
+	},
+);
+
+/** A value {@link SpecVersionFile} accepts. */
+export type SpecVersionFile = Static<typeof SpecVersionFile>;
+
 const ajv = new Ajv2020({ allErrors: true });
 
 /**
@@ -458,6 +507,7 @@ const validateBallotTypes = compile(BallotTypesFile);
 const validateReferences = compile(ReferencesFile);
 const validateFamily = compile(FamilyFile);
 const validateEntry = compile(CatalogueEntry);
+const validateSpecVersion = compile(SpecVersionFile);
 const validateByType = new Map(
 	Object.entries(referenceKinds).map(([type, schema]) => [type, compile(schema)]),
 );
@@ -769,6 +819,44 @@ export function catalogueEntryErrors(file: unknown): string[] {
 		...repeatedValueErrors(
 			(file.expectedParameters ?? []).map(({ id }) => id),
 			(index) => `file/expectedParameters/${String(index)}/id`,
+		),
+	];
+}
+
+/**
+Whether a value has {@link SpecVersionFile}'s shape. {@link specVersionFileErrors} checks more than the shape, and says what's wrong.
+@param value - The value, such as a file's contents, parsed.
+@returns Whether it has the shape.
+@example
+```ts
+isSpecVersionFile({ ballotTypesVersion: 1, tieBreaksVersion: 1, parameters: [], tieBreakPoints: [{ id: 'tie-for-first' }] }); // true
+```
+*/
+export function isSpecVersionFile(value: unknown): value is SpecVersionFile {
+	return validateSpecVersion(value);
+}
+
+/**
+Checks a spec version's machine-readable parts, as parsed from its JSON. It must have {@link SpecVersionFile}'s shape, and it defines no parameter and declares no tie-break point twice.
+@param file - The file's contents, parsed.
+@returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
+@example
+```ts
+specVersionFileErrors({ ballotTypesVersion: 1, tieBreaksVersion: 1, parameters: [], tieBreakPoints: [{ id: 'tie-for-first' }, { id: 'tie-for-first' }] }); // ['file/tieBreakPoints/1/id repeats "tie-for-first", from file/tieBreakPoints/0/id.']
+```
+*/
+export function specVersionFileErrors(file: unknown): string[] {
+	if (!isSpecVersionFile(file)) {
+		return schemaErrors(validateSpecVersion, file);
+	}
+	return [
+		...repeatedValueErrors(
+			file.parameters.map(({ id }) => id),
+			(index) => `file/parameters/${String(index)}/id`,
+		),
+		...repeatedValueErrors(
+			file.tieBreakPoints.map(({ id }) => id),
+			(index) => `file/tieBreakPoints/${String(index)}/id`,
 		),
 	];
 }

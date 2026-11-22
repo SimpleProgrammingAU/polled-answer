@@ -1,5 +1,10 @@
 image: node:26
 
+# pnpm check:methods compares docs/methods/ with where the branch left main, so it needs main's
+# history, not Bitbucket's shallow clone.
+clone:
+  depth: full
+
 definitions:
   caches:
     pnpm: $BITBUCKET_CLONE_DIR/.pnpm-store
@@ -13,6 +18,8 @@ definitions:
           - npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
           - pnpm config set store-dir $BITBUCKET_CLONE_DIR/.pnpm-store
           - pnpm install --frozen-lockfile
+          # A clone of one branch has no origin/main to compare with.
+          - git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
           - pnpm check
 
 pipelines:

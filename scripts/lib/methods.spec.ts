@@ -7,13 +7,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { ReferencesFile } from '../../packages/api/src/method-files.ts';
 import {
-	ballotTypesDirectoryViolations,
 	ballotTypesViolations,
 	methodsViolations,
-	type DirectoryEntry,
+	type BaseFiles,
 	type MethodsFiles,
 } from './methods.ts';
 import { referencesPage } from './references.ts';
+import type { DirectoryEntry } from './versioned-pages.ts';
 
 const directory = 'docs/methods/ballot-types';
 
@@ -31,14 +31,10 @@ function page(...lines: string[]): string {
 }
 
 // The violations in version 1 of the ballot types, with these files.
-function violations(jsonText: string | undefined, pageText: string | undefined): string[] {
-	return ballotTypesViolations(directory, '1', jsonText, pageText);
+function violations(jsonText: string, pageText: string): string[] {
+	return ballotTypesViolations(directory, 1, jsonText, pageText).violations;
 }
 
-const missingJson =
-	'docs/methods/ballot-types/1.json is missing. Each version of the ballot types lists its ballot types there, beside its page.';
-const missingPage =
-	'docs/methods/ballot-types/1.md is missing. Each version of the ballot types has a page beside its JSON.';
 const schemaError =
 	'docs/methods/ballot-types/1.json: file/ballotTypes/0/id must match pattern "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"';
 
@@ -85,18 +81,12 @@ describe('ballotTypesViolations', () => {
 		]);
 	});
 
-	it.each([
-		['a missing JSON file', undefined, page('## Ranked'), [missingJson]],
-		['a missing page', json(['ranked', 'Ranked']), undefined, [missingPage]],
-		['both files missing', undefined, undefined, [missingJson, missingPage]],
-		[
-			'a file that breaks the schema, and a missing page',
-			json(['Ranked', 'Ranked']),
-			undefined,
-			[schemaError, missingPage],
-		],
-	])('rejects %s, reporting every problem at once', (_, jsonText, pageText, expected) => {
-		expect(violations(jsonText, pageText)).toEqual(expected);
+	it('gives the ballot types it lists, or nothing when the JSON has problems', () => {
+		const text = json(['ranked', 'Ranked']);
+		expect(ballotTypesViolations(directory, 1, text, page('## Ranked')).ballotTypes).toEqual([
+			{ id: 'ranked', name: 'Ranked', parameters: [] },
+		]);
+		expect(ballotTypesViolations(directory, 1, '[', page()).ballotTypes).toBeUndefined();
 	});
 
 	it.each([
@@ -127,62 +117,22 @@ function entry(name: string, isFile = true): DirectoryEntry {
 	return { name, isFile: () => isFile };
 }
 
-// Reads files from a map of their names to their text.
-function reader(files: Readonly<Record<string, string>>): (name: string) => string | undefined {
-	return (name) => files[name];
-}
-
-describe('ballotTypesDirectoryViolations', () => {
-	it('accepts a version with both its files', () => {
-		const files = { '1.json': json(['ranked', 'Ranked']), '1.md': page('## Ranked') };
-		expect(
-			ballotTypesDirectoryViolations(
-				directory,
-				[entry('1.json'), entry('1.md')],
-				reader(files),
-			),
-		).toEqual([]);
-	});
-
-	it.each([
-		['a README', entry('README.md')],
-		['a merge tool’s leftover', entry('1_BASE_1234.md')],
-		['a version with a leading zero', entry('01.md')],
-		['a version that isn’t a number', entry('draft.json')],
-		['a version 0', entry('0.json')],
-		['another kind of file', entry('1.yaml')],
-		['a directory named as a version’s file', entry('2.json', false)],
-	])('reports %s', (_, stray) => {
-		expect(ballotTypesDirectoryViolations(directory, [stray], reader({}))).toEqual([
-			`docs/methods/ballot-types/${stray.name} isn't a version's page or JSON. Each version of the ballot types is <n>.md and <n>.json, where n is a whole number from 1.`,
-		]);
-	});
-
-	it('reports a version with only its page', () => {
-		const read = reader({ '1.md': page() });
-		expect(ballotTypesDirectoryViolations(directory, [entry('1.md')], read)).toEqual([
-			missingJson,
-		]);
-	});
-
-	it('checks versions in order, after the files that aren’t a version’s', () => {
-		const entries = [entry('10.md'), entry('notes.txt'), entry('2.md')];
-		const read = reader({ '10.md': page(), '2.md': page() });
-		expect(ballotTypesDirectoryViolations(directory, entries, read)).toEqual([
-			expect.stringMatching(/^docs\/methods\/ballot-types\/notes\.txt /v),
-			expect.stringMatching(/^docs\/methods\/ballot-types\/2\.json is missing/v),
-			expect.stringMatching(/^docs\/methods\/ballot-types\/10\.json is missing/v),
-		]);
-	});
-});
-
 // The repository's root that the fake files sit in.
 const root = path.resolve('/repo');
+
+// Files where the branch left the main branch, by their paths from the repository's root.
+function baseFrom(files: Readonly<Record<string, string | undefined>>): BaseFiles {
+	return { files: Object.keys(files), read: (file) => files[file] };
+}
+
+// A main branch with nothing in docs/methods/.
+const emptyBase = baseFrom({});
 
 // Files by their paths from the repository's root, read as the check reads them. A path that ends in `/` is an empty directory.
 function filesFrom(
 	files: Readonly<Record<string, string | undefined>>,
 	pages: readonly string[] = [],
+	base: BaseFiles | string = emptyBase,
 ): MethodsFiles {
 	return {
 		list: (directory) => {
@@ -200,6 +150,7 @@ function filesFrom(
 		read: (file) => files[file],
 		pages,
 		root,
+		base,
 	};
 }
 
@@ -281,15 +232,45 @@ const tree: Readonly<Record<string, string>> = {
 };
 const pages = ['docs/methods/criteria.md', 'docs/methods/references.md'];
 
-// The violations in the valid tree, with these files changed. A file that's `undefined` is left out.
-function changed(files: Readonly<Record<string, string | undefined>>, onPages = pages): string[] {
-	const merged = Object.fromEntries(
-		Object.entries({ ...tree, ...files }).filter(([, text]) => text !== undefined),
+// The tree with these files changed. A file that's `undefined` is left out.
+function treeWith(
+	files: Readonly<Record<string, string | undefined>>,
+): Readonly<Record<string, string>> {
+	return Object.fromEntries(
+		Object.entries({ ...tree, ...files }).filter(
+			(each): each is [string, string] => each[1] !== undefined,
+		),
 	);
-	return methodsViolations(filesFrom(merged, onPages));
+}
+
+// The violations in the valid tree, with these files changed, against this main branch. A file that's `undefined` is left out.
+function changed(
+	files: Readonly<Record<string, string | undefined>>,
+	onPages = pages,
+	base: BaseFiles | string = emptyBase,
+): string[] {
+	return methodsViolations(filesFrom(treeWith(files), onPages, base));
 }
 
 const entryFile = 'docs/methods/specs/au-stv-senate/method.json';
+
+// Plurality's spec version 1, with these lines after its sections.
+function specPage(...lines: string[]): string {
+	return [
+		'# Plurality, spec version 1',
+		'',
+		'## Counting',
+		'',
+		'It fails the [Condorcet winner criterion](../../criteria.md#condorcet-winner-criterion).',
+		'',
+		'## Tie-break points',
+		'',
+		'### Tie for first',
+		'',
+		'The lot order breaks it.',
+		...lines,
+	].join('\n');
+}
 
 describe('methodsViolations', () => {
 	it('accepts docs/methods/ with every kind of file, and with none', () => {
@@ -300,6 +281,28 @@ describe('methodsViolations', () => {
 	it('checks the ballot types too', () => {
 		expect(changed({ 'docs/methods/ballot-types/notes.txt': 'Notes.' })).toEqual([
 			"docs/methods/ballot-types/notes.txt isn't a version's page or JSON. Each version of the ballot types is <n>.md and <n>.json, where n is a whole number from 1.",
+		]);
+		expect(
+			changed({
+				'docs/methods/ballot-types/1.md': '# Ballot types\n\n## Single choice\n\n## Ranked',
+			}),
+		).toEqual([
+			'docs/methods/ballot-types/1.md\'s title is "Ballot types", not "Ballot types, version 1".',
+		]);
+	});
+
+	it('checks the tie-break framework', () => {
+		const framework = '# Tie-break framework, version 1\n\n## About tie-breaks';
+		expect(changed({ 'docs/methods/tie-breaks/1.md': framework })).toEqual([]);
+		expect(
+			changed({
+				'docs/methods/tie-breaks/2.md': framework,
+				'docs/methods/tie-breaks/1.json': '{}',
+			}),
+		).toEqual([
+			"docs/methods/tie-breaks/1.json isn't a version's page. Each version of the tie-break framework is <n>.md, where n is a whole number from 1.",
+			'docs/methods/tie-breaks has no version of the tie-break framework numbered 1, though it has 2. Versions are numbered from 1, with no gaps.',
+			'docs/methods/tie-breaks/2.md\'s title is "Tie-break framework, version 1", not "Tie-break framework, version 2".',
 		]);
 	});
 
@@ -599,9 +602,9 @@ describe('methodsViolations', () => {
 			]);
 		});
 
-		it('reports a file beside the catalogue entry', () => {
-			expect(changed({ 'docs/methods/specs/plurality/1.md': '# Plurality' })).toEqual([
-				"docs/methods/specs/plurality/1.md isn't the voting method's catalogue entry, method.json, which is all its directory holds so far.",
+		it('reports a file beside the catalogue entry that isn’t a spec version’s', () => {
+			expect(changed({ 'docs/methods/specs/plurality/notes.md': '# Notes' })).toEqual([
+				"docs/methods/specs/plurality/notes.md isn't method.json, or a version's page or JSON. Each spec version is <n>.md and <n>.json, where n is a whole number from 1.",
 			]);
 		});
 
@@ -692,7 +695,7 @@ describe('methodsViolations', () => {
 			expect(
 				changed({
 					'docs/methods/ballot-types/2.json': version2,
-					'docs/methods/ballot-types/2.md': page('## Ranked'),
+					'docs/methods/ballot-types/2.md': '# Ballot types, version 2\n\n## Ranked',
 					[entryFile]: JSON.stringify({ ...senate, expectedParameters: expected }),
 				}),
 			).toEqual([
@@ -711,6 +714,409 @@ describe('methodsViolations', () => {
 			).toEqual([
 				'docs/methods/specs/stv-senate/method.json gives the name "Australian Senate STV", as docs/methods/specs/au-stv-senate/method.json does. No two voting methods share a name.',
 			]);
+		});
+	});
+	describe('the templates', () => {
+		it('accepts the two templates, and reports anything else', () => {
+			expect(
+				changed({
+					'docs/methods/templates/family-page.md': '# {Family name}',
+					'docs/methods/templates/spec-version.md': '# {Name}, spec version {n}',
+				}),
+			).toEqual([]);
+			expect(
+				changed({
+					'docs/methods/templates/method.md': '# Method',
+					'docs/methods/templates/family-page.md/': '',
+				}),
+			).toEqual(
+				['method.md', 'family-page.md'].map(
+					(name) =>
+						`docs/methods/templates/${name} isn't a template. The directory holds only family-page.md and spec-version.md.`,
+				),
+			);
+		});
+	});
+
+	describe('spec versions', () => {
+		const specFile = 'docs/methods/specs/plurality/1.json';
+		const pageFile = 'docs/methods/specs/plurality/1.md';
+		const spec = {
+			ballotTypesVersion: 1,
+			tieBreaksVersion: 1,
+			parameters: [],
+			tieBreakPoints: [{ id: 'tie-for-first' }],
+		};
+
+		// The tree with Plurality's spec version 1, and these files changed.
+		const withSpec = {
+			'docs/methods/tie-breaks/1.md': '# Tie-break framework, version 1\n\n## About',
+			'docs/methods/specs/plurality/method.json': JSON.stringify({
+				...plurality,
+				expectedParameters: undefined,
+			}),
+			[pageFile]: specPage(),
+			[specFile]: JSON.stringify(spec),
+		};
+
+		// The violations with Plurality's spec version 1, and these files changed.
+		function specChanged(files: Readonly<Record<string, string | undefined>>): string[] {
+			return changed({ ...withSpec, ...files });
+		}
+
+		it('accepts a spec version', () => {
+			expect(specChanged({})).toEqual([]);
+		});
+
+		it('takes a spec version without its JSON as a spec version, not asking for expected parameters', () => {
+			expect(specChanged({ [specFile]: undefined })).toEqual([
+				'docs/methods/specs/plurality/1.json is missing. Each spec version has its JSON beside its page.',
+			]);
+		});
+
+		it('reports a spec version without its JSON, a gap, and a title without its number', () => {
+			expect(
+				specChanged({
+					[specFile]: undefined,
+					'docs/methods/specs/plurality/3.md': specPage(),
+					'docs/methods/specs/plurality/3.json': JSON.stringify(spec),
+				}),
+			).toEqual([
+				'docs/methods/specs/plurality/1.json is missing. Each spec version has its JSON beside its page.',
+				'docs/methods/specs/plurality has no spec version numbered 2, though it has 3. Versions are numbered from 1, with no gaps.',
+				'docs/methods/specs/plurality/3.md\'s title is "Plurality, spec version 1", not "Plurality, spec version 3".',
+			]);
+		});
+
+		it('reports JSON that breaks its schema, and checks the title anyway', () => {
+			expect(
+				specChanged({
+					[pageFile]: specPage().replace('# Plurality,', '# First past the post,'),
+					[specFile]: JSON.stringify({ ...spec, ballotType: 'single-choice' }),
+				}),
+			).toEqual([
+				'docs/methods/specs/plurality/1.md\'s title is "First past the post, spec version 1", not "Plurality, spec version 1".',
+				"docs/methods/specs/plurality/1.json: file/ballotType isn't a field the schema allows.",
+			]);
+		});
+
+		it('reports versions of the ballot types and the tie-break framework that don’t exist', () => {
+			expect(
+				specChanged({
+					[specFile]: JSON.stringify({
+						...spec,
+						ballotTypesVersion: 2,
+						tieBreaksVersion: 2,
+					}),
+				}),
+			).toEqual([
+				`${specFile}: file/ballotTypesVersion is 2, but docs/methods/ballot-types has no version 2.`,
+				`${specFile}: file/tieBreaksVersion is 2, but docs/methods/tie-breaks has no version 2.`,
+			]);
+		});
+
+		it('reports a version of the ballot types without its ballot type', () => {
+			const version2 = JSON.stringify({
+				parameters: [],
+				ballotTypes: [{ id: 'graded', name: 'Graded', parameters: [] }],
+			});
+			expect(
+				specChanged({
+					'docs/methods/ballot-types/2.json': version2,
+					'docs/methods/ballot-types/2.md': '# Ballot types, version 2\n\n## Graded',
+					[specFile]: JSON.stringify({ ...spec, ballotTypesVersion: 2 }),
+				}),
+			).toEqual([
+				`${specFile}: file/ballotTypesVersion is 2, which doesn't define "single-choice", the ballot type its catalogue entry names.`,
+			]);
+		});
+
+		it('says nothing more of a version of the ballot types with problems of its own', () => {
+			expect(
+				specChanged({
+					'docs/methods/ballot-types/2.json': '[',
+					'docs/methods/ballot-types/2.md': '# Ballot types, version 2\n\n## Graded',
+					[specFile]: JSON.stringify({ ...spec, ballotTypesVersion: 2 }),
+				}),
+			).toEqual([
+				expect.stringMatching(/^docs\/methods\/ballot-types\/2\.json isn't valid JSON/v),
+			]);
+		});
+
+		it('reports a parameter that its ballot type takes already', () => {
+			const senateSpec = {
+				...spec,
+				parameters: [
+					{ id: 'seats', name: 'Seats', kind: 'size' },
+					{ id: 'marked', name: 'Marked', kind: 'count' },
+				],
+				tieBreakPoints: [],
+			};
+			expect(
+				specChanged({
+					[entryFile]: JSON.stringify({ ...senate, expectedParameters: undefined }),
+					'docs/methods/specs/au-stv-senate/1.md':
+						'# Australian Senate STV, spec version 1\n\n## Counting',
+					'docs/methods/specs/au-stv-senate/1.json': JSON.stringify(senateSpec),
+				}),
+			).toEqual([
+				'docs/methods/specs/au-stv-senate/1.json: file/parameters/1/id is "marked", which its ballot type, "ranked", takes already. A spec version\'s parameters are those it adds to its ballot type\'s.',
+			]);
+		});
+
+		it.each([
+			['no section for them', specPage().replace('## Tie-break points', '## Ties')],
+			['another heading', specPage().replace('### Tie for first', '### Tie for the most')],
+			['a deeper heading', specPage().replace('### Tie for first', '#### Tie for first')],
+			[
+				'a heading in the next section',
+				specPage().replace('### Tie for first', '## Examples\n\n### Tie for first'),
+			],
+		])('reports a tie-break point with %s', (_, text) => {
+			expect(specChanged({ [pageFile]: text }).at(0)).toBe(
+				`${specFile}: file/tieBreakPoints/0/id is "tie-for-first", but ${pageFile} has no ### heading under ## Tie-break points whose id is "tie-for-first". Each tie-break point is defined under its own heading.`,
+			);
+		});
+
+		it('reports a heading under the tie-break points that isn’t one', () => {
+			expect(
+				specChanged({ [pageFile]: specPage('', '### Tie for first', '', 'Again.') }),
+			).toEqual([
+				`${pageFile} has the ### heading "Tie for first" under ## Tie-break points, but ${specFile} doesn't declare a tie-break point "tie-for-first-1". Each heading there defines one that the JSON declares.`,
+			]);
+		});
+
+		it('reports a heading under the tie-break points that gives itself an id', () => {
+			const page = specPage().replace('### Tie for first', '### Tie {#tie-for-first}');
+			expect(specChanged({ [pageFile]: page })).toEqual([
+				`${pageFile} has the ### heading "Tie {#tie-for-first}" under ## Tie-break points, which gives itself an id with {#…}. GitHub doesn't honour that, so a tie-break point's identifier is the id GitHub gives its heading's words.`,
+				`${specFile}: file/tieBreakPoints/0/id is "tie-for-first", but ${pageFile} has no ### heading under ## Tie-break points whose id is "tie-for-first". Each tie-break point is defined under its own heading.`,
+			]);
+		});
+
+		it('checks the directory of a voting method whose entry has problems, but not its titles', () => {
+			expect(
+				specChanged({
+					'docs/methods/specs/plurality/method.json': '{}',
+					'docs/methods/specs/plurality/3.md': '# Anything',
+				}),
+			).toEqual([
+				'docs/methods/specs/plurality/3.json is missing. Each spec version has its JSON beside its page.',
+				'docs/methods/specs/plurality has no spec version numbered 2, though it has 3. Versions are numbered from 1, with no gaps.',
+				'docs/methods/specs/plurality/method.json: file/name is missing.',
+				'docs/methods/specs/plurality/method.json: file/family is missing.',
+				'docs/methods/specs/plurality/method.json: file/ballotType is missing.',
+				'docs/methods/specs/plurality/method.json: file/elects is missing.',
+				'docs/methods/specs/plurality/method.json: file/criteria is missing.',
+			]);
+		});
+
+		it('reports a tie-break point in an explanatory section', () => {
+			const page = specPage().replace(
+				'## Tie-break points',
+				'## Tie-break points\n\n_This section is explanatory._',
+			);
+			expect(specChanged({ [pageFile]: page })).toEqual([
+				`${pageFile} defines the tie-break point "Tie for first" in an explanatory section. A count depends on its tie-break points, so they're normative.`,
+			]);
+		});
+
+		it('reports a voting criterion that the newest spec version doesn’t link', () => {
+			const unlinked = specPage().replace('#condorcet-winner-criterion', '#voting-criteria');
+			const criterion =
+				"docs/methods/specs/plurality/2.md doesn't link docs/methods/criteria.md#condorcet-winner-criterion, though its catalogue entry lists that voting criterion. The newest spec version explains each verdict its catalogue entry records.";
+			const version2 = {
+				'docs/methods/specs/plurality/2.md': unlinked.replace('version 1', 'version 2'),
+				'docs/methods/specs/plurality/2.json': JSON.stringify(spec),
+			};
+			expect(specChanged(version2)).toEqual([criterion]);
+			expect(specChanged({ ...version2, [pageFile]: unlinked })).toEqual([criterion]);
+			expect(
+				specChanged({
+					[pageFile]: unlinked,
+					'docs/methods/specs/plurality/2.md': specPage().replace(
+						'version 1',
+						'version 2',
+					),
+					'docs/methods/specs/plurality/2.json': JSON.stringify(spec),
+				}),
+			).toEqual([]);
+		});
+
+		it('reports expected parameters left beside a spec version', () => {
+			expect(
+				specChanged({
+					'docs/methods/specs/plurality/method.json': JSON.stringify(plurality),
+				}),
+			).toEqual([
+				'docs/methods/specs/plurality/method.json: file/expectedParameters is still here, though the voting method has a spec version. The change that adds its first spec version moves its expected parameters into 1.json, and removes them here.',
+			]);
+		});
+	});
+
+	describe('what never changes', () => {
+		const framework = '# Tie-break framework, version 1\n\n## The seed\n\nIt has 32 bytes.';
+		const frameworkFile = 'docs/methods/tie-breaks/1.md';
+		const merged = treeWith({ [frameworkFile]: framework });
+
+		// The violations with the merged tree as the main branch, and these files changed since.
+		function since(files: Readonly<Record<string, string | undefined>>): string[] {
+			return changed({ [frameworkFile]: framework, ...files }, pages, baseFrom(merged));
+		}
+
+		it('accepts merged versions that haven’t changed, or changed only where they may', () => {
+			const values: unknown = JSON.parse(String(tree['docs/methods/ballot-types/1.json']));
+			const reformatted = JSON.stringify(values, undefined, '\t');
+			expect(since({})).toEqual([]);
+			expect(
+				since({
+					[frameworkFile]: `${framework}\n\n## About\n\n_This section is explanatory._\n\nNew.`,
+					'docs/methods/ballot-types/1.json': reformatted,
+					'docs/methods/criteria.md': `${String(tree['docs/methods/criteria.md'])}\n\nMore.`,
+				}),
+			).toEqual([]);
+		});
+
+		it('reports a changed normative section', () => {
+			expect(since({ [frameworkFile]: framework.replace('32', '64') })).toEqual([
+				'docs/methods/tie-breaks/1.md\'s normative section "The seed" has changed since it was merged. A normative section never changes: a change is a new version (docs/methods/README.md, "What never changes").',
+			]);
+		});
+
+		it('reports changed JSON, and a merged file that’s gone', () => {
+			expect(
+				since({
+					'docs/methods/ballot-types/1.json': JSON.stringify({
+						parameters: [],
+						ballotTypes: [
+							{ id: 'single-choice', name: 'Single choice', parameters: [] },
+						],
+					}),
+					'docs/methods/ballot-types/1.md':
+						'# Ballot types, version 1\n\n## Single choice',
+					[frameworkFile]: undefined,
+				}),
+			).toEqual([
+				'docs/methods/specs/au-stv-senate/method.json: file/ballotType names "ranked", which no version of the ballot types lists.',
+				'docs/methods/ballot-types/1.json has changed since it was merged. A version\'s JSON never changes: a change is a new version (docs/methods/README.md, "What never changes").',
+				'docs/methods/ballot-types/1.md no longer has the normative section "Ranked", which it had when it was merged. A normative section never changes: a change is a new version (docs/methods/README.md, "What never changes").',
+				'docs/methods/tie-breaks/1.md is gone, though it was merged. A version\'s files stay, so that whatever names the version can still be checked against it (docs/methods/README.md, "Spec versions").',
+			]);
+		});
+
+		it('reports a file the main branch lists but can’t read, and skips files that aren’t a version’s', () => {
+			const unread = new Map<string, string>();
+			const files = [
+				frameworkFile,
+				'docs/methods/criteria.md',
+				'docs/methods/specs/plurality/method.json',
+				'docs/methods/templates/1.md',
+			];
+			const base = { files, read: (file: string) => unread.get(file) };
+			expect(changed({}, pages, base)).toEqual([
+				`${frameworkFile} can't be read where the branch left the main branch, so nothing checks that it hasn't changed since it was merged.`,
+			]);
+		});
+
+		it('says why there’s nothing to compare with', () => {
+			const why = "there's no origin/main or main. Fetch origin/main, or create main.";
+			expect(changed({}, pages, why)).toEqual([
+				`Nothing checks that a merged version in docs/methods hasn't changed, since the files where the branch left the main branch can't be read: ${why}`,
+			]);
+		});
+
+		describe('a catalogue entry with a spec version', () => {
+			const method = 'docs/methods/specs/plurality/method.json';
+			const entry = JSON.stringify({ ...plurality, expectedParameters: undefined });
+			const withSpec = {
+				[method]: entry,
+				'docs/methods/specs/plurality/1.md':
+					'# Plurality, spec version 1\n\n## Counting\n\nSee [it](../../criteria.md#condorcet-winner-criterion).',
+				'docs/methods/specs/plurality/1.json': JSON.stringify({
+					ballotTypesVersion: 1,
+					tieBreaksVersion: 1,
+					parameters: [],
+					tieBreakPoints: [],
+				}),
+			};
+			const ranked = JSON.stringify({
+				...plurality,
+				ballotType: 'ranked',
+				elects: 'several',
+				proportional: { value: false, sources: [{ reference: 'felsenthal-2012' }] },
+				criteria: [],
+				expectedParameters: undefined,
+			});
+
+			it('compares the two fields even when today’s schema rejects the main branch’s entry', () => {
+				const old = JSON.stringify({ ...JSON.parse(entry), condorcetConsistent: false });
+				const base = baseFrom(
+					treeWith({ [frameworkFile]: framework, ...withSpec, [method]: old }),
+				);
+				const now = JSON.stringify({ ...JSON.parse(entry), ballotType: 'ranked' });
+				expect(
+					changed(
+						{ [frameworkFile]: framework, ...withSpec, [method]: now },
+						pages,
+						base,
+					),
+				).toEqual([
+					`${method}: file/ballotType is "ranked", but was "single-choice" once the voting method had a spec version. Its ballot type never changes from its first spec version: counting another makes a separate voting method.`,
+				]);
+			});
+
+			it('accepts an entry that hasn’t changed since', () => {
+				const base = baseFrom(treeWith({ [frameworkFile]: framework, ...withSpec }));
+				expect(changed({ [frameworkFile]: framework, ...withSpec }, pages, base)).toEqual(
+					[],
+				);
+			});
+
+			it('reports a ballot type, or a number elected, that changed since', () => {
+				const base = baseFrom(treeWith({ [frameworkFile]: framework, ...withSpec }));
+				expect(
+					changed(
+						{ [frameworkFile]: framework, ...withSpec, [method]: ranked },
+						pages,
+						base,
+					),
+				).toEqual([
+					`${method}: file/ballotType is "ranked", but was "single-choice" once the voting method had a spec version. Its ballot type never changes from its first spec version: counting another makes a separate voting method.`,
+					`${method}: file/elects is "several", but was "one" once the voting method had a spec version. Whether it elects one or several never changes from its first spec version: the other makes a separate voting method.`,
+				]);
+			});
+
+			it.each([
+				['had no spec version', treeWith({ [frameworkFile]: framework })],
+				[
+					'had an entry with neither field',
+					treeWith({ [frameworkFile]: framework, ...withSpec, [method]: '{}' }),
+				],
+				[
+					'had an entry that isn’t JSON',
+					treeWith({ [frameworkFile]: framework, ...withSpec, [method]: '{' }),
+				],
+				[
+					'had an entry that’s JSON null',
+					treeWith({ [frameworkFile]: framework, ...withSpec, [method]: 'null' }),
+				],
+				[
+					'had an entry that’s a JSON number',
+					treeWith({ [frameworkFile]: framework, ...withSpec, [method]: '1' }),
+				],
+				[
+					'had no entry',
+					treeWith({ [frameworkFile]: framework, ...withSpec, [method]: undefined }),
+				],
+			])('says nothing of a voting method that %s on the main branch', (_, base) => {
+				expect(
+					changed(
+						{ [frameworkFile]: framework, ...withSpec, [method]: ranked },
+						pages,
+						baseFrom(base),
+					),
+				).toEqual([]);
+			});
 		});
 	});
 });
