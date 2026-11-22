@@ -117,7 +117,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
     The [family-page](methods/templates/family-page.md) and [spec-version](methods/templates/spec-version.md) templates lay each out, and [Plurality's spec version 1](methods/specs/plurality/1.md) is the first method spec written from them.
 
 - **Tie-break framework.** How each spec version declares its tie-break points, what the rules that break a tie may use, and the lot order that breaks whatever they leave, drawn from a seed fixed before the poll opens, as [version 1](methods/tie-breaks/1.md) sets out. drand, as an optional extra, arrives with the poll log in phase 5, as [drand](drand.md) specifies.
-- **Golden datasets.** Each source located and its terms of use checked: Burlington 2009, the Alaska 2022 special election, the AEC's Senate formal-preference data and PrefLib.
+- **Golden datasets.** Each source located and its terms of use checked, as [the golden datasets](methods/datasets.md) list them: Burlington 2009, the Alaska 2022 special election, PrefLib's Glasgow 2007, Debian's 2006 leader election, the AEC's Senate formal-preference data, and Elections ACT's 2024 ballot data.
 - **Specs, in build order,** confirmed once the catalogue showed what each voting method needs. 1a to 1c need only the ballot types [version 1](methods/ballot-types/1.md) defines, and 1c a number of seats as well.
     - **1a.** Plurality (`plurality`), Approval (`approval`), Score (`score`).
     - **1b.** Instant-runoff (`instant-runoff`), Condorcet (Schulze `schulze`, Ranked Pairs `ranked-pairs`, Copeland `copeland`), Borda (`borda`).

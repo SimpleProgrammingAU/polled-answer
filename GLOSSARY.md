@@ -82,6 +82,10 @@ _Avoid_: Log, audit trail, explanation, breakdown
 The version of the tally engine that counted a result, which the result records. What an engine version counts never changes: a fix is a new engine version, and a recount counts under it.
 _Avoid_: Engine release, engine build
 
+**Golden dataset**:
+A real election's ballots, taken from a public source, that the engine's count is checked against, as a spec version names them. What it holds never changes: a different file is a different golden dataset.
+_Avoid_: Test fixture, reference data, real-world dataset
+
 ## Ballots
 
 **Ballot**:

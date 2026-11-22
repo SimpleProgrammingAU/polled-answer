@@ -225,6 +225,8 @@ const tree: Readonly<Record<string, string>> = {
 	'docs/methods/families/stv.md': '# Single transferable vote',
 	'docs/methods/criteria.md':
 		'# Voting criteria\n\n## Condorcet winner criterion\n\n_For voting methods that elect one._\n\nAs [Black (1958)](references.md#black-1958) put it.',
+	'docs/methods/datasets.md':
+		'# Golden datasets\n\n## Burlington mayoral election, 2009\n\nIts ballots have a Condorcet winner.',
 	'docs/methods/references.json': JSON.stringify(list),
 	'docs/methods/references.md': referencesPage(list),
 	'docs/methods/specs/plurality/method.json': JSON.stringify(plurality),
@@ -458,6 +460,41 @@ describe('methodsViolations', () => {
 					? ''
 					: 'keeps for voting methods that elect several, but this one elects one.',
 			);
+		});
+	});
+
+	describe('golden datasets', () => {
+		const datasets = String(tree['docs/methods/datasets.md']);
+
+		it.each([
+			[
+				'an id it gives itself',
+				'## Alaska special general election, 2022 {#alaska}',
+				"docs/methods/datasets.md has the ## heading \"Alaska special general election, 2022 {#alaska}\", which gives itself an id with {#…}. GitHub doesn't honour that, so a golden dataset's identifier is the id GitHub gives its heading's words.",
+			],
+			[
+				'an id that isn’t kebab-case',
+				'## Alaska_2022',
+				'docs/methods/datasets.md has the ## heading "Alaska_2022", whose id, "alaska_2022", isn\'t lowercase kebab-case. A golden dataset\'s identifier is the id GitHub gives its heading, so word the heading to give one.',
+			],
+			[
+				'the same words as an earlier one',
+				'## Burlington mayoral election, 2009',
+				'docs/methods/datasets.md has the ## heading "Burlington mayoral election, 2009" twice. Each golden dataset has one section.',
+			],
+		])('reports a heading with %s', (_, heading, violation) => {
+			expect(changed({ 'docs/methods/datasets.md': `${datasets}\n\n${heading}` })).toEqual([
+				violation,
+			]);
+		});
+
+		it('reads only the page’s own ## headings as golden datasets, and accepts no page', () => {
+			expect(
+				changed({
+					'docs/methods/datasets.md': `${datasets}\n\n### Its files\n\n> ## Quoted {#quoted}`,
+				}),
+			).toEqual([]);
+			expect(changed({ 'docs/methods/datasets.md': undefined })).toEqual([]);
 		});
 	});
 
