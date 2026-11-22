@@ -4,5 +4,5 @@ In score voting, a ballot gives each option a score on a scale, and the scores d
 
 ## Voting methods
 
-- **[Score](../specs/score/1.md):** the option with the highest total score is elected.
-- **STAR:** adds a head-to-head runoff between the two options with the highest total scores.
+- **[Score](../specs/score/1.md):** one option is elected, and the scores alone decide which.
+- **STAR:** one option is elected, and a head-to-head runoff between the two options scored highest decides which.
