@@ -83,7 +83,7 @@ The version of the tally engine that counted a result, which the result records.
 _Avoid_: Engine release, engine build
 
 **Golden dataset**:
-A real election's ballots, taken from a public source, that the engine's count is checked against, as a spec version names them. What it holds never changes: a different file is a different golden dataset.
+A real election's ballots, taken from a public source, that the engine's count is checked against, as a spec version names them. What it holds never changes: a different file, conversion or expected result is a different golden dataset.
 _Avoid_: Test fixture, reference data, real-world dataset
 
 ## Ballots

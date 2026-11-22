@@ -427,15 +427,15 @@ function limitOf(node: RootContent | undefined): string | undefined {
 
 /**
 Checks a page whose `##` headings each give an identifier, such as criteria.md (docs/methods/README.md, "Identifiers"). Each `##` heading on the page is one section's, and the id GitHub gives it is the section's identifier, so it gives itself no `{#id}`, which GitHub doesn't honour. Each identifier is lowercase kebab-case, and no two sections share a heading.
-@param file - The page's path from the repository's root, for the messages.
-@param page - The page's text, or nothing when there's no such page.
+@param files - The files the check reads.
+@param file - The page's path from the repository's root, such as `docs/methods/criteria.md`.
 @param kind - What each section is, for the messages, such as `voting criterion`.
 @returns A message for each problem, and each section's identifier, with the node that follows its heading.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
 function identifiedSectionsCheck(
+	files: MethodsFiles,
 	file: string,
-	page: string | undefined,
 	kind: string,
 ): {
 	readonly violations: string[];
@@ -443,6 +443,7 @@ function identifiedSectionsCheck(
 } {
 	const violations: string[] = [];
 	const sections = new Map<string, RootContent | undefined>();
+	const page = files.read(file);
 	if (page === undefined) {
 		return { violations, sections };
 	}
@@ -475,17 +476,17 @@ function identifiedSectionsCheck(
 
 /**
 Checks the voting criteria's page, criteria.md (docs/methods/README.md, "Identifiers"), as `identifiedSectionsCheck` does. A criterion's first paragraph may keep it for voting methods that elect one, or several.
-@param page - The page's text, or nothing when there's no such page.
+@param files - The files the check reads.
 @returns A message for each problem, and the voting criteria, by identifier, each with `one` or `several` when it's only for voting methods that elect that many.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
-function criteriaCheck(page: string | undefined): {
+function criteriaCheck(files: MethodsFiles): {
 	readonly violations: string[];
 	readonly criteria: ReadonlyMap<string, string | undefined>;
 } {
 	const { violations, sections } = identifiedSectionsCheck(
+		files,
 		criteriaFile,
-		page,
 		'voting criterion',
 	);
 	const criteria = new Map(
@@ -1079,7 +1080,7 @@ export function methodsViolations(files: MethodsFiles): string[] {
 	const ballotTypes = ballotTypesCheck(files);
 	const tieBreaks = tieBreaksCheck(files);
 	const families = familiesCheck(files);
-	const criteria = criteriaCheck(files.read(criteriaFile));
+	const criteria = criteriaCheck(files);
 	const references = referencesCheck(files);
 	const catalogue = catalogueCheck(files, {
 		families: families.families,
@@ -1113,8 +1114,7 @@ export function methodsViolations(files: MethodsFiles): string[] {
 		...families.violations,
 		...unnamed,
 		...criteria.violations,
-		...identifiedSectionsCheck(datasetsFile, files.read(datasetsFile), 'golden dataset')
-			.violations,
+		...identifiedSectionsCheck(files, datasetsFile, 'golden dataset').violations,
 		...references.violations,
 		...uncited,
 		...catalogue.violations,
