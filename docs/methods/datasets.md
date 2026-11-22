@@ -17,13 +17,14 @@ Each section opens with the election, what makes it a good test and the voting m
 - **Conversion:** how the source's ballots become ranked ballots;
 - **Expected result:** the result the count is checked against, or where it comes from.
 
-| Golden dataset                                                                                    | Ballots | Voting methods it tests                                          | May be redistributed |
-| ------------------------------------------------------------------------------------------------- | ------: | ---------------------------------------------------------------- | -------------------- |
-| [Burlington mayoral election, 2009](#burlington-mayoral-election-2009)                            |   8,976 | `instant-runoff`, `schulze`, `ranked-pairs`, `copeland`, `borda` | Unclear              |
-| [Alaska special general election, 2022](#alaska-special-general-election-2022)                    | 188,582 | `instant-runoff`, `schulze`, `ranked-pairs`, `copeland`, `borda` | Yes                  |
-| [Glasgow City Council election, Govan ward, 2007](#glasgow-city-council-election-govan-ward-2007) |   9,560 | `schulze`, `ranked-pairs`, `copeland`, `borda`                   | Unclear              |
-| [Debian Project Leader election, 2006](#debian-project-leader-election-2006)                      |     421 | `schulze`, `ranked-pairs`, `copeland`, `borda`                   | Yes                  |
-| [ACT Legislative Assembly election, 2024](#act-legislative-assembly-election-2024)                | 274,023 | `au-act-hare-clark`                                              | No                   |
+| Golden dataset                                                                                    |    Ballots | Voting methods it tests                                          | May be redistributed |
+| ------------------------------------------------------------------------------------------------- | ---------: | ---------------------------------------------------------------- | -------------------- |
+| [Burlington mayoral election, 2009](#burlington-mayoral-election-2009)                            |      8,976 | `instant-runoff`, `schulze`, `ranked-pairs`, `copeland`, `borda` | Unclear              |
+| [Alaska special general election, 2022](#alaska-special-general-election-2022)                    |    188,582 | `instant-runoff`, `schulze`, `ranked-pairs`, `copeland`, `borda` | Yes                  |
+| [Glasgow City Council election, Govan ward, 2007](#glasgow-city-council-election-govan-ward-2007) |      9,560 | `schulze`, `ranked-pairs`, `copeland`, `borda`                   | Unclear              |
+| [Debian Project Leader election, 2006](#debian-project-leader-election-2006)                      |        421 | `schulze`, `ranked-pairs`, `copeland`, `borda`                   | Yes                  |
+| [Australian Senate election, 2025](#australian-senate-election-2025)                              | 15,871,189 | `au-stv-senate`                                                  | Yes                  |
+| [ACT Legislative Assembly election, 2024](#act-legislative-assembly-election-2024)                |    274,023 | `au-act-hare-clark`                                              | No                   |
 
 ## Burlington mayoral election, 2009
 
@@ -191,6 +192,66 @@ Debian's developers elected their project leader in April 2006, ranking seven ca
 A poll for these ballots has `marked` of `{ "min": 1, "max": "all" }` and `equalRankings` of `true`.
 
 **Expected result.** Debian elected Anthony Towns, counting by Appendix A.6 of its [constitution, version 1.2](https://www.debian.org/devel/constitution.1.2). It ranks an unranked option below every ranked one, and drops each option that doesn't beat the default option, None of the Above, which dropped Ari Pollak and Jonathan Walther. It then drops the weakest defeats among the options in the Schwartz set, by winning votes, until none is left, and elects from the Schwartz set, which is Schulze's method by winning votes. The tally sheet gives exactly the head-to-head counts on the election's page, and in them Anthony Towns beats every other option. So each Condorcet method that ranks an unranked option below every ranked one elects Towns, whether or not it drops the two first. Borda's winner comes from the independent implementations, as Glasgow's does.
+
+## Australian Senate election, 2025
+
+<!-- The AEC's file and column names, a candidate's name, and an independent count's name. -->
+<!-- cspell:ignore formalpreferences GivenNm CHIVERS ConcreteSTV -->
+
+Australia's federal election of 3 May 2025 filled 40 Senate seats, six for each state and two for each territory, by STV under the Senate's rules. Each state's and territory's ballots, with the AEC's official distribution of preferences, test `au-stv-senate`. New South Wales, the largest, with 4,986,832 ballots, sets phase 3's performance target, and the Northern Territory, the smallest, with 106,807 ballots and 24 counts, is the first golden example.
+
+**Source.** The AEC's Tally Room, whose [Senate downloads](https://results.aec.gov.au/31496/Website/SenateDownloadsMenu-31496-Csv.htm) for the election, event 31496, say "These results are final."
+
+**Terms of use.** The AEC's [copyright page](https://www.aec.gov.au/footer/Copyright.htm) says: "Unless otherwise noted, the AEC has applied the Creative Commons Attribution 4.0 International Licence (Licence) to all material on this website", apart from its coat of arms, logos and maps and material from third parties, and a use of it "must not assert or imply any connection with, or endorsement by, the AEC". So the files may be redistributed under CC BY 4.0. Credit: the AEC, as "© Commonwealth of Australia".
+
+**Files.** Each is at `https://results.aec.gov.au/31496/Website/` followed by its path here.
+
+| File                                                                                                                                                                   |      Bytes | SHA-256                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------: | ------------------------------------------------------------------ |
+| [`External/aec-senate-formalpreferences-31496-NSW.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-NSW.zip)                  | 41,830,246 | `0ad82e3067c0eddfdfa7df9dfc82b370d217c393f48b8c323006f936324396b0` |
+| [`External/aec-senate-formalpreferences-31496-VIC.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-VIC.zip)                  | 34,306,757 | `71cfd2168dc8295dfd33a19e321c2fe2d96edfb229d16a002e30e9d23e67aeca` |
+| [`External/aec-senate-formalpreferences-31496-QLD.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-QLD.zip)                  | 28,575,574 | `0a25d5015b7dbfcb05e3140c8a890a96aa323e1fce6c34596a384d6d87471c90` |
+| [`External/aec-senate-formalpreferences-31496-WA.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-WA.zip)                    | 13,967,111 | `c8ce58e7bedcb2c0e26308adf871cc7d3d9c4cbe986b5105e4f59472f0947846` |
+| [`External/aec-senate-formalpreferences-31496-SA.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-SA.zip)                    | 10,106,248 | `f33526464953681e00cb99d1378dce5408db3962511d2f033952033d35983168` |
+| [`External/aec-senate-formalpreferences-31496-TAS.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-TAS.zip)                  |  3,717,829 | `704b67fa2b754866086c6151694623069ce74364e3473aa1c2fd5fa812545523` |
+| [`External/aec-senate-formalpreferences-31496-ACT.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-ACT.zip)                  |  2,013,634 | `320b42fd26a45d8719efc9c54c5cc9f3d8b4370d95365b109fd2087beff1c28a` |
+| [`External/aec-senate-formalpreferences-31496-NT.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-NT.zip)                    |    783,339 | `00526d34f8dd598c8453db2136de38117513b345ecadd982ce1ad1a60cc1d4fc` |
+| [`External/SenateDopDownload-31496.zip`](https://results.aec.gov.au/31496/Website/External/SenateDopDownload-31496.zip), the distributions of preferences              |    543,243 | `a86b591b422218fd9b2f43f4adcf061007b731f0d740a614e1cfa3cf64392b1e` |
+| [`Downloads/SenateInformalByStateDownload-31496.csv`](https://results.aec.gov.au/31496/Website/Downloads/SenateInformalByStateDownload-31496.csv), the informal counts |        754 | `f2f356b903cb1f7f03078162cdabf93244c03e099f49ff2a44c07a62f7cfb7c0` |
+
+**Ballots.** Each state's or territory's file has a row for each formal ballot, and their number matches both the AEC's formal votes and its distribution's `Total Formal Papers`. The informal counts are from `SenateInformalByStateDownload-31496.csv`. A CSV's size is its size once unzipped, and the counts are the counts in its distribution of preferences.
+
+| State or territory | Seats |    Ballots | Informal |     CSV bytes | Counts |
+| ------------------ | ----: | ---------: | -------: | ------------: | -----: |
+| NSW                |     6 |  4,986,832 |  232,509 |   324,178,916 |    249 |
+| VIC                |     6 |  4,101,762 |  130,300 |   269,933,804 |    289 |
+| QLD                |     6 |  3,224,436 |  101,604 |   213,061,555 |    243 |
+| WA                 |     6 |  1,622,016 |   43,331 |   101,052,928 |    169 |
+| SA                 |     6 |  1,164,072 |   38,042 |    70,791,382 |    136 |
+| TAS                |     6 |    371,790 |   12,670 |    23,418,716 |    127 |
+| ACT                |     2 |    293,474 |    5,263 |    15,760,053 |     22 |
+| NT                 |     2 |    106,807 |    3,586 |     5,935,982 |     24 |
+| All                |    40 | 15,871,189 |  567,305 | 1,024,133,336 |        |
+
+**Format.** Each formal-preference zip holds one file, `aec-senate-formalpreferences-31496-<state>.csv`, in UTF-8 with no byte order mark and with CRLF line endings: a header row, then a row for each formal ballot paper.
+
+- The first six columns are `State`, `Division`, `Vote Collection Point Name`, `Vote Collection Point ID`, `Batch No` and `Paper No`, though the header writes the last three with a space before each.
+- Then a column for each group above the line, in ballot-paper order, named by the group's letter and name, as `A:Sustainable Australia Party - Universal Basic Income`. A name can be empty, as `B:` is in NSW, or hold a comma, as Tasmania's `L:Shooters, Fishers and Farmers Party` does, which the header quotes. So the files need a CSV parser.
+- Then a column for each candidate below the line, in ballot-paper order, named by the group's letter and the candidate's name, as `A:CHIVERS Ian`, with `UG:` for a candidate in no group.
+- Each field below the header is the number written in that box, a positive integer, or empty when the box was left blank. A row leaves off its trailing empty fields.
+
+A row holds its paper's marks as they were written. A paper can be marked both above and below the line, as 4,323 of the Northern Territory's are, and can repeat or skip numbers. The AEC's formality rules decided which papers are formal, but they aren't applied to the marks, so the conversion applies them.
+
+**Conversion.** A paper's marks, above the line or below it, become a ranking of candidates by the ballot validity of `au-stv-senate`'s spec version 1, which is still to be written. Each option is a candidate's column name, such as `A:CHIVERS Ian`.
+
+**Expected result.** Each state's or territory's distribution of preferences, `SenateStateDOPDownload-31496-<state>.csv` in `SenateDopDownload-31496.zip`. It's comma-separated text, like the formal preferences, whose header row names the columns `State`, `No Of Vacancies`, `Total Formal Papers`, `Quota`, `Count`, `Ballot Position`, `Ticket`, `Surname`, `GivenNm`, `Papers`, `VoteTransferred`, `ProgressiveVoteTotal`, `Transfer Value`, `Status`, `Changed`, `Order Elected` and `Comment`.
+
+- Each count has a row for each candidate, giving the papers and votes it gains or loses at that count and its running total, as well as a row for exhausted votes, at `Ballot Position` 1001 with `Surname` `Exhausted`, and a row for the votes gained or lost by rounding, at 1002 with `Surname` `Gain/Loss`.
+- `Transfer Value` is written to 27 decimal places, of which only the first 15 are ever other than 0, as in `0.042054566001183000000000000`.
+- `Status` is `Elected` or `Excluded` once a candidate is, and `Changed` is `True` at the count where that happens. `Comment` says what the count did.
+- No count excludes more than one candidate.
+
+[ConcreteSTV](https://github.com/AndrewConway/ConcreteSTV), under the GNU Affero General Public License, version 3, aims to match the AEC's counts exactly, emulating the AEC's known bugs, and its tests compare its counts with the AEC's for every Senate election from 2013 to 2025. Where the AEC's practice departs from the Commonwealth Electoral Act, `au-stv-senate`'s spec version says which it follows, and its golden test follows that.
 
 ## ACT Legislative Assembly election, 2024
 
