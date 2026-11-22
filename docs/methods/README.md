@@ -105,7 +105,7 @@ A catalogue entry is corrected in place, because nothing in it can change a coun
 - `parameters`: the parameters a poll sets besides its ballot type's, such as the number of seats, in [the parameter format](#the-parameter-format);
 - `tieBreakPoints`: its tie-break points, each as `{ "id": … }`, defined under its `###` heading in `<n>.md`'s `## Tie-break points` section ([tie-break framework version 1](tie-breaks/1.md#tie-break-points)).
 
-The ballot type's parameters that the voting method fixes or narrows, such as whether every preference must be marked, get a field of their own with the first spec version that fixes or narrows one. Plurality, Approval and Score fix and narrow none.
+The ballot type's parameters that the voting method fixes or narrows, such as whether every preference must be marked, get a field of their own with the first spec version that fixes or narrows one. None does yet.
 
 So a voting method's identifier and spec version alone say how a poll counts. The Markdown explains these values and never repeats them. [Plurality's spec version 1](specs/plurality/1.md), with [its JSON](specs/plurality/1.json), is the first, written from [the spec-version template](templates/spec-version.md).
 
