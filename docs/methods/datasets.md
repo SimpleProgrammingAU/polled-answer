@@ -17,9 +17,114 @@ Each section opens with the election, what makes it a good test and the voting m
 - **Conversion:** how the source's ballots become ranked ballots;
 - **Expected result:** the result the count is checked against, or where it comes from.
 
-| Golden dataset                                                                     | Ballots | Voting methods it tests | May be redistributed |
-| ---------------------------------------------------------------------------------- | ------: | ----------------------- | -------------------- |
-| [ACT Legislative Assembly election, 2024](#act-legislative-assembly-election-2024) | 274,023 | `au-act-hare-clark`     | No                   |
+| Golden dataset                                                                     | Ballots | Voting methods it tests                                          | May be redistributed |
+| ---------------------------------------------------------------------------------- | ------: | ---------------------------------------------------------------- | -------------------- |
+| [Burlington mayoral election, 2009](#burlington-mayoral-election-2009)             |   8,976 | `instant-runoff`, `schulze`, `ranked-pairs`, `copeland`, `borda` | Unclear              |
+| [Alaska special general election, 2022](#alaska-special-general-election-2022)     | 188,582 | `instant-runoff`, `schulze`, `ranked-pairs`, `copeland`, `borda` | Yes                  |
+| [ACT Legislative Assembly election, 2024](#act-legislative-assembly-election-2024) | 274,023 | `au-act-hare-clark`                                              | No                   |
+
+## Burlington mayoral election, 2009
+
+<!-- An election word, the candidates' names, and the names of PrefLib, its authors and the city's counting software and website. -->
+<!-- cspell:ignore overvote overvotes Montroll PrefLib Mattei OpenSTV Jeffery ChoicePlus burlingtonvotes rangevoting -->
+
+Burlington, Vermont, elected its mayor by instant-runoff on 3 March 2009. Bob Kiss won, though Andy Montroll was the Condorcet winner: for each other candidate, more voters preferred Montroll to that candidate than the other way round. So it tests `instant-runoff` against the city's official count, and `schulze`, `ranked-pairs`, `copeland` and `borda` on ballots whose Condorcet winner instant-runoff didn't elect.
+
+**Source.** PrefLib's copy, the file `00005-00000002.toi` in its [dataset 00005](https://preflib.github.io/PrefLib-Jekyll/dataset/00005), which PrefLib took from rangevoting.org's posting of the city's files. Those files, written for ChoicePlus Pro, the city's counting software, were on burlingtonvotes.org, which is gone, but the Internet Archive keeps their zip, with the official count's reports. In [PrefLib's format](https://preflib.github.io/PrefLib-Jekyll/format), `#` lines name each alternative by number, as `# ALTERNATIVE NAME 1: Bob Kiss`, and each other line, `n: ranking`, stands for `n` ballots that rank the numbered alternatives, most preferred first. Alternatives ranked equally are a group in braces, such as `{1,6}`, which a `.toi` file allows, as it allows a ballot that leaves alternatives unranked.
+
+**Terms of use.** PrefLib gives no licence for its data, though its [data repository](https://github.com/PrefLib/PrefLib-Data) is under the GNU General Public License, version 3. It asks that research using its data cite it, such as Mattei and Walsh's "PrefLib: A Library of Preference Data" (2013), and cite each dataset's own sources, which for this one is "Jeffery O'Neill. Open STV. `www.OpenSTV.org`, 2013." The city's zip gives no terms. So it's unclear whether either may be redistributed. Credit: PrefLib and OpenSTV.
+
+**Files.**
+
+| File                                                                                                                                                                                       |   Bytes | SHA-256                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------: | ------------------------------------------------------------------ |
+| [`00005-00000002.toi`](https://raw.githubusercontent.com/PrefLib/PrefLib-Data/03f5a88df70668ea0ab30062562fd57bf721d360/datasets/00005%20-%20burlington/00005-00000002.toi), the ballots    |   4,997 | `e229686d5c74152028974f0626172c95b08175fc3660dfd3bfccb096ebc2c1fb` |
+| [`2009 Burlington Mayor.zip`](http://web.archive.org/web/20110725112731id_/http://www.burlingtonvotes.org/20090303/2009%20Burlington%20Mayor.zip), the city's files and the official count | 112,180 | `979724d60de0db9909e2e0e92917a663da014741fe11b4e178c45c08fe987a62` |
+
+**Ballots.** The city's count processed 8,984 ballots and called 4 of them invalid: they're blank, and PrefLib's copy leaves them out. Of the other 8,980, 6 have an overvote, marking two candidates at the same ranking, and 4 of those overvote at the first ranking. Converted, 8,976 ballots count, and 8 are informal: the 4 blank ones and the 4 that overvote first.
+
+**Conversion.** The city's [instant-runoff regulations](https://archive.fairvote.org/media/implementation/Burlington%20IRV%20regulations%20final.pdf), in FairVote's copy, say: "If a ballot skips a number, the skipped ranking shall be ignored", and "A ballot that gives two or more candidates the same ranking is exhausted when that ranking is reached, unless only one of the candidates so ranked has advanced to the current round of counting." PrefLib's copy has already closed up skipped rankings, and writes an overvote as a group. So:
+
+1. Each line `n: ranking` gives `n` ballots, ranking the alternatives it names, in order. Each option is the alternative's name in the header: `Bob Kiss`, `Andy Montroll`, `James Simpson`, `Dan Smith`, `Kurt Wright`, and `Write-In`, which pools every write-in, as the official count did.
+2. A group resolves as the official count treated it. If the count reached it while more than one of its candidates was continuing, the ballot ends before it. If only one was, the group is that candidate. If the count never reached it, the ballot ends before it.
+3. A ballot that ends before it ranks any option is informal.
+
+The six groups resolve so:
+
+| PrefLib's ranking                                                                    | Reached                                      | Converted ballot                                            |
+| ------------------------------------------------------------------------------------ | -------------------------------------------- | ----------------------------------------------------------- |
+| `{Bob Kiss, Write-In}`, `Kurt Wright`, `Andy Montroll`, `Dan Smith`, `James Simpson` | In round 1, with both continuing             | Informal                                                    |
+| `{Kurt Wright, Write-In}`, `Dan Smith`, `Andy Montroll`, `James Simpson`, `Bob Kiss` | In round 1, with both continuing             | Informal                                                    |
+| `{Kurt Wright, Write-In}`, `Andy Montroll`, `Bob Kiss`, `Dan Smith`                  | In round 1, with both continuing             | Informal                                                    |
+| `{Kurt Wright, Write-In}`, `Andy Montroll`                                           | In round 1, with both continuing             | Informal                                                    |
+| `Andy Montroll`, `Dan Smith`, `{James Simpson, Kurt Wright}`, `Bob Kiss`             | In round 3, with only Kurt Wright continuing | `["Andy Montroll", "Dan Smith", "Kurt Wright", "Bob Kiss"]` |
+| `Kurt Wright`, `Dan Smith`, `{Bob Kiss, Andy Montroll}`                              | Never                                        | `["Kurt Wright", "Dan Smith"]`                              |
+
+Each resolves the same way whether a count eliminates candidates one at a time or, as the official count did, several at once.
+
+**Expected result.** The official count, in the report `2009 Burlington Mayor Detail Report.txt` in the city's zip. It eliminated Dan Smith, the write-ins and James Simpson together after round 1, since their defeat was "mathematically inevitable", and elected Bob Kiss:
+
+| Option          | Round 1 | Round 2 | Round 3 |
+| --------------- | ------: | ------: | ------: |
+| `Kurt Wright`   |   2,951 |   3,294 |   4,061 |
+| `Bob Kiss`      |   2,585 |   2,981 |   4,313 |
+| `Andy Montroll` |   2,063 |   2,554 |         |
+| `Dan Smith`     |   1,306 |         |         |
+| `Write-In`      |      36 |         |         |
+| `James Simpson` |      35 |         |         |
+| Exhausted       |       4 |     151 |     606 |
+
+The converted ballots give every option's total in every round exactly. They give 4 fewer exhausted ballots in each round, 0, 147 and 602, since the 4 that overvote first are informal here. A count that eliminates one candidate at a time takes two more rounds to reach round 2's totals, then round 3's.
+
+[rangevoting.org's analysis](https://rangevoting.org/Burlington.html) gives the head-to-head counts: more voters prefer Andy Montroll to Bob Kiss, 4,067 to 3,477, and to Kurt Wright, 4,597 to 3,668, and prefer Bob Kiss to Kurt Wright, 4,314 to 4,064. PrefLib's file gives the same counts when a group is an equal ranking and an unranked candidate ranks below every ranked one. Counted that way, the converted ballots give 4,064 to 3,476, 4,597 to 3,664 and 4,313 to 4,061, since they leave out the 4 informal ballots and resolve the other 2 overvotes. Either way, Andy Montroll is the Condorcet winner, so each Condorcet method that ranks an unranked option below every ranked one elects Montroll. Borda's winner depends on how `borda` scores a ballot that ranks only some options, so the spec version that names this dataset records it.
+
+## Alaska special general election, 2022
+
+<!-- The candidates' names, the names of the data's host and author, and an author cited. -->
+<!-- cspell:ignore Peltola Palin Begich Dataverse Otis Clelland -->
+
+Alaska elected its member of the US House of Representatives in a special general election on 16 August 2022, the first that Alaska counted by instant-runoff. Mary Peltola won, though Nick Begich was the Condorcet winner. It was a centre squeeze: Begich, whom more voters preferred to each rival than the other way round, had the fewest first preferences, and was eliminated first. So it tests `instant-runoff` against the official count, and `schulze`, `ranked-pairs`, `copeland` and `borda` as Burlington's does.
+
+**Source.** FairVote's copy, the file `Alaska_20220816_USHouse_Special.csv` in Deb Otis's collection [Single winner ranked choice voting CVRs](https://doi.org/10.7910/DVN/AMK8PJ) on Harvard Dataverse, at version 25.0. It's comma-separated text with a header row and one row per ballot, whose columns are `ballotID`, `ballot_type`, `countingGroup`, `district`, `districtType`, `precinct`, `precinctPortion`, `votingLocation`, and `rank1` to `rank4`. Each rank holds a candidate's name as the Alaska Division of Elections writes it, `Write-in`, `skipped` or `overvote`. It comes from the Division's cast vote record, a Dominion Democracy Suite export in JSON, which the Division's site still lists but refuses to send to scripts. The Internet Archive keeps a copy.
+
+**Terms of use.** The collection is under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so its files may be redistributed, and need no credit. The Division gives no licence for its cast vote record. Credit, though it isn't required: Deb Otis, FairVote.
+
+**Files.**
+
+| File                                                                                                                                                                                           |      Bytes | SHA-256                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------: | ------------------------------------------------------------------ |
+| [`Alaska_20220816_USHouse_Special.csv`](https://dataverse.harvard.edu/api/access/datafile/11593054?format=original), the ballots                                                               | 39,540,164 | `13b978613a42355dc79feee79af1b3ad20b7bd81a5271e2050b0a6e06f62a851` |
+| [`CVR_Export_20220908084311.zip`](http://web.archive.org/web/20220909051114id_/https://www.elections.alaska.gov/results/22SSPG/CVR_Export_20220908084311.zip), the Division's cast vote record |  6,512,608 | `3d9ea12a0fa12064028057e02ad855ad63d349ccfb3b031afcdeb2eebfd1beab` |
+| [`RcvDetailedReport.pdf`](http://web.archive.org/web/20220903003548id_/https://www.elections.alaska.gov/results/22SSPG/RcvDetailedReport.pdf), the official count                              |    228,079 | `7bf3289ab8493819b552a13238083ae43e7e7c518811c260c1579d0cc886ecb7` |
+
+**Ballots.** 192,289 rows, one per ballot. Converted, 188,582 count, and 3,707 are informal: the official count's 3,412 blanks, which are 2,777 ballots that mark nothing and 635 that reach no candidate, and its 295 overvotes in round 1.
+
+**Conversion.** Alaska's statute, [AS 15.15.350](https://www.akleg.gov/basis/statutes.asp#15.15.350), and the tabulator's options in the official report, "Exclude unresolved write-ins: True" and "Handling skip rankings: Exhausted on Two or More Ranks Skipped", give these rules, which reproduce the official count exactly:
+
+1. Read `rank1` to `rank4` in order. A candidate's name that hasn't been read yet is ranked next.
+2. `skipped`, or a name already read, is a skipped ranking, and two skipped rankings in a row end the ballot.
+3. `overvote` ends the ballot.
+4. `Write-in` is a candidate defeated before round 1, since the count excluded unresolved write-ins. It's passed over, and isn't a skipped ranking, but a second `Write-in` is a name already read.
+5. A ballot that ends before it ranks any option is informal.
+
+Each option is a candidate's name as the file writes it: `Begich, Nick`, `Palin, Sarah` and `Peltola, Mary S.`.
+
+[Horowitz (2026)](https://arxiv.org/abs/2610.36494) finds that the statute, read literally, counts 29 of these ballots differently, all for how they treat a repeated candidate, which would make the final margin 5,233 rather than the official 5,240. This golden dataset follows the official count.
+
+**Expected result.** The official count, in the Division's RCV Detailed Report, tabulated on 2 September 2022, which elected Mary Peltola:
+
+| Option             | Round 1 | Round 2 |
+| ------------------ | ------: | ------: |
+| `Peltola, Mary S.` |  75,799 |  91,266 |
+| `Palin, Sarah`     |  58,973 |  86,026 |
+| `Begich, Nick`     |  53,810 |         |
+| Blanks             |   3,412 |   3,412 |
+| Exhausted          |       0 |  11,243 |
+| Overvotes          |     295 |     342 |
+
+The converted ballots give every option's total in both rounds exactly. Round 2's 47 new overvotes are ballots whose next ranking after Begich is an overvote. Converted, they end at Begich, so 11,290 converted ballots are exhausted in round 2.
+
+[Clelland (2023)](https://arxiv.org/abs/2303.00108) gives the head-to-head counts: more voters prefer Nick Begich to Sarah Palin, 101,217 to 63,618, and to Mary Peltola, 87,859 to 79,451, and prefer Peltola to Palin, 91,266 to 86,026. The converted ballots give the same counts when an unranked candidate ranks below every ranked one. So Nick Begich is the Condorcet winner, and each Condorcet method that ranks an unranked option below every ranked one elects Begich. Borda's winner depends on how `borda` scores a ballot that ranks only some options, so the spec version that names this dataset records it.
 
 ## ACT Legislative Assembly election, 2024
 
