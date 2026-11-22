@@ -157,9 +157,9 @@ Govan, one of the districts that elect Glasgow City Council, filled four seats b
 
 A poll for these ballots has `marked` of `{ "min": 1, "max": "all" }` and `equalRankings` of `false`.
 
-**Expected result.** PrefLib publishes no results, and Govan's own count filled four seats. So the expected result comes from two independent implementations, which must agree: [pref_voting](https://github.com/voting-tools/pref_voting) and Julien Boudry's [Condorcet](https://github.com/julien-boudry/Condorcet), both under the MIT licence, each set to follow the spec version that names this dataset. The result turns on rules that the voting methods, and the implementations' settings, choose differently:
+**Expected result.** PrefLib publishes no results, and Govan's own count filled four seats. So the expected result comes from two independent implementations, which must agree: [pref_voting](https://github.com/voting-tools/pref_voting) and Julien Boudry's [Condorcet](https://github.com/julien-boudry/Condorcet), both under the MIT licence, each set to follow the spec version that names this dataset, which records each one's release and settings. The result turns on rules that the voting methods, and the implementations' settings, choose differently:
 
-- **Winning votes or margins.** Schulze and Ranked Pairs each elect a different option when they compare defeats by winning votes than when they compare them by margins. By winning votes, two defeats tie at 3,578, one of them Allison Hunter's over Stephen Dornan, so Ranked Pairs' rule for equal defeats matters too.
+- **Winning votes or margins.** Schulze and Ranked Pairs each elect a different option when they compare defeats by winning votes than when they compare them by margins.
 - **How an unranked option counts.** Ignoring it, rather than ranking it below every ranked one, gives the ballots a Condorcet winner. pref_voting ignores it by default, and ranks it below every ranked one only after `use_extended_strict_preference()`.
 - **Copeland's tie.** Stephen Dornan, John Flanagan and Allison Hunter each beat 9 of the other 10 candidates, so Copeland's rule for a tie decides.
 - **Borda's scores** for a ballot that ranks only some options.
