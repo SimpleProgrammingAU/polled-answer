@@ -50,6 +50,7 @@ Piotr
 polledanswer
 Procaccia
 Pukelsheim
+quicknet
 revote
 revotes
 revoting
@@ -64,6 +65,7 @@ simpleprogramming
 Skowron
 Slinko
 SPAU
+SSWU
 subschema
 subschemas
 subtask

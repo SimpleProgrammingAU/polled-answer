@@ -116,7 +116,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 
     The [family-page](methods/templates/family-page.md) and [spec-version](methods/templates/spec-version.md) templates lay each out, and [Plurality's spec version 1](methods/specs/plurality/1.md) is the first method spec written from them.
 
-- **Tie-break framework.** How each spec version declares its tie-break points, what the rules that break a tie may use, and the lot order that breaks whatever they leave, drawn from a seed fixed before the poll opens, as [version 1](methods/tie-breaks/1.md) sets out. drand, as an optional extra, arrives with the poll log in phase 5.
+- **Tie-break framework.** How each spec version declares its tie-break points, what the rules that break a tie may use, and the lot order that breaks whatever they leave, drawn from a seed fixed before the poll opens, as [version 1](methods/tie-breaks/1.md) sets out. drand, as an optional extra, arrives with the poll log in phase 5, as [drand](drand.md) specifies.
 - **Golden datasets.** Each source located and its terms of use checked: Burlington 2009, the Alaska 2022 special election, the AEC's Senate formal-preference data and PrefLib.
 - **Specs, in build order,** confirmed once the catalogue showed what each voting method needs. 1a to 1c need only the ballot types [version 1](methods/ballot-types/1.md) defines, and 1c a number of seats as well.
     - **1a.** Plurality (`plurality`), Approval (`approval`), Score (`score`).
@@ -188,10 +188,10 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **A poll log per poll,** holding:
     - the frozen rules;
     - each commitment of the roll and its credential set, salted per entry so nobody can test a guessed name against it, and never the names themselves;
-    - the seed's commitment before the poll opens, and the seed once it closes, or once a live result breaks a tie by it, as the [tie-break framework](methods/tie-breaks/1.md#the-seed) requires, with a drand round as an option a poll can choose;
+    - the commitment of the seed's committed value before the poll opens, and its reveal once the poll closes, or once a live result breaks a tie by it, as the [tie-break framework](methods/tie-breaks/1.md#the-seed) requires. A poll can choose a [drand round](drand.md), which the commitment names and the reveal follows;
     - ballots;
     - each step from Draft towards Tallied;
-    - every amendment: an extension, a return to Enrolling, a widened disclosure, an added trust point, a cancellation, an annulment or a recount.
+    - every amendment: an extension, a return to Enrolling, a widened disclosure, an added trust point, a [drand fallback](drand.md#when-the-round-cant-be-fetched), a cancellation, an annulment or a recount.
 
     Records are canonical JSON ([ADR 0006](adr/0006-canonical-json-records.md)). The roll's reviewers, and each member for their own entry, get the salts they need to check its commitment. Until phase 6, the operator is trusted to keep the poll log intact.
 
@@ -294,6 +294,7 @@ Parts can start earlier, such as a security review of the polling API.
     - **Public disclosures,** for polls whose audience is the electorate: turnout, the result, the full count with its trace, and the audit verdict with its checkpoints. These can be widened later by an amendment, never narrowed. Publishing checkpoints publishes turnout.
     - **Release:** at close (the default), or live. Live results are allowed only in recorded polls, because live tallies in a secret poll show how a member voted to anyone who knows when they voted.
     - **Revoting:** off by default. When it's on, a later ballot supersedes the earlier one, and both stay in the poll log.
+    - **drand:** on by default wherever the deployment enables it, so the poll's seed is drawn with a [drand round](drand.md) after it closes. Without one, the seed is a trust point.
     - **Roll review,** for restricted electorates: by the electorate (the default), or by scrutineers the organisation appoints, who may not be organisers in it. Choosing scrutineers is a trust point.
     - **Trust points:** what the poll relies on that Polled Answer can't verify, such as enrolment links handed out by a link distributor ([threat model §5](threat-model.md#5-trust-points)). An amendment can add one later, saying how many members it affects. One is never removed.
 - **Participation:** in a secret poll, organisers and the audience see turnout only. Only the operator, and whoever holds a member's credential, can learn whether that member voted. The operator knowing is a trust point, unless a phase 7 poll uses unlinkable eligibility.

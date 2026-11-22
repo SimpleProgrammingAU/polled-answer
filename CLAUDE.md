@@ -1,17 +1,15 @@
 ## Agent skills
 
+KAN process: the KAN task workflow in `~/.claude/CLAUDE.md`. When it isn't loaded, read it from the artifact <https://claude.ai/artifact/S4eUAWzZGbUwqYbK339TAZ> (Artifact tool, `read`) before any Jira, branch or PR work.
+
 ### Issue tracker
 
-Jira project `KAN` on simpleprogramming.atlassian.net, as children of KAN-10, via the `atlassian-spau` MCP only. See `docs/agents/issue-tracker.md`.
+Jira project `KAN` on simpleprogramming.atlassian.net, under KAN-10 "Polled Answer", via the `atlassian-spau` MCP only. This repo's profile is `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-The five default labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) as Jira labels. See `docs/agents/triage-labels.md`.
+The triage labels are in `~/.claude/kan/jira.md` (Triage labels).
 
 ### Domain docs
 
 Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
-
-## Task workflow
-
-Jira tasks follow the KAN task workflow in `~/.claude/CLAUDE.md`, stopping at each hold point for the user. `docs/agents/issue-tracker.md` gives this repo's parts of it, and the tickets that skip it.

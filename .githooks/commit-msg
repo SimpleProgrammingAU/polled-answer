@@ -1,0 +1,44 @@
+#!/bin/sh
+# Copyright 2026 Sam Janda
+# SPDX-License-Identifier: Apache-2.0
+
+# Rejects a commit whose first line doesn't start with a KAN key, such as
+# `KAN-63 Define the ballot types`. Lefthook runs it as the commit-msg hook,
+# from `lefthook.yml`, which `pnpm run prepare` installs.
+#
+# Messages that git writes itself pass: merges and squash merges, reverts and
+# reapplies, and the fixup!, squash! and amend! commits that
+# `git rebase --autosquash` folds away.
+
+# The message as git will store it. git drops everything from the scissors
+# line down, where `git commit --verbose` shows the diff. It drops comment
+# lines, which start with core.commentChar, only when it opened an editor; when
+# it didn't, it sets GIT_EDITOR to `:`, and `-m "#123 Fix"` is kept as written.
+message=$(sed '/ -\{24\} >8 -\{24\}$/,$d' "$1")
+if [ "$GIT_EDITOR" != : ]; then
+  message=$(printf '%s\n' "$message" | git stripspace --strip-comments)
+fi
+subject=$(printf '%s\n' "$message" | grep -m 1 -v '^[[:space:]]*$')
+
+# An empty message is git's to reject.
+[ -z "$subject" ] && exit 0
+
+# A KAN key, or the start of a first line that git writes itself.
+allowed='^KAN-[0-9]+ [^ ]'
+allowed="$allowed|^Merge (remote-tracking )?(branch|branches|tag|tags|commit|commits) '"
+allowed="$allowed|^(Revert|Reapply) \""
+allowed="$allowed|^Squashed commit of the following:$"
+allowed="$allowed|^(fixup|squash|amend)! "
+
+printf '%s\n' "$subject" | grep -Eq "$allowed" && exit 0
+
+cat >&2 <<MESSAGE
+Commit rejected: the first line must be a KAN key, then a summary.
+
+  $subject
+
+Use the ticket the work is for, as in "KAN-63 Define the ballot types". For
+work with no ticket, create a Task under KAN-10 first. Use KAN-10 itself only
+for a commit too small for a Task.
+MESSAGE
+exit 1
