@@ -30,7 +30,7 @@ allowed="$allowed|^(Revert|Reapply) \""
 allowed="$allowed|^Squashed commit of the following:$"
 allowed="$allowed|^(fixup|squash|amend)! "
 
-echo "$subject" | grep -Eq "$allowed" && exit 0
+printf '%s\n' "$subject" | grep -Eq "$allowed" && exit 0
 
 cat >&2 <<MESSAGE
 Commit rejected: the first line must be a KAN key, then a summary.

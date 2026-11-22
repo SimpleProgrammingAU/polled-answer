@@ -31,7 +31,7 @@ Nothing, yet. The packages aren't published, and nothing is deployed until [phas
 
 ## Commit hook
 
-[`.githooks/commit-msg`](../../.githooks/commit-msg), copied from word-wicket, refuses a commit whose first line doesn't start with a KAN key. Here lefthook runs it, from the `commit-msg` job in [`lefthook.yml`](../../lefthook.yml), beside the pre-commit hook that lints, formats, spell-checks and checks the links of each commit. Other KAN repos point `core.hooksPath` at `.githooks/` instead, with an `install-hooks.mjs`, but that would switch lefthook's hooks off. `pnpm run prepare`, which is `lefthook install`, installs both. Unlike word-wicket's copy, the hook starts with this repo's licence header ([README](../../README.md#licence)).
+[`.githooks/commit-msg`](../../.githooks/commit-msg), copied from word-wicket, refuses a commit whose first line doesn't start with a KAN key. Here lefthook runs it, from the `commit-msg` job in [`lefthook.yml`](../../lefthook.yml), beside the pre-commit hook that lints, formats, spell-checks and checks the links of each commit. Other KAN repos point `core.hooksPath` at `.githooks/` instead, with an `install-hooks.mjs`, but that would switch lefthook's hooks off. `pnpm run prepare`, which is `lefthook install`, installs both. Unlike word-wicket's copy, the hook starts with this repo's licence header ([README](../../README.md#licence)), and prints the subject with `printf`, since `echo` under dash lets a subject with no KAN key through. KAN-319 fixes word-wicket's copy to match.
 
 ## Pull requests as a triage surface
 
