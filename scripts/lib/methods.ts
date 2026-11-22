@@ -4,6 +4,7 @@
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
+import { slug } from 'github-slugger';
 import type { Heading, Nodes, RootContent } from 'mdast';
 
 import {
@@ -189,6 +190,7 @@ const familiesDirectory = `${methodsDirectory}/families`;
 const specsDirectory = `${methodsDirectory}/specs`;
 const templatesDirectory = `${methodsDirectory}/templates`;
 const criteriaFile = `${methodsDirectory}/criteria.md`;
+const datasetsFile = `${methodsDirectory}/datasets.md`;
 const referencesFile = `${methodsDirectory}/references.json`;
 const referencesPageFile = `${methodsDirectory}/references.md`;
 
@@ -425,44 +427,79 @@ function limitOf(node: RootContent | undefined): string | undefined {
 }
 
 /**
-Checks the voting criteria's page, criteria.md (docs/methods/README.md, "Identifiers"). Each `##` heading on the page is a voting criterion's, and the id GitHub gives it is the criterion's identifier, so it gives itself no `{#id}`, which GitHub doesn't honour. Each identifier is lowercase kebab-case, and no two criteria share a heading. A criterion's first paragraph may keep it for voting methods that elect one, or several.
-@param page - The page's text, or nothing when there's no such page.
-@returns A message for each problem, and the voting criteria, by identifier, each with `one` or `several` when it's only for voting methods that elect that many.
+Checks a page whose `##` headings each give an identifier, such as criteria.md (docs/methods/README.md, "Identifiers"). Each `##` heading on the page is one section's, and the id GitHub gives it is the section's identifier, so it gives itself no `{#id}`, which GitHub doesn't honour. Each identifier is lowercase kebab-case, and is the id of its heading's own words: when an earlier heading's words give the same id, GitHub adds a number to the later one's, so which section has the identifier would depend on their order.
+@param files - The files the check reads.
+@param file - The page's path from the repository's root, such as `docs/methods/criteria.md`.
+@param kind - What each section is, for the messages, such as `voting criterion`.
+@returns A message for each problem, and each section's identifier, with its first block after its heading other than a comment.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
-function criteriaCheck(page: string | undefined): {
+function identifiedSectionsCheck(
+	files: MethodsFiles,
+	file: string,
+	kind: string,
+): {
 	readonly violations: string[];
-	readonly criteria: ReadonlyMap<string, string | undefined>;
+	readonly sections: ReadonlyMap<string, RootContent | undefined>;
 } {
 	const violations: string[] = [];
-	const criteria = new Map<string, string | undefined>();
+	const sections = new Map<string, RootContent | undefined>();
+	const page = files.read(file);
 	if (page === undefined) {
-		return { violations, criteria };
+		return { violations, sections };
 	}
-	const tree = parseMarkdown(page, criteriaFile);
-	const texts = new Set<string>();
+	const tree = parseMarkdown(page, file);
 	for (const [heading, { text, id }] of headingsByNode(tree)) {
 		const at = tree.children.indexOf(heading);
 		if (at === -1 || heading.depth !== 2) {
 			continue;
 		}
+		const own = slug(text);
 		if (customHeadingId(text) !== undefined) {
 			violations.push(
-				`${criteriaFile} has the ## heading "${text}", which gives itself an id with {#…}. GitHub doesn't honour that, so a voting criterion's identifier is the id GitHub gives its heading's words.`,
+				`${file} has the ## heading "${text}", which gives itself an id with {#…}. GitHub doesn't honour that, so a ${kind}'s identifier is the id GitHub gives its heading's words.`,
 			);
-		} else if (!kebabCase.test(id)) {
+		} else if (id !== own) {
 			violations.push(
-				`${criteriaFile} has the ## heading "${text}", whose id, "${id}", isn't lowercase kebab-case. A voting criterion's identifier is the id GitHub gives its heading, so word the heading to give one.`,
+				`${file} has the ## heading "${text}", whose words give the id "${own}", as an earlier heading's do, so GitHub gives it "${id}". Each ${kind} has one section, whose heading's words give an id that no other heading's do.`,
 			);
-		} else if (texts.has(text)) {
-			violations.push(
-				`${criteriaFile} has the ## heading "${text}" twice. Each voting criterion has one section.`,
+		} else if (kebabCase.test(id)) {
+			sections.set(
+				id,
+				tree.children
+					.slice(at + 1)
+					.find(
+						(block) =>
+							block.type !== 'html' || !block.value.trimStart().startsWith('<!--'),
+					),
 			);
 		} else {
-			criteria.set(id, limitOf(tree.children[at + 1]));
+			violations.push(
+				`${file} has the ## heading "${text}", whose id, "${id}", isn't lowercase kebab-case. A ${kind}'s identifier is the id GitHub gives its heading, so word the heading to give one.`,
+			);
 		}
-		texts.add(text);
 	}
+	return { violations, sections };
+}
+
+/**
+Checks the voting criteria's page, criteria.md (docs/methods/README.md, "Identifiers"), as `identifiedSectionsCheck` does. A criterion's first paragraph may keep it for voting methods that elect one, or several.
+@param files - The files the check reads.
+@returns A message for each problem, and the voting criteria, by identifier, each with `one` or `several` when it's only for voting methods that elect that many.
+@throws An {@link AssertionError} when the Markdown parser fails.
+*/
+function criteriaCheck(files: MethodsFiles): {
+	readonly violations: string[];
+	readonly criteria: ReadonlyMap<string, string | undefined>;
+} {
+	const { violations, sections } = identifiedSectionsCheck(
+		files,
+		criteriaFile,
+		'voting criterion',
+	);
+	const criteria = new Map(
+		[...sections].map(([id, first]): [string, string | undefined] => [id, limitOf(first)]),
+	);
 	return { violations, criteria };
 }
 
@@ -1037,7 +1074,7 @@ function unchangedCheck(files: MethodsFiles): string[] {
 }
 
 /**
-Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds"): the ballot types and the tie-break framework, whose versions run from 1 with no gaps, the templates, the families, the voting criteria, the reference list and the catalogue, with each voting method's spec versions. No merged version has changed since the branch left the main branch. Every family has a voting method, and every reference is cited by a catalogue entry or linked from a page in docs/. Those two are checked only once every catalogue entry can be read, so that a problem in an entry isn't reported again as a family or a reference that nothing uses.
+Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds"): the ballot types and the tie-break framework, whose versions run from 1 with no gaps, the templates, the families, the voting criteria, the golden datasets, the reference list and the catalogue, with each voting method's spec versions. No merged version has changed since the branch left the main branch. Every family has a voting method, and every reference is cited by a catalogue entry or linked from a page in docs/. Those two are checked only once every catalogue entry can be read, so that a problem in an entry isn't reported again as a family or a reference that nothing uses.
 @param files - The files the check reads.
 @returns A message for each problem, or none.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
@@ -1051,7 +1088,7 @@ export function methodsViolations(files: MethodsFiles): string[] {
 	const ballotTypes = ballotTypesCheck(files);
 	const tieBreaks = tieBreaksCheck(files);
 	const families = familiesCheck(files);
-	const criteria = criteriaCheck(files.read(criteriaFile));
+	const criteria = criteriaCheck(files);
 	const references = referencesCheck(files);
 	const catalogue = catalogueCheck(files, {
 		families: families.families,
@@ -1085,6 +1122,7 @@ export function methodsViolations(files: MethodsFiles): string[] {
 		...families.violations,
 		...unnamed,
 		...criteria.violations,
+		...identifiedSectionsCheck(files, datasetsFile, 'golden dataset').violations,
 		...references.violations,
 		...uncited,
 		...catalogue.violations,

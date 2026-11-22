@@ -225,6 +225,8 @@ const tree: Readonly<Record<string, string>> = {
 	'docs/methods/families/stv.md': '# Single transferable vote',
 	'docs/methods/criteria.md':
 		'# Voting criteria\n\n## Condorcet winner criterion\n\n_For voting methods that elect one._\n\nAs [Black (1958)](references.md#black-1958) put it.',
+	'docs/methods/datasets.md':
+		'# Golden datasets\n\n## Burlington mayoral election, 2009\n\nIts ballots have a Condorcet winner.',
 	'docs/methods/references.json': JSON.stringify(list),
 	'docs/methods/references.md': referencesPage(list),
 	'docs/methods/specs/plurality/method.json': JSON.stringify(plurality),
@@ -388,7 +390,7 @@ describe('methodsViolations', () => {
 			[
 				'the same words as an earlier one',
 				'## Condorcet winner criterion',
-				'docs/methods/criteria.md has the ## heading "Condorcet winner criterion" twice. Each voting criterion has one section.',
+				'docs/methods/criteria.md has the ## heading "Condorcet winner criterion", whose words give the id "condorcet-winner-criterion", as an earlier heading\'s do, so GitHub gives it "condorcet-winner-criterion-1". Each voting criterion has one section, whose heading\'s words give an id that no other heading\'s do.',
 			],
 		])('reports a heading with %s', (_, heading, violation) => {
 			expect(changed({ 'docs/methods/criteria.md': `${criteria}\n\n${heading}` })).toEqual([
@@ -439,6 +441,8 @@ describe('methodsViolations', () => {
 			],
 			['followed by plain words', 'For voting methods that elect several.', 0],
 			['followed by other emphasis', '_For every voting method._', 0],
+			['after a comment', '<!-- A note. -->\n\n_For voting methods that elect several._', 1],
+			['after other HTML', '<br>\n\n_For voting methods that elect several._', 0],
 		])('limits a criterion %s, as its first paragraph says', (_, paragraph, count) => {
 			const verdict = {
 				criterion: 'proportionality',
@@ -458,6 +462,51 @@ describe('methodsViolations', () => {
 					? ''
 					: 'keeps for voting methods that elect several, but this one elects one.',
 			);
+		});
+	});
+
+	describe('golden datasets', () => {
+		const datasets = String(tree['docs/methods/datasets.md']);
+
+		it.each([
+			[
+				'an id it gives itself',
+				'## Alaska special general election, 2022 {#alaska}',
+				"docs/methods/datasets.md has the ## heading \"Alaska special general election, 2022 {#alaska}\", which gives itself an id with {#…}. GitHub doesn't honour that, so a golden dataset's identifier is the id GitHub gives its heading's words.",
+			],
+			[
+				'an id that isn’t kebab-case',
+				'## Alaska_2022',
+				'docs/methods/datasets.md has the ## heading "Alaska_2022", whose id, "alaska_2022", isn\'t lowercase kebab-case. A golden dataset\'s identifier is the id GitHub gives its heading, so word the heading to give one.',
+			],
+			[
+				'the same words as an earlier one',
+				'## Burlington mayoral election, 2009',
+				'docs/methods/datasets.md has the ## heading "Burlington mayoral election, 2009", whose words give the id "burlington-mayoral-election-2009", as an earlier heading\'s do, so GitHub gives it "burlington-mayoral-election-2009-1". Each golden dataset has one section, whose heading\'s words give an id that no other heading\'s do.',
+			],
+			[
+				'other words that give an earlier heading’s id',
+				'## Burlington mayoral election (2009)',
+				'docs/methods/datasets.md has the ## heading "Burlington mayoral election (2009)", whose words give the id "burlington-mayoral-election-2009", as an earlier heading\'s do, so GitHub gives it "burlington-mayoral-election-2009-1". Each golden dataset has one section, whose heading\'s words give an id that no other heading\'s do.',
+			],
+			[
+				'the id of the page’s title, an earlier heading at another level',
+				'## Golden datasets',
+				'docs/methods/datasets.md has the ## heading "Golden datasets", whose words give the id "golden-datasets", as an earlier heading\'s do, so GitHub gives it "golden-datasets-1". Each golden dataset has one section, whose heading\'s words give an id that no other heading\'s do.',
+			],
+		])('reports a heading with %s', (_, heading, violation) => {
+			expect(changed({ 'docs/methods/datasets.md': `${datasets}\n\n${heading}` })).toEqual([
+				violation,
+			]);
+		});
+
+		it('reads only the page’s own ## headings as golden datasets, and accepts no page', () => {
+			expect(
+				changed({
+					'docs/methods/datasets.md': `${datasets}\n\n### Its files\n\n> ## Quoted {#quoted}`,
+				}),
+			).toEqual([]);
+			expect(changed({ 'docs/methods/datasets.md': undefined })).toEqual([]);
 		});
 	});
 

@@ -34,7 +34,7 @@ _At least one that shows the count's steps and, when the count can tie, one with
 
 ## Golden datasets
 
-_The golden datasets in `../../datasets.md` that the engine's count is checked against, each with what it checks, or a sentence saying this spec version names none._
+_The golden datasets in `../../datasets.md` that the engine's count is checked against, each linked as `../../datasets.md#{dataset}` with what it checks and the expected result it's checked against, or a sentence saying this spec version names none._
 
 ## Voting criteria
 
