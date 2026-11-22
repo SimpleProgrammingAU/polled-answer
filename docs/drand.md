@@ -2,13 +2,13 @@
 
 How a poll can draw its seed from a drand round as well as its committed value, so that nobody, its operator included, can choose the seed. drand is an optional extra ([ADR 0002](adr/0002-tamper-evident-log-instead-of-blockchain.md)). A poll counts exactly as [tie-break framework version 1](methods/tie-breaks/1.md) says, with drand or without it: drand changes only where the seed comes from.
 
-The poll log's records carry this out in [phase 5](roadmap.md#phase-5-polling-api), so no poll uses it before then. This page fixes how a seed is drawn and checked, and phase 5 gives the records' fields and names. Until then, this page can change. From then on, a poll keeps the rule it committed to, because a change to how a seed is drawn is a new version of the seed records' schema ([ADR 0010](adr/0010-schema-ids-name-the-format.md)).
+The poll log's records carry this out in [phase 5](roadmap.md#phase-5-polling-api), so no poll uses it before then. This page fixes how a seed is drawn and checked, and phase 5 gives the records' fields and names. Until then, this page can change. From then on, a change to how a seed is drawn is a new version of the seed records' schema, which its `$id` names ([ADR 0010](adr/0010-schema-ids-name-the-format.md)), and this page keeps every version's rule, so a poll is always checked by the rule it committed to.
 
 ## Why drand
 
 Framework version 1 fixes a poll's seed before the poll opens, so nobody can choose it after seeing a ballot. Whoever draws it, the operator's deployment, could still try one seed after another until one favoured an option, so without drand the seed is a trust point ([What the seed guarantees](methods/tie-breaks/1.md#what-the-seed-guarantees)).
 
-[drand](https://drand.love) is a public source of randomness, run by the League of Entropy, a group of independent organisations. At set times it publishes numbered rounds, each with a signature that only a threshold of the group's members could make together, so nobody knows a round's randomness before it's published. A poll that uses drand draws its seed from its committed value together with a round published after the poll closes. The committed value is fixed before the poll opens, so the operator can't try values against a round that nobody knows yet.
+[drand](https://drand.love) is a public source of randomness, run by the League of Entropy, a group of independent organisations. At set times it publishes numbered rounds, each with a signature that only a threshold of the network's nodes, which those organisations run, could make together, so nobody knows a round's randomness before it's published. A poll that uses drand draws its seed from its committed value together with a round published after the poll closes. The committed value is fixed before the poll opens, so the operator can't try values against a round that nobody knows yet.
 
 ## The network
 
@@ -40,7 +40,7 @@ Before the poll opens, its poll log records:
 - the round;
 - the commitment: the SHA-256 hash of the committed value, 32 random bytes the deployment draws.
 
-The committed value stays unrevealed until the round is published. So even if members of the drand network learnt a round early, which would take a threshold of them, they still couldn't work out the seed.
+The committed value stays unrevealed until the round is published. So even if a threshold of the drand network's nodes learnt a round early, they still couldn't work out the seed.
 
 A poll without drand records the same commitment, and its committed value is its seed, as framework version 1's [Committing the seed](methods/tie-breaks/1.md#committing-the-seed) describes.
 
@@ -62,19 +62,21 @@ A verifier checks a poll's seed from its poll log and this page alone, without c
 3. The round's signature is valid. It's a BLS signature on the G1 group of the BLS12-381 curve, checked against quicknet's public key. Its message is the SHA-256 hash of the round's number as 8 bytes, most significant first, hashed to the curve as RFC 9380 says, with the domain separation tag `BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_`.
 4. The randomness and the seed are as [Drawing the seed](#drawing-the-seed) says.
 
+A poll that fell back has no signature to check, so steps 3 and 4 change. Its poll log holds the amendment that fell back, which must be at least 24 hours after the round's time ([When the round can't be fetched](#when-the-round-cant-be-fetched)), and its seed is its committed value.
+
 The verifier then draws the lot order from the seed, as for any poll, and checks each tie-break with it.
 
 ## When the round can't be fetched
 
-**When the poll is counted.** Any of drand's relays can supply the round, because its signature is what's checked, not the relay. While none can, the count waits and tries again, and the poll stays Closed. Nothing falls back automatically. A fallback the operator could set off would give back the choice drand takes away, since the operator could claim an outage whenever the published round didn't suit it.
+**At the count.** Any of drand's relays can supply the round, because its signature is what's checked, not the relay. While none can, the count waits and tries again, and the poll stays Closed. Nothing falls back automatically. A fallback the operator could set off would give back the choice drand takes away, since the operator could claim an outage whenever the published round didn't suit it.
 
-If the network stops for good, an organiser can make the poll fall back by an amendment, made at least 24 hours after the round's time. The committed value becomes the seed, as in a poll without drand, and the amendment adds the seed as a trust point ([threat model §5](threat-model.md#5-trust-points)). The seed is final from then on, even if the round is published later.
+If the network stops for good, an organiser can make the poll fall back by an amendment, made at least 24 hours after the round's time. The committed value becomes the seed, as in a poll without drand, and the amendment adds the seed as a trust point ([threat model §5](threat-model.md#5-trust-points)). The seed is final from then on, even if the round is published later. Nobody can prove that a round couldn't be fetched, so the fallback is the organiser's choice: once the 24 hours have passed, they could make it even with the round published. That's why it waits a day, and why it records the trust point, so the poll's audience sees it.
 
 **At a recount.** A recount never contacts drand. The poll log holds the round's signature, which the recount checks offline against the public key on this page, as [Checking it](#checking-it) says. So a recount repeats every tie-break whether or not drand can be reached, years later included. A poll that fell back holds its amendment instead, and its seed is its committed value.
 
 ## Live results
 
-A recorded poll can release its results live ([roadmap §6](roadmap.md#6-poll-model)), and a live count can tie. A poll that uses drand has no seed until its round is published, after it closes, so its live count shows such a tie unbroken until then. Phase 5 decides whether a poll without drand reveals its seed early to break the tie instead.
+A recorded poll can release its results live ([roadmap §6](roadmap.md#6-poll-model)), and a live count can tie. Nobody can know a drand poll's seed until its round is published, after the poll closes, so its live count shows such a tie unbroken until then. Phase 5 decides whether a poll without drand reveals its seed early to break the tie instead.
 
 ## Polls without drand
 
@@ -125,7 +127,7 @@ Ordered by lot, lowest first, the lot order is `carol`, `alice`, `dave`, `bob`. 
 
 ### Reproducing it
 
-This script checks the round's signature and reproduces the seed, each lot and the lot order with Node.js. It checks the signature with [`@noble/curves`](https://github.com/paulmillr/noble-curves), one of the cryptography libraries the verifier may use ([roadmap, phase 1](roadmap.md#phase-1-foundations)). Save it as `drand-seed.mjs` in an empty folder, run `npm install @noble/curves@2.4.0` there, then `node drand-seed.mjs`. It stops with an error if the signature isn't valid.
+This script works out the round, checks its signature, and reproduces the seed, each lot and the lot order with Node.js. It checks the signature with [`@noble/curves`](https://github.com/paulmillr/noble-curves), one of the cryptography libraries the verifier may use ([roadmap, phase 1](roadmap.md#phase-1-foundations)). Save it as `drand-seed.mjs` in an empty folder, run `npm install @noble/curves@2.4.0` there, then `node drand-seed.mjs`. It stops with an error if the signature isn't valid.
 
 ```js
 import { createHash } from 'node:crypto';
@@ -139,22 +141,27 @@ const sha256 = (...parts) => {
 	return hash.digest();
 };
 
-// quicknet's public key, and round 33562613 as drand's relays publish it.
+// quicknet's public key and genesis, and round 33562613's signature as drand's relays publish it.
 const publicKey = hex(
 	'83cf0f2896adee7eb8b5f01fcad3912212c437e0073e911fb90022d3e760183c8c4b450b6a0a6c3ac6a5776a2d1064510d1fec758c921cc22b0e17e63aaf4bcb5ed66304de9cf809bd274ca73bab4af5a6e9c76a4bc09e76eae8991ef5ece45a',
 );
-const round = 33562613n;
+const genesis = 1692803367;
 const signature = hex(
 	'b5869af8906262b3ed153a679df8e73005f0b5520943500f7a7ea266bde173f5ffe6adbea3752f3dd2acdf6c0ca90c32',
 );
 
-// The poll's committed value and options.
+// The poll's closing time, committed value and options.
+const closingTime = Date.parse('2026-11-01T00:00:00Z') / 1000;
 const committedValue = hex('000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f');
 const options = ['alice', 'bob', 'carol', 'dave'];
 
+// The first quicknet round whose time is after the closing time.
+const round = Math.floor((closingTime - genesis) / 3) + 2;
+console.log('round:', round);
+
 // The round's message is the SHA-256 hash of its number as 8 bytes, most significant first.
 const roundBytes = Buffer.alloc(8);
-roundBytes.writeBigUInt64BE(round);
+roundBytes.writeBigUInt64BE(BigInt(round));
 const { shortSignatures } = bls12_381;
 const message = shortSignatures.hash(
 	sha256(roundBytes),
@@ -184,7 +191,7 @@ console.log(
 
 - **The operator can't choose the seed.** The committed value is fixed before the poll opens, and the round is published after it closes.
 - **drand can't choose it either.** A round has only one valid signature, so not even the whole network could publish another round 33562613. And the network never learns the committed value before it's revealed.
-- **What's left to trust** is that no threshold of the network's members gave the operator a round before its time, which would let the operator pick a committed value to suit it. That's the trust point "the drand network" ([threat model §5](threat-model.md#5-trust-points)), which replaces trust in the operator alone.
+- **What's left to trust** is that no threshold of the network's nodes gave the operator a round before its time, which would let the operator pick a committed value to suit it. That's the trust point "the drand network" ([threat model §5](threat-model.md#5-trust-points)), which replaces trust in the operator alone.
 - **It rests on the commitment coming first.** The poll's whole voting period lies between the commitment and the round, and anyone who saw the commitment then can hold the operator to it. From phase 6, the poll log's anchored checkpoints prove the order to everyone.
 
 Even a seed that nobody could choose decides only between options that the ballots and the spec version's rules leave tied.
