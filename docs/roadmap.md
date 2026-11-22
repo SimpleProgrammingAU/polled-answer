@@ -188,7 +188,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **A poll log per poll,** holding:
     - the frozen rules;
     - each commitment of the roll and its credential set, salted per entry so nobody can test a guessed name against it, and never the names themselves;
-    - the seed's commitment before the poll opens, and its reveal once the poll closes, or once a live result breaks a tie by it, as the [tie-break framework](methods/tie-breaks/1.md#the-seed) requires. A poll can choose a [drand round](drand.md), which the commitment names and the reveal follows;
+    - the commitment of the seed's committed value before the poll opens, and its reveal once the poll closes, or once a live result breaks a tie by it, as the [tie-break framework](methods/tie-breaks/1.md#the-seed) requires. A poll can choose a [drand round](drand.md), which the commitment names and the reveal follows;
     - ballots;
     - each step from Draft towards Tallied;
     - every amendment: an extension, a return to Enrolling, a widened disclosure, an added trust point, a [drand fallback](drand.md#when-the-round-cant-be-fetched), a cancellation, an annulment or a recount.

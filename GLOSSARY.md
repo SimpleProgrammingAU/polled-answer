@@ -191,19 +191,19 @@ _Avoid_: Electorate (in the geographic sense), division, ward
 ## Integrity
 
 **Poll log**:
-The append-only history of everything that happens to one poll, in order: its frozen rules, commitments of its roll, its credential set and its seed, its ballots and every later change. Nothing in it is ever changed or removed. A later entry can supersede an earlier one, but both stay, so the log always shows what changed and when.
+The append-only history of everything that happens to one poll, in order: its frozen rules, commitments of its roll, its credential set and its committed value, its ballots and every later change. Nothing in it is ever changed or removed. A later entry can supersede an earlier one, but both stay, so the log always shows what changed and when.
 _Avoid_: Ballot log, ledger, chain, audit log
 
 **Seed**:
-The 32-byte random value a poll's lot order is drawn from. Its poll log fixes it before the poll opens, by a commitment, and reveals it by the time the result is published.
+The 32-byte random value a poll's lot order is drawn from: its committed value, or one drawn from that and a drand round. It's fixed before the poll opens, and its poll log reveals what it's drawn from by the time the result is published.
 _Avoid_: Random seed, salt, nonce
 
 **Committed value**:
-The random value a poll commits to in its poll log before it opens. Without a drand round, it's the poll's seed; with one, the seed is drawn from it and the round's randomness.
+The random value a poll commits to in its poll log before it opens. It's the poll's seed, unless the poll draws its seed with a drand round, from it and the round's randomness.
 _Avoid_: Seed share, secret, pre-seed
 
 **drand round**:
-A random value the drand network publishes at a set time, signed so anyone can check it. A poll can choose the first one after its closing time to draw its seed with.
+A random value the drand network publishes at a set time, signed so anyone can check it. A poll can choose the first one at least 10 minutes after its closing time to draw its seed with.
 _Avoid_: Beacon, random beacon
 
 **Record**:
