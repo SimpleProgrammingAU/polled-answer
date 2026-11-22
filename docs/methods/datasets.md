@@ -253,7 +253,7 @@ A row holds its paper's marks as they were written. A paper can be marked both a
 - `Status` is `Elected` or `Excluded` once a candidate is, and `Changed` is `True` at the count where that happens. `Comment` says what the count did.
 - No count excludes more than one candidate.
 
-[ConcreteSTV](https://github.com/AndrewConway/ConcreteSTV), under the GNU Affero General Public License, version 3, aims to match the AEC's counts exactly, emulating the AEC's known bugs, and its tests compare its counts with the AEC's for every Senate election from 2013 to 2025. Where the AEC's practice departs from the Commonwealth Electoral Act, `au-stv-senate`'s spec version says which it follows, and its golden test follows that.
+[ConcreteSTV](https://github.com/AndrewConway/ConcreteSTV), under the GNU Affero General Public License, version 3, aims to match the AEC's counts exactly, emulating the AEC's known bugs, and its tests compare its counts with the AEC's for every Senate election from 2013 to 2025. Where the AEC's practice departs from the Commonwealth Electoral Act, `au-stv-senate`'s spec version says which it follows. Where it follows the Act, its Golden datasets section names the counts at which the AEC's distribution isn't the expected result, and gives the expected result at those counts, such as ConcreteSTV's count under its rules for the Act.
 
 ## ACT Legislative Assembly election, 2024
 
