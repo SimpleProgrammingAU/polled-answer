@@ -17,14 +17,14 @@ Each section opens with the election, what makes it a good test and the voting m
 - **Conversion:** how the source's ballots become ranked ballots;
 - **Expected result:** the result the count is checked against, or where it comes from.
 
-| Golden dataset                                                                                    |    Ballots | Voting methods it tests                                          | May be redistributed |
-| ------------------------------------------------------------------------------------------------- | ---------: | ---------------------------------------------------------------- | -------------------- |
-| [Burlington mayoral election, 2009](#burlington-mayoral-election-2009)                            |      8,976 | `instant-runoff`, `schulze`, `ranked-pairs`, `copeland`, `borda` | Unclear              |
-| [Alaska special general election, 2022](#alaska-special-general-election-2022)                    |    188,582 | `instant-runoff`, `schulze`, `ranked-pairs`, `copeland`, `borda` | Yes                  |
-| [Glasgow City Council election, Govan ward, 2007](#glasgow-city-council-election-govan-ward-2007) |      9,560 | `schulze`, `ranked-pairs`, `copeland`, `borda`                   | Unclear              |
-| [Debian Project Leader election, 2006](#debian-project-leader-election-2006)                      |        421 | `schulze`, `ranked-pairs`, `copeland`, `borda`                   | Yes                  |
-| [Australian Senate election, 2025](#australian-senate-election-2025)                              | 15,871,189 | `au-stv-senate`                                                  | Yes                  |
-| [ACT Legislative Assembly election, 2024](#act-legislative-assembly-election-2024)                |    274,023 | `au-act-hare-clark`                                              | No                   |
+| Golden dataset                                                                          |    Ballots | Voting methods it tests                                          | May be redistributed |
+| --------------------------------------------------------------------------------------- | ---------: | ---------------------------------------------------------------- | -------------------- |
+| [Burlington mayoral election, 2009](#burlington-mayoral-election-2009)                  |      8,976 | `instant-runoff`, `schulze`, `ranked-pairs`, `copeland`, `borda` | Unclear              |
+| [Alaska special general election, 2022](#alaska-special-general-election-2022)          |    188,582 | `instant-runoff`, `schulze`, `ranked-pairs`, `copeland`, `borda` | Yes                  |
+| [Glasgow City Council election, Govan, 2007](#glasgow-city-council-election-govan-2007) |      9,560 | `schulze`, `ranked-pairs`, `copeland`, `borda`                   | Unclear              |
+| [Debian Project Leader election, 2006](#debian-project-leader-election-2006)            |        421 | `schulze`, `ranked-pairs`, `copeland`, `borda`                   | Yes                  |
+| [Australian Senate election, 2025](#australian-senate-election-2025)                    | 15,871,189 | `au-stv-senate`                                                  | Yes                  |
+| [ACT Legislative Assembly election, 2024](#act-legislative-assembly-election-2024)      |    274,023 | `au-act-hare-clark`                                              | No                   |
 
 ## Burlington mayoral election, 2009
 
@@ -129,12 +129,12 @@ The converted ballots give every option's total in both rounds exactly. Round 2'
 
 [Clelland (2023)](https://arxiv.org/abs/2303.00108) gives the head-to-head counts: more voters prefer Nick Begich to Sarah Palin, 101,217 to 63,618, and to Mary Peltola, 87,859 to 79,451, and prefer Peltola to Palin, 91,266 to 86,026. The converted ballots give the same counts when an unranked candidate ranks below every ranked one. So Nick Begich is the Condorcet winner, and each Condorcet method that ranks an unranked option below every ranked one elects Begich. Borda's winner depends on how `borda` scores a ballot that ranks only some options, so the spec version that names this dataset records it.
 
-## Glasgow City Council election, Govan ward, 2007
+## Glasgow City Council election, Govan, 2007
 
-<!-- The ward's and the candidates' names, PrefLib's library and a voting library's author. -->
+<!-- The district's and the candidates' names, PrefLib's library and a voting library's author. -->
 <!-- cspell:ignore Govan Dornan Cobley Mcintyre Mcnee preflibtools Boudry -->
 
-Govan, a ward of Glasgow City Council, elected four councillors by STV in May 2007. Counted as an election of one, its ballots have no Condorcet winner. Ranking an unranked candidate below every ranked one, more voters prefer Stephen Dornan to John Flanagan, 2,992 to 2,390, John Flanagan to Allison Hunter, 3,654 to 3,568, and Allison Hunter to Stephen Dornan, 3,578 to 3,557, and each of the three beats every other candidate. So it tests how `schulze`, `ranked-pairs`, `copeland` and `borda` elect one option from a cycle. It doesn't test STV, since the ward's own count filled four seats.
+Govan, one of the districts that elect Glasgow City Council, filled four seats by STV in May 2007. Counted as an election of one, its ballots have no Condorcet winner. Ranking an unranked option below every ranked one, more voters prefer Stephen Dornan to John Flanagan, 2,992 to 2,390, John Flanagan to Allison Hunter, 3,654 to 3,568, and Allison Hunter to Stephen Dornan, 3,578 to 3,557, and each of the three beats every other candidate. So it tests how `schulze`, `ranked-pairs`, `copeland` and `borda` elect one option from a cycle. It doesn't test STV, since Govan's own count filled four seats.
 
 **Source.** PrefLib's copy, the file `00008-00000009.soi` in its [dataset 00008](https://preflib.github.io/PrefLib-Jekyll/dataset/00008), which Jeffrey O'Neill gave PrefLib from OpenSTV. It's in PrefLib's format, as Burlington's is, and a `.soi` file has no groups: each ballot ranks some of the candidates, one at each ranking.
 
@@ -146,7 +146,7 @@ Govan, a ward of Glasgow City Council, elected four councillors by STV in May 20
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -----: | ------------------------------------------------------------------ |
 | [`00008-00000009.soi`](https://raw.githubusercontent.com/PrefLib/PrefLib-Data/03f5a88df70668ea0ab30062562fd57bf721d360/datasets/00008%20-%20glasgow/00008-00000009.soi), the ballots | 34,120 | `7cea7f2974be40117114b9063ced11a727343e89034fdee0f26395ad34f237da` |
 
-**Ballots.** 9,560, as 2,306 distinct rankings, and all of them count. 369 rank all 11 candidates. Heriot-Watt University's [record of the ward's count](https://www.macs.hw.ac.uk/~denis/stv_elections/SC2007/Glasgow/Govan/index.html) gives 9,815 votes and 9,560 valid ones, so 255 are informal, and its first preferences are the file's.
+**Ballots.** 9,560, as 2,306 distinct rankings, and all of them count. 369 rank all 11 candidates. Heriot-Watt University's [record of Govan's count](https://www.macs.hw.ac.uk/~denis/stv_elections/SC2007/Glasgow/Govan/index.html) gives 9,815 ballots, of which 9,560 were valid, so 255 are informal, and its first preferences are the file's.
 
 **Conversion.**
 
@@ -155,12 +155,12 @@ Govan, a ward of Glasgow City Council, elected four councillors by STV in May 20
 
 A poll for these ballots has `marked` of `{ "min": 1, "max": "all" }` and `equalRankings` of `false`.
 
-**Expected result.** PrefLib publishes no results, and the ward's own count filled four seats. So the expected result comes from two independent implementations, which must agree: [pref_voting](https://github.com/voting-tools/pref_voting) and Julien Boudry's [Condorcet](https://github.com/julien-boudry/Condorcet), both under the MIT licence, each set to follow the spec version that names this dataset. The result turns on rules that the voting methods, and the implementations' settings, choose differently:
+**Expected result.** PrefLib publishes no results, and Govan's own count filled four seats. So the expected result comes from two independent implementations, which must agree: [pref_voting](https://github.com/voting-tools/pref_voting) and Julien Boudry's [Condorcet](https://github.com/julien-boudry/Condorcet), both under the MIT licence, each set to follow the spec version that names this dataset. The result turns on rules that the voting methods, and the implementations' settings, choose differently:
 
 - **Winning votes or margins.** Schulze and Ranked Pairs each elect a different option when they compare defeats by winning votes than when they compare them by margins. By winning votes, two defeats tie at 3,578, one of them Allison Hunter's over Stephen Dornan, so Ranked Pairs' rule for equal defeats matters too.
-- **How an unranked candidate counts.** Ignoring it, rather than ranking it below every ranked one, gives the ballots a Condorcet winner. pref_voting ignores it by default, and ranks it below every ranked one only after `use_extended_strict_preference()`.
+- **How an unranked option counts.** Ignoring it, rather than ranking it below every ranked one, gives the ballots a Condorcet winner. pref_voting ignores it by default, and ranks it below every ranked one only after `use_extended_strict_preference()`.
 - **Copeland's tie.** Stephen Dornan, John Flanagan and Allison Hunter each beat 9 of the other 10 candidates, so Copeland's rule for a tie decides.
-- **Borda's scores** for a ballot that ranks only some candidates.
+- **Borda's scores** for a ballot that ranks only some options.
 
 PrefLib's own library, preflibtools, isn't a source: its `copeland_winner` adds up each option's head-to-head margins, which isn't Copeland's rule.
 
