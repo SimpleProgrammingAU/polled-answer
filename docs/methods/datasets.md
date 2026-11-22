@@ -35,7 +35,7 @@ Burlington, Vermont, elected its mayor by instant-runoff on 3 March 2009. Bob Ki
 
 **Source.** PrefLib's copy, the file `00005-00000002.toi` in its [dataset 00005](https://preflib.github.io/PrefLib-Jekyll/dataset/00005), which PrefLib took from rangevoting.org's posting of the city's files. Those files, written for ChoicePlus Pro, the city's counting software, were on burlingtonvotes.org, which is gone, but the Internet Archive keeps their zip, with the official count's reports. In [PrefLib's format](https://preflib.github.io/PrefLib-Jekyll/format), `#` lines name each alternative by number, as `# ALTERNATIVE NAME 1: Bob Kiss`, and each other line, `n: ranking`, stands for `n` ballots that rank the numbered alternatives, most preferred first. Alternatives ranked equally are a group in braces, such as `{1,6}`, which a `.toi` file allows, as it allows a ballot that leaves alternatives unranked.
 
-**Terms of use.** PrefLib gives no licence for its data, though its [data repository](https://github.com/PrefLib/PrefLib-Data) is under the GNU General Public License, version 3. It asks that research using its data cite it, such as Mattei and Walsh's "PrefLib: A Library of Preference Data" (2013), and cite each dataset's own sources, which for this one is "Jeffery O'Neill. Open STV. `www.OpenSTV.org`, 2013." The city's zip gives no terms. So it's unclear whether either may be redistributed. Credit: PrefLib and OpenSTV.
+**Terms of use.** PrefLib gives no licence for its data, though its [data repository](https://github.com/PrefLib/PrefLib-Data) is under the GNU General Public License, version 3. Its [data usage and citation policy](https://preflib.github.io/PrefLib-Jekyll/) says: "We ask that you provide a reference to our website when publishing research based on data gathered here", such as Mattei and Walsh's "PrefLib: A Library of Preference Data" (2013), and asks for each dataset's own citations, which for this one is "Jeffery O'Neill. Open STV. `www.OpenSTV.org`, 2013." The city's zip gives no terms. So it's unclear whether either may be redistributed. Credit: PrefLib and OpenSTV.
 
 **Files.**
 
@@ -51,6 +51,8 @@ Burlington, Vermont, elected its mayor by instant-runoff on 3 March 2009. Bob Ki
 1. Each line `n: ranking` gives `n` ballots, ranking the alternatives it names, in order. Each option is the alternative's name in the header: `Bob Kiss`, `Andy Montroll`, `James Simpson`, `Dan Smith`, `Kurt Wright`, and `Write-In`, which pools every write-in, as the official count did.
 2. A group resolves as the official count treated it. If the count reached it while more than one of its candidates was continuing, the ballot ends before it. If only one was, the group is that candidate. If the count never reached it, the ballot ends before it.
 3. A ballot that ends before it ranks any option is informal.
+
+A poll for these ballots has `marked` of `{ "min": 1, "max": "all" }` and `equalRankings` of `false`.
 
 The six groups resolve so:
 
@@ -79,18 +81,18 @@ Each resolves the same way whether a count eliminates candidates one at a time o
 
 The converted ballots give every option's total in every round exactly. They give 4 fewer exhausted ballots in each round, 0, 147 and 602, since the 4 that overvote first are informal here. A count that eliminates one candidate at a time takes two more rounds to reach round 2's totals, then round 3's.
 
-[rangevoting.org's analysis](https://rangevoting.org/Burlington.html) gives the head-to-head counts: more voters prefer Andy Montroll to Bob Kiss, 4,067 to 3,477, and to Kurt Wright, 4,597 to 3,668, and prefer Bob Kiss to Kurt Wright, 4,314 to 4,064. PrefLib's file gives the same counts when a group is an equal ranking and an unranked candidate ranks below every ranked one. Counted that way, the converted ballots give 4,064 to 3,476, 4,597 to 3,664 and 4,313 to 4,061, since they leave out the 4 informal ballots and resolve the other 2 overvotes. Either way, Andy Montroll is the Condorcet winner, so each Condorcet method that ranks an unranked option below every ranked one elects Montroll. Borda's winner depends on how `borda` scores a ballot that ranks only some options, so the spec version that names this dataset records it.
+[rangevoting.org's analysis](https://rangevoting.org/Burlington.html) gives the head-to-head counts: more voters prefer Andy Montroll to Bob Kiss, 4,067 to 3,477, and to Kurt Wright, 4,597 to 3,668, and prefer Bob Kiss to Kurt Wright, 4,314 to 4,064. PrefLib's file gives the same counts when a group is an equal ranking and an unranked option ranks below every ranked one. Counted that way, the converted ballots give 4,064 to 3,476, 4,597 to 3,664 and 4,313 to 4,061, since they leave out the 4 informal ballots and resolve the other 2 overvotes. Either way, Andy Montroll is the Condorcet winner, so each Condorcet method that ranks an unranked option below every ranked one elects Montroll. Borda's winner depends on how `borda` scores a ballot that ranks only some options, so it comes from the independent implementations that [Glasgow's](#glasgow-city-council-election-govan-2007) expected result names, and the spec version that names this dataset records it.
 
 ## Alaska special general election, 2022
 
 <!-- The candidates' names, the names of the data's host and author, and an author cited. -->
 <!-- cspell:ignore Peltola Palin Begich Dataverse Otis Clelland -->
 
-Alaska elected its member of the US House of Representatives in a special general election on 16 August 2022, the first that Alaska counted by instant-runoff. Mary Peltola won, though Nick Begich was the Condorcet winner. It was a centre squeeze: Begich, whom more voters preferred to each rival than the other way round, had the fewest first preferences, and was eliminated first. So it tests `instant-runoff` against the official count, and `schulze`, `ranked-pairs`, `copeland` and `borda` as Burlington's does.
+Alaska filled its seat in the US House of Representatives in a special general election on 16 August 2022, the first that Alaska counted by instant-runoff. Mary Peltola won, though Nick Begich was the Condorcet winner. It was a centre squeeze: Begich, whom more voters preferred to each rival than the other way round, had the fewest first preferences, and was eliminated first. So it tests `instant-runoff` against the official count, and `schulze`, `ranked-pairs`, `copeland` and `borda` as Burlington's does.
 
 **Source.** FairVote's copy, the file `Alaska_20220816_USHouse_Special.csv` in Deb Otis's collection [Single winner ranked choice voting CVRs](https://doi.org/10.7910/DVN/AMK8PJ) on Harvard Dataverse, at version 25.0. It's comma-separated text with a header row and one row per ballot, whose columns are `ballotID`, `ballot_type`, `countingGroup`, `district`, `districtType`, `precinct`, `precinctPortion`, `votingLocation`, and `rank1` to `rank4`. Each rank holds a candidate's name as the Alaska Division of Elections writes it, `Write-in`, `skipped` or `overvote`. It comes from the Division's cast vote record, a Dominion Democracy Suite export in JSON, which the Division's site still lists but refuses to send to scripts. The Internet Archive keeps a copy.
 
-**Terms of use.** The collection is under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so its files may be redistributed, and need no credit. The Division gives no licence for its cast vote record. Credit, though it isn't required: Deb Otis, FairVote.
+**Terms of use.** Dataverse gives the collection's licence as "[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)", so its files may be redistributed, and need no credit. The Division gives no licence for its cast vote record. Credit, though it isn't required: Deb Otis, FairVote.
 
 **Files.**
 
@@ -107,10 +109,10 @@ Alaska elected its member of the US House of Representatives in a special genera
 1. Read `rank1` to `rank4` in order. A candidate's name that hasn't been read yet is ranked next.
 2. `skipped`, or a name already read, is a skipped ranking, and two skipped rankings in a row end the ballot.
 3. `overvote` ends the ballot.
-4. `Write-in` is a candidate defeated before round 1, since the count excluded unresolved write-ins. It's passed over, and isn't a skipped ranking, but a second `Write-in` is a name already read.
+4. `Write-in` is a candidate defeated before round 1, since the count excluded unresolved write-ins. It's passed over, and isn't a skipped ranking, so it ends a run of skipped rankings, but a second `Write-in` is a name already read.
 5. A ballot that ends before it ranks any option is informal.
 
-Each option is a candidate's name as the file writes it: `Begich, Nick`, `Palin, Sarah` and `Peltola, Mary S.`.
+Each option is a candidate's name as the file writes it: `Begich, Nick`, `Palin, Sarah` and `Peltola, Mary S.`. A poll for these ballots has `marked` of `{ "min": 1, "max": "all" }` and `equalRankings` of `false`.
 
 [Horowitz (2026)](https://arxiv.org/abs/2610.36494) finds that the statute, read literally, counts 29 of these ballots differently, all for how they treat a repeated candidate, which would make the final margin 5,233 rather than the official 5,240. This golden dataset follows the official count.
 
@@ -127,7 +129,7 @@ Each option is a candidate's name as the file writes it: `Begich, Nick`, `Palin,
 
 The converted ballots give every option's total in both rounds exactly. Round 2's 47 new overvotes are ballots whose next ranking after Begich is an overvote. Converted, they end at Begich, so 11,290 converted ballots are exhausted in round 2.
 
-[Clelland (2023)](https://arxiv.org/abs/2303.00108) gives the head-to-head counts: more voters prefer Nick Begich to Sarah Palin, 101,217 to 63,618, and to Mary Peltola, 87,859 to 79,451, and prefer Peltola to Palin, 91,266 to 86,026. The converted ballots give the same counts when an unranked candidate ranks below every ranked one. So Nick Begich is the Condorcet winner, and each Condorcet method that ranks an unranked option below every ranked one elects Begich. Borda's winner depends on how `borda` scores a ballot that ranks only some options, so the spec version that names this dataset records it.
+[Clelland (2023)](https://arxiv.org/abs/2303.00108) gives the head-to-head counts: more voters prefer Nick Begich to Sarah Palin, 101,217 to 63,618, and to Mary Peltola, 87,859 to 79,451, and prefer Peltola to Palin, 91,266 to 86,026. The converted ballots give the same counts when an unranked option ranks below every ranked one. So Nick Begich is the Condorcet winner, and each Condorcet method that ranks an unranked option below every ranked one elects Begich. Borda's winner depends on how `borda` scores a ballot that ranks only some options, so it comes from the independent implementations that [Glasgow's](#glasgow-city-council-election-govan-2007) expected result names, and the spec version that names this dataset records it.
 
 ## Glasgow City Council election, Govan, 2007
 
