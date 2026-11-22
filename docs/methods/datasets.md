@@ -200,9 +200,18 @@ A poll for these ballots has `marked` of `{ "min": 1, "max": "all" }` and `equal
 <!-- The AEC's file and column names, a candidate's name, and an independent count's name. -->
 <!-- cspell:ignore formalpreferences GivenNm CHIVERS ConcreteSTV -->
 
-Australia's federal election of 3 May 2025 filled 40 Senate seats, six for each state and two for each territory, by STV under the Senate's rules. Each state's and territory's ballots, with the AEC's official distribution of preferences, test `au-stv-senate`. New South Wales, the largest, with 4,986,832 ballots, sets phase 3's performance target, and the Northern Territory, the smallest, with 106,807 ballots and 24 counts, is the first golden example.
+Australia's federal election of 3 May 2025 filled 40 Senate seats, six for each state and two for each territory, by STV under the Senate's rules. Each state's and territory's ballots, with the AEC's official distribution of preferences, test `au-stv-senate`. New South Wales, the largest, with 4,986,832 ballots, sets phase 3's performance target, and the Northern Territory, the smallest, with 106,807 ballots and 24 counts, is the first that phase 3's golden tests count.
 
 **Source.** The AEC's Tally Room, whose [Senate downloads](https://results.aec.gov.au/31496/Website/SenateDownloadsMenu-31496-Csv.htm) for the election, event 31496, say "These results are final."
+
+Each formal-preference zip holds one file, `aec-senate-formalpreferences-31496-<state>.csv`, in UTF-8 with no byte order mark and with CRLF line endings: a header row, then a row for each formal ballot paper.
+
+- The first six columns are `State`, `Division`, `Vote Collection Point Name`, `Vote Collection Point ID`, `Batch No` and `Paper No`, though the header writes the last three with a space before each.
+- Then a column for each group above the line, in ballot-paper order, named by the group's letter and name, as `A:Sustainable Australia Party - Universal Basic Income`. A name can be empty, as `B:` is in NSW, or hold a comma, as Tasmania's `L:Shooters, Fishers and Farmers Party` does, which the header quotes. So the files need a CSV parser.
+- Then a column for each candidate below the line, in ballot-paper order, named by the group's letter and the candidate's name, as `A:CHIVERS Ian`, with `UG:` for a candidate in no group.
+- Each field below the header is the number written in that box, a positive integer, or empty when the box was left blank. A row leaves off its trailing empty fields.
+
+A row holds its paper's marks as they were written. A paper can be marked both above and below the line, as 4,323 of the Northern Territory's are, and can repeat or skip numbers. The AEC's formality rules decided which papers are formal, but they aren't applied to the marks, so the conversion applies them.
 
 **Terms of use.** The AEC's [copyright page](https://www.aec.gov.au/footer/Copyright.htm) says: "Unless otherwise noted, the AEC has applied the Creative Commons Attribution 4.0 International Licence (Licence) to all material on this website", apart from its coat of arms, logos and maps and material from third parties, and a use of it "must not assert or imply any connection with, or endorsement by, the AEC". So the files may be redistributed under CC BY 4.0. Credit: the AEC, as "© Commonwealth of Australia".
 
@@ -234,15 +243,6 @@ Australia's federal election of 3 May 2025 filled 40 Senate seats, six for each 
 | ACT                |     2 |    293,474 |    5,263 |    15,760,053 |     22 |
 | NT                 |     2 |    106,807 |    3,586 |     5,935,982 |     24 |
 | All                |    40 | 15,871,189 |  567,305 | 1,024,133,336 |        |
-
-**Format.** Each formal-preference zip holds one file, `aec-senate-formalpreferences-31496-<state>.csv`, in UTF-8 with no byte order mark and with CRLF line endings: a header row, then a row for each formal ballot paper.
-
-- The first six columns are `State`, `Division`, `Vote Collection Point Name`, `Vote Collection Point ID`, `Batch No` and `Paper No`, though the header writes the last three with a space before each.
-- Then a column for each group above the line, in ballot-paper order, named by the group's letter and name, as `A:Sustainable Australia Party - Universal Basic Income`. A name can be empty, as `B:` is in NSW, or hold a comma, as Tasmania's `L:Shooters, Fishers and Farmers Party` does, which the header quotes. So the files need a CSV parser.
-- Then a column for each candidate below the line, in ballot-paper order, named by the group's letter and the candidate's name, as `A:CHIVERS Ian`, with `UG:` for a candidate in no group.
-- Each field below the header is the number written in that box, a positive integer, or empty when the box was left blank. A row leaves off its trailing empty fields.
-
-A row holds its paper's marks as they were written. A paper can be marked both above and below the line, as 4,323 of the Northern Territory's are, and can repeat or skip numbers. The AEC's formality rules decided which papers are formal, but they aren't applied to the marks, so the conversion applies them.
 
 **Conversion.** A paper's marks, above the line or below it, become a ranking of candidates by the ballot validity of `au-stv-senate`'s spec version 1, which is still to be written. Each option is a candidate's column name, such as `A:CHIVERS Ian`.
 
