@@ -195,8 +195,16 @@ The append-only history of everything that happens to one poll, in order: its fr
 _Avoid_: Ballot log, ledger, chain, audit log
 
 **Seed**:
-The random value a poll commits to in its poll log before it opens, and reveals there by the time its result is published, from which its lot order is drawn.
+The 32-byte random value a poll's lot order is drawn from. Its poll log fixes it before the poll opens, by a commitment, and reveals it by the time the result is published.
 _Avoid_: Random seed, salt, nonce
+
+**Committed value**:
+The random value a poll commits to in its poll log before it opens. Without a drand round, it's the poll's seed; with one, the seed is drawn from it and the round's randomness.
+_Avoid_: Seed share, secret, pre-seed
+
+**drand round**:
+A random value the drand network publishes at a set time, signed so anyone can check it. A poll can choose the first one after its closing time to draw its seed with.
+_Avoid_: Beacon, random beacon
 
 **Record**:
 Anything Polled Answer hashes or signs, such as a poll log entry, a receipt or a checkpoint.
