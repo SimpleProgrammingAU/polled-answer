@@ -8,7 +8,7 @@ Jira project `KAN` on simpleprogramming.atlassian.net, under KAN-10 "Polled Answ
 
 ### Triage labels
 
-The labels are in `~/.claude/kan/jira.md`. This repo's queries are in `docs/agents/triage-labels.md`.
+The triage labels are in `~/.claude/kan/jira.md` (Triage labels).
 
 ### Domain docs
 

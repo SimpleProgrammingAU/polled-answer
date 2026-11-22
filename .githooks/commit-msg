@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright 2026 Sam Janda
+# SPDX-License-Identifier: Apache-2.0
+
 # Rejects a commit whose first line doesn't start with a KAN key, such as
 # `KAN-63 Define the ballot types`. Lefthook runs it as the commit-msg hook,
 # from `lefthook.yml`, which `pnpm run prepare` installs.

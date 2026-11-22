@@ -1,14 +1,14 @@
 # Issue tracker: Jira (KAN)
 
-This is the repo's profile for the KAN task workflow, which holds the process: each task's steps and hold points, its branches, commits and pull requests, and its Jira statuses. The workflow is in the maintainer's `~/.claude/CLAUDE.md`, and `~/.claude/kan/jira.md` gives the Jira site, issue types, statuses and triage labels. When the workflow isn't loaded, read it from the artifact <https://claude.ai/artifact/S4eUAWzZGbUwqYbK339TAZ> (Artifact tool, `read`) before any Jira, branch or pull request work. This page holds only what this repo does differently or in addition.
+This repo's profile for the KAN task workflow, which [`CLAUDE.md`](../../CLAUDE.md) points to. It holds only what this repo does differently or in addition.
 
 ## Epic
 
-KAN-10 "Polled Answer", with no label. Every ticket sits under KAN-10, or is a Subtask of a ticket that does, so queries find this repo's work by parent rather than by label, as [triage-labels.md](triage-labels.md) shows.
+KAN-10 "Polled Answer", with no label. Every ticket sits under KAN-10, or is a Subtask of a ticket that does, so queries find this repo's work by parent rather than by label, as `jira.md`'s Triage labels section says.
 
 ## Repo
 
-`simpleprogrammerau/polled-answer` on Bitbucket. Its main branch is `main`: pull requests target it, and the first code review uses it as its fixed point.
+`simpleprogrammerau/polled-answer` on Bitbucket, with `main` as its main branch.
 
 ## Checks
 
@@ -18,7 +18,7 @@ KAN-10 "Polled Answer", with no label. Every ticket sits under KAN-10, or is a S
 
 ## Phases
 
-[The roadmap](../roadmap.md#5-phases) sets this repo's phases. A phase's tickets sit directly under KAN-10, titled `Phase N: …`, with Subtasks where one breaks into parts. A ticket's type follows what the work is, as `jira.md` says.
+[The roadmap](../roadmap.md#5-phases) sets this repo's phases. A phase has no Feature of its own, because the phases were ticketed before the workflow became KAN-wide: a phase's tickets sit directly under KAN-10, titled `Phase N: …`, with Subtasks where one breaks into parts.
 
 Each phase ends with a Task named `Phase N: Release the phase's packages and check Windows`. It's created with the phase's other tickets and ranked last among them, and any ticket the phase gains later is ranked above it. A package release the maintainer asks for between phases gets a Task of its own ([CONTRIBUTING](../../CONTRIBUTING.md#package-releases)). Either kind of release task is worked one of two ways:
 
@@ -31,7 +31,7 @@ Nothing, yet. The packages aren't published, and nothing is deployed until [phas
 
 ## Commit hook
 
-[`.githooks/commit-msg`](../../.githooks/commit-msg), copied from word-wicket, refuses a commit whose first line doesn't start with a KAN key. Here lefthook runs it, from the `commit-msg` job in [`lefthook.yml`](../../lefthook.yml), beside the pre-commit hook that lints, formats, spell-checks and checks the links of each commit. Other KAN repos point `core.hooksPath` at `.githooks/` instead, with an `install-hooks.mjs`, but that would switch lefthook's hooks off. `pnpm run prepare`, which is `lefthook install`, installs both.
+[`.githooks/commit-msg`](../../.githooks/commit-msg), copied from word-wicket, refuses a commit whose first line doesn't start with a KAN key. Here lefthook runs it, from the `commit-msg` job in [`lefthook.yml`](../../lefthook.yml), beside the pre-commit hook that lints, formats, spell-checks and checks the links of each commit. Other KAN repos point `core.hooksPath` at `.githooks/` instead, with an `install-hooks.mjs`, but that would switch lefthook's hooks off. `pnpm run prepare`, which is `lefthook install`, installs both. Unlike word-wicket's copy, the hook starts with this repo's licence header ([README](../../README.md#licence)).
 
 ## Pull requests as a triage surface
 
