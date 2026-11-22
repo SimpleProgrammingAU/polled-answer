@@ -157,7 +157,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **Method catalogue** `GET /methods`: families and voting methods, built from the phase 2 specs.
 - **Sandbox** `POST /tally`: ballots in, result and trace out, nothing stored.
 - **Compare** `POST /compare`: one ballot set counted by several voting methods, side by side.
-- **Scenarios** `GET /scenarios`: curated ballot sets that show a phenomenon, such as the spoiler effect, centre squeeze, a Condorcet cycle or a monotonicity failure, plus the golden datasets.
+- **Scenarios** `GET /scenarios`: curated ballot sets that show a phenomenon, such as the spoiler effect, centre squeeze, a Condorcet cycle or a monotonicity failure, plus the golden datasets that may be redistributed.
 - **Deployment anyone can reproduce:**
     - **For everyone:** the repository's own `compose.yml` (the API and Postgres), a `.env.example` and a deployment guide.
     - **For the production server:**

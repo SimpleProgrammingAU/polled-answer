@@ -4,6 +4,7 @@
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
+import { slug } from 'github-slugger';
 import type { Heading, Nodes, RootContent } from 'mdast';
 
 import {
@@ -426,11 +427,11 @@ function limitOf(node: RootContent | undefined): string | undefined {
 }
 
 /**
-Checks a page whose `##` headings each give an identifier, such as criteria.md (docs/methods/README.md, "Identifiers"). Each `##` heading on the page is one section's, and the id GitHub gives it is the section's identifier, so it gives itself no `{#id}`, which GitHub doesn't honour. Each identifier is lowercase kebab-case, and no two sections share a heading.
+Checks a page whose `##` headings each give an identifier, such as criteria.md (docs/methods/README.md, "Identifiers"). Each `##` heading on the page is one section's, and the id GitHub gives it is the section's identifier, so it gives itself no `{#id}`, which GitHub doesn't honour. Each identifier is lowercase kebab-case, and is the id of its heading's own words: when an earlier heading's words give the same id, GitHub adds a number to the later one's, so which section has the identifier would depend on their order.
 @param files - The files the check reads.
 @param file - The page's path from the repository's root, such as `docs/methods/criteria.md`.
 @param kind - What each section is, for the messages, such as `voting criterion`.
-@returns A message for each problem, and each section's identifier, with the node that follows its heading.
+@returns A message for each problem, and each section's identifier, with its first block after its heading other than a comment.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
 function identifiedSectionsCheck(
@@ -448,28 +449,35 @@ function identifiedSectionsCheck(
 		return { violations, sections };
 	}
 	const tree = parseMarkdown(page, file);
-	const texts = new Set<string>();
 	for (const [heading, { text, id }] of headingsByNode(tree)) {
 		const at = tree.children.indexOf(heading);
 		if (at === -1 || heading.depth !== 2) {
 			continue;
 		}
+		const own = slug(text);
 		if (customHeadingId(text) !== undefined) {
 			violations.push(
 				`${file} has the ## heading "${text}", which gives itself an id with {#…}. GitHub doesn't honour that, so a ${kind}'s identifier is the id GitHub gives its heading's words.`,
 			);
-		} else if (!kebabCase.test(id)) {
+		} else if (id !== own) {
+			violations.push(
+				`${file} has the ## heading "${text}", whose words give the id "${own}", as an earlier heading's do, so GitHub gives it "${id}". Each ${kind} has one section, whose heading's words give an id that no other heading's do.`,
+			);
+		} else if (kebabCase.test(id)) {
+			sections.set(
+				id,
+				tree.children
+					.slice(at + 1)
+					.find(
+						(block) =>
+							block.type !== 'html' || !block.value.trimStart().startsWith('<!--'),
+					),
+			);
+		} else {
 			violations.push(
 				`${file} has the ## heading "${text}", whose id, "${id}", isn't lowercase kebab-case. A ${kind}'s identifier is the id GitHub gives its heading, so word the heading to give one.`,
 			);
-		} else if (texts.has(text)) {
-			violations.push(
-				`${file} has the ## heading "${text}" twice. Each ${kind} has one section.`,
-			);
-		} else {
-			sections.set(id, tree.children[at + 1]);
 		}
-		texts.add(text);
 	}
 	return { violations, sections };
 }

@@ -390,7 +390,7 @@ describe('methodsViolations', () => {
 			[
 				'the same words as an earlier one',
 				'## Condorcet winner criterion',
-				'docs/methods/criteria.md has the ## heading "Condorcet winner criterion" twice. Each voting criterion has one section.',
+				'docs/methods/criteria.md has the ## heading "Condorcet winner criterion", whose words give the id "condorcet-winner-criterion", as an earlier heading\'s do, so GitHub gives it "condorcet-winner-criterion-1". Each voting criterion has one section, whose heading\'s words give an id that no other heading\'s do.',
 			],
 		])('reports a heading with %s', (_, heading, violation) => {
 			expect(changed({ 'docs/methods/criteria.md': `${criteria}\n\n${heading}` })).toEqual([
@@ -441,6 +441,8 @@ describe('methodsViolations', () => {
 			],
 			['followed by plain words', 'For voting methods that elect several.', 0],
 			['followed by other emphasis', '_For every voting method._', 0],
+			['after a comment', '<!-- A note. -->\n\n_For voting methods that elect several._', 1],
+			['after other HTML', '<br>\n\n_For voting methods that elect several._', 0],
 		])('limits a criterion %s, as its first paragraph says', (_, paragraph, count) => {
 			const verdict = {
 				criterion: 'proportionality',
@@ -480,7 +482,17 @@ describe('methodsViolations', () => {
 			[
 				'the same words as an earlier one',
 				'## Burlington mayoral election, 2009',
-				'docs/methods/datasets.md has the ## heading "Burlington mayoral election, 2009" twice. Each golden dataset has one section.',
+				'docs/methods/datasets.md has the ## heading "Burlington mayoral election, 2009", whose words give the id "burlington-mayoral-election-2009", as an earlier heading\'s do, so GitHub gives it "burlington-mayoral-election-2009-1". Each golden dataset has one section, whose heading\'s words give an id that no other heading\'s do.',
+			],
+			[
+				'other words that give an earlier heading’s id',
+				'## Burlington mayoral election (2009)',
+				'docs/methods/datasets.md has the ## heading "Burlington mayoral election (2009)", whose words give the id "burlington-mayoral-election-2009", as an earlier heading\'s do, so GitHub gives it "burlington-mayoral-election-2009-1". Each golden dataset has one section, whose heading\'s words give an id that no other heading\'s do.',
+			],
+			[
+				'the id of the page’s title, an earlier heading at another level',
+				'## Golden datasets',
+				'docs/methods/datasets.md has the ## heading "Golden datasets", whose words give the id "golden-datasets", as an earlier heading\'s do, so GitHub gives it "golden-datasets-1". Each golden dataset has one section, whose heading\'s words give an id that no other heading\'s do.',
 			],
 		])('reports a heading with %s', (_, heading, violation) => {
 			expect(changed({ 'docs/methods/datasets.md': `${datasets}\n\n${heading}` })).toEqual([
