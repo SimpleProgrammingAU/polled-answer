@@ -1,0 +1,7 @@
+{
+	"ballotTypesVersion": 1,
+	"tieBreaksVersion": 1,
+	"parameters": [],
+	"fixedParameters": { "equalRankings": false },
+	"tieBreakPoints": [{ "id": "tie-for-last" }]
+}

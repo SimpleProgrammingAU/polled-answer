@@ -81,12 +81,13 @@ describe('ballotTypesViolations', () => {
 		]);
 	});
 
-	it('gives the ballot types it lists, or nothing when the JSON has problems', () => {
+	it('gives what the JSON holds, or nothing when it has problems', () => {
 		const text = json(['ranked', 'Ranked']);
-		expect(ballotTypesViolations(directory, 1, text, page('## Ranked')).ballotTypes).toEqual([
-			{ id: 'ranked', name: 'Ranked', parameters: [] },
-		]);
-		expect(ballotTypesViolations(directory, 1, '[', page()).ballotTypes).toBeUndefined();
+		expect(ballotTypesViolations(directory, 1, text, page('## Ranked')).parsed).toEqual({
+			parameters: [],
+			ballotTypes: [{ id: 'ranked', name: 'Ranked', parameters: [] }],
+		});
+		expect(ballotTypesViolations(directory, 1, '[', page()).parsed).toBeUndefined();
 	});
 
 	it.each([
@@ -813,6 +814,21 @@ describe('methodsViolations', () => {
 			return changed({ ...withSpec, ...files });
 		}
 
+		// Australian Senate STV's entry, with a spec version 1 that adds the number of seats and fixes these parameters.
+		function senateFixing(fixedParameters: Readonly<Record<string, unknown>>) {
+			return {
+				[entryFile]: JSON.stringify({ ...senate, expectedParameters: undefined }),
+				'docs/methods/specs/au-stv-senate/1.md':
+					'# Australian Senate STV, spec version 1\n\n## Counting',
+				'docs/methods/specs/au-stv-senate/1.json': JSON.stringify({
+					...spec,
+					parameters: [{ id: 'seats', name: 'Seats', kind: 'size' }],
+					fixedParameters,
+					tieBreakPoints: [],
+				}),
+			};
+		}
+
 		it('accepts a spec version', () => {
 			expect(specChanged({})).toEqual([]);
 		});
@@ -910,6 +926,16 @@ describe('methodsViolations', () => {
 				}),
 			).toEqual([
 				'docs/methods/specs/au-stv-senate/1.json: file/parameters/1/id is "marked", which its ballot type, "ranked", takes already. A spec version\'s parameters are those it adds to its ballot type\'s.',
+			]);
+		});
+
+		it('accepts a parameter its ballot type takes, fixed at a value of its kind, and reports others', () => {
+			expect(specChanged(senateFixing({ marked: { min: 1, max: 'all' } }))).toEqual([]);
+			expect(
+				specChanged(senateFixing({ marked: { min: 'all', max: 3 }, equalRankings: false })),
+			).toEqual([
+				'docs/methods/specs/au-stv-senate/1.json: file/fixedParameters/marked has a min of "all" and a max of 3, so in a poll with more than 3 options its min would be greater than its max. A value a spec version fixes suits every poll.',
+				'docs/methods/specs/au-stv-senate/1.json: file/fixedParameters/equalRankings fixes "equalRankings", which its ballot type, "ranked", doesn\'t take in version 1 of the ballot types.',
 			]);
 		});
 
@@ -1165,6 +1191,254 @@ describe('methodsViolations', () => {
 						baseFrom(base),
 					),
 				).toEqual([]);
+			});
+		});
+
+		// A ward of Glasgow, named as its golden dataset is.
+		// cspell:ignore Govan
+		describe('a golden dataset that a merged spec version names', () => {
+			const datasetsFile = 'docs/methods/datasets.md';
+			const specFile = 'docs/methods/specs/plurality/1.md';
+			const datasets = [
+				'# Golden datasets',
+				'',
+				'## Burlington mayoral election, 2009',
+				'',
+				'Its ballots have a Condorcet winner.',
+				'',
+				'**Source.** PrefLib.',
+				'',
+				'**Files.**',
+				'',
+				'| File | Bytes | SHA-256 |',
+				'| --- | --: | --- |',
+				'| [`b.toi`](https://example.com/b.toi) | 4,997 | `e229` |',
+				'',
+				'**Ballots.** 8,976 count.',
+				'',
+				'**Conversion.** Each line gives ballots,',
+				'in order.',
+				'',
+				'1. A group ends the ballot.',
+				'',
+				'**Expected result.** Kiss is elected.',
+				'',
+				'**Notes.** More prefer Montroll.',
+				'',
+				'## Alaska special general election, 2022',
+				'',
+				'**Files.** None yet.',
+				'',
+				'## Glasgow City Council election, Govan, 2007',
+				'',
+				'**Expected result.** Five are elected.',
+				'',
+				'## Debian Project Leader election, 2006',
+				'',
+				'**Expected result.** None.',
+			].join('\n');
+			const merged = {
+				[frameworkFile]: framework,
+				'docs/methods/specs/plurality/method.json': JSON.stringify({
+					...plurality,
+					expectedParameters: undefined,
+				}),
+				[specFile]: [
+					'# Plurality, spec version 1',
+					'',
+					'## Golden datasets',
+					'',
+					'[Burlington](../../datasets.md#burlington-mayoral-election-2009) and [Glasgow](../../datasets.md#glasgow-city-council-election-govan-2007) check it.',
+					'',
+					'## Voting criteria',
+					'',
+					'_This section is explanatory._',
+					'',
+					'It fails the [Condorcet winner criterion](../../criteria.md#condorcet-winner-criterion), as [Alaska](../../datasets.md#alaska-special-general-election-2022) shows.',
+				].join('\n'),
+				'docs/methods/specs/plurality/1.json': JSON.stringify({
+					ballotTypesVersion: 1,
+					tieBreaksVersion: 1,
+					parameters: [],
+					tieBreakPoints: [],
+				}),
+				[datasetsFile]: datasets,
+			};
+			const rule = `What a golden dataset holds never changes once a spec version names it: a change is a new golden dataset, with a heading of its own (${datasetsFile}).`;
+			const named = `${datasetsFile}'s golden dataset "burlington-mayoral-election-2009", which ${specFile} names,`;
+			const mergedBase = baseFrom(treeWith(merged));
+
+			// The violations with the spec version and the golden datasets merged, and the golden datasets' page now this, against this main branch.
+			function datasetsNow(page: string | undefined, base: BaseFiles = mergedBase): string[] {
+				return changed({ ...merged, [datasetsFile]: page }, pages, base);
+			}
+
+			it('accepts a golden dataset that holds what it did, and changes where they may be made', () => {
+				const corrected = datasets
+					.replace('Its ballots have', 'Its ballots, in PrefLib, have')
+					.replace('PrefLib.', 'PrefLib, from the city.')
+					.replace('example.com', 'example.org')
+					.replace('ballots,\nin order.', 'ballots, in order.')
+					.replace('8,976 count.', '8,976 ballots count.')
+					.replace('None yet.', 'Two.')
+					.replace('None.', 'Unknown.')
+					.replace('More prefer', 'More voters prefer');
+				expect(datasetsNow(datasets)).toEqual([]);
+				expect(datasetsNow(corrected)).toEqual([]);
+			});
+
+			it.each([
+				['Files', datasets.replace('`e229`', '`e230`')],
+				['Conversion', datasets.replace('ends the ballot', 'is skipped')],
+				['Expected result', datasets.replace('Kiss is', 'Wright is')],
+			])('reports a changed %s part', (part, page) => {
+				expect(datasetsNow(page)).toEqual([
+					`${named} has changed its ${part} part since it was merged. ${rule}`,
+				]);
+			});
+
+			it('reports a part given twice, though its last copy is what the part was', () => {
+				const files = datasets.slice(
+					datasets.indexOf('**Files.**'),
+					datasets.indexOf('**Ballots.**'),
+				);
+				const page = datasets
+					.replace('`e229`', '`e230`')
+					.replace('**Conversion.**', (label) => `${files}${label}`);
+				expect(datasetsNow(page)).toEqual([
+					`${named} has changed its Files part since it was merged. ${rule}`,
+				]);
+			});
+
+			it('reports a heading whose formatting alone has changed, as it’s written', () => {
+				expect(datasetsNow(datasets.replace('## Burlington', '## _Burlington_'))).toEqual([
+					`${named} has the heading "_Burlington_ mayoral election, 2009", not "Burlington mayoral election, 2009". ${rule}`,
+				]);
+			});
+
+			it('reports a changed heading, and a part that’s gone, which leaves its text in the part before it', () => {
+				const page = datasets
+					.replace('mayoral election, 2009', 'Mayoral Election, 2009')
+					.replace('**Expected result.** Kiss is elected.', 'Kiss is elected.');
+				expect(datasetsNow(page)).toEqual([
+					`${named} has the heading "Burlington Mayoral Election, 2009", not "Burlington mayoral election, 2009". ${rule}`,
+					`${named} has changed its Conversion part since it was merged. ${rule}`,
+					`${named} has changed its Expected result part since it was merged. ${rule}`,
+				]);
+			});
+
+			// The message for a named golden dataset that's gone.
+			const gone = (id: string) =>
+				`${datasetsFile} no longer has the golden dataset "${id}", which ${specFile} names. ${rule}`;
+
+			it.each([
+				[
+					'under a heading whose id differs',
+					datasets.replace(', 2009', ' in 2009, Vermont'),
+					[gone('burlington-mayoral-election-2009')],
+				],
+				[
+					'with the page it was on',
+					undefined,
+					[
+						gone('burlington-mayoral-election-2009'),
+						gone('glasgow-city-council-election-govan-2007'),
+					],
+				],
+			])('reports a golden dataset that’s gone, %s', (_, page, messages) => {
+				expect(datasetsNow(page)).toEqual(messages);
+			});
+
+			it.each([
+				[
+					'no spec version',
+					treeWith({ [frameworkFile]: framework, [datasetsFile]: datasets }),
+				],
+				[
+					'no such golden dataset',
+					treeWith({
+						...merged,
+						[datasetsFile]: datasets.replace('## Burlington', '## Boston'),
+					}),
+				],
+				['no golden datasets', treeWith({ ...merged, [datasetsFile]: undefined })],
+			])('says nothing of a golden dataset when the main branch had %s', (_, base) => {
+				expect(
+					datasetsNow(datasets.replace('Kiss is', 'Wright is'), baseFrom(base)),
+				).toEqual([]);
+			});
+
+			it('reports a golden datasets page the main branch lists but can’t read', () => {
+				const files = treeWith(merged);
+				const base = {
+					files: Object.keys(files),
+					read: (file: string) => (file === datasetsFile ? undefined : files[file]),
+				};
+				expect(datasetsNow(datasets, base)).toEqual([
+					`${datasetsFile} can't be read where the branch left the main branch, so nothing checks that a golden dataset a merged spec version names hasn't changed since.`,
+				]);
+			});
+
+			// The rule a merged spec version breaks when what it names changes.
+			const namingRule = `The golden datasets a merged spec version names never change (docs/methods/README.md, "What never changes").`;
+
+			it('reports a merged spec version whose link now leads to another golden dataset', () => {
+				const page = merged[specFile].replace(
+					'#burlington-mayoral-election-2009',
+					'#debian-project-leader-election-2006',
+				);
+				expect(changed({ ...merged, [specFile]: page }, pages, mergedBase)).toEqual([
+					`${specFile} no longer names the golden dataset "burlington-mayoral-election-2009", which it named when it was merged. ${namingRule}`,
+					`${specFile} names the golden dataset "debian-project-leader-election-2006", which it didn't name when it was merged. ${namingRule}`,
+				]);
+			});
+
+			it('follows a reference link in a normative section to its first definition, wherever that is', () => {
+				const page = [
+					'# Plurality, spec version 1',
+					'',
+					'## Golden datasets',
+					'',
+					'[Burlington] checks it.',
+					'',
+					'[glasgow]: ../../datasets.md#glasgow-city-council-election-govan-2007',
+					'',
+					'## Voting criteria',
+					'',
+					'_This section is explanatory._',
+					'',
+					'It fails the [Condorcet winner criterion](../../criteria.md#condorcet-winner-criterion), as [Glasgow][glasgow] shows.',
+					'',
+					'[burlington]: ../../datasets.md#burlington-mayoral-election-2009',
+					'[burlington]: ../../datasets.md#debian-project-leader-election-2006',
+				].join('\n');
+				const withPage = { ...merged, [specFile]: page };
+				const base = baseFrom(treeWith(withPage));
+				const results = datasets
+					.replace('Kiss is', 'Wright is')
+					.replace('Five are', 'Four are')
+					.replace('None.', 'Towns.');
+				expect(changed({ ...withPage, [datasetsFile]: results }, pages, base)).toEqual([
+					`${named} has changed its Expected result part since it was merged. ${rule}`,
+				]);
+			});
+
+			it('says no more than that a merged spec version is gone', () => {
+				expect(changed({ ...merged, [specFile]: undefined }, pages, mergedBase)).toEqual([
+					`${specFile} is missing. Each spec version has a page beside its JSON.`,
+					`${specFile} is gone, though it was merged. A version's files stay, so that whatever names the version can still be checked against it (docs/methods/README.md, "Spec versions").`,
+				]);
+			});
+
+			it('names nothing from a spec version the main branch lists but can’t read', () => {
+				const files = treeWith(merged);
+				const base = {
+					files: Object.keys(files),
+					read: (file: string) => (file === specFile ? undefined : files[file]),
+				};
+				expect(datasetsNow(datasets.replace('Kiss is', 'Wright is'), base)).toEqual([
+					`${specFile} can't be read where the branch left the main branch, so nothing checks that it hasn't changed since it was merged.`,
+				]);
 			});
 		});
 	});

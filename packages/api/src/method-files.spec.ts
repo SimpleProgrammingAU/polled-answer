@@ -7,6 +7,7 @@ import {
 	ballotTypesFileErrors,
 	catalogueEntryErrors,
 	familyFileErrors,
+	fixedParameterErrors,
 	isBallotTypesFile,
 	isCatalogueEntry,
 	isFamilyFile,
@@ -574,6 +575,10 @@ describe('specVersionFileErrors', () => {
 	it.each([
 		['a spec version with parameters and tie-break points', specVersion],
 		['a spec version with neither', { ...specVersion, parameters: [], tieBreakPoints: [] }],
+		[
+			'a spec version that fixes a parameter',
+			{ ...specVersion, fixedParameters: { equalRankings: false } },
+		],
 	])('accepts %s', (_, file) => {
 		expect(specVersionFileErrors(file)).toEqual([]);
 	});
@@ -620,7 +625,102 @@ describe('specVersionFileErrors', () => {
 			{ ...specVersion, tieBreakPoints: [{ id: 'tie-for-first' }, { id: 'tie-for-first' }] },
 			['file/tieBreakPoints/1/id repeats "tie-for-first", from file/tieBreakPoints/0/id.'],
 		],
+		[
+			'fixed parameters that fix none',
+			{ ...specVersion, fixedParameters: {} },
+			['file/fixedParameters must NOT have fewer than 1 properties'],
+		],
+		[
+			'a fixed parameter whose identifier isn’t camelCase',
+			{ ...specVersion, fixedParameters: { 'equal-rankings': false } },
+			["file/fixedParameters/equal-rankings isn't a field the schema allows."],
+		],
+		[
+			'a fixed parameter that’s one of its own',
+			{ ...specVersion, fixedParameters: { seats: 3 } },
+			[
+				'file/fixedParameters/seats fixes "seats", one of the spec version\'s own parameters. It fixes only its ballot type\'s parameters, and a poll sets each of its own.',
+			],
+		],
 	])('rejects %s', (_, file, errors) => {
 		expect(specVersionFileErrors(file)).toEqual(errors);
+	});
+});
+
+describe('fixedParameterErrors', () => {
+	it.each([
+		['boolean', false],
+		['count', { min: 1, max: 'all' }],
+		['count', { min: 'all', max: 'all' }],
+		['count', { min: 3, max: 'all' }],
+		['count', { min: 3, max: 3 }],
+		['count', { min: 1, max: Number.MAX_SAFE_INTEGER }],
+		['range', { min: -5, max: 5 }],
+		['labels', ['Good', 'Poor']],
+		['size', 3],
+	] as const)('accepts a %s of %j', (kind, value) => {
+		expect(fixedParameterErrors(kind, value, '/fixedParameters/x')).toEqual([]);
+	});
+
+	it.each([
+		['boolean', 'false', ['file/fixedParameters/x must be boolean']],
+		[
+			'count',
+			{ min: 'all', max: 3 },
+			[
+				'file/fixedParameters/x has a min of "all" and a max of 3, so in a poll with more than 3 options its min would be greater than its max. A value a spec version fixes suits every poll.',
+			],
+		],
+		[
+			'count',
+			{ min: 5, max: 3 },
+			[
+				'file/fixedParameters/x has a min of 5 and a max of 3, so in a poll with more than 3 options its min would be greater than its max. A value a spec version fixes suits every poll.',
+			],
+		],
+		[
+			'count',
+			{ min: 0, max: 'all' },
+			[
+				'file/fixedParameters/x/min must be >= 1',
+				'file/fixedParameters/x/min must be string',
+				'file/fixedParameters/x/min must be equal to constant',
+				'file/fixedParameters/x/min must match a schema in anyOf',
+			],
+		],
+		[
+			'count',
+			{ min: 1, max: 'all', step: 1 },
+			["file/fixedParameters/x/step isn't a field the schema allows."],
+		],
+		[
+			'range',
+			{ min: 5, max: 5 },
+			[
+				"file/fixedParameters/x has a min of 5 and a max of 5, but a range's min is less than its max.",
+			],
+		],
+		['range', { min: 0.5, max: 5 }, ['file/fixedParameters/x/min must be integer']],
+		[
+			'range',
+			{ min: 0, max: Number.MAX_SAFE_INTEGER + 1 },
+			['file/fixedParameters/x/max must be <= 9007199254740991'],
+		],
+		['labels', ['Good'], ['file/fixedParameters/x must NOT have fewer than 2 items']],
+		[
+			'labels',
+			['Good', 'Good'],
+			[
+				'file/fixedParameters/x must NOT have duplicate items (items ## 1 and 0 are identical)',
+			],
+		],
+		[
+			'labels',
+			['', 'Good'],
+			['file/fixedParameters/x/0 must NOT have fewer than 1 characters'],
+		],
+		['size', 0, ['file/fixedParameters/x must be >= 1']],
+	] as const)('rejects a %s of %j', (kind, value, errors) => {
+		expect(fixedParameterErrors(kind, value, '/fixedParameters/x')).toEqual(errors);
 	});
 });

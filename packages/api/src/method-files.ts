@@ -69,6 +69,69 @@ export const Parameter = Type.Object(
 /** A value {@link Parameter} accepts. */
 export type Parameter = Static<typeof Parameter>;
 
+/** A `boolean` parameter's value, in the parameter format. */
+export const BooleanValue = Type.Boolean({ description: '`true` or `false`.' });
+
+// One end of a count: a safe integer of at least 1, or "all", the poll's number of options.
+const countEnd = Type.Union(
+	[Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }), Type.Literal('all')],
+	{ description: 'A safe integer of at least 1, or `"all"`, the number of options.' },
+);
+
+/** A `count` parameter's value, in the parameter format: how many of the poll's options, at least and at most. */
+export const CountValue = Type.Object(
+	{
+		/** The fewest. */
+		min: countEnd,
+		/** The most. */
+		max: countEnd,
+	},
+	{
+		additionalProperties: false,
+		description:
+			"How many of the poll's options, at least and at most. An integer larger than the number of options stands for the number of options, and read that way, `min` is no more than `max`.",
+	},
+);
+
+/** A value {@link CountValue} accepts. */
+export type CountValue = Static<typeof CountValue>;
+
+// One end of a range: a safe integer.
+const rangeEnd = Type.Integer({
+	minimum: Number.MIN_SAFE_INTEGER,
+	maximum: Number.MAX_SAFE_INTEGER,
+	description: 'A safe integer.',
+});
+
+/** A `range` parameter's value, in the parameter format. */
+export const RangeValue = Type.Object(
+	{
+		/** The lowest. */
+		min: rangeEnd,
+		/** The highest. */
+		max: rangeEnd,
+	},
+	{ additionalProperties: false, description: 'Two safe integers, with `min` less than `max`.' },
+);
+
+/** A value {@link RangeValue} accepts. */
+export type RangeValue = Static<typeof RangeValue>;
+
+/** A `labels` parameter's value, in the parameter format. */
+export const LabelsValue = Type.Array(Type.String({ minLength: 1 }), {
+	minItems: 2,
+	uniqueItems: true,
+	description:
+		'Two or more strings, all different and none empty, in an order that the parameter gives a meaning to.',
+});
+
+/** A `size` parameter's value, in the parameter format. */
+export const SizeValue = Type.Integer({
+	minimum: 1,
+	maximum: Number.MAX_SAFE_INTEGER,
+	description: 'A safe integer of at least 1, such as a number of seats.',
+});
+
 /** One ballot type, in a version of the ballot types. */
 export const BallotType = Type.Object(
 	{
@@ -458,6 +521,12 @@ export const TieBreakPoint = Type.Object(
 /** A value {@link TieBreakPoint} accepts. */
 export type TieBreakPoint = Static<typeof TieBreakPoint>;
 
+// A value a spec version fixes one of its ballot type's parameters at, which only the parameter's kind can check.
+const fixedValue = Type.Unknown({
+	description:
+		"In the form of the parameter's kind, which the version of the ballot types gives.",
+});
+
 /** A spec version's machine-readable parts, which a poll freezes with it: `docs/methods/specs/<method>/<n>.json`. */
 export const SpecVersionFile = Type.Object(
 	{
@@ -476,6 +545,15 @@ export const SpecVersionFile = Type.Object(
 			description:
 				"The parameters a poll sets, besides its ballot type's, such as the number of seats.",
 		}),
+		/** The values it fixes some of its ballot type's parameters at, by the parameter's identifier, when it fixes any. A poll sets each of the ballot type's parameters that isn't here. */
+		fixedParameters: Type.Optional(
+			Type.Record(ParameterId, fixedValue, {
+				minProperties: 1,
+				additionalProperties: false,
+				description:
+					"The values it fixes some of its ballot type's parameters at, by the parameter's identifier. A poll sets each of the ballot type's parameters that isn't here. Left out when it fixes none.",
+			}),
+		),
 		/** Its tie-break points, each defined under a heading in its page. */
 		tieBreakPoints: Type.Array(TieBreakPoint, {
 			description: 'Its tie-break points, each defined under a heading in its page.',
@@ -508,6 +586,11 @@ const validateReferences = compile(ReferencesFile);
 const validateFamily = compile(FamilyFile);
 const validateEntry = compile(CatalogueEntry);
 const validateSpecVersion = compile(SpecVersionFile);
+const validateBoolean = compile(BooleanValue);
+const validateCount = compile(CountValue);
+const validateRange = compile(RangeValue);
+const validateLabels = compile(LabelsValue);
+const validateSize = compile(SizeValue);
 const validateByType = new Map(
 	Object.entries(referenceKinds).map(([type, schema]) => [type, compile(schema)]),
 );
@@ -837,7 +920,7 @@ export function isSpecVersionFile(value: unknown): value is SpecVersionFile {
 }
 
 /**
-Checks a spec version's machine-readable parts, as parsed from its JSON. It must have {@link SpecVersionFile}'s shape, and it defines no parameter and declares no tie-break point twice.
+Checks a spec version's machine-readable parts, as parsed from its JSON. It must have {@link SpecVersionFile}'s shape. It defines no parameter and declares no tie-break point twice, and it fixes none of its own parameters, which a poll sets. The rest of what it fixes depends on the version of the ballot types it names, which the file alone doesn't hold: whether its ballot type takes each parameter it fixes, which `pnpm check:methods` checks, and whether each value suits the parameter's kind, which {@link fixedParameterErrors} checks.
 @param file - The file's contents, parsed.
 @returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
 @example
@@ -849,14 +932,98 @@ export function specVersionFileErrors(file: unknown): string[] {
 	if (!isSpecVersionFile(file)) {
 		return schemaErrors(validateSpecVersion, file);
 	}
+	const own = new Set(file.parameters.map(({ id }) => id));
 	return [
 		...repeatedValueErrors(
 			file.parameters.map(({ id }) => id),
 			(index) => `file/parameters/${String(index)}/id`,
 		),
+		...Object.keys(file.fixedParameters ?? {})
+			.filter((id) => own.has(id))
+			.map(
+				(id) =>
+					`file/fixedParameters/${id} fixes "${id}", one of the spec version's own parameters. It fixes only its ballot type's parameters, and a poll sets each of its own.`,
+			),
 		...repeatedValueErrors(
 			file.tieBreakPoints.map(({ id }) => id),
 			(index) => `file/tieBreakPoints/${String(index)}/id`,
 		),
 	];
+}
+
+/**
+Checks a value against one kind's schema, then against the rules that schema can't express.
+@typeParam Value - What the schema accepts.
+@param validate - The kind's compiled schema.
+@param value - What to check, such as the value a spec version fixes a parameter at.
+@param at - A JSON Pointer, from `file`, to the value.
+@param rules - Says what's wrong with a value the schema accepts, or nothing.
+@returns A message for each problem, or none.
+*/
+function kindErrors<Value>(
+	validate: ValidateFunction<Value>,
+	value: unknown,
+	at: string,
+	rules: (accepted: Value) => string[] = () => [],
+): string[] {
+	return validate(value) ? rules(value) : schemaErrors(validate, value, at);
+}
+
+/**
+Checks that a fixed count suits every poll, whatever its number of options. An integer larger than the number of options stands for the number of options, so a `max` that's an integer is less than `min` in every poll with more options than it, when `min` is `"all"` or a larger integer.
+@param count - The count, which has its kind's shape.
+@param at - A JSON Pointer, from `file`, to the count.
+@returns A message when some poll's `min` would be greater than its `max`, or none.
+*/
+function fixedCountErrors({ min, max }: CountValue, at: string): string[] {
+	return max !== 'all' && (min === 'all' || min > max)
+		? [
+				`file${at} has a min of ${JSON.stringify(min)} and a max of ${String(max)}, so in a poll with more than ${String(max)} options its min would be greater than its max. A value a spec version fixes suits every poll.`,
+			]
+		: [];
+}
+
+/**
+Checks that a range's `min` is less than its `max`, which its schema can't express.
+@param range - The range, which has its kind's shape.
+@param at - A JSON Pointer, from `file`, to the range.
+@returns A message when it isn't, or none.
+*/
+function rangeErrors({ min, max }: RangeValue, at: string): string[] {
+	return min < max
+		? []
+		: [
+				`file${at} has a min of ${String(min)} and a max of ${String(max)}, but a range's min is less than its max.`,
+			];
+}
+
+/**
+Checks the value a spec version fixes one of its ballot type's parameters at, in its `fixedParameters` (docs/methods/README.md, "A spec version"). It has the form of the parameter's kind and meets the kind's rules, in every poll whatever its number of options, since every poll counted under the spec version takes it.
+@param kind - The parameter's kind, which the version of the ballot types gives.
+@param value - The value, from the spec version's JSON.
+@param at - A JSON Pointer, from `file`, to the value, such as `/fixedParameters/marked`.
+@returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
+@example
+```ts
+fixedParameterErrors('count', { min: 'all', max: 3 }, '/fixedParameters/marked'); // ['file/fixedParameters/marked has a min of "all" and a max of 3, so in a poll with more than 3 options its min would be greater than its max. A value a spec version fixes suits every poll.']
+```
+*/
+export function fixedParameterErrors(kind: ParameterKind, value: unknown, at: string): string[] {
+	switch (kind) {
+		case 'boolean': {
+			return kindErrors(validateBoolean, value, at);
+		}
+		case 'count': {
+			return kindErrors(validateCount, value, at, (count) => fixedCountErrors(count, at));
+		}
+		case 'range': {
+			return kindErrors(validateRange, value, at, (range) => rangeErrors(range, at));
+		}
+		case 'labels': {
+			return kindErrors(validateLabels, value, at);
+		}
+		case 'size': {
+			return kindErrors(validateSize, value, at);
+		}
+	}
 }

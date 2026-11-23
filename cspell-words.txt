@@ -6,6 +6,7 @@ Arkadii
 Aziz
 backticks
 Balinski
+Begich
 Benaloh
 blockquotes
 Borda
@@ -40,12 +41,16 @@ mattpocock
 minimax
 misspelt
 mixnet
+Montroll
 Moshé
 multiwinner
 Nicolaus
 Oeconomicus
+overvote
 overvotes
 Pacuit
+Palin
+Peltola
 Piotr
 polledanswer
 Procaccia
