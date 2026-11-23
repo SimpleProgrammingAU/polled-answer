@@ -205,6 +205,14 @@
 			"title": "Are Condorcet and minimax voting systems the best?",
 			"publisher": "arXiv",
 			"url": "https://doi.org/10.48550/arXiv.1807.01366"
+		},
+		{
+			"id": "commonwealth-electoral-act-1918-cth-compilation-no-81",
+			"type": "legislation",
+			"title": "Commonwealth Electoral Act 1918",
+			"jurisdiction": "Cth",
+			"version": "Compilation No. 81",
+			"url": "https://www.legislation.gov.au/C1918A00027/2026-07-01/text"
 		}
 	]
 }

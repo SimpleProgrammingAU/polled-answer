@@ -16,6 +16,10 @@ Aziz, H., Brill, M., Conitzer, V., Elkind, E., Freeman, R., & Walsh, T. (2017). 
 
 Balinski, M., & Laraki, R. (2020). Majority judgment vs. majority rule. _Social Choice and Welfare_, _54_(2–3), 429–461. <https://doi.org/10.1007/s00355-019-01200-x>
 
+## _Commonwealth Electoral Act 1918_ (Cth), Compilation No. 81
+
+_Commonwealth Electoral Act 1918_ (Cth). Compilation No. 81. <https://www.legislation.gov.au/C1918A00027/2026-07-01/text>
+
 ## Darlington (2022)
 
 Darlington, R. B. (2022). _Are Condorcet and minimax voting systems the best?_ arXiv. <https://doi.org/10.48550/arXiv.1807.01366>
