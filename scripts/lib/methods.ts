@@ -24,6 +24,7 @@ import {
 	type BallotTypesFile,
 	type CatalogueEntry,
 	type ParameterKind,
+	type Reference,
 	type SpecVersionFile,
 } from '../../packages/api/src/method-files.ts';
 import { isAt, linkTarget } from './links.ts';
@@ -1180,15 +1181,20 @@ function isSpecVersionPage(file: string): boolean {
 }
 
 /**
-Finds what a spec version's page names in a file, by linking it from a normative section, whether the link gives its target or refers to a definition elsewhere on the page, as a page names a golden dataset by linking `datasets.md#<id>`. A link from an explanatory section names nothing.
+Finds the fragments a spec version's page names in a file, by linking it from a normative section, whether the link gives its target or refers to a definition elsewhere on the page, as a page names a golden dataset by linking `datasets.md#<id>`. A link from an explanatory section names nothing.
 @param root - The repository's root, an absolute path, which the page's links resolve against.
 @param pageFile - The page's path from the repository's root.
 @param page - The page's text.
-@param file - The file the links lead to, from the repository's root.
+@param target - The file the links lead to, from the repository's root.
 @returns The fragments the links name, decoded.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
-function namedBy(root: string, pageFile: string, page: string, file: string): ReadonlySet<string> {
+function fragmentsNamedBy(
+	root: string,
+	pageFile: string,
+	page: string,
+	target: string,
+): ReadonlySet<string> {
 	const tree = parseMarkdown(page, pageFile);
 	// A reference link follows the first definition of its identifier, so each later one is set first.
 	const definitions = new Map(
@@ -1202,30 +1208,30 @@ function namedBy(root: string, pageFile: string, page: string, file: string): Re
 		.filter(({ isExplanatory }) => !isExplanatory)
 		.flatMap(({ heading, blocks }) => [heading, ...blocks])
 		.flatMap((node) => followedLinkTargets(node, definitions));
-	return fragmentsIn(root, pageFile, urls, file);
+	return fragmentsIn(root, pageFile, urls, target);
 }
 
-/** What a merged spec version's page names in a file, such as the golden datasets it names in docs/methods/datasets.md. */
-interface Naming {
+/** The fragments a merged spec version's page names in a file, such as the golden datasets it names in docs/methods/datasets.md. */
+interface FragmentNaming {
 	/** The page's path from the repository's root. */
 	readonly pageFile: string;
-	/** What it named where the branch left the main branch. */
+	/** The fragments it named where the branch left the main branch. */
 	readonly was: ReadonlySet<string>;
-	/** What it names now, or nothing when the page is gone. */
+	/** The fragments it names now, or nothing when the page is gone. */
 	readonly is: ReadonlySet<string> | undefined;
 }
 
 /**
-Finds what each spec version's page where the branch left the main branch names in a file, there and now, as `namedBy` finds it.
+Finds the fragments each spec version's page where the branch left the main branch names in a file, there and now, as `fragmentsNamedBy` finds them.
 @param files - The files the check reads.
 @param base - The files where the branch left the main branch.
-@param file - The file the pages' links lead to, from the repository's root.
+@param target - The file the pages' links lead to, from the repository's root.
 @returns Each page's, in the order the main branch lists them, apart from a page there that can't be read, which `unchangedCheck` reports.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
-function namings(files: MethodsFiles, base: BaseFiles, file: string): Naming[] {
+function fragmentNamings(files: MethodsFiles, base: BaseFiles, target: string): FragmentNaming[] {
 	return base.files
-		.filter((each) => isSpecVersionPage(each))
+		.filter((file) => isSpecVersionPage(file))
 		.flatMap((pageFile) => {
 			const before = base.read(pageFile);
 			const after = files.read(pageFile);
@@ -1234,54 +1240,61 @@ function namings(files: MethodsFiles, base: BaseFiles, file: string): Naming[] {
 				: [
 						{
 							pageFile,
-							was: namedBy(files.root, pageFile, before, file),
+							was: fragmentsNamedBy(files.root, pageFile, before, target),
 							is:
 								after === undefined
 									? undefined
-									: namedBy(files.root, pageFile, after, file),
+									: fragmentsNamedBy(files.root, pageFile, after, target),
 						},
 					];
 		});
 }
 
-/** How the messages speak of what a spec version's page names in a file. */
-interface NamedKind {
+/** The words the messages use for what a spec version's page names in a file. */
+interface NamingTerms {
 	/** What the page names, such as `golden dataset`. */
 	readonly noun: string;
+	/** How the page names one, which takes `s` and `d` as a regular verb ending in e does. */
+	readonly verb: 'cite' | 'name';
 	/** The rule that a message cites. */
 	readonly rule: string;
 }
 
 /** The golden datasets that a spec version names. */
-const namedDatasets: NamedKind = {
+const datasetTerms: NamingTerms = {
 	noun: 'golden dataset',
+	verb: 'name',
 	rule: `The golden datasets a merged spec version names never change (docs/methods/README.md, "What never changes").`,
 };
 
 /** The references that a spec version's normative sections cite. */
-const citedReferences: NamedKind = {
+const referenceTerms: NamingTerms = {
 	noun: 'reference',
+	verb: 'cite',
 	rule: `A merged spec version's normative sections always cite the same references (docs/methods/README.md, "References").`,
 };
 
 /**
-Checks that a merged spec version's page names what it named where the branch left the main branch. The check that its normative sections never change compares their text, not where their links lead, so it doesn't see a link to one golden dataset or reference changed to lead to another.
-@param naming - What the spec version's page names, there and now.
-@param kind - What the page names, for the messages.
-@returns A message for each thing it no longer names, or names now and didn't, or none. A page that's gone is reported by `unchangedCheck`.
+Checks that a merged spec version's page names the fragments it named where the branch left the main branch. The check that its normative sections never change compares their text, not where their links lead, so it doesn't see a link to one golden dataset or reference changed to lead to another.
+@param naming - The fragments the spec version's page names, there and now.
+@param terms - The words for what the page names, for the messages.
+@returns A message for each one it no longer names, or names now and didn't, or none. A page that's gone is reported by `unchangedCheck`.
 */
-function namingViolations({ pageFile, was, is }: Naming, { noun, rule }: NamedKind): string[] {
+function namingViolations(
+	{ pageFile, was, is }: FragmentNaming,
+	{ noun, verb, rule }: NamingTerms,
+): string[] {
 	if (is === undefined) {
 		return [];
 	}
 	return [
 		...[...was.difference(is)].map(
 			(id) =>
-				`${pageFile} no longer names the ${noun} "${id}", which it named when it was merged. ${rule}`,
+				`${pageFile} no longer ${verb}s the ${noun} "${id}", which it ${verb}d when it was merged. ${rule}`,
 		),
 		...[...is.difference(was)].map(
 			(id) =>
-				`${pageFile} names the ${noun} "${id}", which it didn't name when it was merged. ${rule}`,
+				`${pageFile} ${verb}s the ${noun} "${id}", which it didn't ${verb} when it was merged. ${rule}`,
 		),
 	];
 }
@@ -1392,8 +1405,8 @@ function datasetsUnchangedCheck(files: MethodsFiles): string[] {
 	if (typeof base === 'string') {
 		return [];
 	}
-	const datasetNamings = namings(files, base, datasetsFile);
-	const violations = datasetNamings.flatMap((naming) => namingViolations(naming, namedDatasets));
+	const datasetNamings = fragmentNamings(files, base, datasetsFile);
+	const violations = datasetNamings.flatMap((naming) => namingViolations(naming, datasetTerms));
 	const page = base.read(datasetsFile);
 	if (page === undefined && base.files.includes(datasetsFile)) {
 		return [
@@ -1418,50 +1431,58 @@ function datasetsUnchangedCheck(files: MethodsFiles): string[] {
 	];
 }
 
+/** A reference's entry in docs/methods/references.json, without its identifier. */
+type ReferenceEntry = Omit<Reference, 'id'>;
+
 /**
 Reads the reference list's entries, each without its identifier, so that a renamed reference's entry matches what it was.
 @param json - The reference list's text, or nothing when it's missing.
-@returns Each reference's entry by its identifier, or none when the list is missing or isn't a reference list, which `referencesCheck` reports.
+@returns Each reference's entry by its identifier, or nothing when the list is missing or isn't a reference list.
 */
-function referenceEntries(json: string | undefined): ReadonlyMap<string, object> {
+function referenceEntries(
+	json: string | undefined,
+): ReadonlyMap<string, ReferenceEntry> | undefined {
 	const checked = checkedFile(referencesFile, json ?? '', referencesFileErrors, isReferencesFile);
-	return new Map(
-		Array.isArray(checked) ? [] : checked.references.map(({ id, ...entry }) => [id, entry]),
-	);
+	return Array.isArray(checked)
+		? undefined
+		: new Map(checked.references.map(({ id, ...entry }) => [id, entry]));
 }
 
 /**
-Follows each reference that a merged spec version's page cited where the branch left the main branch to its new identifier, when it's been renamed since, as a second work by the same authors in the same year renames the first (docs/methods/README.md, "References"). A reference it no longer cites was renamed to one it cites now and didn't then, whose entry, apart from its identifier, is what the first one's was.
-@param was - The references the page cited where the branch left the main branch.
-@param is - The references it cites now.
-@param before - Each reference's entry where the branch left the main branch, as `referenceEntries` reads them.
+Follows each reference that a merged spec version's page cited where the branch left the main branch to its new identifier, when it's been renamed since, as a second work by the same authors in the same year renames the first (docs/methods/README.md, "References"). A reference it no longer cites was renamed to one it cites now and didn't then, whose entry, apart from its identifier, is what the first one's was. A page that's gone cites nothing now, so nothing is followed.
+@param naming - The references the page cited where the branch left the main branch, and cites now.
+@param before - Each reference's entry where the branch left the main branch, as `referenceEntries` reads them, or nothing when that list can't be read or isn't a reference list, so that no rename is followed.
 @param now - Each reference's entry now, read the same way.
-@returns The references it cited, each under its identifier now when it's been renamed.
+@returns The page's citations, with each reference it cited under its identifier now when it's been renamed.
 */
 function renamesFollowed(
-	was: ReadonlySet<string>,
-	is: ReadonlySet<string>,
-	before: ReadonlyMap<string, object>,
-	now: ReadonlyMap<string, object>,
-): ReadonlySet<string> {
+	naming: FragmentNaming,
+	before: ReadonlyMap<string, ReferenceEntry> | undefined,
+	now: ReadonlyMap<string, ReferenceEntry> | undefined,
+): FragmentNaming {
+	const { was, is = new Set<string>() } = naming;
 	const added = [...is.difference(was)];
-	return new Set(
-		[...was].map((id) => {
-			const entry = before.get(id);
-			const renamed = is.has(id)
-				? undefined
-				: added.find(
-						(each) => entry !== undefined && isDeepStrictEqual(now.get(each), entry),
-					);
-			return renamed ?? id;
-		}),
-	);
+	return {
+		...naming,
+		was: new Set(
+			[...was].map((id) => {
+				const entry = before?.get(id);
+				const renamed = is.has(id)
+					? undefined
+					: added.find(
+							(each) =>
+								entry !== undefined && isDeepStrictEqual(now?.get(each), entry),
+						);
+				return renamed ?? id;
+			}),
+		),
+	};
 }
 
 /**
 Checks that each merged spec version's normative sections cite the references they did where the branch left the main branch, as `namingViolations` checks what a page names, following a reference that's been renamed since, as `renamesFollowed` does (docs/methods/README.md, "References").
 @param files - The files the check reads.
-@returns A message for each reference a page no longer cites, or cites now and didn't, and one when docs/methods/references.json is listed where the branch left the main branch but can't be read there, or none. When the main branch's files can't be read at all, `unchangedCheck` says why.
+@returns A message for each reference a page no longer cites, or cites now and didn't, and one when docs/methods/references.json is listed where the branch left the main branch but can't be read there or isn't a reference list, or none. When the main branch's files can't be read at all, `unchangedCheck` says why.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
 function citationsUnchangedCheck(files: MethodsFiles): string[] {
@@ -1469,20 +1490,15 @@ function citationsUnchangedCheck(files: MethodsFiles): string[] {
 	if (typeof base === 'string') {
 		return [];
 	}
-	const json = base.read(referencesFile);
-	const before = referenceEntries(json);
+	const before = referenceEntries(base.read(referencesFile));
 	const now = referenceEntries(files.read(referencesFile));
 	return [
-		...namings(files, base, referencesPageFile).flatMap(({ pageFile, was, is }) => {
-			if (is === undefined) {
-				return [];
-			}
-			const followed = renamesFollowed(was, is, before, now);
-			return namingViolations({ pageFile, was: followed, is }, citedReferences);
-		}),
-		...(json === undefined && base.files.includes(referencesFile)
+		...fragmentNamings(files, base, referencesPageFile).flatMap((naming) =>
+			namingViolations(renamesFollowed(naming, before, now), referenceTerms),
+		),
+		...(before === undefined && base.files.includes(referencesFile)
 			? [
-					`${referencesFile} can't be read where the branch left the main branch, so a reference that a merged spec version cites and that's been renamed since can't be told from another.`,
+					`${referencesFile} can't be read where the branch left the main branch, or isn't a reference list there, so a reference that a merged spec version cites and that's been renamed since can't be told from another.`,
 				]
 			: []),
 	];
