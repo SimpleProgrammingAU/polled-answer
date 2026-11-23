@@ -2,7 +2,7 @@
 
 A golden dataset is a real election's ballots, taken from a public source, that the engine's count is checked against ([glossary](../../GLOSSARY.md)). A spec version names the golden datasets it's checked against in its Golden datasets section, linking each one here as `datasets.md#<id>`, with what it checks and the expected result ([the spec-version template](templates/spec-version.md)). Phase 3's golden tests count them ([roadmap](../roadmap.md#phase-3-tally-engine)).
 
-Each `##` section below is one golden dataset, and the id GitHub gives its heading is its identifier, fixed once a spec version names it ([README](README.md#identifiers)). A spec version's normative sections never change ([README](README.md#what-never-changes)), so neither does what a golden dataset holds once it's here: its files, each one its name, size and SHA-256, its conversion and the expected result it records. A change to any of them is a new golden dataset, with a heading of its own, as a different edition of a work is a different reference. Anything else here is corrected in place, such as the URL of a file that moves or a note on the terms of use.
+Each `##` section below is one golden dataset, and the id GitHub gives its heading is its identifier, fixed once a spec version names it ([README](README.md#identifiers)). A spec version's normative sections never change ([README](README.md#what-never-changes)), so neither does what a golden dataset holds once a merged spec version names it: its files, each one its name, size and SHA-256, its conversion and the expected result it records. A change to any of them is a new golden dataset, with a heading of its own, as a different edition of a work is a different reference. Anything else here is corrected in place, such as the URL of a file that moves, a note on the terms of use, or a golden dataset's notes.
 
 None of the files is committed. They run from a few kilobytes to hundreds of megabytes, and some sources' terms don't allow it. A test fetches each file from its source and checks its size and SHA-256 before counting it, so a file that changes fails the test rather than changing what it checks. Each golden dataset says whether its terms let it be redistributed, so that one whose source disappears can be mirrored if they do.
 
@@ -15,7 +15,8 @@ Each section opens with the election, what makes it a good test and the voting m
 - **Files:** each file's URL, size and SHA-256;
 - **Ballots:** how many count, and the informal count;
 - **Conversion:** how the source's ballots become ranked ballots;
-- **Expected result:** the result the count is checked against, or where it comes from.
+- **Expected result:** the result the count is checked against, or where it comes from;
+- **Notes**, where it has any: anything more, such as what others find when they count the ballots.
 
 | Golden dataset                                                                          |    Ballots | Voting methods it tests                                          | May be redistributed |
 | --------------------------------------------------------------------------------------- | ---------: | ---------------------------------------------------------------- | -------------------- |
@@ -81,7 +82,7 @@ Each resolves the same way whether a count eliminates candidates one at a time o
 
 The converted ballots give every option's total in every round exactly. They give 4 fewer exhausted ballots in each round, 0, 147 and 602, since the 4 that overvote first are informal here. A count that eliminates one candidate at a time takes two more rounds to reach round 2's totals, then round 3's.
 
-[rangevoting.org's analysis](https://rangevoting.org/Burlington.html) gives the head-to-head counts: more voters prefer Andy Montroll to Bob Kiss, 4,067 to 3,477, and to Kurt Wright, 4,597 to 3,668, and prefer Bob Kiss to Kurt Wright, 4,314 to 4,064. PrefLib's file gives the same counts when a group is an equal ranking and an unranked option ranks below every ranked one. Counted that way, the converted ballots give 4,064 to 3,476, 4,597 to 3,664 and 4,313 to 4,061, since they leave out the 4 informal ballots and resolve the other 2 overvotes. Either way, Andy Montroll is the Condorcet winner, so each Condorcet method that ranks an unranked option below every ranked one elects Montroll. Borda's winner depends on how `borda` scores a ballot that ranks only some options, so it comes from the independent implementations that [Glasgow's](#glasgow-city-council-election-govan-2007) expected result names, and the spec version that names this dataset records it.
+**Notes.** [rangevoting.org's analysis](https://rangevoting.org/Burlington.html) gives the head-to-head counts: more voters prefer Andy Montroll to Bob Kiss, 4,067 to 3,477, and to Kurt Wright, 4,597 to 3,668, and prefer Bob Kiss to Kurt Wright, 4,314 to 4,064. PrefLib's file gives the same counts when a group is an equal ranking and an unranked option ranks below every ranked one. Counted that way, the converted ballots give 4,064 to 3,476, 4,597 to 3,664 and 4,313 to 4,061, since they leave out the 4 informal ballots and resolve the other 2 overvotes. Either way, Andy Montroll is the Condorcet winner, so each Condorcet method that ranks an unranked option below every ranked one elects Montroll. Borda's winner depends on how `borda` scores a ballot that ranks only some options, so it comes from the independent implementations that [Glasgow's](#glasgow-city-council-election-govan-2007) expected result names, and the spec version that names this dataset records it.
 
 ## Alaska special general election, 2022
 
@@ -114,8 +115,6 @@ Alaska filled its seat in the US House of Representatives in a special general e
 
 Each option is a candidate's name as the file writes it: `Begich, Nick`, `Palin, Sarah` and `Peltola, Mary S.`. A poll for these ballots has `marked` of `{ "min": 1, "max": "all" }` and `equalRankings` of `false`.
 
-[Horowitz (2026)](https://arxiv.org/abs/2610.36494) finds that the statute, read literally, counts 29 of these ballots differently, all for how they treat a repeated candidate, which would make the final margin 5,233 rather than the official 5,240. This golden dataset follows the official count.
-
 **Expected result.** The official count, in the Division's RCV Detailed Report, tabulated on 2 September 2022, which elected Mary Peltola:
 
 | Option             | Round 1 | Round 2 |
@@ -128,6 +127,8 @@ Each option is a candidate's name as the file writes it: `Begich, Nick`, `Palin,
 | Overvotes          |     295 |     342 |
 
 The converted ballots give every option's total in both rounds exactly. Round 2's 47 new overvotes are ballots whose next ranking after Begich is an overvote. Converted, they end at Begich, so 11,290 converted ballots are exhausted in round 2.
+
+**Notes.** [Horowitz (2026)](https://arxiv.org/abs/2610.36494) finds that the statute, read literally, counts 29 of these ballots differently, all for how they treat a repeated candidate, which would make the final margin 5,233 rather than the official 5,240. This golden dataset follows the official count.
 
 [Clelland (2023)](https://arxiv.org/abs/2303.00108) gives the head-to-head counts: more voters prefer Nick Begich to Sarah Palin, 101,217 to 63,618, and to Mary Peltola, 87,859 to 79,451, and prefer Peltola to Palin, 91,266 to 86,026. The converted ballots give the same counts when an unranked option ranks below every ranked one. So Nick Begich is the Condorcet winner, and each Condorcet method that ranks an unranked option below every ranked one elects Begich. Borda's winner depends on how `borda` scores a ballot that ranks only some options, so it comes from the independent implementations that [Glasgow's](#glasgow-city-council-election-govan-2007) expected result names, and the spec version that names this dataset records it.
 
@@ -215,20 +216,20 @@ A row holds its paper's marks as they were written. A paper can be marked both a
 
 **Terms of use.** The AEC's [copyright page](https://www.aec.gov.au/footer/Copyright.htm) says: "Unless otherwise noted, the AEC has applied the Creative Commons Attribution 4.0 International Licence (Licence) to all material on this website", apart from its coat of arms, logos and maps and material from third parties, and a use of it "must not assert or imply any connection with, or endorsement by, the AEC". So the files may be redistributed under CC BY 4.0. Credit: the AEC, as "© Commonwealth of Australia".
 
-**Files.** Each is at `https://results.aec.gov.au/31496/Website/` followed by its path here.
+**Files.**
 
-| File                                                                                                                                                                   |      Bytes | SHA-256                                                            |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------: | ------------------------------------------------------------------ |
-| [`External/aec-senate-formalpreferences-31496-NSW.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-NSW.zip)                  | 41,830,246 | `0ad82e3067c0eddfdfa7df9dfc82b370d217c393f48b8c323006f936324396b0` |
-| [`External/aec-senate-formalpreferences-31496-VIC.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-VIC.zip)                  | 34,306,757 | `71cfd2168dc8295dfd33a19e321c2fe2d96edfb229d16a002e30e9d23e67aeca` |
-| [`External/aec-senate-formalpreferences-31496-QLD.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-QLD.zip)                  | 28,575,574 | `0a25d5015b7dbfcb05e3140c8a890a96aa323e1fce6c34596a384d6d87471c90` |
-| [`External/aec-senate-formalpreferences-31496-WA.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-WA.zip)                    | 13,967,111 | `c8ce58e7bedcb2c0e26308adf871cc7d3d9c4cbe986b5105e4f59472f0947846` |
-| [`External/aec-senate-formalpreferences-31496-SA.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-SA.zip)                    | 10,106,248 | `f33526464953681e00cb99d1378dce5408db3962511d2f033952033d35983168` |
-| [`External/aec-senate-formalpreferences-31496-TAS.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-TAS.zip)                  |  3,717,829 | `704b67fa2b754866086c6151694623069ce74364e3473aa1c2fd5fa812545523` |
-| [`External/aec-senate-formalpreferences-31496-ACT.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-ACT.zip)                  |  2,013,634 | `320b42fd26a45d8719efc9c54c5cc9f3d8b4370d95365b109fd2087beff1c28a` |
-| [`External/aec-senate-formalpreferences-31496-NT.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-NT.zip)                    |    783,339 | `00526d34f8dd598c8453db2136de38117513b345ecadd982ce1ad1a60cc1d4fc` |
-| [`External/SenateDopDownload-31496.zip`](https://results.aec.gov.au/31496/Website/External/SenateDopDownload-31496.zip), the distributions of preferences              |    543,243 | `a86b591b422218fd9b2f43f4adcf061007b731f0d740a614e1cfa3cf64392b1e` |
-| [`Downloads/SenateInformalByStateDownload-31496.csv`](https://results.aec.gov.au/31496/Website/Downloads/SenateInformalByStateDownload-31496.csv), the informal counts |        754 | `f2f356b903cb1f7f03078162cdabf93244c03e099f49ff2a44c07a62f7cfb7c0` |
+| File                                                                                                                                                         |      Bytes | SHA-256                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------: | ------------------------------------------------------------------ |
+| [`aec-senate-formalpreferences-31496-NSW.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-NSW.zip)                 | 41,830,246 | `0ad82e3067c0eddfdfa7df9dfc82b370d217c393f48b8c323006f936324396b0` |
+| [`aec-senate-formalpreferences-31496-VIC.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-VIC.zip)                 | 34,306,757 | `71cfd2168dc8295dfd33a19e321c2fe2d96edfb229d16a002e30e9d23e67aeca` |
+| [`aec-senate-formalpreferences-31496-QLD.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-QLD.zip)                 | 28,575,574 | `0a25d5015b7dbfcb05e3140c8a890a96aa323e1fce6c34596a384d6d87471c90` |
+| [`aec-senate-formalpreferences-31496-WA.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-WA.zip)                   | 13,967,111 | `c8ce58e7bedcb2c0e26308adf871cc7d3d9c4cbe986b5105e4f59472f0947846` |
+| [`aec-senate-formalpreferences-31496-SA.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-SA.zip)                   | 10,106,248 | `f33526464953681e00cb99d1378dce5408db3962511d2f033952033d35983168` |
+| [`aec-senate-formalpreferences-31496-TAS.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-TAS.zip)                 |  3,717,829 | `704b67fa2b754866086c6151694623069ce74364e3473aa1c2fd5fa812545523` |
+| [`aec-senate-formalpreferences-31496-ACT.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-ACT.zip)                 |  2,013,634 | `320b42fd26a45d8719efc9c54c5cc9f3d8b4370d95365b109fd2087beff1c28a` |
+| [`aec-senate-formalpreferences-31496-NT.zip`](https://results.aec.gov.au/31496/Website/External/aec-senate-formalpreferences-31496-NT.zip)                   |    783,339 | `00526d34f8dd598c8453db2136de38117513b345ecadd982ce1ad1a60cc1d4fc` |
+| [`SenateDopDownload-31496.zip`](https://results.aec.gov.au/31496/Website/External/SenateDopDownload-31496.zip), the distributions of preferences             |    543,243 | `a86b591b422218fd9b2f43f4adcf061007b731f0d740a614e1cfa3cf64392b1e` |
+| [`SenateInformalByStateDownload-31496.csv`](https://results.aec.gov.au/31496/Website/Downloads/SenateInformalByStateDownload-31496.csv), the informal counts |        754 | `f2f356b903cb1f7f03078162cdabf93244c03e099f49ff2a44c07a62f7cfb7c0` |
 
 **Ballots.** Each state's or territory's file has a row for each formal ballot, and their number matches both the AEC's formal votes and its distribution's `Total Formal Papers`. The informal counts are from `SenateInformalByStateDownload-31496.csv`. A CSV's size is its size once unzipped, and the counts are the counts in its distribution of preferences.
 
@@ -266,16 +267,16 @@ The ACT elected its Legislative Assembly by Hare-Clark on 19 October 2024, filli
 
 **Terms of use.** Elections ACT's [copyright page](https://www.elections.act.gov.au/about-the-commission/copyright) says: "You may download, display, print, copy and distribute any material on this website, in unaltered form only unless otherwise specified, for your personal use, educational use or for non-commercial use within your organisation provided the copyright to such material is attributed to the ACT Electoral Commission." Anything else needs its permission, so the files may not be redistributed. Credit: the ACT Electoral Commission.
 
-**Files.** Each is at `https://www.elections.act.gov.au/__data/assets/` followed by its path here.
+**Files.**
 
-| File                                                                                                                                          |      Bytes | SHA-256                                                            |
-| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------: | ------------------------------------------------------------------ |
-| [`text_file/0005/2603156/BrindabellaTotal.txt`](https://www.elections.act.gov.au/__data/assets/text_file/0005/2603156/BrindabellaTotal.txt)   | 10,291,076 | `994e99de7bc7044cf367b9c048fc58496ccfefd4a6e9d86fd037e66f5a1dc78b` |
-| [`text_file/0008/2603159/GinninderraTotal.txt`](https://www.elections.act.gov.au/__data/assets/text_file/0008/2603159/GinninderraTotal.txt)   | 10,968,133 | `2998ed00716043db2d0bf4767363c64b0136791a8baf7c462653eca5e83530ee` |
-| [`text_file/0019/2603161/KurrajongTotal.txt`](https://www.elections.act.gov.au/__data/assets/text_file/0019/2603161/KurrajongTotal.txt)       | 10,767,415 | `16f579bde73cad40dfd88ba2d58fb3005c6b4dba6fe5721a589c116adc209dd6` |
-| [`text_file/0020/2603162/MurrumbidgeeTotal.txt`](https://www.elections.act.gov.au/__data/assets/text_file/0020/2603162/MurrumbidgeeTotal.txt) | 11,014,424 | `5151cc15f7c0914ff0486ad4b0212b14aa1f90876275981e9d20cc0026569cc0` |
-| [`text_file/0020/2610704/YerrabiTotal.txt`](https://www.elections.act.gov.au/__data/assets/text_file/0020/2610704/YerrabiTotal.txt)           |  9,370,234 | `1d30d40b9550cc563ddf5bfdf83b1e26bc4c0c915f90760fca6495da33312aa2` |
-| [`text_file/0006/2603157/candidates.txt`](https://www.elections.act.gov.au/__data/assets/text_file/0006/2603157/candidates.txt)               |      3,667 | `5ef9b69c403ed8ab2989bd955a0545e2c6abee573d813c6fc01356e8798dbd9f` |
+| File                                                                                                                   |      Bytes | SHA-256                                                            |
+| ---------------------------------------------------------------------------------------------------------------------- | ---------: | ------------------------------------------------------------------ |
+| [`BrindabellaTotal.txt`](https://www.elections.act.gov.au/__data/assets/text_file/0005/2603156/BrindabellaTotal.txt)   | 10,291,076 | `994e99de7bc7044cf367b9c048fc58496ccfefd4a6e9d86fd037e66f5a1dc78b` |
+| [`GinninderraTotal.txt`](https://www.elections.act.gov.au/__data/assets/text_file/0008/2603159/GinninderraTotal.txt)   | 10,968,133 | `2998ed00716043db2d0bf4767363c64b0136791a8baf7c462653eca5e83530ee` |
+| [`KurrajongTotal.txt`](https://www.elections.act.gov.au/__data/assets/text_file/0019/2603161/KurrajongTotal.txt)       | 10,767,415 | `16f579bde73cad40dfd88ba2d58fb3005c6b4dba6fe5721a589c116adc209dd6` |
+| [`MurrumbidgeeTotal.txt`](https://www.elections.act.gov.au/__data/assets/text_file/0020/2603162/MurrumbidgeeTotal.txt) | 11,014,424 | `5151cc15f7c0914ff0486ad4b0212b14aa1f90876275981e9d20cc0026569cc0` |
+| [`YerrabiTotal.txt`](https://www.elections.act.gov.au/__data/assets/text_file/0020/2610704/YerrabiTotal.txt)           |  9,370,234 | `1d30d40b9550cc563ddf5bfdf83b1e26bc4c0c915f90760fca6495da33312aa2` |
+| [`candidates.txt`](https://www.elections.act.gov.au/__data/assets/text_file/0006/2603157/candidates.txt)               |      3,667 | `5ef9b69c403ed8ab2989bd955a0545e2c6abee573d813c6fc01356e8798dbd9f` |
 
 The official distributions of preferences are spreadsheets on its [distribution of preferences page](https://www.elections.act.gov.au/elections/previous-assembly-elections/2024-election/distribution-of-preferences-2024). Table 1 of each district counts ballot papers, and table 2 counts votes.
 
