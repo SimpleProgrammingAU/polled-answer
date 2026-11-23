@@ -52,6 +52,10 @@ Pacuit, E. (2019). _Voting methods_. The Stanford Encyclopedia of Philosophy. <h
 
 Schulze, M. (2011). A new monotonic, clone-independent, reversal symmetric, and Condorcet-consistent single-winner election method. _Social Choice and Welfare_, _36_(2), 267–303. <https://doi.org/10.1007/s00355-010-0475-4>
 
+## Schulze (2026)
+
+Schulze, M. (2026). _The Schulze method of voting_. arXiv. <https://arxiv.org/abs/1804.02973v19>
+
 ## Tasmanian Electoral Commission (n.d.)
 
 Tasmanian Electoral Commission. (n.d.). _Tasmania's Hare-Clark electoral system_. Retrieved November 21, 2026, from <https://www.tec.tas.gov.au/info/Publications/HareClark.html>
