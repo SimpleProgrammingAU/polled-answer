@@ -8,10 +8,9 @@
 			"criterion": "condorcet-winner-criterion",
 			"passes": true,
 			"sources": [
-				{ "reference": "tideman-1987", "at": "pp. 185–186" },
+				{ "reference": "tideman-1987", "at": "p. 204" },
 				{ "reference": "tideman-2023", "at": "Section 5" }
 			]
 		}
-	],
-	"expectedParameters": []
+	]
 }
