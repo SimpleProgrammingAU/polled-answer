@@ -1441,5 +1441,152 @@ describe('methodsViolations', () => {
 				]);
 			});
 		});
+
+		describe('a reference that a merged spec version cites', () => {
+			const referencesFile = 'docs/methods/references.json';
+			const specFile = 'docs/methods/specs/plurality/1.md';
+			const method = 'docs/methods/specs/plurality/method.json';
+			const specPage = [
+				'# Plurality, spec version 1',
+				'',
+				'## Official rules',
+				'',
+				'It follows [Felsenthal (2012)][rules].',
+				'',
+				'## Voting criteria',
+				'',
+				'_This section is explanatory._',
+				'',
+				'It fails the [Condorcet winner criterion](../../criteria.md#condorcet-winner-criterion) ([Tideman, 1995](../../references.md#tideman-1995)).',
+				'',
+				'[rules]: ../../references.md#felsenthal-2012',
+			].join('\n');
+			const merged = {
+				[frameworkFile]: framework,
+				[method]: JSON.stringify({ ...plurality, expectedParameters: undefined }),
+				[specFile]: specPage,
+				'docs/methods/specs/plurality/1.json': JSON.stringify({
+					ballotTypesVersion: 1,
+					tieBreaksVersion: 1,
+					parameters: [],
+					tieBreakPoints: [],
+				}),
+			};
+			const mergedBase = baseFrom(treeWith(merged));
+			// The list's first reference, Felsenthal (2012), which the spec version follows, and the others.
+			const felsenthal = {
+				id: 'felsenthal-2012',
+				type: 'book' as const,
+				authors: [{ family: 'Felsenthal', given: 'Dan S.' }],
+				year: 2012,
+				title: 'Paradoxes',
+				publisher: 'Springer',
+			};
+			const others = list.references.slice(1);
+			// A second work by Felsenthal in 2012, whose title comes after the first's.
+			const second = { ...felsenthal, id: 'felsenthal-2012b', title: 'Voting procedures' };
+
+			// The reference list and its page, with these references.
+			function withList(...references: ReferencesFile['references']): Record<string, string> {
+				const file = { references };
+				return {
+					[referencesFile]: JSON.stringify(file),
+					'docs/methods/references.md': referencesPage(file),
+				};
+			}
+
+			// The merged files, with Felsenthal (2012) renamed `felsenthal-2012a` beside a second work, and its entry this.
+			function renamed(entry: typeof felsenthal): Record<string, string> {
+				return {
+					...merged,
+					...withList(entry, second, ...others),
+					[method]: JSON.stringify({
+						...plurality,
+						criteria: [
+							{
+								...plurality.criteria[0],
+								sources: [{ reference: entry.id }, { reference: second.id }],
+							},
+						],
+						expectedParameters: undefined,
+					}),
+					[specFile]: specPage.replace('#felsenthal-2012', () => `#${entry.id}`),
+				};
+			}
+
+			// The rule a merged spec version breaks when what it cites changes.
+			const rule = `A merged spec version's normative sections always cite the same references (docs/methods/README.md, "References").`;
+
+			it('accepts a citation that leads where it did, a correction in place, and a changed explanatory citation', () => {
+				const corrected = withList(
+					{ ...felsenthal, title: 'Paradoxes of voting' },
+					...others,
+				);
+				const explanatory = specPage.replace('#tideman-1995', '#black-1958');
+				expect(changed(merged, pages, mergedBase)).toEqual([]);
+				expect(changed({ ...merged, ...corrected }, pages, mergedBase)).toEqual([]);
+				expect(changed({ ...merged, [specFile]: explanatory }, pages, mergedBase)).toEqual(
+					[],
+				);
+			});
+
+			it('follows a reference renamed beside a second work by the same authors in the same year', () => {
+				expect(
+					changed(renamed({ ...felsenthal, id: 'felsenthal-2012a' }), pages, mergedBase),
+				).toEqual([]);
+			});
+
+			it('reports a reference renamed with an entry that changed too', () => {
+				const entry = { ...felsenthal, id: 'felsenthal-2012a', publisher: 'Springer Cham' };
+				expect(changed(renamed(entry), pages, mergedBase)).toEqual([
+					`${specFile} no longer names the reference "felsenthal-2012", which it named when it was merged. ${rule}`,
+					`${specFile} names the reference "felsenthal-2012a", which it didn't name when it was merged. ${rule}`,
+				]);
+			});
+
+			// The spec version's page with a link that gives its target in place of its reference link.
+			const inline = specPage
+				.replace(
+					'[Felsenthal (2012)][rules]',
+					'[Felsenthal (2012)](../../references.md#felsenthal-2012)',
+				)
+				.replace('\n\n[rules]: ../../references.md#felsenthal-2012', '');
+
+			it.each([
+				['its link definition', specPage],
+				['a link that gives its target', inline],
+			])(
+				'reports a normative citation that now leads to another reference, by %s',
+				(_, page) => {
+					const base = baseFrom(treeWith({ ...merged, [specFile]: page }));
+					const elsewhere = page.replace('#felsenthal-2012', '#black-1958');
+					expect(changed({ ...merged, [specFile]: elsewhere }, pages, base)).toEqual([
+						`${specFile} no longer names the reference "felsenthal-2012", which it named when it was merged. ${rule}`,
+						`${specFile} names the reference "black-1958", which it didn't name when it was merged. ${rule}`,
+					]);
+				},
+			);
+
+			it('says nothing of a spec version the main branch didn’t have', () => {
+				const page = specPage.replace('#felsenthal-2012', '#black-1958');
+				const base = baseFrom(treeWith({ [frameworkFile]: framework }));
+				expect(changed({ ...merged, [specFile]: page }, pages, base)).toEqual([]);
+			});
+
+			it('reports a reference list the main branch lists but can’t read, and follows no rename', () => {
+				const files = treeWith(merged);
+				const base = {
+					files: Object.keys(files),
+					read: (file: string) => (file === referencesFile ? undefined : files[file]),
+				};
+				expect(
+					changed(renamed({ ...felsenthal, id: 'felsenthal-2012a' }), pages, base),
+				).toEqual([
+					`${specFile} no longer names the reference "felsenthal-2012", which it named when it was merged. ${rule}`,
+					`${specFile} names the reference "felsenthal-2012a", which it didn't name when it was merged. ${rule}`,
+					`${referencesFile} can't be read where the branch left the main branch, so a reference that a merged spec version cites and that's been renamed since can't be told from another.`,
+				]);
+			});
+		});
 	});
 });

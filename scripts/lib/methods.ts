@@ -1180,14 +1180,15 @@ function isSpecVersionPage(file: string): boolean {
 }
 
 /**
-Finds the golden datasets that a spec version's page names, by linking them as `datasets.md#<id>` from a normative section, whether the link gives its target or refers to a definition elsewhere on the page. A link from an explanatory section names none.
+Finds what a spec version's page names in a file, by linking it from a normative section, whether the link gives its target or refers to a definition elsewhere on the page, as a page names a golden dataset by linking `datasets.md#<id>`. A link from an explanatory section names nothing.
 @param root - The repository's root, an absolute path, which the page's links resolve against.
 @param pageFile - The page's path from the repository's root.
 @param page - The page's text.
-@returns The golden datasets' identifiers.
+@param file - The file the links lead to, from the repository's root.
+@returns The fragments the links name, decoded.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
-function datasetsNamedBy(root: string, pageFile: string, page: string): ReadonlySet<string> {
+function namedBy(root: string, pageFile: string, page: string, file: string): ReadonlySet<string> {
 	const tree = parseMarkdown(page, pageFile);
 	// A reference link follows the first definition of its identifier, so each later one is set first.
 	const definitions = new Map(
@@ -1201,29 +1202,30 @@ function datasetsNamedBy(root: string, pageFile: string, page: string): Readonly
 		.filter(({ isExplanatory }) => !isExplanatory)
 		.flatMap(({ heading, blocks }) => [heading, ...blocks])
 		.flatMap((node) => followedLinkTargets(node, definitions));
-	return fragmentsIn(root, pageFile, urls, datasetsFile);
+	return fragmentsIn(root, pageFile, urls, file);
 }
 
-/** The golden datasets that a merged spec version's page names. */
-interface DatasetNaming {
+/** What a merged spec version's page names in a file, such as the golden datasets it names in docs/methods/datasets.md. */
+interface Naming {
 	/** The page's path from the repository's root. */
 	readonly pageFile: string;
-	/** Those it named where the branch left the main branch. */
+	/** What it named where the branch left the main branch. */
 	readonly was: ReadonlySet<string>;
-	/** Those it names now, or nothing when the page is gone. */
+	/** What it names now, or nothing when the page is gone. */
 	readonly is: ReadonlySet<string> | undefined;
 }
 
 /**
-Finds the golden datasets that each spec version's page where the branch left the main branch names, there and now, as `datasetsNamedBy` finds them.
+Finds what each spec version's page where the branch left the main branch names in a file, there and now, as `namedBy` finds it.
 @param files - The files the check reads.
 @param base - The files where the branch left the main branch.
+@param file - The file the pages' links lead to, from the repository's root.
 @returns Each page's, in the order the main branch lists them, apart from a page there that can't be read, which `unchangedCheck` reports.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
-function datasetNamings(files: MethodsFiles, base: BaseFiles): DatasetNaming[] {
+function namings(files: MethodsFiles, base: BaseFiles, file: string): Naming[] {
 	return base.files
-		.filter((file) => isSpecVersionPage(file))
+		.filter((each) => isSpecVersionPage(each))
 		.flatMap((pageFile) => {
 			const before = base.read(pageFile);
 			const after = files.read(pageFile);
@@ -1232,34 +1234,54 @@ function datasetNamings(files: MethodsFiles, base: BaseFiles): DatasetNaming[] {
 				: [
 						{
 							pageFile,
-							was: datasetsNamedBy(files.root, pageFile, before),
+							was: namedBy(files.root, pageFile, before, file),
 							is:
 								after === undefined
 									? undefined
-									: datasetsNamedBy(files.root, pageFile, after),
+									: namedBy(files.root, pageFile, after, file),
 						},
 					];
 		});
 }
 
+/** How the messages speak of what a spec version's page names in a file. */
+interface NamedKind {
+	/** What the page names, such as `golden dataset`. */
+	readonly noun: string;
+	/** The rule that a message cites. */
+	readonly rule: string;
+}
+
+/** The golden datasets that a spec version names. */
+const namedDatasets: NamedKind = {
+	noun: 'golden dataset',
+	rule: `The golden datasets a merged spec version names never change (docs/methods/README.md, "What never changes").`,
+};
+
+/** The references that a spec version's normative sections cite. */
+const citedReferences: NamedKind = {
+	noun: 'reference',
+	rule: `A merged spec version's normative sections always cite the same references (docs/methods/README.md, "References").`,
+};
+
 /**
-Checks that a merged spec version names the golden datasets it named where the branch left the main branch. The check that its normative sections never change compares their text, not where their links lead, so it doesn't see a link to one golden dataset changed to lead to another, which would leave the first free to change.
-@param naming - The golden datasets the spec version's page names, there and now.
-@returns A message for each golden dataset it no longer names, or names now and didn't, or none. A page that's gone is reported by `unchangedCheck`.
+Checks that a merged spec version's page names what it named where the branch left the main branch. The check that its normative sections never change compares their text, not where their links lead, so it doesn't see a link to one golden dataset or reference changed to lead to another.
+@param naming - What the spec version's page names, there and now.
+@param kind - What the page names, for the messages.
+@returns A message for each thing it no longer names, or names now and didn't, or none. A page that's gone is reported by `unchangedCheck`.
 */
-function namingViolations({ pageFile, was, is }: DatasetNaming): string[] {
+function namingViolations({ pageFile, was, is }: Naming, { noun, rule }: NamedKind): string[] {
 	if (is === undefined) {
 		return [];
 	}
-	const rule = `The golden datasets a merged spec version names never change (docs/methods/README.md, "What never changes").`;
 	return [
 		...[...was.difference(is)].map(
 			(id) =>
-				`${pageFile} no longer names the golden dataset "${id}", which it named when it was merged. ${rule}`,
+				`${pageFile} no longer names the ${noun} "${id}", which it named when it was merged. ${rule}`,
 		),
 		...[...is.difference(was)].map(
 			(id) =>
-				`${pageFile} names the golden dataset "${id}", which it didn't name when it was merged. ${rule}`,
+				`${pageFile} names the ${noun} "${id}", which it didn't name when it was merged. ${rule}`,
 		),
 	];
 }
@@ -1370,8 +1392,8 @@ function datasetsUnchangedCheck(files: MethodsFiles): string[] {
 	if (typeof base === 'string') {
 		return [];
 	}
-	const namings = datasetNamings(files, base);
-	const violations = namings.flatMap((naming) => namingViolations(naming));
+	const datasetNamings = namings(files, base, datasetsFile);
+	const violations = datasetNamings.flatMap((naming) => namingViolations(naming, namedDatasets));
 	const page = base.read(datasetsFile);
 	if (page === undefined && base.files.includes(datasetsFile)) {
 		return [
@@ -1381,7 +1403,9 @@ function datasetsUnchangedCheck(files: MethodsFiles): string[] {
 	}
 	// Each golden dataset named, with the last page that names it.
 	const named = new Map(
-		namings.flatMap(({ pageFile, was }) => [...was].map((id) => [id, pageFile] as const)),
+		datasetNamings.flatMap(({ pageFile, was }) =>
+			[...was].map((id) => [id, pageFile] as const),
+		),
 	);
 	const before = datasetSections(page ?? '');
 	const now = datasetSections(files.read(datasetsFile) ?? '');
@@ -1395,7 +1419,77 @@ function datasetsUnchangedCheck(files: MethodsFiles): string[] {
 }
 
 /**
-Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds"): the ballot types and the tie-break framework, whose versions run from 1 with no gaps, the templates, the families, the voting criteria, the golden datasets, the reference list and the catalogue, with each voting method's spec versions. No merged version has changed since the branch left the main branch, and nor has what a golden dataset holds once a merged spec version names it. Every family has a voting method, and every reference is cited by a catalogue entry or linked from a page in docs/. Those two are checked only once every catalogue entry can be read, so that a problem in an entry isn't reported again as a family or a reference that nothing uses.
+Reads the reference list's entries, each without its identifier, so that a renamed reference's entry matches what it was.
+@param json - The reference list's text, or nothing when it's missing.
+@returns Each reference's entry by its identifier, or none when the list is missing or isn't a reference list, which `referencesCheck` reports.
+*/
+function referenceEntries(json: string | undefined): ReadonlyMap<string, object> {
+	const checked = checkedFile(referencesFile, json ?? '', referencesFileErrors, isReferencesFile);
+	return new Map(
+		Array.isArray(checked) ? [] : checked.references.map(({ id, ...entry }) => [id, entry]),
+	);
+}
+
+/**
+Follows each reference that a merged spec version's page cited where the branch left the main branch to its new identifier, when it's been renamed since, as a second work by the same authors in the same year renames the first (docs/methods/README.md, "References"). A reference it no longer cites was renamed to one it cites now and didn't then, whose entry, apart from its identifier, is what the first one's was.
+@param was - The references the page cited where the branch left the main branch.
+@param is - The references it cites now.
+@param before - Each reference's entry where the branch left the main branch, as `referenceEntries` reads them.
+@param now - Each reference's entry now, read the same way.
+@returns The references it cited, each under its identifier now when it's been renamed.
+*/
+function renamesFollowed(
+	was: ReadonlySet<string>,
+	is: ReadonlySet<string>,
+	before: ReadonlyMap<string, object>,
+	now: ReadonlyMap<string, object>,
+): ReadonlySet<string> {
+	const added = [...is.difference(was)];
+	return new Set(
+		[...was].map((id) => {
+			const entry = before.get(id);
+			const renamed = is.has(id)
+				? undefined
+				: added.find(
+						(each) => entry !== undefined && isDeepStrictEqual(now.get(each), entry),
+					);
+			return renamed ?? id;
+		}),
+	);
+}
+
+/**
+Checks that each merged spec version's normative sections cite the references they did where the branch left the main branch, as `namingViolations` checks what a page names, following a reference that's been renamed since, as `renamesFollowed` does (docs/methods/README.md, "References").
+@param files - The files the check reads.
+@returns A message for each reference a page no longer cites, or cites now and didn't, and one when docs/methods/references.json is listed where the branch left the main branch but can't be read there, or none. When the main branch's files can't be read at all, `unchangedCheck` says why.
+@throws An {@link AssertionError} when the Markdown parser fails.
+*/
+function citationsUnchangedCheck(files: MethodsFiles): string[] {
+	const { base } = files;
+	if (typeof base === 'string') {
+		return [];
+	}
+	const json = base.read(referencesFile);
+	const before = referenceEntries(json);
+	const now = referenceEntries(files.read(referencesFile));
+	return [
+		...namings(files, base, referencesPageFile).flatMap(({ pageFile, was, is }) => {
+			if (is === undefined) {
+				return [];
+			}
+			const followed = renamesFollowed(was, is, before, now);
+			return namingViolations({ pageFile, was: followed, is }, citedReferences);
+		}),
+		...(json === undefined && base.files.includes(referencesFile)
+			? [
+					`${referencesFile} can't be read where the branch left the main branch, so a reference that a merged spec version cites and that's been renamed since can't be told from another.`,
+				]
+			: []),
+	];
+}
+
+/**
+Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds"): the ballot types and the tie-break framework, whose versions run from 1 with no gaps, the templates, the families, the voting criteria, the golden datasets, the reference list and the catalogue, with each voting method's spec versions. No merged version has changed since the branch left the main branch, nor has what a golden dataset holds once a merged spec version names it, and a merged spec version's normative sections cite the same references. Every family has a voting method, and every reference is cited by a catalogue entry or linked from a page in docs/. Those two are checked only once every catalogue entry can be read, so that a problem in an entry isn't reported again as a family or a reference that nothing uses.
 @param files - The files the check reads.
 @returns A message for each problem, or none.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
@@ -1449,5 +1543,6 @@ export function methodsViolations(files: MethodsFiles): string[] {
 		...catalogue.violations,
 		...unchangedCheck(files),
 		...datasetsUnchangedCheck(files),
+		...citationsUnchangedCheck(files),
 	];
 }
