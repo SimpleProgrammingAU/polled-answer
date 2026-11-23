@@ -81,12 +81,13 @@ describe('ballotTypesViolations', () => {
 		]);
 	});
 
-	it('gives the ballot types it lists, or nothing when the JSON has problems', () => {
+	it('gives what the JSON holds, or nothing when it has problems', () => {
 		const text = json(['ranked', 'Ranked']);
-		expect(ballotTypesViolations(directory, 1, text, page('## Ranked')).ballotTypes).toEqual([
-			{ id: 'ranked', name: 'Ranked', parameters: [] },
-		]);
-		expect(ballotTypesViolations(directory, 1, '[', page()).ballotTypes).toBeUndefined();
+		expect(ballotTypesViolations(directory, 1, text, page('## Ranked')).file).toEqual({
+			parameters: [],
+			ballotTypes: [{ id: 'ranked', name: 'Ranked', parameters: [] }],
+		});
+		expect(ballotTypesViolations(directory, 1, '[', page()).file).toBeUndefined();
 	});
 
 	it.each([
@@ -813,6 +814,21 @@ describe('methodsViolations', () => {
 			return changed({ ...withSpec, ...files });
 		}
 
+		// Australian Senate STV's entry, with a spec version 1 that adds the number of seats and fixes these parameters.
+		function senateFixing(fixedParameters: Readonly<Record<string, unknown>>) {
+			return {
+				[entryFile]: JSON.stringify({ ...senate, expectedParameters: undefined }),
+				'docs/methods/specs/au-stv-senate/1.md':
+					'# Australian Senate STV, spec version 1\n\n## Counting',
+				'docs/methods/specs/au-stv-senate/1.json': JSON.stringify({
+					...spec,
+					parameters: [{ id: 'seats', name: 'Seats', kind: 'size' }],
+					fixedParameters,
+					tieBreakPoints: [],
+				}),
+			};
+		}
+
 		it('accepts a spec version', () => {
 			expect(specChanged({})).toEqual([]);
 		});
@@ -910,6 +926,16 @@ describe('methodsViolations', () => {
 				}),
 			).toEqual([
 				'docs/methods/specs/au-stv-senate/1.json: file/parameters/1/id is "marked", which its ballot type, "ranked", takes already. A spec version\'s parameters are those it adds to its ballot type\'s.',
+			]);
+		});
+
+		it('accepts a parameter its ballot type takes, fixed at a value of its kind, and reports others', () => {
+			expect(specChanged(senateFixing({ marked: { min: 1, max: 'all' } }))).toEqual([]);
+			expect(
+				specChanged(senateFixing({ marked: { min: 'all', max: 3 }, equalRankings: false })),
+			).toEqual([
+				'docs/methods/specs/au-stv-senate/1.json: file/fixedParameters/marked has a min of "all" and a max of 3, so in a poll with more than 3 options its min would be greater than its max. A value a spec version fixes suits every poll.',
+				'docs/methods/specs/au-stv-senate/1.json: file/fixedParameters/equalRankings fixes "equalRankings", which its ballot type, "ranked", doesn\'t take in version 1 of the ballot types.',
 			]);
 		});
 

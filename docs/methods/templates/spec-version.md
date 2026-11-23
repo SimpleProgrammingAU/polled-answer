@@ -14,7 +14,7 @@ _The edition of the official rules this spec version follows, cited from the ref
 
 ## Ballots
 
-_The ballot type it counts, which its catalogue entry names, from the version of the ballot types that `{n}.json` names, with a link to its section there. Which of the ballot type's parameters it fixes or narrows, and which each poll sets, and what each parameter in `{n}.json` means: `{n}.json` holds the values, which this section explains and never repeats. Then each validity rule it adds to its ballot type's, in full, or a sentence saying it adds none._
+_The ballot type it counts, which its catalogue entry names, from the version of the ballot types that `{n}.json` names, with a link to its section there. Which of the ballot type's parameters it fixes, in `{n}.json`'s `fixedParameters`, or narrows, and which each poll sets, and what each parameter in `{n}.json` means: `{n}.json` holds the values, which this section explains and never repeats. Then each validity rule it adds to its ballot type's, in full, or a sentence saying it adds none._
 
 ## Counting
 

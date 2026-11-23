@@ -11,6 +11,7 @@ import {
 	ballotTypesFileErrors,
 	catalogueEntryErrors,
 	familyFileErrors,
+	fixedParameterErrors,
 	identifierPattern,
 	isBallotTypesFile,
 	isCatalogueEntry,
@@ -20,7 +21,9 @@ import {
 	referencesFileErrors,
 	specVersionFileErrors,
 	type BallotType,
+	type BallotTypesFile,
 	type CatalogueEntry,
+	type ParameterKind,
 	type SpecVersionFile,
 } from '../../packages/api/src/method-files.ts';
 import { isAt, linkTarget } from './links.ts';
@@ -121,7 +124,7 @@ Checks a version of the ballot types (docs/methods/README.md, "What each file ho
 @param version - The version's number.
 @param json - The text of `<n>.json`.
 @param page - The text of `<n>.md`.
-@returns A message for each problem, and the ballot types, or nothing in their place when the JSON has problems.
+@returns A message for each problem, and what the JSON holds, or nothing in its place when it has problems.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
 @example
 ```ts
@@ -133,11 +136,11 @@ export function ballotTypesViolations(
 	version: number,
 	json: string,
 	page: string,
-): { readonly violations: string[]; readonly ballotTypes: readonly BallotType[] | undefined } {
+): { readonly violations: string[]; readonly file: BallotTypesFile | undefined } {
 	const file = `${directory}/${String(version)}.json`;
 	const checked = checkedFile(file, json, ballotTypesFileErrors, isBallotTypesFile);
 	return Array.isArray(checked)
-		? { violations: checked, ballotTypes: undefined }
+		? { violations: checked, file: undefined }
 		: {
 				violations: headingViolations(
 					file,
@@ -145,7 +148,7 @@ export function ballotTypesViolations(
 					page,
 					checked.ballotTypes,
 				),
-				ballotTypes: checked.ballotTypes,
+				file: checked,
 			};
 }
 
@@ -230,14 +233,17 @@ const appliesTo = /^For voting methods that elect (?<elects>one|several)\.$/v;
 // Ballot types, by identifier, each with the parameters it takes.
 type BallotTypeParameters = ReadonlyMap<string, ReadonlySet<string>>;
 
+// One version's ballot types, by identifier, each with the parameters it takes, by identifier, with their kinds.
+type VersionBallotTypes = ReadonlyMap<string, ReadonlyMap<string, ParameterKind>>;
+
 /** What exists, for checking what the catalogue entries name. */
 interface Existing {
 	/** The families, by identifier, each with the path of its JSON file. */
 	readonly families: ReadonlyMap<string, string>;
 	/** The ballot types that a version of the ballot types lists, by identifier, each with the parameters it takes in any version. */
 	readonly ballotTypes: BallotTypeParameters;
-	/** Each version of the ballot types that has both its files, by number: its ballot types, each with the parameters it takes, or nothing when its JSON has problems. */
-	readonly ballotTypeVersions: ReadonlyMap<number, BallotTypeParameters | undefined>;
+	/** Each version of the ballot types that has both its files, by number: its ballot types, each with the parameters it takes and their kinds, or nothing when its JSON has problems. */
+	readonly ballotTypeVersions: ReadonlyMap<number, VersionBallotTypes | undefined>;
 	/** The versions of the tie-break framework that have a page. */
 	readonly tieBreakVersions: ReadonlySet<number>;
 	/** The voting criteria that criteria.md defines, by identifier, each with `one` or `several` when it's only for voting methods that elect that many. */
@@ -266,32 +272,34 @@ function directoryCheck<HasJson extends boolean>(
 /**
 Checks the ballot types' directory, as `versionedDirectoryCheck` does, and each version, as {@link ballotTypesViolations} does, in order.
 @param files - The files the check reads.
-@returns A message for each problem, every ballot type that a version defines without problems, with the parameters it takes in any of them, and each version's ballot types.
+@returns A message for each problem, every ballot type that a version defines without problems, with the parameters it takes in any of them, and each version's ballot types, with the parameters each takes there and their kinds.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
 */
 function ballotTypesCheck(files: MethodsFiles): {
 	readonly violations: string[];
 	readonly ballotTypes: BallotTypeParameters;
-	readonly versions: ReadonlyMap<number, BallotTypeParameters | undefined>;
+	readonly versions: ReadonlyMap<number, VersionBallotTypes | undefined>;
 } {
 	const directory = directoryCheck(files, ballotTypesLayout);
 	const violations = [...directory.violations];
 	const listed = new Map<string, Set<string>>();
-	const versions = new Map<number, BallotTypeParameters | undefined>();
+	const versions = new Map<number, VersionBallotTypes | undefined>();
 	for (const { version, page, json } of directory.versions) {
 		const checked = ballotTypesViolations(ballotTypesDirectory, version, json.text, page);
 		violations.push(...checked.violations);
-		if (checked.ballotTypes === undefined) {
+		if (checked.file === undefined) {
 			versions.set(version, undefined);
 			continue;
 		}
-		for (const { id, parameters } of checked.ballotTypes) {
+		const { parameters: defined, ballotTypes } = checked.file;
+		for (const { id, parameters } of ballotTypes) {
 			listed.set(id, (listed.get(id) ?? new Set()).union(new Set(parameters)));
 		}
-		versions.set(
-			version,
-			new Map(checked.ballotTypes.map(({ id, parameters }) => [id, new Set(parameters)])),
-		);
+		const kinds = ballotTypes.map(({ id, parameters }) => {
+			const taken = defined.filter((parameter) => parameters.includes(parameter.id));
+			return [id, new Map(taken.map((parameter) => [parameter.id, parameter.kind]))] as const;
+		});
+		versions.set(version, new Map(kinds));
 	}
 	return { violations, ballotTypes: listed, versions };
 }
@@ -756,7 +764,35 @@ function tieBreakPointViolations(
 }
 
 /**
-Checks that the versions of the ballot types and the tie-break framework that a spec version names exist, that the ballot types version defines its voting method's ballot type, and that none of the spec version's parameters is one its ballot type takes already.
+Checks the parameters a spec version fixes (docs/methods/README.md, "A spec version"): each is one its ballot type takes, in the version of the ballot types it names, and its value suits the parameter's kind in every poll, as `fixedParameterErrors` checks.
+@param entry - The voting method's catalogue entry, which has its shape.
+@param jsonFile - The spec version's JSON's path from the repository's root, for the messages.
+@param declared - Its JSON, which has its shape.
+@param taken - The parameters its ballot type takes in that version, with their kinds, or nothing when the version or the ballot type is missing, which is reported already.
+@returns A message for each problem, or none.
+*/
+function fixedParameterViolations(
+	entry: CatalogueEntry,
+	jsonFile: string,
+	declared: SpecVersionFile,
+	taken: ReadonlyMap<string, ParameterKind> | undefined,
+): string[] {
+	if (taken === undefined) {
+		return [];
+	}
+	return Object.entries(declared.fixedParameters ?? {}).flatMap(([id, value]) => {
+		const kind = taken.get(id);
+		const at = `/fixedParameters/${id}`;
+		return kind === undefined
+			? [
+					`${jsonFile}: file${at} fixes "${id}", which its ballot type, "${entry.ballotType}", doesn't take in version ${String(declared.ballotTypesVersion)} of the ballot types.`,
+				]
+			: fixedParameterErrors(kind, value, at).map((error) => `${jsonFile}: ${error}`);
+	});
+}
+
+/**
+Checks that the versions of the ballot types and the tie-break framework that a spec version names exist, that the ballot types version defines its voting method's ballot type, that none of the spec version's parameters is one its ballot type takes already, and that it fixes only parameters its ballot type takes, each at a value of its kind.
 @param entry - The voting method's catalogue entry, which has its shape.
 @param jsonFile - The spec version's JSON's path from the repository's root, for the messages.
 @param declared - Its JSON, which has its shape.
@@ -790,6 +826,7 @@ function namedVersionViolations(
 			);
 		}
 	}
+	violations.push(...fixedParameterViolations(entry, jsonFile, declared, taken));
 	if (!existing.tieBreakVersions.has(declared.tieBreaksVersion)) {
 		const tieBreaksVersion = String(declared.tieBreaksVersion);
 		violations.push(
