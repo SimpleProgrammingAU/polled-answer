@@ -83,11 +83,11 @@ describe('ballotTypesViolations', () => {
 
 	it('gives what the JSON holds, or nothing when it has problems', () => {
 		const text = json(['ranked', 'Ranked']);
-		expect(ballotTypesViolations(directory, 1, text, page('## Ranked')).file).toEqual({
+		expect(ballotTypesViolations(directory, 1, text, page('## Ranked')).parsed).toEqual({
 			parameters: [],
 			ballotTypes: [{ id: 'ranked', name: 'Ranked', parameters: [] }],
 		});
-		expect(ballotTypesViolations(directory, 1, '[', page()).file).toBeUndefined();
+		expect(ballotTypesViolations(directory, 1, '[', page()).parsed).toBeUndefined();
 	});
 
 	it.each([

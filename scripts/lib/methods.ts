@@ -137,11 +137,11 @@ export function ballotTypesViolations(
 	version: number,
 	json: string,
 	page: string,
-): { readonly violations: string[]; readonly file: BallotTypesFile | undefined } {
+): { readonly violations: string[]; readonly parsed: BallotTypesFile | undefined } {
 	const file = `${directory}/${String(version)}.json`;
 	const checked = checkedFile(file, json, ballotTypesFileErrors, isBallotTypesFile);
 	return Array.isArray(checked)
-		? { violations: checked, file: undefined }
+		? { violations: checked, parsed: undefined }
 		: {
 				violations: headingViolations(
 					file,
@@ -149,7 +149,7 @@ export function ballotTypesViolations(
 					page,
 					checked.ballotTypes,
 				),
-				file: checked,
+				parsed: checked,
 			};
 }
 
@@ -248,7 +248,7 @@ const appliesTo = /^For voting methods that elect (?<elects>one|several)\.$/v;
 type BallotTypeParameters = ReadonlyMap<string, ReadonlySet<string>>;
 
 // One version's ballot types, by identifier, each with the parameters it takes, by identifier, with their kinds.
-type VersionBallotTypes = ReadonlyMap<string, ReadonlyMap<string, ParameterKind>>;
+type BallotTypeParameterKinds = ReadonlyMap<string, ReadonlyMap<string, ParameterKind>>;
 
 /** What exists, for checking what the catalogue entries name. */
 interface Existing {
@@ -257,7 +257,7 @@ interface Existing {
 	/** The ballot types that a version of the ballot types lists, by identifier, each with the parameters it takes in any version. */
 	readonly ballotTypes: BallotTypeParameters;
 	/** Each version of the ballot types that has both its files, by number: its ballot types, each with the parameters it takes and their kinds, or nothing when its JSON has problems. */
-	readonly ballotTypeVersions: ReadonlyMap<number, VersionBallotTypes | undefined>;
+	readonly ballotTypeVersions: ReadonlyMap<number, BallotTypeParameterKinds | undefined>;
 	/** The versions of the tie-break framework that have a page. */
 	readonly tieBreakVersions: ReadonlySet<number>;
 	/** The voting criteria that criteria.md defines, by identifier, each with `one` or `several` when it's only for voting methods that elect that many. */
@@ -292,20 +292,20 @@ Checks the ballot types' directory, as `versionedDirectoryCheck` does, and each 
 function ballotTypesCheck(files: MethodsFiles): {
 	readonly violations: string[];
 	readonly ballotTypes: BallotTypeParameters;
-	readonly versions: ReadonlyMap<number, VersionBallotTypes | undefined>;
+	readonly versions: ReadonlyMap<number, BallotTypeParameterKinds | undefined>;
 } {
 	const directory = directoryCheck(files, ballotTypesLayout);
 	const violations = [...directory.violations];
 	const listed = new Map<string, Set<string>>();
-	const versions = new Map<number, VersionBallotTypes | undefined>();
+	const versions = new Map<number, BallotTypeParameterKinds | undefined>();
 	for (const { version, page, json } of directory.versions) {
 		const checked = ballotTypesViolations(ballotTypesDirectory, version, json.text, page);
 		violations.push(...checked.violations);
-		if (checked.file === undefined) {
+		if (checked.parsed === undefined) {
 			versions.set(version, undefined);
 			continue;
 		}
-		const { parameters: defined, ballotTypes } = checked.file;
+		const { parameters: defined, ballotTypes } = checked.parsed;
 		for (const { id, parameters } of ballotTypes) {
 			listed.set(id, (listed.get(id) ?? new Set()).union(new Set(parameters)));
 		}

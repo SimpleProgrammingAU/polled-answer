@@ -920,7 +920,7 @@ export function isSpecVersionFile(value: unknown): value is SpecVersionFile {
 }
 
 /**
-Checks a spec version's machine-readable parts, as parsed from its JSON. It must have {@link SpecVersionFile}'s shape. It defines no parameter and declares no tie-break point twice, and it fixes none of its own parameters, which a poll sets. Whether each parameter it fixes is one its ballot type takes, with a value of the parameter's kind, takes the ballot types, so {@link fixedParameterErrors} checks the value.
+Checks a spec version's machine-readable parts, as parsed from its JSON. It must have {@link SpecVersionFile}'s shape. It defines no parameter and declares no tie-break point twice, and it fixes none of its own parameters, which a poll sets. The rest of what it fixes depends on the version of the ballot types it names, which the file alone doesn't hold: whether its ballot type takes each parameter it fixes, which `pnpm check:methods` checks, and whether each value suits the parameter's kind, which {@link fixedParameterErrors} checks.
 @param file - The file's contents, parsed.
 @returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
 @example
