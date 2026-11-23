@@ -28,8 +28,8 @@ Each section opens with the election, what makes it a good test and the voting m
 
 ## Burlington mayoral election, 2009
 
-<!-- An election word, the candidates' names, and the names of PrefLib, its authors and the city's counting software and website. -->
-<!-- cspell:ignore overvote overvotes Montroll PrefLib Mattei OpenSTV Jeffery ChoicePlus burlingtonvotes rangevoting -->
+<!-- The names of PrefLib, its authors and the city's counting software and website. -->
+<!-- cspell:ignore PrefLib Mattei OpenSTV Jeffery ChoicePlus burlingtonvotes rangevoting -->
 
 Burlington, Vermont, elected its mayor by instant-runoff on 3 March 2009. Bob Kiss won, though Andy Montroll was the Condorcet winner: for each other candidate, more voters preferred Montroll to that candidate than the other way round. So it tests `instant-runoff` against the city's official count, and `schulze`, `ranked-pairs`, `copeland` and `borda` on ballots whose Condorcet winner instant-runoff didn't elect.
 
@@ -85,8 +85,8 @@ The converted ballots give every option's total in every round exactly. They giv
 
 ## Alaska special general election, 2022
 
-<!-- The candidates' names, the names of the data's host and author, and an author cited. -->
-<!-- cspell:ignore Peltola Palin Begich Dataverse Otis Clelland -->
+<!-- The names of the data's host and author, and an author cited. -->
+<!-- cspell:ignore Dataverse Otis Clelland -->
 
 Alaska filled its seat in the US House of Representatives in a special general election on 16 August 2022, the first that Alaska counted by instant-runoff. Mary Peltola won, though Nick Begich was the Condorcet winner. It was a centre squeeze: Begich, whom more voters preferred to each rival than the other way round, had the fewest first preferences, and was eliminated first. So it tests `instant-runoff` against the official count, and `schulze`, `ranked-pairs`, `copeland` and `borda` as Burlington's does.
 
