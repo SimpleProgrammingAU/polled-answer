@@ -76,6 +76,10 @@ Tideman, T. N. (1987). Independence of clones as a criterion for voting rules. _
 
 Woodall, D. R. (1994). Properties of preferential election rules. _Voting matters_, (3), 8–15. <https://www.votingmatters.org.uk/ISSUE3/P5.HTM>
 
+## Zavist and Tideman (1989)
+
+Zavist, T. M., & Tideman, T. N. (1989). Complete independence of clones in the ranked pairs rule. _Social Choice and Welfare_, _6_(2), 167–173. <https://doi.org/10.1007/BF00303170>
+
 ## Zwicker (2016)
 
 Zwicker, W. S. (2016). Introduction to the theory of voting. In F. Brandt, V. Conitzer, U. Endriss, J. Lang, & A. D. Procaccia (Eds.), _Handbook of computational social choice_ (pp. 23–56). Cambridge University Press. <https://doi.org/10.1017/CBO9781107446984.003>

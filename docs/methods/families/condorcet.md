@@ -7,7 +7,7 @@ There isn't always a Condorcet winner, because the comparisons can go round in a
 ## Voting methods
 
 - **[Schulze](../specs/schulze/1.md):** it settles a cycle by how strongly each option's chains of wins reach the others.
-- **Ranked Pairs:** it settles a cycle by keeping the strongest wins, and setting aside any that would close a cycle among them.
+- **[Ranked Pairs](../specs/ranked-pairs/1.md):** it settles a cycle by keeping the strongest wins, and setting aside any that would close a cycle among them.
 - **Copeland:** it looks only at how many comparisons each option wins, not by how much, so a cycle often leaves options tied.
 
 ## Further reading

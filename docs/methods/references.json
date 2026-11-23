@@ -222,6 +222,21 @@
 			"title": "The Schulze method of voting",
 			"publisher": "arXiv",
 			"url": "https://arxiv.org/abs/1804.02973v19"
+		},
+		{
+			"id": "zavist-and-tideman-1989",
+			"type": "article",
+			"authors": [
+				{ "family": "Zavist", "given": "T. M." },
+				{ "family": "Tideman", "given": "T. N." }
+			],
+			"year": 1989,
+			"title": "Complete independence of clones in the ranked pairs rule",
+			"containerTitle": "Social Choice and Welfare",
+			"volume": "6",
+			"issue": "2",
+			"pages": "167–173",
+			"doi": "10.1007/BF00303170"
 		}
 	]
 }
