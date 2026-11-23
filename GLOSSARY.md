@@ -82,6 +82,10 @@ _Avoid_: Log, audit trail, explanation, breakdown
 A ballot that stops counting for any option part-way through a count, because it ranks no option that's still in the count.
 _Avoid_: Inactive ballot, exhausted vote, wasted vote
 
+**Head-to-head count**:
+For two options, how many ballots rank one above the other. A Condorcet method compares the options two at a time by their head-to-head counts.
+_Avoid_: Pairwise count, pairwise preference, preference matrix
+
 **Engine version**:
 The version of the tally engine that counted a result, which the result records. What an engine version counts never changes: a fix is a new engine version, and a recount counts under it.
 _Avoid_: Engine release, engine build

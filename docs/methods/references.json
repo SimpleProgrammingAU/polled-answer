@@ -213,6 +213,15 @@
 			"jurisdiction": "Cth",
 			"version": "Compilation No. 81",
 			"url": "https://www.legislation.gov.au/C1918A00027/2026-07-01/text"
+		},
+		{
+			"id": "schulze-2026",
+			"type": "webpage",
+			"authors": [{ "family": "Schulze", "given": "Markus" }],
+			"year": 2026,
+			"title": "The Schulze method of voting",
+			"publisher": "arXiv",
+			"url": "https://arxiv.org/abs/1804.02973v19"
 		}
 	]
 }

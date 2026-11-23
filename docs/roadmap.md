@@ -241,7 +241,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **Encrypted ballots,** with zero-knowledge proofs that each ballot is well-formed, signed by the voter's credential.
 - **Cast-as-intended checks** via the Benaloh challenge.
 - **Counting depends on the method:**
-    - **homomorphic tallying** for additive methods: Plurality, Approval, Score, Borda, and Condorcet via an encrypted pairwise matrix;
+    - **homomorphic tallying** for additive methods: Plurality, Approval, Score, Borda, and Condorcet via encrypted head-to-head counts;
     - a **verifiable mixnet** for sequential methods: instant-runoff and STV.
 - **Unlinkable eligibility:** anonymous credentials (RFC 9474 blind signatures) where they're needed.
 
