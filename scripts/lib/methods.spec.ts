@@ -999,6 +999,25 @@ describe('methodsViolations', () => {
 			]);
 		});
 
+		it('reports a footnote that a normative section cites, but not one an explanatory section cites', () => {
+			const page = specPage(
+				'',
+				'Or a coin is tossed.[^coin]',
+				'',
+				'## Voting criteria',
+				'',
+				'_This section is explanatory._',
+				'',
+				'See Black.[^black]',
+				'',
+				'[^coin]: As [Black (1958)](../../references.md#black-1958) has it.',
+				'[^black]: [Black (1958)](../../references.md#black-1958).',
+			);
+			expect(specChanged({ [pageFile]: page })).toEqual([
+				`${pageFile}'s normative section "Tie for first" cites a footnote. A footnote's text sits outside the section, where nothing checks that it never changes, so a normative section says what it means in its own text.`,
+			]);
+		});
+
 		it('reports a voting criterion that the newest spec version doesn’t link', () => {
 			const unlinked = specPage().replace('#condorcet-winner-criterion', '#voting-criteria');
 			const criterion =
@@ -1472,6 +1491,13 @@ describe('methodsViolations', () => {
 			const others = list.references.slice(1);
 			// A second work by Felsenthal in 2012, whose title comes after the first's.
 			const second = { ...felsenthal, id: 'felsenthal-2012b', title: 'Voting procedures' };
+			// The spec version's page with a link that gives its target in place of its reference link.
+			const inline = citingPage
+				.replace(
+					'[Felsenthal (2012)][rules]',
+					'[Felsenthal (2012)](../../references.md#felsenthal-2012)',
+				)
+				.replace('\n\n[rules]: ../../references.md#felsenthal-2012', '');
 
 			// The reference list and its page, with these references.
 			function withList(...references: ReferencesFile['references']): Record<string, string> {
@@ -1482,27 +1508,58 @@ describe('methodsViolations', () => {
 				};
 			}
 
-			// The merged files, with Felsenthal (2012) renamed `felsenthal-2012a` beside a second work, and its entry this.
-			function renamed(entry: typeof felsenthal): Record<string, string> {
+			// The merged files, with these works by Felsenthal in 2012 in the reference list, each cited by Plurality's catalogue entry, and its spec version's page this.
+			function withWorks(
+				works: readonly (typeof felsenthal)[],
+				page: string,
+			): Record<string, string> {
 				return {
 					...merged,
-					...withList(entry, second, ...others),
+					...withList(...works, ...others),
 					[method]: JSON.stringify({
 						...plurality,
 						criteria: [
 							{
 								...plurality.criteria[0],
-								sources: [{ reference: entry.id }, { reference: second.id }],
+								sources: works.map(({ id }) => ({ reference: id })),
 							},
 						],
 						expectedParameters: undefined,
 					}),
-					[specFile]: citingPage.replace('#felsenthal-2012', () => `#${entry.id}`),
+					[specFile]: page,
 				};
+			}
+
+			// The merged files, with Felsenthal (2012) renamed `felsenthal-2012a` beside a second work, and its entry this.
+			function renamed(entry: typeof felsenthal): Record<string, string> {
+				const page = citingPage.replace('#felsenthal-2012', () => `#${entry.id}`);
+				return withWorks([entry, second], page);
+			}
+
+			// Works by Felsenthal in 2012 with these titles, in order, each with the letter APA gives it.
+			function lettered(...titles: string[]): (typeof felsenthal)[] {
+				return titles.map((title, index) => {
+					return {
+						...felsenthal,
+						id: `felsenthal-2012${String.fromCodePoint(97 + index)}`,
+						title,
+					};
+				});
+			}
+
+			// The spec version's page, citing these references in its normative section by links that give their targets.
+			function citing(...ids: string[]): string {
+				const links = ids.map((id) => `[Felsenthal (2012)](../../references.md#${id})`);
+				return inline.replace(
+					'[Felsenthal (2012)](../../references.md#felsenthal-2012)',
+					() => links.join(' and '),
+				);
 			}
 
 			// The rule a merged spec version breaks when what it cites changes.
 			const rule = `A merged spec version's normative sections always cite the same references (docs/methods/README.md, "References").`;
+			// The rule a reference breaks when nothing holds what a merged spec version cited.
+			const identityRule = `A reference that a merged spec version cites from a normative section keeps its identifier, apart from the letter after its year, which its citation follows only while its entry is unchanged (docs/methods/README.md, "References").`;
 
 			// The messages for a merged spec version that no longer cites one reference, and cites another.
 			function recited(was: string, is: string): string[] {
@@ -1531,20 +1588,45 @@ describe('methodsViolations', () => {
 				).toEqual([]);
 			});
 
-			it('reports a reference renamed with an entry that changed too', () => {
+			it('reports a reference renamed with an entry that changed too, saying why', () => {
 				const entry = { ...felsenthal, id: 'felsenthal-2012a', publisher: 'Springer Cham' };
-				expect(changed(renamed(entry), pages, mergedBase)).toEqual(
-					recited('felsenthal-2012', 'felsenthal-2012a'),
-				);
+				expect(changed(renamed(entry), pages, mergedBase)).toEqual([
+					`${specFile} cited the reference "felsenthal-2012" when it was merged. ${referencesFile} no longer lists "felsenthal-2012", and no reference there has the entry it had. ${identityRule}`,
+					`${specFile} cites the reference "felsenthal-2012a", which it didn't cite when it was merged. ${rule}`,
+				]);
 			});
 
-			// The spec version's page with a link that gives its target in place of its reference link.
-			const inline = citingPage
-				.replace(
-					'[Felsenthal (2012)][rules]',
-					'[Felsenthal (2012)](../../references.md#felsenthal-2012)',
-				)
-				.replace('\n\n[rules]: ../../references.md#felsenthal-2012', '');
+			it('reports a citation whose identifier passed to another work, once a third one moved the letters on', () => {
+				const base = treeWith(
+					withWorks(lettered('Alpha', 'Charlie'), citing('felsenthal-2012b')),
+				);
+				const files = withWorks(
+					lettered('Alpha', 'Bravo', 'Charlie'),
+					citing('felsenthal-2012b'),
+				);
+				expect(changed(files, pages, baseFrom(base))).toEqual([
+					`${specFile} doesn't cite the reference "felsenthal-2012c", which it cited as "felsenthal-2012b" when it was merged. ${rule}`,
+					`${specFile} cites the reference "felsenthal-2012b", which it didn't cite when it was merged. ${rule}`,
+				]);
+			});
+
+			it('follows two citations whose letters both moved on', () => {
+				const was = citing('felsenthal-2012a', 'felsenthal-2012b');
+				const base = treeWith(withWorks(lettered('Alpha', 'Charlie'), was));
+				const is = citing('felsenthal-2012b', 'felsenthal-2012c');
+				const files = withWorks(lettered('Aardvark', 'Alpha', 'Charlie'), is);
+				expect(changed(files, pages, baseFrom(base))).toEqual([]);
+			});
+
+			it('reports a citation whose identifier now has another reference’s entry from then, though the page still cites it', () => {
+				const base = treeWith(
+					withWorks(lettered('Bravo', 'Charlie'), citing('felsenthal-2012a')),
+				);
+				const files = withWorks(lettered('Charlie', 'Delta'), citing('felsenthal-2012a'));
+				expect(changed(files, pages, baseFrom(base))).toEqual([
+					`${specFile} cited the reference "felsenthal-2012a" when it was merged. "felsenthal-2012a" now has the entry another reference had then, and no reference has the entry it had. ${identityRule}`,
+				]);
+			});
 
 			it.each([
 				['its link definition', citingPage],
@@ -1568,6 +1650,16 @@ describe('methodsViolations', () => {
 
 			const files = treeWith(merged);
 
+			it('follows a rename against a main-branch list that today’s schema rejects', () => {
+				const older = {
+					references: [felsenthal, { ...others[0], volume: 9 }, ...others.slice(1)],
+				};
+				const base = baseFrom({ ...files, [referencesFile]: JSON.stringify(older) });
+				expect(
+					changed(renamed({ ...felsenthal, id: 'felsenthal-2012a' }), pages, base),
+				).toEqual([]);
+			});
+
 			it.each([
 				[
 					'can’t read',
@@ -1576,14 +1668,46 @@ describe('methodsViolations', () => {
 						read: (file: string) => (file === referencesFile ? undefined : files[file]),
 					},
 				],
-				['reads as something else', baseFrom({ ...files, [referencesFile]: '{}' })],
+				['reads as no list', baseFrom({ ...files, [referencesFile]: '{}' })],
+				[
+					'reads as a list of things without identifiers',
+					baseFrom({ ...files, [referencesFile]: '{ "references": [1] }' }),
+				],
 			])('reports a reference list the main branch %s, and follows no rename', (_, base) => {
 				expect(
 					changed(renamed({ ...felsenthal, id: 'felsenthal-2012a' }), pages, base),
 				).toEqual([
 					...recited('felsenthal-2012', 'felsenthal-2012a'),
-					`${referencesFile} can't be read where the branch left the main branch, or isn't a reference list there, so a reference that a merged spec version cites and that's been renamed since can't be told from another.`,
+					`${referencesFile} can't be read as a list of references where the branch left the main branch, so a reference that a merged spec version cites and that's been renamed since can't be told from another.`,
 				]);
+			});
+
+			// The renamed files, with this reference list in place of theirs.
+			function renamedWith(json: string): Record<string, string> {
+				return {
+					...renamed({ ...felsenthal, id: 'felsenthal-2012a' }),
+					[referencesFile]: json,
+				};
+			}
+
+			it.each([
+				['that isn’t JSON, comparing nothing', renamedWith('{')],
+				[
+					'that today’s schema rejects, still following a rename',
+					renamedWith(
+						JSON.stringify({
+							references: [
+								{ ...felsenthal, id: 'felsenthal-2012a' },
+								{ ...second, pages: '1–9' },
+								...others,
+							],
+						}),
+					),
+				],
+			])('adds nothing to what’s reported of a reference list %s', (_, tree) => {
+				const reported = changed(tree, pages, emptyBase);
+				expect(reported).not.toEqual([]);
+				expect(changed(tree, pages, mergedBase)).toEqual(reported);
 			});
 		});
 	});
