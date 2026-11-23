@@ -28,6 +28,7 @@ import {
 } from '../../packages/api/src/method-files.ts';
 import { isAt, linkTarget } from './links.ts';
 import {
+	comparableBlocks,
 	customHeadingId,
 	headingsByNode,
 	parseMarkdown,
@@ -220,6 +221,19 @@ const templates = ['family-page.md', 'spec-version.md'];
 
 // The heading of the section in which a spec version defines its tie-break points (docs/methods/tie-breaks/1.md, "Tie-break points").
 const tieBreakPointsHeading = 'Tie-break points';
+
+// The label, in bold, that starts each part of a golden dataset's section, in the order docs/methods/datasets.md gives them.
+const datasetPartLabels = [
+	'Source.',
+	'Terms of use.',
+	'Files.',
+	'Ballots.',
+	'Conversion.',
+	'Expected result.',
+];
+
+// The parts of a golden dataset that never change once a spec version names it (docs/methods/datasets.md).
+const frozenPartLabels = ['Files.', 'Conversion.', 'Expected result.'];
 
 // A lowercase kebab-case identifier, as the schemas' identifiers are.
 const kebabCase = new RegExp(identifierPattern, 'v');
@@ -1013,7 +1027,33 @@ function linkTargets(node: Nodes): string[] {
 }
 
 /**
-Finds the fragments that a page's links name in a file, as `references.md#<id>` names a reference, worked out as the link rules work out a link (scripts/lib/links.ts).
+Finds the fragments that links in a page name in a file, as `references.md#<id>` names a reference, worked out as the link rules work out a link (scripts/lib/links.ts).
+@param root - The repository's root, an absolute path.
+@param pageFile - The page's path from the repository's root.
+@param urls - The links' targets, as written in the page.
+@param file - The file the links lead to, from the repository's root.
+@returns The fragments, decoded.
+*/
+function fragmentsIn(
+	root: string,
+	pageFile: string,
+	urls: readonly string[],
+	file: string,
+): ReadonlySet<string> {
+	const from = path.join(root, pageFile);
+	const to = path.join(root, file);
+	const linked = new Set<string>();
+	for (const url of urls) {
+		const target = linkTarget(root, from, url);
+		if (target?.fragment !== undefined && isAt(target, to)) {
+			linked.add(target.fragment);
+		}
+	}
+	return linked;
+}
+
+/**
+Finds the fragments that a page's links name in a file, as `fragmentsIn` does.
 @param root - The repository's root, an absolute path.
 @param pageFile - The page's path from the repository's root.
 @param page - The page's text.
@@ -1027,17 +1067,7 @@ function linkedFragments(
 	page: string,
 	file: string,
 ): ReadonlySet<string> {
-	const from = path.join(root, pageFile);
-	const to = path.join(root, file);
-	const linked = new Set<string>();
-	const urls = linkTargets(parseMarkdown(page, pageFile));
-	for (const url of urls) {
-		const target = linkTarget(root, from, url);
-		if (target?.fragment !== undefined && isAt(target, to)) {
-			linked.add(target.fragment);
-		}
-	}
-	return linked;
+	return fragmentsIn(root, pageFile, linkTargets(parseMarkdown(page, pageFile)), file);
 }
 
 /**
@@ -1111,7 +1141,153 @@ function unchangedCheck(files: MethodsFiles): string[] {
 }
 
 /**
-Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds"): the ballot types and the tie-break framework, whose versions run from 1 with no gaps, the templates, the families, the voting criteria, the golden datasets, the reference list and the catalogue, with each voting method's spec versions. No merged version has changed since the branch left the main branch. Every family has a voting method, and every reference is cited by a catalogue entry or linked from a page in docs/. Those two are checked only once every catalogue entry can be read, so that a problem in an entry isn't reported again as a family or a reference that nothing uses.
+Whether a file is a voting method's spec version's page, `specs/<method>/<n>.md`.
+@param file - The file's path from the repository's root.
+@returns Whether it is.
+*/
+function isSpecVersionPage(file: string): boolean {
+	return (
+		path.posix.dirname(path.posix.dirname(file)) === specsDirectory &&
+		versionFileName(path.posix.basename(file))?.extension === 'md'
+	);
+}
+
+/**
+Finds the golden datasets that the spec versions where the branch left the main branch name, by linking them as `datasets.md#<id>` from a normative section. A link from an explanatory section names none.
+@param root - The repository's root, an absolute path, which the pages' links resolve against.
+@param base - The files where the branch left the main branch.
+@returns Each golden dataset named, by its identifier, with a spec version's page that names it: the last, in the order the main branch lists them.
+@throws An {@link AssertionError} when the Markdown parser fails.
+*/
+function namedDatasets(root: string, base: BaseFiles): ReadonlyMap<string, string> {
+	const named = new Map<string, string>();
+	const pages = base.files.filter((file) => isSpecVersionPage(file));
+	for (const pageFile of pages) {
+		// A page that can't be read is reported by `unchangedCheck`.
+		const page = base.read(pageFile) ?? '';
+		const urls = sectionsIn(parseMarkdown(page, pageFile))
+			.filter(({ isExplanatory }) => !isExplanatory)
+			.flatMap(({ heading, blocks }) => [heading, ...blocks])
+			.flatMap((node) => linkTargets(node));
+		for (const id of fragmentsIn(root, pageFile, urls, datasetsFile)) {
+			named.set(id, pageFile);
+		}
+	}
+	return named;
+}
+
+/** A golden dataset's section in docs/methods/datasets.md. */
+interface DatasetSection {
+	/** Its `##` heading. */
+	readonly heading: Heading;
+	/** Its parts' blocks, by each part's label, such as `Files.`. */
+	readonly parts: ReadonlyMap<string, readonly RootContent[]>;
+}
+
+/**
+Gives the label of the part of a golden dataset that a block starts: a paragraph that starts with the part's label in bold, such as **Files.**.
+@param block - A block in the dataset's section.
+@returns The label, or nothing when the block doesn't start a part.
+*/
+function partLabel(block: RootContent): string | undefined {
+	const [first] = block.type === 'paragraph' ? block.children : [];
+	const text = first?.type === 'strong' ? textOf(first) : undefined;
+	return datasetPartLabels.find((label) => label === text);
+}
+
+/**
+Reads the golden datasets' page into its `##` sections, each split into its parts. A part runs from its label to the next part's, or to the section's end.
+@param page - The page's text.
+@returns Each section, by the id GitHub gives its heading.
+@throws An {@link AssertionError} when the Markdown parser fails.
+*/
+function datasetSections(page: string): ReadonlyMap<string, DatasetSection> {
+	const tree = parseMarkdown(page.replaceAll('\r\n', '\n'), datasetsFile);
+	const ids = headingsByNode(tree);
+	const sections = new Map<string, DatasetSection>();
+	let parts: Map<string, RootContent[]> | undefined;
+	let part: RootContent[] | undefined;
+	for (const node of tree.children) {
+		if (node.type === 'heading' && node.depth <= 2) {
+			parts = node.depth === 2 ? new Map() : undefined;
+			part = undefined;
+			if (parts !== undefined) {
+				sections.set(String(ids.get(node)?.id), { heading: node, parts });
+			}
+			continue;
+		}
+		const label = partLabel(node);
+		if (label !== undefined) {
+			part = [];
+			parts?.set(label, part);
+		}
+		part?.push(node);
+	}
+	return sections;
+}
+
+/**
+Checks that a golden dataset that a merged spec version names holds what it held when the branch left the main branch: its section is still there, under the same heading, and its Files, Conversion and Expected result parts are the same, compared as `comparableBlocks` compares them, so that a file's new URL or a line wrapped differently changes nothing.
+@param id - The golden dataset's identifier.
+@param pageFile - The spec version's page that names it, for the messages.
+@param was - Its section where the branch left the main branch.
+@param is - Its section now, or nothing when it's gone.
+@returns A message for each change, or none.
+*/
+function datasetViolations(
+	id: string,
+	pageFile: string,
+	was: DatasetSection,
+	is: DatasetSection | undefined,
+): string[] {
+	const rule = `What a golden dataset holds never changes once a spec version names it: a change is a new golden dataset, with a heading of its own (${datasetsFile}).`;
+	if (is === undefined) {
+		return [
+			`${datasetsFile} no longer has the golden dataset "${id}", which ${pageFile} names. ${rule}`,
+		];
+	}
+	const isSameHeading = isDeepStrictEqual(
+		comparableBlocks([was.heading]),
+		comparableBlocks([is.heading]),
+	);
+	const changedParts = frozenPartLabels.filter((label) => {
+		const before = comparableBlocks(was.parts.get(label) ?? []);
+		return !isDeepStrictEqual(before, comparableBlocks(is.parts.get(label) ?? []));
+	});
+	return [
+		...(isSameHeading
+			? []
+			: [
+					`${datasetsFile}'s golden dataset "${id}", which ${pageFile} names, has the heading "${textOf(is.heading)}", not "${textOf(was.heading)}". ${rule}`,
+				]),
+		...changedParts.map(
+			(label) =>
+				`${datasetsFile}'s golden dataset "${id}", which ${pageFile} names, has changed its ${label.slice(0, -1)} part since it was merged. ${rule}`,
+		),
+	];
+}
+
+/**
+Checks that no golden dataset that a merged spec version names has changed what it holds, as `datasetViolations` does, comparing docs/methods/datasets.md where the branch left the main branch with what's there now (docs/methods/README.md, "What never changes").
+@param files - The files the check reads.
+@returns A message for each change, or none. When the main branch's files can't be read, `unchangedCheck` says why.
+@throws An {@link AssertionError} when the Markdown parser fails.
+*/
+function datasetsUnchangedCheck(files: MethodsFiles): string[] {
+	const { base } = files;
+	if (typeof base === 'string') {
+		return [];
+	}
+	const was = datasetSections(base.read(datasetsFile) ?? '');
+	const is = datasetSections(files.read(datasetsFile) ?? '');
+	return [...namedDatasets(files.root, base)].flatMap(([id, pageFile]) => {
+		const before = was.get(id);
+		return before === undefined ? [] : datasetViolations(id, pageFile, before, is.get(id));
+	});
+}
+
+/**
+Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds"): the ballot types and the tie-break framework, whose versions run from 1 with no gaps, the templates, the families, the voting criteria, the golden datasets, the reference list and the catalogue, with each voting method's spec versions. No merged version has changed since the branch left the main branch, and nor has what a golden dataset holds once a merged spec version names it. Every family has a voting method, and every reference is cited by a catalogue entry or linked from a page in docs/. Those two are checked only once every catalogue entry can be read, so that a problem in an entry isn't reported again as a family or a reference that nothing uses.
 @param files - The files the check reads.
 @returns A message for each problem, or none.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
@@ -1164,5 +1340,6 @@ export function methodsViolations(files: MethodsFiles): string[] {
 		...uncited,
 		...catalogue.violations,
 		...unchangedCheck(files),
+		...datasetsUnchangedCheck(files),
 	];
 }

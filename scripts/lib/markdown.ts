@@ -285,6 +285,20 @@ function comparable(node: Nodes): unknown {
 }
 
 /**
+Blocks as data to compare with others, as {@link comparableSection} compares a section's: without HTML comments, where each node is or where its links lead, and with each run of white space in their text as one space.
+@param blocks - Blocks from a parsed page, such as a heading and the paragraphs after it.
+@returns Them as plain data, which `isDeepStrictEqual` can compare.
+@example
+```ts
+const read = (page: string) => comparableBlocks(parseMarkdown(page, 'page.md').children);
+read('**Files.**\n\n[The ballots](a.toi), 4,997 bytes.'); // [{ type: 'paragraph', children: [{ type: 'strong', children: [{ type: 'text', value: 'Files.' }] }] }, { type: 'paragraph', children: [{ type: 'link', children: [{ type: 'text', value: 'The ballots' }] }, { type: 'text', value: ', 4,997 bytes.' }] }]
+```
+*/
+export function comparableBlocks(blocks: readonly RootContent[]): unknown[] {
+	return blocks.filter((block) => isSeen(block)).map((block) => comparable(block));
+}
+
+/**
 A section as data to compare with another, so that two sections that read the same compare the same: its heading and its own blocks, as parsed, without where each node is in its file, without where its links lead, and without HTML comments, which no reader sees. Each run of white space in its text is one space, so wrapping a line differently changes nothing, and neither does writing emphasis with `*` rather than `_`. A change of words, or of a code span, a code block or a table's cell, is a change.
 @param section - A section that `sectionsIn` gives.
 @returns Its heading and blocks as plain data, which `isDeepStrictEqual` can compare.
@@ -298,6 +312,6 @@ isDeepStrictEqual(read('## Counting\n\nAs [the README](README.md) says.'), read(
 export function comparableSection(section: Section): unknown {
 	return {
 		heading: comparable(section.heading),
-		blocks: section.blocks.filter((block) => isSeen(block)).map((block) => comparable(block)),
+		blocks: comparableBlocks(section.blocks),
 	};
 }

@@ -1193,5 +1193,171 @@ describe('methodsViolations', () => {
 				).toEqual([]);
 			});
 		});
+
+		// A ward of Glasgow, named as its golden dataset is.
+		// cspell:ignore Govan
+		describe('a golden dataset that a merged spec version names', () => {
+			const datasetsFile = 'docs/methods/datasets.md';
+			const specFile = 'docs/methods/specs/plurality/1.md';
+			const datasets = [
+				'# Golden datasets',
+				'',
+				'## Burlington mayoral election, 2009',
+				'',
+				'Its ballots have a Condorcet winner.',
+				'',
+				'**Source.** PrefLib.',
+				'',
+				'**Files.**',
+				'',
+				'| File | Bytes | SHA-256 |',
+				'| --- | --: | --- |',
+				'| [`b.toi`](https://example.com/b.toi) | 4,997 | `e229` |',
+				'',
+				'**Ballots.** 8,976 count.',
+				'',
+				'**Conversion.** Each line gives ballots,',
+				'in order.',
+				'',
+				'1. A group ends the ballot.',
+				'',
+				'**Expected result.** Kiss is elected.',
+				'',
+				'## Alaska special general election, 2022',
+				'',
+				'**Files.** None yet.',
+				'',
+				'## Glasgow City Council election, Govan, 2007',
+				'',
+				'**Expected result.** Five are elected.',
+				'',
+				'## Debian Project Leader election, 2006',
+				'',
+				'**Expected result.** None.',
+			].join('\n');
+			const merged = {
+				[frameworkFile]: framework,
+				'docs/methods/specs/plurality/method.json': JSON.stringify({
+					...plurality,
+					expectedParameters: undefined,
+				}),
+				[specFile]: [
+					'# Plurality, spec version 1',
+					'',
+					'## Golden datasets',
+					'',
+					'[Burlington](../../datasets.md#burlington-mayoral-election-2009) and [Glasgow](../../datasets.md#glasgow-city-council-election-govan-2007) check it.',
+					'',
+					'## Voting criteria',
+					'',
+					'_This section is explanatory._',
+					'',
+					'It fails the [Condorcet winner criterion](../../criteria.md#condorcet-winner-criterion), as [Alaska](../../datasets.md#alaska-special-general-election-2022) shows.',
+				].join('\n'),
+				'docs/methods/specs/plurality/1.json': JSON.stringify({
+					ballotTypesVersion: 1,
+					tieBreaksVersion: 1,
+					parameters: [],
+					tieBreakPoints: [],
+				}),
+				[datasetsFile]: datasets,
+			};
+			const rule = `What a golden dataset holds never changes once a spec version names it: a change is a new golden dataset, with a heading of its own (${datasetsFile}).`;
+			const named = `${datasetsFile}'s golden dataset "burlington-mayoral-election-2009", which ${specFile} names,`;
+
+			// The violations with the spec version and the golden datasets merged, and the golden datasets' page now this, against this main branch.
+			function datasetsNow(
+				page: string | undefined,
+				base: BaseFiles = baseFrom(treeWith(merged)),
+			): string[] {
+				return changed({ ...merged, [datasetsFile]: page }, pages, base);
+			}
+
+			it('accepts a golden dataset that holds what it did, and changes where they may be made', () => {
+				const corrected = datasets
+					.replace('Its ballots have', 'Its ballots, in PrefLib, have')
+					.replace('PrefLib.', 'PrefLib, from the city.')
+					.replace('example.com', 'example.org')
+					.replace('ballots,\nin order.', 'ballots, in order.')
+					.replace('8,976 count.', '8,976 ballots count.')
+					.replace('None yet.', 'Two.')
+					.replace('None.', 'Unknown.');
+				expect(datasetsNow(datasets)).toEqual([]);
+				expect(datasetsNow(corrected)).toEqual([]);
+			});
+
+			it.each([
+				['Files', datasets.replace('`e229`', '`e230`')],
+				['Conversion', datasets.replace('ends the ballot', 'is skipped')],
+				['Expected result', datasets.replace('Kiss is', 'Wright is')],
+			])('reports a changed %s part', (part, page) => {
+				expect(datasetsNow(page)).toEqual([
+					`${named} has changed its ${part} part since it was merged. ${rule}`,
+				]);
+			});
+
+			it('reports a changed heading, and a part that’s gone, which leaves its text in the part before it', () => {
+				const page = datasets
+					.replace('mayoral election, 2009', 'Mayoral Election, 2009')
+					.replace('**Expected result.** Kiss is elected.', 'Kiss is elected.');
+				expect(datasetsNow(page)).toEqual([
+					`${named} has the heading "Burlington Mayoral Election, 2009", not "Burlington mayoral election, 2009". ${rule}`,
+					`${named} has changed its Conversion part since it was merged. ${rule}`,
+					`${named} has changed its Expected result part since it was merged. ${rule}`,
+				]);
+			});
+
+			// The message for a named golden dataset that's gone.
+			const gone = (id: string) =>
+				`${datasetsFile} no longer has the golden dataset "${id}", which ${specFile} names. ${rule}`;
+
+			it.each([
+				[
+					'under a heading whose id differs',
+					datasets.replace(', 2009', ' in 2009, Vermont'),
+					[gone('burlington-mayoral-election-2009')],
+				],
+				[
+					'with the page it was on',
+					undefined,
+					[
+						gone('burlington-mayoral-election-2009'),
+						gone('glasgow-city-council-election-govan-2007'),
+					],
+				],
+			])('reports a golden dataset that’s gone, %s', (_, page, messages) => {
+				expect(datasetsNow(page)).toEqual(messages);
+			});
+
+			it.each([
+				[
+					'no spec version',
+					treeWith({ [frameworkFile]: framework, [datasetsFile]: datasets }),
+				],
+				[
+					'no such golden dataset',
+					treeWith({
+						...merged,
+						[datasetsFile]: datasets.replace('## Burlington', '## Boston'),
+					}),
+				],
+				['no golden datasets', treeWith({ ...merged, [datasetsFile]: undefined })],
+			])('says nothing of a golden dataset when the main branch had %s', (_, base) => {
+				expect(
+					datasetsNow(datasets.replace('Kiss is', 'Wright is'), baseFrom(base)),
+				).toEqual([]);
+			});
+
+			it('names nothing from a spec version the main branch lists but can’t read', () => {
+				const files = treeWith(merged);
+				const base = {
+					files: Object.keys(files),
+					read: (file: string) => (file === specFile ? undefined : files[file]),
+				};
+				expect(datasetsNow(datasets.replace('Kiss is', 'Wright is'), base)).toEqual([
+					`${specFile} can't be read where the branch left the main branch, so nothing checks that it hasn't changed since it was merged.`,
+				]);
+			});
+		});
 	});
 });
