@@ -230,6 +230,7 @@ const datasetPartLabels = [
 	'Ballots.',
 	'Conversion.',
 	'Expected result.',
+	'Notes.',
 ];
 
 // The parts of a golden dataset that never change once a spec version names it (docs/methods/datasets.md).
@@ -1015,15 +1016,41 @@ function catalogueCheck(
 }
 
 /**
+Lists a node in a Markdown tree and every node within it.
+@param node - Where to start, such as a page's tree.
+@returns It, then the nodes within it, in the order they're written.
+*/
+function nodesIn(node: Nodes): Nodes[] {
+	return 'children' in node
+		? [node, ...node.children.flatMap((child) => nodesIn(child))]
+		: [node];
+}
+
+/**
 Lists every link and link definition in a Markdown tree.
 @param node - The tree, or a node in it.
 @returns Each link's target, as written.
 */
 function linkTargets(node: Nodes): string[] {
-	const own = node.type === 'link' || node.type === 'definition' ? [node.url] : [];
-	return 'children' in node
-		? [...own, ...node.children.flatMap((child) => linkTargets(child))]
-		: own;
+	return nodesIn(node).flatMap((each) =>
+		each.type === 'link' || each.type === 'definition' ? [each.url] : [],
+	);
+}
+
+/**
+Lists where the links in part of a page lead, as a reader follows them: a link to its own target, and a reference link to its definition's, wherever on the page that is. A definition leads nowhere by itself, and nor does a reference link that the page doesn't define.
+@param node - The part of the page.
+@param definitions - The targets of the page's link definitions, by their identifiers.
+@returns Each target, as written.
+*/
+function followedLinkTargets(node: Nodes, definitions: ReadonlyMap<string, string>): string[] {
+	return nodesIn(node).flatMap((each) => {
+		if (each.type === 'link') {
+			return [each.url];
+		}
+		const url = each.type === 'linkReference' ? definitions.get(each.identifier) : undefined;
+		return url === undefined ? [] : [url];
+	});
 }
 
 /**
@@ -1153,33 +1180,96 @@ function isSpecVersionPage(file: string): boolean {
 }
 
 /**
-Finds the golden datasets that the spec versions where the branch left the main branch name, by linking them as `datasets.md#<id>` from a normative section. A link from an explanatory section names none.
-@param root - The repository's root, an absolute path, which the pages' links resolve against.
-@param base - The files where the branch left the main branch.
-@returns Each golden dataset named, by its identifier, with a spec version's page that names it: the last, in the order the main branch lists them.
+Finds the golden datasets that a spec version's page names, by linking them as `datasets.md#<id>` from a normative section, whether the link gives its target or refers to a definition elsewhere on the page. A link from an explanatory section names none.
+@param root - The repository's root, an absolute path, which the page's links resolve against.
+@param pageFile - The page's path from the repository's root.
+@param page - The page's text.
+@returns The golden datasets' identifiers.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
-function namedDatasets(root: string, base: BaseFiles): ReadonlyMap<string, string> {
-	const named = new Map<string, string>();
-	const pages = base.files.filter((file) => isSpecVersionPage(file));
-	for (const pageFile of pages) {
-		// A page that can't be read is reported by `unchangedCheck`.
-		const page = base.read(pageFile) ?? '';
-		const urls = sectionsIn(parseMarkdown(page, pageFile))
-			.filter(({ isExplanatory }) => !isExplanatory)
-			.flatMap(({ heading, blocks }) => [heading, ...blocks])
-			.flatMap((node) => linkTargets(node));
-		for (const id of fragmentsIn(root, pageFile, urls, datasetsFile)) {
-			named.set(id, pageFile);
-		}
+function datasetsNamedBy(root: string, pageFile: string, page: string): ReadonlySet<string> {
+	const tree = parseMarkdown(page, pageFile);
+	// A reference link follows the first definition of its identifier, so each later one is set first.
+	const definitions = new Map(
+		nodesIn(tree)
+			.flatMap((node) =>
+				node.type === 'definition' ? [[node.identifier, node.url] as const] : [],
+			)
+			.toReversed(),
+	);
+	const urls = sectionsIn(tree)
+		.filter(({ isExplanatory }) => !isExplanatory)
+		.flatMap(({ heading, blocks }) => [heading, ...blocks])
+		.flatMap((node) => followedLinkTargets(node, definitions));
+	return fragmentsIn(root, pageFile, urls, datasetsFile);
+}
+
+/** The golden datasets that a merged spec version's page names. */
+interface DatasetNaming {
+	/** The page's path from the repository's root. */
+	readonly pageFile: string;
+	/** Those it named where the branch left the main branch. */
+	readonly was: ReadonlySet<string>;
+	/** Those it names now, or nothing when the page is gone. */
+	readonly is: ReadonlySet<string> | undefined;
+}
+
+/**
+Finds the golden datasets that each spec version's page where the branch left the main branch names, there and now, as `datasetsNamedBy` finds them.
+@param files - The files the check reads.
+@param base - The files where the branch left the main branch.
+@returns Each page's, in the order the main branch lists them, apart from a page there that can't be read, which `unchangedCheck` reports.
+@throws An {@link AssertionError} when the Markdown parser fails.
+*/
+function datasetNamings(files: MethodsFiles, base: BaseFiles): DatasetNaming[] {
+	return base.files
+		.filter((file) => isSpecVersionPage(file))
+		.flatMap((pageFile) => {
+			const before = base.read(pageFile);
+			const after = files.read(pageFile);
+			return before === undefined
+				? []
+				: [
+						{
+							pageFile,
+							was: datasetsNamedBy(files.root, pageFile, before),
+							is:
+								after === undefined
+									? undefined
+									: datasetsNamedBy(files.root, pageFile, after),
+						},
+					];
+		});
+}
+
+/**
+Checks that a merged spec version names the golden datasets it named where the branch left the main branch. The check that its normative sections never change compares their text, not where their links lead, so it doesn't see a link to one golden dataset changed to lead to another, which would leave the first free to change.
+@param naming - The golden datasets the spec version's page names, there and now.
+@returns A message for each golden dataset it no longer names, or names now and didn't, or none. A page that's gone is reported by `unchangedCheck`.
+*/
+function namingViolations({ pageFile, was, is }: DatasetNaming): string[] {
+	if (is === undefined) {
+		return [];
 	}
-	return named;
+	const rule = `The golden datasets a merged spec version names never change (docs/methods/README.md, "What never changes").`;
+	return [
+		...[...was.difference(is)].map(
+			(id) =>
+				`${pageFile} no longer names the golden dataset "${id}", which it named when it was merged. ${rule}`,
+		),
+		...[...is.difference(was)].map(
+			(id) =>
+				`${pageFile} names the golden dataset "${id}", which it didn't name when it was merged. ${rule}`,
+		),
+	];
 }
 
 /** A golden dataset's section in docs/methods/datasets.md. */
 interface DatasetSection {
 	/** Its `##` heading. */
 	readonly heading: Heading;
+	/** Its heading's text as written, Markdown and all. */
+	readonly title: string;
 	/** Its parts' blocks, by each part's label, such as `Files.`. */
 	readonly parts: ReadonlyMap<string, readonly RootContent[]>;
 }
@@ -1196,13 +1286,14 @@ function partLabel(block: RootContent): string | undefined {
 }
 
 /**
-Reads the golden datasets' page into its `##` sections, each split into its parts. A part runs from its label to the next part's, or to the section's end.
+Reads the golden datasets' page into its `##` sections, each split into its parts. A part runs from its label to the next part's, or to the section's end, and a label given twice adds to its part, so that a part's text can't hide behind a later copy of what it was.
 @param page - The page's text.
 @returns Each section, by the id GitHub gives its heading.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
 function datasetSections(page: string): ReadonlyMap<string, DatasetSection> {
-	const tree = parseMarkdown(page.replaceAll('\r\n', '\n'), datasetsFile);
+	const source = page.replaceAll('\r\n', '\n');
+	const tree = parseMarkdown(source, datasetsFile);
 	const ids = headingsByNode(tree);
 	const sections = new Map<string, DatasetSection>();
 	let parts: Map<string, RootContent[]> | undefined;
@@ -1212,13 +1303,14 @@ function datasetSections(page: string): ReadonlyMap<string, DatasetSection> {
 			parts = node.depth === 2 ? new Map() : undefined;
 			part = undefined;
 			if (parts !== undefined) {
-				sections.set(String(ids.get(node)?.id), { heading: node, parts });
+				const title = writtenText(node, source);
+				sections.set(String(ids.get(node)?.id), { heading: node, title, parts });
 			}
 			continue;
 		}
 		const label = partLabel(node);
 		if (label !== undefined) {
-			part = [];
+			part = parts?.get(label) ?? [];
 			parts?.set(label, part);
 		}
 		part?.push(node);
@@ -1258,7 +1350,7 @@ function datasetViolations(
 		...(isSameHeading
 			? []
 			: [
-					`${datasetsFile}'s golden dataset "${id}", which ${pageFile} names, has the heading "${textOf(is.heading)}", not "${textOf(was.heading)}". ${rule}`,
+					`${datasetsFile}'s golden dataset "${id}", which ${pageFile} names, has the heading "${is.title}", not "${was.title}". ${rule}`,
 				]),
 		...changedParts.map(
 			(label) =>
@@ -1268,22 +1360,38 @@ function datasetViolations(
 }
 
 /**
-Checks that no golden dataset that a merged spec version names has changed what it holds, as `datasetViolations` does, comparing docs/methods/datasets.md where the branch left the main branch with what's there now (docs/methods/README.md, "What never changes").
+Checks that each merged spec version still names the golden datasets it did, as `namingViolations` does, and that none of them has changed what it holds, as `datasetViolations` does, comparing docs/methods/datasets.md where the branch left the main branch with what's there now (docs/methods/README.md, "What never changes").
 @param files - The files the check reads.
-@returns A message for each change, or none. When the main branch's files can't be read, `unchangedCheck` says why.
-@throws An {@link AssertionError} when the Markdown parser fails.
+@returns A message for each change, and one when docs/methods/datasets.md is listed where the branch left the main branch but can't be read there, or none. When the main branch's files can't be read at all, `unchangedCheck` says why.
+@throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a golden dataset's heading.
 */
 function datasetsUnchangedCheck(files: MethodsFiles): string[] {
 	const { base } = files;
 	if (typeof base === 'string') {
 		return [];
 	}
-	const was = datasetSections(base.read(datasetsFile) ?? '');
-	const is = datasetSections(files.read(datasetsFile) ?? '');
-	return [...namedDatasets(files.root, base)].flatMap(([id, pageFile]) => {
-		const before = was.get(id);
-		return before === undefined ? [] : datasetViolations(id, pageFile, before, is.get(id));
-	});
+	const namings = datasetNamings(files, base);
+	const violations = namings.flatMap((naming) => namingViolations(naming));
+	const page = base.read(datasetsFile);
+	if (page === undefined && base.files.includes(datasetsFile)) {
+		return [
+			...violations,
+			`${datasetsFile} can't be read where the branch left the main branch, so nothing checks that a golden dataset a merged spec version names hasn't changed since.`,
+		];
+	}
+	// Each golden dataset named, with the last page that names it.
+	const named = new Map(
+		namings.flatMap(({ pageFile, was }) => [...was].map((id) => [id, pageFile] as const)),
+	);
+	const before = datasetSections(page ?? '');
+	const now = datasetSections(files.read(datasetsFile) ?? '');
+	return [
+		...violations,
+		...[...named].flatMap(([id, pageFile]) => {
+			const was = before.get(id);
+			return was === undefined ? [] : datasetViolations(id, pageFile, was, now.get(id));
+		}),
+	];
 }
 
 /**
