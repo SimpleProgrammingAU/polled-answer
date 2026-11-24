@@ -245,7 +245,7 @@ A row holds its paper's marks as they were written. A paper can be marked both a
 | NT                 |     2 |    106,807 |    3,586 |     5,935,982 |     24 |
 | All                |    40 | 15,871,189 |  567,305 | 1,024,133,336 |        |
 
-**Conversion.** A paper's marks, above the line or below it, become a ranking of candidates by the ballot validity of `au-stv-senate`'s spec version 1, which is still to be written. Each option is a candidate's column name, such as `A:CHIVERS Ian`.
+**Conversion.** Each row's marks become a ranked ballot by [Senate ballot papers](specs/au-stv-senate/1.md#senate-ballot-papers), in `au-stv-senate`'s spec version 1. The paper's squares above the line are the group columns, in the file's order, and its squares below the line are the candidate columns, in the file's order. Each candidate is in the group its column's letter names, or in none for `UG`. Each option is a candidate's column name, such as `A:CHIVERS Ian`. Every row is formal, so each gives a ballot. A poll for each state or territory has its candidates as options, and sets `marked` to `{ "min": 1, "max": "all" }`.
 
 **Expected result.** Each state's or territory's distribution of preferences, `SenateStateDOPDownload-31496-<state>.csv` in `SenateDopDownload-31496.zip`. It's comma-separated text, like the formal preferences, whose header row names the columns `State`, `No Of Vacancies`, `Total Formal Papers`, `Quota`, `Count`, `Ballot Position`, `Ticket`, `Surname`, `GivenNm`, `Papers`, `VoteTransferred`, `ProgressiveVoteTotal`, `Transfer Value`, `Status`, `Changed`, `Order Elected` and `Comment`.
 
