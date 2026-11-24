@@ -253,6 +253,20 @@
 			"volume": "35",
 			"pages": "275–341",
 			"doi": "10.1613/jair.2697"
+		},
+		{
+			"id": "terzopoulou-and-endriss-2021",
+			"type": "article",
+			"authors": [
+				{ "family": "Terzopoulou", "given": "Zoi" },
+				{ "family": "Endriss", "given": "Ulle" }
+			],
+			"year": 2021,
+			"title": "The Borda class: An axiomatic study of the Borda rule on top-truncated preferences",
+			"containerTitle": "Journal of Mathematical Economics",
+			"volume": "92",
+			"pages": "31–40",
+			"doi": "10.1016/j.jmateco.2020.11.001"
 		}
 	]
 }

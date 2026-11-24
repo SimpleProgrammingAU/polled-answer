@@ -64,6 +64,10 @@ Schulze, M. (2026). _The Schulze method of voting_. arXiv. <https://arxiv.org/ab
 
 Tasmanian Electoral Commission. (n.d.). _Tasmania's Hare-Clark electoral system_. Retrieved November 21, 2026, from <https://www.tec.tas.gov.au/info/Publications/HareClark.html>
 
+## Terzopoulou and Endriss (2021)
+
+Terzopoulou, Z., & Endriss, U. (2021). The Borda class: An axiomatic study of the Borda rule on top-truncated preferences. _Journal of Mathematical Economics_, _92_, 31–40. <https://doi.org/10.1016/j.jmateco.2020.11.001>
+
 ## Tideman (1995)
 
 Tideman, N. (1995). The single transferable vote. _Journal of Economic Perspectives_, _9_(1), 27–38. <https://doi.org/10.1257/jep.9.1.27>
