@@ -6,7 +6,7 @@ A platform for running polls and teaching how votes are cast and counted under d
 
 **Poll**:
 A single question put to an electorate, with one set of options, one voting method and one result.
-_Avoid_: Election, vote, survey, referendum
+_Avoid_: Election, vote (for the poll), survey, referendum
 
 **Option**:
 Something a voter can choose in a poll. A candidate or a party is one kind of option.
@@ -80,7 +80,7 @@ _Avoid_: Log, audit trail, explanation, breakdown
 
 **Exhausted ballot**:
 A ballot that stops counting for any option part-way through a count, because it ranks no option that's still in the count.
-_Avoid_: Inactive ballot, exhausted vote, wasted vote
+_Avoid_: Inactive ballot, exhausted vote (for the ballot), wasted vote
 
 **Quota**:
 The number of votes that elects an option in an STV count, worked out from the number of ballots and the number of seats.
@@ -91,11 +91,11 @@ The votes an elected option has beyond the quota, which an STV count transfers t
 _Avoid_: Excess
 
 **Transfer value**:
-The part of a vote that a ballot carries once it's transferred as part of a surplus.
+The part of a vote that a ballot carries in an STV count: a whole vote at first, and less once it's transferred as part of a surplus.
 _Avoid_: Weight, ballot value
 
 **Votes**:
-An option's total in an STV count, which decides whether it's elected or excluded. A ballot adds one vote to the option it counts for, or only part of one once it has been transferred as part of a surplus. Votes are never ballots.
+An option's total in an STV count with a quota, which decides whether it's elected or excluded. A ballot adds one vote to the option it counts for, or only part of one once it has been transferred as part of a surplus. Votes are never ballots.
 
 **Head-to-head count**:
 For two options, how many ballots rank one above the other. A Condorcet method compares the options two at a time by their head-to-head counts.
@@ -113,7 +113,7 @@ _Avoid_: Test fixture, reference data, real-world dataset
 
 **Ballot**:
 One voter's submitted preferences in one poll.
-_Avoid_: Vote, response, submission
+_Avoid_: Vote (for the ballot), response, submission
 
 **Ballot type**:
 The shape of a poll's ballots, such as ranked or scored, and the rules every ballot of that shape follows. Each voting method counts one ballot type, so several voting methods can count the same ballots.
