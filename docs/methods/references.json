@@ -237,6 +237,22 @@
 			"issue": "2",
 			"pages": "167–173",
 			"doi": "10.1007/BF00303170"
+		},
+		{
+			"id": "faliszewski-et-al-2009",
+			"type": "article",
+			"authors": [
+				{ "family": "Faliszewski", "given": "Piotr" },
+				{ "family": "Hemaspaandra", "given": "Edith" },
+				{ "family": "Hemaspaandra", "given": "Lane A." },
+				{ "family": "Rothe", "given": "Jörg" }
+			],
+			"year": 2009,
+			"title": "Llull and Copeland voting computationally resist bribery and constructive control",
+			"containerTitle": "Journal of Artificial Intelligence Research",
+			"volume": "35",
+			"pages": "275–341",
+			"doi": "10.1613/jair.2697"
 		}
 	]
 }

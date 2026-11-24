@@ -32,6 +32,10 @@ Elections ACT. (n.d.). _Hare-Clark electoral system_. Retrieved November 21, 202
 
 Elkind, E., Faliszewski, P., Skowron, P., & Slinko, A. (2017). Properties of multiwinner voting rules. _Social Choice and Welfare_, _48_(3), 599–632. <https://doi.org/10.1007/s00355-017-1026-z>
 
+## Faliszewski et al. (2009)
+
+Faliszewski, P., Hemaspaandra, E., Hemaspaandra, L. A., & Rothe, J. (2009). Llull and Copeland voting computationally resist bribery and constructive control. _Journal of Artificial Intelligence Research_, _35_, 275–341. <https://doi.org/10.1613/jair.2697>
+
 ## Felsenthal (2010)
 
 Felsenthal, D. S. (2010). _Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected_. London School of Economics and Political Science. <https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf>
