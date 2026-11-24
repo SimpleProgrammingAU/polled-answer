@@ -1,6 +1,6 @@
 # Polled Answer
 
-A platform for running polls and teaching how votes are cast and counted under different voting methods.
+A platform for running polls and teaching how ballots are cast and counted under different voting methods.
 
 ## Polls
 
@@ -83,7 +83,7 @@ A ballot that stops counting for any option part-way through a count, because it
 _Avoid_: Inactive ballot, exhausted vote (for the ballot), wasted vote
 
 **Quota**:
-The number of votes that elects an option in an STV count, worked out from the number of ballots and the number of seats.
+The number of votes that elects an option in an STV count, worked out from the votes in the count and the number of seats.
 _Avoid_: Threshold
 
 **Surplus**:
