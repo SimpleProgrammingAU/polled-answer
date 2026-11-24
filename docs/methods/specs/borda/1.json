@@ -1,0 +1,6 @@
+{
+	"ballotTypesVersion": 1,
+	"tieBreaksVersion": 1,
+	"parameters": [],
+	"tieBreakPoints": [{ "id": "tie-for-first" }]
+}

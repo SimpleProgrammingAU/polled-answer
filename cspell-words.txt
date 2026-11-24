@@ -2,6 +2,7 @@
 accessors
 actioned
 adrs
+affinely
 Arkadii
 Aziz
 backticks
@@ -33,6 +34,7 @@ IPFS
 jair
 Janda
 Jérôme
+jmateco
 Jörg
 Lackner
 Laguë
@@ -80,6 +82,7 @@ subschema
 subschemas
 subtask
 subtasks
+Terzopoulou
 Tideman
 tsdoc
 typebox
