@@ -76,14 +76,14 @@ Each source is a citation: the identifier of a `reference` in the [reference lis
 
 ```json
 {
-	"name": "Australian Senate STV",
+	"name": "Meek STV",
 	"family": "stv",
 	"ballotType": "ranked",
 	"elects": "several",
 	"proportional": {
 		"value": true,
 		"sources": [
-			{ "reference": "australian-electoral-commission-nd", "at": "p. 1" },
+			{ "reference": "woodall-1994", "at": "Sections 1 and 4" },
 			{ "reference": "tideman-1995" }
 		]
 	},
