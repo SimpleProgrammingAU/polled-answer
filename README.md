@@ -1,6 +1,6 @@
 # Polled Answer
 
-A platform for running polls and teaching how votes are cast and counted under different voting methods. See the [roadmap](docs/roadmap.md) and the [glossary](GLOSSARY.md).
+A platform for running polls and teaching how ballots are cast and counted under different voting methods. See the [roadmap](docs/roadmap.md) and the [glossary](GLOSSARY.md).
 
 ## Packages
 
