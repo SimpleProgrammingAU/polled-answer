@@ -82,6 +82,21 @@ _Avoid_: Log, audit trail, explanation, breakdown
 A ballot that stops counting for any option part-way through a count, because it ranks no option that's still in the count.
 _Avoid_: Inactive ballot, exhausted vote, wasted vote
 
+**Quota**:
+The number of votes that elects an option in an STV count, worked out from the number of ballots and the number of seats.
+_Avoid_: Threshold
+
+**Surplus**:
+The votes an elected option has beyond the quota, which an STV count transfers to the options its ballots rank next.
+_Avoid_: Excess
+
+**Transfer value**:
+The part of a vote that a ballot carries once it's transferred as part of a surplus.
+_Avoid_: Weight, ballot value
+
+**Votes**:
+An option's total in an STV count, which decides whether it's elected or excluded. A ballot adds one vote to the option it counts for, or only part of one once it has been transferred as part of a surplus. Votes are never ballots.
+
 **Head-to-head count**:
 For two options, how many ballots rank one above the other. A Condorcet method compares the options two at a time by their head-to-head counts.
 _Avoid_: Pairwise count, pairwise preference, preference matrix

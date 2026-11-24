@@ -10,6 +10,5 @@
 			{ "reference": "tideman-1995" }
 		]
 	},
-	"criteria": [],
-	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]
+	"criteria": []
 }
