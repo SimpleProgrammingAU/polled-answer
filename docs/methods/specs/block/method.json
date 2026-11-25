@@ -7,6 +7,15 @@
 		"value": false,
 		"sources": [{ "reference": "elkind-et-al-2017", "at": "pp. 613, 618" }]
 	},
-	"criteria": [],
+	"criteria": [
+		{
+			"criterion": "droop-proportionality-criterion",
+			"passes": false,
+			"sources": [
+				{ "reference": "elkind-et-al-2017", "at": "p. 618" },
+				{ "reference": "janson-2018", "at": "Theorem 5.4" }
+			]
+		}
+	],
 	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]
 }

@@ -7,6 +7,18 @@
 		"value": true,
 		"sources": [{ "reference": "elections-act-nd" }]
 	},
-	"criteria": [],
+	"criteria": [
+		{
+			"criterion": "droop-proportionality-criterion",
+			"passes": false,
+			"sources": [
+				{ "reference": "janson-2018", "at": "p. 3" },
+				{
+					"reference": "electoral-act-1992-act-republication-no-71",
+					"at": "Schedule 4, clause 1B"
+				}
+			]
+		}
+	],
 	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]
 }

@@ -28,6 +28,14 @@ Darlington, R. B. (2022). _Are Condorcet and minimax voting systems the best?_ a
 
 Elections ACT. (n.d.). _Hare-Clark electoral system_. Retrieved November 21, 2026, from <https://www.elections.act.gov.au/elections/our-electoral-system/elections-in-the-act/hare-clark-voting-system>
 
+## _Electoral Act 1992_ (ACT), Republication No. 71
+
+_Electoral Act 1992_ (ACT). Republication No. 71. <https://www.legislation.act.gov.au/a/1992-71>
+
+## _Electoral Act 2004_ (Tas), Version at 25 November 2026
+
+_Electoral Act 2004_ (Tas). Version at 25 November 2026. <https://www.legislation.tas.gov.au/view/whole/html/inforce/2026-11-25/act-2004-051>
+
 ## Elkind et al. (2017)
 
 Elkind, E., Faliszewski, P., Skowron, P., & Slinko, A. (2017). Properties of multiwinner voting rules. _Social Choice and Welfare_, _48_(3), 599–632. <https://doi.org/10.1007/s00355-017-1026-z>
@@ -43,6 +51,10 @@ Felsenthal, D. S. (2010). _Review of paradoxes afflicting various voting procedu
 ## Felsenthal and Machover (2008)
 
 Felsenthal, D. S., & Machover, M. (2008). The Majority Judgement voting procedure: A critical evaluation. _Homo Oeconomicus_, _25_(3/4), 319–334. <https://eprints.lse.ac.uk/24213/>
+
+## Janson (2018)
+
+Janson, S. (2018). _Thresholds quantifying proportionality criteria for election methods_. arXiv. <https://arxiv.org/abs/1810.06377v1>
 
 ## Lackner and Skowron (2023)
 

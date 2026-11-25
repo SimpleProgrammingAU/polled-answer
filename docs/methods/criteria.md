@@ -23,3 +23,11 @@ _For voting methods that elect one._
 In a poll with two options or more, an option is the Condorcet loser when, for each other option, more voters prefer that option to it than prefer it to that option. A voting method passes the Condorcet loser criterion when it never elects the Condorcet loser ([Schulze, 2026, Section 4.8](references.md#schulze-2026)).
 
 The 12 voters in the Condorcet winner criterion's example have a Condorcet loser too: C, since 7 of them prefer A to C, 7 prefer B to C, and 5 prefer C to each. Plurality elects C, so the one example shows Plurality failing both criteria. But a voting method can pass one of them and fail the other: Instant-runoff and the Borda count never elect the Condorcet loser, but they don't always elect the Condorcet winner.
+
+## Droop proportionality criterion
+
+_For voting methods that elect several._
+
+Take any poll that fills _k_ seats, any set of its options and any whole number _j_. When more than _j_ ÷ (_k_ + 1) of the voters prefer every option in the set to every option outside it, the criterion has at least _j_ options in the set elected, or all of them when the set has fewer than _j_ ([Woodall, 1994, Section 4](references.md#woodall-1994)). Those voters don't have to agree on the order of the options in the set. A voting method passes the Droop proportionality criterion when it always elects that many. Under a party-list method, one option can win several seats, so the criterion says nothing of it.
+
+With 3 seats, for example, a set that more than a quarter of the voters prefer wins at least one seat, one that more than half prefer at least two, and one that more than three quarters prefer all three, when it has that many options. Take 10 voters and the options A to F: 6 voters prefer A, B and C to D, E and F, and 4 prefer D, E and F to A, B and C. Those 4 are more than a quarter, so the criterion has at least one of D, E and F elected. Under Block voting, if each voter approves of their three favourites, A, B and C have 6 approvals each and D, E and F have 4 each, so A, B and C are elected, and Block voting fails.

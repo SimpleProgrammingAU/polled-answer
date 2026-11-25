@@ -12,6 +12,18 @@
 			}
 		]
 	},
-	"criteria": [],
+	"criteria": [
+		{
+			"criterion": "droop-proportionality-criterion",
+			"passes": false,
+			"sources": [
+				{ "reference": "janson-2018", "at": "p. 3" },
+				{
+					"reference": "electoral-act-2004-tas-version-at-25-november-2026",
+					"at": "Schedule 4, clause 3"
+				}
+			]
+		}
+	],
 	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]
 }

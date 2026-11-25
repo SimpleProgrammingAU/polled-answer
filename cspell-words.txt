@@ -39,6 +39,7 @@ initialiser
 IPFS
 jair
 Janda
+Janson
 Jeroen
 Jérôme
 jmateco
@@ -93,6 +94,7 @@ subschema
 subschemas
 subtask
 subtasks
+Svante
 Terzopoulou
 Tideman
 tsdoc
