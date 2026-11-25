@@ -1,0 +1,11 @@
+{
+	"ballotTypesVersion": 1,
+	"tieBreaksVersion": 1,
+	"parameters": [{ "id": "seats", "name": "Seats", "kind": "size" }],
+	"fixedParameters": { "equalRankings": false },
+	"tieBreakPoints": [
+		{ "id": "tie-for-exclusion" },
+		{ "id": "tie-in-the-order-of-election" },
+		{ "id": "tie-for-the-last-seat" }
+	]
+}

@@ -5,7 +5,7 @@ In the single transferable vote, a ballot ranks the options, and it counts for o
 ## Voting methods
 
 - **[Instant-runoff](../specs/instant-runoff/1.md):** one option is elected, under rules that follow no jurisdiction's.
-- **Australian Senate STV:** several options are elected, under the rules that count Australia's Senate elections.
+- **[Australian Senate STV](../specs/au-stv-senate/1.md):** several options are elected, under the rules that count Australia's Senate elections.
 - **ACT Hare-Clark:** several options are elected, under the rules that count the ACT's Legislative Assembly elections.
 - **Tasmanian Hare-Clark:** several options are elected, under the rules that count Tasmania's House of Assembly elections.
 - **Meek STV:** several options are elected, under rules written for a computer to count rather than for counting by hand.
