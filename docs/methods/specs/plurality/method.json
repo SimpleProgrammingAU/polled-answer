@@ -11,6 +11,14 @@
 				{ "reference": "pacuit-2019", "at": "Section 3.1.1" },
 				{ "reference": "felsenthal-2010", "at": "Example 1" }
 			]
+		},
+		{
+			"criterion": "condorcet-loser-criterion",
+			"passes": false,
+			"sources": [
+				{ "reference": "pacuit-2019", "at": "Section 2" },
+				{ "reference": "felsenthal-2010", "at": "Example 1" }
+			]
 		}
 	]
 }

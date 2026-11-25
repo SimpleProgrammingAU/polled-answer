@@ -11,6 +11,11 @@
 				{ "reference": "felsenthal-and-machover-2008", "at": "Section 3" },
 				{ "reference": "pacuit-2019", "at": "Section 2.2" }
 			]
+		},
+		{
+			"criterion": "condorcet-loser-criterion",
+			"passes": false,
+			"sources": [{ "reference": "felsenthal-2010", "at": "Example 23" }]
 		}
 	]
 }

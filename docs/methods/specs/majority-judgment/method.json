@@ -11,6 +11,11 @@
 				{ "reference": "balinski-and-laraki-2020", "at": "Section 1" },
 				{ "reference": "felsenthal-and-machover-2008", "at": "Section 3" }
 			]
+		},
+		{
+			"criterion": "condorcet-loser-criterion",
+			"passes": false,
+			"sources": [{ "reference": "felsenthal-2010", "at": "Example 25" }]
 		}
 	],
 	"expectedParameters": []
