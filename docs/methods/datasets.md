@@ -134,8 +134,8 @@ The converted ballots give every option's total in both rounds exactly. Round 2'
 
 ## Glasgow City Council election, Govan, 2007
 
-<!-- The district's and the candidates' names, PrefLib's library and a voting library's author. -->
-<!-- cspell:ignore Govan Dornan Cobley Mcintyre Mcnee preflibtools Boudry -->
+<!-- PrefLib's library. -->
+<!-- cspell:ignore preflibtools -->
 
 Govan, one of the districts that elect Glasgow City Council, filled four seats by STV in May 2007. Counted as an election of one, its ballots have no Condorcet winner. Ranking an unranked option below every ranked one, more voters prefer Stephen Dornan to John Flanagan, 2,992 to 2,390, John Flanagan to Allison Hunter, 3,654 to 3,568, and Allison Hunter to Stephen Dornan, 3,578 to 3,557, and each of the three beats every other candidate. So it tests how `schulze`, `ranked-pairs`, `copeland` and `borda` elect one option from a cycle. It doesn't test STV, since Govan's own count filled four seats.
 
@@ -169,9 +169,6 @@ PrefLib's own library, preflibtools, isn't a source: its `copeland_winner` adds 
 
 ## Debian Project Leader election, 2006
 
-<!-- The candidates' names, and the counting method's name. -->
-<!-- cspell:ignore Jeroen Wolffelaar Pollak Andreas Schuldei Allombert Walther Schwartz -->
-
 Debian's developers elected their project leader in April 2006, ranking seven candidates and "None of the Above". A ballot could rank options equally and leave options unranked. Counted as Debian counts, with an unranked option below every ranked one, Anthony Towns beats every other option, and Debian elected Towns. Ignoring unranked options instead gives another Condorcet winner. So it tests `schulze`, `ranked-pairs`, `copeland` and `borda` on ballots with equal rankings and unranked options.
 
 **Source.** Debian's tally sheet, `vote_002_tally.txt`, from [the election's page](https://www.debian.org/vote/2006/vote_002). After a header that lists the options in order, each line `V: marks hash` is one ballot. Its marks are a character for each option, in that order: the option's rank, from `1`, or `-` when the ballot leaves it unranked. Options with the same rank are ranked equally. The hash lets each voter find their own ballot. PrefLib's copy of the election, `00002-00000004.soi`, breaks every equal ranking, which makes Steve McIntyre the Condorcet winner, so it isn't used.
@@ -198,8 +195,8 @@ A poll for these ballots has `marked` of `{ "min": 1, "max": "all" }` and `equal
 
 ## Australian Senate election, 2025
 
-<!-- The AEC's file and column names, a candidate's name, and an independent count's name. -->
-<!-- cspell:ignore formalpreferences GivenNm CHIVERS ConcreteSTV -->
+<!-- The AEC's file and column names, and a candidate's name. -->
+<!-- cspell:ignore formalpreferences GivenNm CHIVERS -->
 
 Australia's federal election of 3 May 2025 filled 40 Senate seats, six for each state and two for each territory, by STV under the Senate's rules. Each state's and territory's ballots, with the AEC's official distribution of preferences, test `au-stv-senate`. New South Wales, the largest, with 4,986,832 ballots, sets phase 3's performance target, and the Northern Territory, the smallest, with 106,807 ballots and 24 counts, is the first that phase 3's golden tests count.
 
