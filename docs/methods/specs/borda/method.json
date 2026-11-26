@@ -16,7 +16,7 @@
 			"criterion": "condorcet-loser-criterion",
 			"passes": true,
 			"sources": [
-				{ "reference": "zwicker-2016", "at": "p. 35" },
+				{ "reference": "zwicker-2016", "at": "p. 35, note 38" },
 				{ "reference": "schulze-2026", "at": "Table 11.2" }
 			]
 		}
