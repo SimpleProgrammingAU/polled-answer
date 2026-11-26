@@ -1233,8 +1233,6 @@ describe('methodsViolations', () => {
 			});
 		});
 
-		// A ward of Glasgow, named as its golden dataset is.
-		// cspell:ignore Govan
 		describe('a golden dataset that a merged spec version names', () => {
 			const datasetsFile = 'docs/methods/datasets.md';
 			const datasets = [

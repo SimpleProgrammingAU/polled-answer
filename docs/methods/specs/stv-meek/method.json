@@ -10,6 +10,15 @@
 			{ "reference": "tideman-1995" }
 		]
 	},
-	"criteria": [],
+	"criteria": [
+		{
+			"criterion": "droop-proportionality-criterion",
+			"passes": true,
+			"sources": [
+				{ "reference": "woodall-1994", "at": "Sections 1 and 4" },
+				{ "reference": "janson-2018", "at": "p. 3" }
+			]
+		}
+	],
 	"expectedParameters": [{ "id": "seats", "name": "Seats", "kind": "size" }]
 }

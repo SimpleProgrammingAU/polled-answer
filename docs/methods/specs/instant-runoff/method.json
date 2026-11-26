@@ -11,6 +11,14 @@
 				{ "reference": "tideman-1987", "at": "p. 186" },
 				{ "reference": "zwicker-2016", "at": "p. 38" }
 			]
+		},
+		{
+			"criterion": "condorcet-loser-criterion",
+			"passes": true,
+			"sources": [
+				{ "reference": "felsenthal-2010", "at": "p. 9" },
+				{ "reference": "schulze-2026", "at": "Table 11.2" }
+			]
 		}
 	]
 }

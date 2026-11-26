@@ -11,6 +11,11 @@
 				{ "reference": "schulze-2011", "at": "p. 267" },
 				{ "reference": "tideman-2023", "at": "Section 5" }
 			]
+		},
+		{
+			"criterion": "condorcet-loser-criterion",
+			"passes": true,
+			"sources": [{ "reference": "schulze-2026", "at": "Section 4.8" }]
 		}
 	]
 }

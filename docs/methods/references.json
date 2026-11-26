@@ -267,6 +267,31 @@
 			"volume": "92",
 			"pages": "31–40",
 			"doi": "10.1016/j.jmateco.2020.11.001"
+		},
+		{
+			"id": "janson-2018",
+			"type": "webpage",
+			"authors": [{ "family": "Janson", "given": "Svante" }],
+			"year": 2018,
+			"title": "Thresholds quantifying proportionality criteria for election methods",
+			"publisher": "arXiv",
+			"url": "https://arxiv.org/abs/1810.06377v1"
+		},
+		{
+			"id": "electoral-act-1992-act-republication-no-71-effective-26-june-2026",
+			"type": "legislation",
+			"title": "Electoral Act 1992",
+			"jurisdiction": "ACT",
+			"version": "Republication No. 71, effective 26 June 2026",
+			"url": "https://www.legislation.act.gov.au/a/1992-71"
+		},
+		{
+			"id": "electoral-act-2004-tas-version-at-25-november-2026",
+			"type": "legislation",
+			"title": "Electoral Act 2004",
+			"jurisdiction": "Tas",
+			"version": "Version at 25 November 2026",
+			"url": "https://www.legislation.tas.gov.au/view/whole/html/inforce/2026-11-25/act-2004-051"
 		}
 	]
 }

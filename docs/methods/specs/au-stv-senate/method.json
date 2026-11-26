@@ -10,5 +10,17 @@
 			{ "reference": "tideman-1995" }
 		]
 	},
-	"criteria": []
+	"criteria": [
+		{
+			"criterion": "droop-proportionality-criterion",
+			"passes": false,
+			"sources": [
+				{ "reference": "janson-2018", "at": "p. 3" },
+				{
+					"reference": "commonwealth-electoral-act-1918-cth-compilation-no-81",
+					"at": "Subsection 273(8)"
+				}
+			]
+		}
+	]
 }
