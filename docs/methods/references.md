@@ -28,9 +28,9 @@ Darlington, R. B. (2022). _Are Condorcet and minimax voting systems the best?_ a
 
 Elections ACT. (n.d.). _Hare-Clark electoral system_. Retrieved November 21, 2026, from <https://www.elections.act.gov.au/elections/our-electoral-system/elections-in-the-act/hare-clark-voting-system>
 
-## _Electoral Act 1992_ (ACT), Republication No. 71
+## _Electoral Act 1992_ (ACT), Republication No. 71, effective 26 June 2026
 
-_Electoral Act 1992_ (ACT). Republication No. 71. <https://www.legislation.act.gov.au/a/1992-71>
+_Electoral Act 1992_ (ACT). Republication No. 71, effective 26 June 2026. <https://www.legislation.act.gov.au/a/1992-71>
 
 ## _Electoral Act 2004_ (Tas), Version at 25 November 2026
 
