@@ -274,7 +274,8 @@ export default defineConfig(
 			// It wants a space before the closing `*/`, which unicorn removes.
 			'jsdoc/check-alignment': 'off',
 			// It rejects `@since Unreleased`, which isn't semver. local/version-tags checks `@since`
-			// instead, and no doc comment uses the other tags it checks, `@license` and `@author`.
+			// instead, and no doc comment uses the other tags it checks that TypeDoc allows: `@license`,
+			// `@author` and `@import`.
 			'jsdoc/check-values': 'off',
 			// Without its fixer, which wraps a scoped package's name only up to the `/`, and indents the
 			// description's lines.

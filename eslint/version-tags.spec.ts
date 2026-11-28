@@ -568,11 +568,12 @@ describe('version-tags on what the next package release adds', () => {
 	});
 
 	it.each(['unreleased', 'UNRELEASED', 'Unreleased 1.3.0', '`Unreleased`'])(
-		'rejects @since %s',
+		'rejects @since %s, naming the form to write',
 		(since) => {
-			expect(unreleasedExport(waiting, since).map(({ messageId }) => messageId)).toEqual([
-				'invalidSince',
-			]);
+			const [message, ...others] = unreleasedExport(waiting, since);
+			expect(others).toEqual([]);
+			expect(message?.messageId).toBe('invalidSince');
+			expect(message?.message).toContain('or `Unreleased` until a package release adds');
 		},
 	);
 
@@ -592,7 +593,9 @@ describe('version-tags on what the next package release adds', () => {
 	it('suggests @since Unreleased for a version newer than the package', () => {
 		const [message] = unreleasedExport(waiting, '1.3.0');
 		expect(message?.messageId).toBe('futureSince');
-		expect(message?.message).toMatch(/write `@since Unreleased`\.$/v);
+		expect(message?.message).toMatch(
+			/write `@since Unreleased`, and list the change under the changelog's `## Unreleased`\.$/v,
+		);
 	});
 
 	it('accepts a member added since its declaration was released', () => {

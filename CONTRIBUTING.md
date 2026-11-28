@@ -48,16 +48,16 @@ portFrom({ PORT: '8080' }); // 8080
 
 ### Tags
 
-| Tag                            | Where                                                                                             |
-| ------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `@param name - …`              | One for each parameter, named as in the code, with a hyphen and a description.                    |
-| `@typeParam Name - …`          | One for each type parameter, in the same way.                                                     |
-| `@returns …`                   | On every function that returns a value, and never on one that doesn't (see below).                |
-| `@throws A {@link Error} when` | On every function whose body throws (see [Errors](#errors)).                                      |
-| `@example`                     | On every exported function and class, default exports included (see [Examples](#examples)).       |
-| `@enum`                        | On an exported `as const` object whose values are all strings or numbers, negative ones included. |
-| `@since X.Y.Z` or `Unreleased` | From 1.0.0 (see [Versions](#versions)).                                                           |
-| `@deprecated …`                | From 1.0.0 (see [Versions](#versions)).                                                           |
+| Tag                                   | Where                                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `@param name - …`                     | One for each parameter, named as in the code, with a hyphen and a description.                    |
+| `@typeParam Name - …`                 | One for each type parameter, in the same way.                                                     |
+| `@returns …`                          | On every function that returns a value, and never on one that doesn't (see below).                |
+| `@throws A {@link Error} when`        | On every function whose body throws (see [Errors](#errors)).                                      |
+| `@example`                            | On every exported function and class, default exports included (see [Examples](#examples)).       |
+| `@enum`                               | On an exported `as const` object whose values are all strings or numbers, negative ones included. |
+| `@since X.Y.Z` or `@since Unreleased` | From 1.0.0 (see [Versions](#versions)).                                                           |
+| `@deprecated …`                       | From 1.0.0 (see [Versions](#versions)).                                                           |
 
 An arrow function in an exported constant counts as an exported function. A destructured parameter takes one `@param`, under any name. `erasableSyntaxOnly` rules out TypeScript's `enum`s, so an `as const` object marked `@enum` is how an enumeration is written, and TypeDoc shows it as one.
 
@@ -109,7 +109,7 @@ Below 1.0.0 a package's API can change freely, so lint rejects `@since` and `@de
 
 Both tags document a package's API, so they belong only on what [Doc comments](#doc-comments) lists. A schema's property outside any export goes by the package's version alone. Lint reads each package's version from its `package.json`, and goes by the root's for `eslint` and `scripts`. So a package's bump to 1.0.0 fails lint until every export in it carries `@since 1.0.0`.
 
-Lint accepts `@since Unreleased` only while the package's [changelog](#changelogs) has an `## Unreleased` section. A PR that adds to the package's API lists the change there anyway, and a package release renames the section, so lint fails on any `@since Unreleased` that the release PR missed. Lint can't tell what's new from what was there at the last package release, though, so review checks that what a PR adds carries `@since Unreleased`, not the version the package is at.
+Lint accepts `@since Unreleased` only while the package's [changelog](#changelogs) has an `## Unreleased` section. A PR that adds to the package's API lists the change there anyway, and a package release renames the section, so `pnpm check` fails on any `@since Unreleased` that the release PR missed. Lint can't tell what's new from what was there at the last package release, though, so review checks that what a PR adds carries `@since Unreleased`, not the version the package is at.
 
 #### Links
 
@@ -240,7 +240,7 @@ One release PR releases each package it bumps, and changes nothing but these:
 
 1. Bump the package's `version` in its `package.json`. A package at 0.0.0 becomes 0.1.0.
 2. Rename its changelog's `## Unreleased` section to the new version (see [Changelogs](#changelogs)).
-3. Replace each `@since Unreleased` in the package with the new version, as [Versions](#versions) says. Lint fails on any that's left, since step 2 renamed the section that allows it.
+3. Replace each `@since Unreleased` in the package with the new version, as [Versions](#versions) says. `pnpm check` fails on any that's left, since step 2 renamed the section that allows it.
 4. For the API, regenerate the OpenAPI document, whose `info.version` is the package's version: `pnpm --filter @polledanswer/api gen:openapi`.
 5. At 1.0.0, give every export in the package `@since 1.0.0`, as [Versions](#versions) requires.
 

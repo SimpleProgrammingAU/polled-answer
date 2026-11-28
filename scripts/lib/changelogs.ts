@@ -131,7 +131,7 @@ released and comes first, once. Each section lists at least one change.
 @param version - The version in its package.json, or nothing (`''`) when it has none.
 @param changelog - Its `CHANGELOG.md`, or nothing when it has none.
 @returns A message for each way the changelog falls short, or none.
-@throws An {@link AssertionError} when the Markdown parser fails.
+@throws An {@link AssertionError} when the Markdown parser fails, or gives a heading no position.
 @example
 ```ts
 changelogViolations('packages/engine', '0.1.0', undefined); // ['packages/engine/CHANGELOG.md is missing, and the package is at 0.1.0. Add one with a section for that version.']
@@ -207,7 +207,7 @@ Tells whether a package's changelog has an `## Unreleased` section, which lists 
 for its next package release. The heading is read as written, as `changelogViolations` reads it.
 @param changelog - The changelog's text, or nothing when the package has none.
 @returns Whether a `##` heading is `Unreleased`.
-@throws An {@link AssertionError} when the Markdown parser fails.
+@throws An {@link AssertionError} when the Markdown parser fails, or gives a heading no position.
 @example
 ```ts
 hasUnreleased('# Changelog\n\n## Unreleased\n\n- A change.\n'); // true

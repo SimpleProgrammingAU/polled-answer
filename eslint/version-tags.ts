@@ -89,7 +89,9 @@ member that holds it, and `@deprecated` says what to use instead. Configured wit
 export const versionTags: Rule.RuleModule = {
 	meta: {
 		type: 'problem',
-		docs: { description: "Gate `@since` and `@deprecated` on the package's version" },
+		docs: {
+			description: "Gate `@since` and `@deprecated` on the package's version and changelog",
+		},
 		schema: {
 			type: 'array',
 			items: [
@@ -117,7 +119,7 @@ export const versionTags: Rule.RuleModule = {
 			invalidSince:
 				'`@since` takes a version written `X.Y.Z`, such as `1.2.0`, or `Unreleased` until a package release adds what it documents.',
 			futureSince:
-				'`@since {{since}}` is newer than the package, which is at {{version}}. Until a package release adds it, write `@since Unreleased`.',
+				"`@since {{since}}` is newer than the package, which is at {{version}}. Until a package release adds it, write `@since Unreleased`, and list the change under the changelog's `## Unreleased`.",
 			noUnreleased:
 				"`@since Unreleased` stands for the next package release, but the package's changelog has no `## Unreleased` section. If a package release has added it, write that version, such as {{version}}. Otherwise list the change under `## Unreleased`.",
 			memberSince:
