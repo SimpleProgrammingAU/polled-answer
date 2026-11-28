@@ -5,7 +5,6 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import type { MarkdownRuleDefinition } from '@eslint/markdown';
-import GithubSlugger from 'github-slugger';
 import type { Definition, Image, Link, LinkReference } from 'mdast';
 
 import { isAt, linkTarget, type Target } from '../scripts/lib/links.ts';
@@ -13,6 +12,7 @@ import {
 	customHeadingId,
 	headingsByNode,
 	headingsIn,
+	idsWithoutCustomIds,
 	type PageHeading,
 } from '../scripts/lib/markdown.ts';
 import { isSamePath, toPosix } from '../scripts/lib/workspace.ts';
@@ -90,6 +90,8 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			not be saved yet.
 			@param file - An absolute path.
 			@returns Its headings, or nothing when there's no such file.
+			@throws An {@link AssertionError} when the Markdown parser fails on another file, which it
+			does on no text.
 			*/
 			const headingsAt = (file: string): readonly PageHeading[] | undefined => {
 				if (!isSamePath(file, context.filename)) {
@@ -128,6 +130,8 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			{@link headingsAt} reads it.
 			@param node - The link, image or definition.
 			@returns Where it leads, or nothing when it's external or empty.
+			@throws An {@link AssertionError} when the Markdown parser fails on the file it leads to,
+			as {@link headingsAt} does.
 			*/
 			const check = (node: Definition | Image | Link): Target | undefined => {
 				const target = targetOf(node.url);
@@ -178,6 +182,8 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			@param node - The link.
 			@param target - Where it leads.
 			@param citation - The section it cites.
+			@throws An {@link AssertionError} when the Markdown parser fails on the doc it names, as
+			{@link headingsAt} does.
 			*/
 			const agreeWithSection = (
 				node: Link | LinkReference,
@@ -208,6 +214,8 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			@param node - The link.
 			@param target - Where it leads.
 			@param citation - The heading it cites.
+			@throws An {@link AssertionError} when the Markdown parser fails on the doc it names, as
+			{@link headingsAt} does.
 			*/
 			const agreeWithHeading = (
 				node: Link | LinkReference,
@@ -235,6 +243,8 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			heading, leads to it, and cites nothing else.
 			@param node - The link.
 			@param target - Where it leads.
+			@throws An {@link AssertionError} when the Markdown parser fails on the doc it cites, as
+			{@link headingsAt} does.
 			*/
 			const agree = (node: Link | LinkReference, target: Target | undefined): void => {
 				const { text, quotes } = proseOf(node);
@@ -278,19 +288,14 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			gives it, and the id its words give without it, once no heading in the file tries.
 			*/
 			const checkCustomIds = (): void => {
-				const slugger = new GithubSlugger();
-				for (const [heading, { text, id }] of headingsByNode(sourceCode.ast)) {
+				const own = idsWithoutCustomIds(sourceCode.ast);
+				for (const [heading, { id }] of headingsByNode(sourceCode.ast)) {
 					const customId = customHeadingId(heading);
-					const words =
-						customId === undefined
-							? text
-							: text.slice(0, text.lastIndexOf(`{#${customId}}`)).trimEnd();
-					const own = slugger.slug(words);
 					if (customId !== undefined) {
 						context.report({
 							node: heading,
 							messageId: 'customId',
-							data: { id: customId, github: id, own },
+							data: { id: customId, github: id, own: String(own.get(heading)) },
 						});
 					}
 				}

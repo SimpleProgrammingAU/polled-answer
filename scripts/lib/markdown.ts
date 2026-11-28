@@ -106,18 +106,31 @@ export interface PageHeading {
 }
 
 /**
-Pairs each of a Markdown tree's headings with the id GitHub gives it: a repeated heading's id gains `-1`, `-2` and so on. A heading that tries to give itself an id, as in `## Title {#id}`, gets the id its text gives, `{#id}` and all, as on GitHub ({@link customHeadingId}).
+A heading's text as it renders, without the `{#id}` it tries to give itself, if any ({@link customHeadingId}).
+@param heading - A heading from a parsed page.
+@returns Its words.
+*/
+function wordsOf(heading: Heading): string {
+	const text = textOf(heading);
+	return customHeadingId(heading) === undefined ? text : text.replace(customId, '').trimEnd();
+}
+
+/**
+Pairs each of a Markdown tree's headings with the id GitHub gives it: a repeated heading's id gains `-1`, `-2` and so on. A heading that tries to give itself an id, as in `## Title {#id}`, gets the id its text gives, `{#id}` and all, as on GitHub ({@link customHeadingId}), unless its id is to be worked out from another reading of it.
 @param tree - The parsed file.
+@param idText - What a heading's id is worked out from: its text as it renders, unless told otherwise.
 @returns Each heading node, in order, with its level, text and id.
 */
-function pairedHeadings(tree: Root): [Heading, PageHeading][] {
+function pairedHeadings(
+	tree: Root,
+	idText: (heading: Heading) => string = textOf,
+): [Heading, PageHeading][] {
 	const slugger = new GithubSlugger();
 	const headings: [Heading, PageHeading][] = [];
 	const visit = (node: Nodes): void => {
 		if (node.type === 'heading') {
-			const text = textOf(node);
-			const id = slugger.slug(text);
-			headings.push([node, { depth: node.depth, text, id }]);
+			const id = slugger.slug(idText(node));
+			headings.push([node, { depth: node.depth, text: textOf(node), id }]);
 		} else if ('children' in node) {
 			for (const child of node.children) {
 				visit(child);
@@ -157,6 +170,20 @@ const ids = headingsByNode(tree).values().map(({ id }) => id).toArray(); // ['no
 */
 export function headingsByNode(tree: Root): Map<Heading, PageHeading> {
 	return new Map(pairedHeadings(tree));
+}
+
+/**
+Maps each of a Markdown tree's headings to the id GitHub would give it once no heading tries to give itself an id with `{#…}` ({@link customHeadingId}): the id of its words, with repeats counted as {@link headingsIn} counts them. It's the id to link to once the `{#…}` is removed.
+@param tree - The parsed file.
+@returns Each heading node, with that id.
+@example
+```ts
+const tree = parseMarkdown('## Notes\n\n## Notes {#mine}', 'page.md');
+const ids = idsWithoutCustomIds(tree).values().toArray(); // ['notes', 'notes-1']
+```
+*/
+export function idsWithoutCustomIds(tree: Root): Map<Heading, string> {
+	return new Map(pairedHeadings(tree, wordsOf).map(([heading, { id }]) => [heading, id]));
 }
 
 /** A section of a page: a `##` heading, or a deeper one, and what follows it up to the next heading. */
