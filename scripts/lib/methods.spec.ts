@@ -1645,13 +1645,14 @@ describe('methodsViolations', () => {
 				expect(changed(files, pages, baseFrom(base))).toEqual([]);
 			});
 
-			it('reports a citation whose identifier now has another reference’s entry from then, though the page still cites it', () => {
+			it('reports a citation whose identifier now has another reference’s entry from then, though the page and the catalogue entry still cite it', () => {
 				const base = treeWith(
 					withWorks(lettered('Bravo', 'Charlie'), citing('felsenthal-2012a')),
 				);
 				const files = withWorks(lettered('Charlie', 'Delta'), citing('felsenthal-2012a'));
 				expect(changed(files, pages, baseFrom(base))).toEqual([
 					`${specFile} cited the reference "felsenthal-2012a" when it was merged. "felsenthal-2012a" now has the entry another reference had then, and no reference has the entry it had. ${identityRule}`,
+					`${method}: file/criteria/0/sources/0/reference cites the reference "felsenthal-2012a", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012a" named another work. No reference has the entry it had then, so cite that work by its identifier now, or stop citing it if it's gone. To cite the work that's "felsenthal-2012a" now, do it in a later branch, once this one has merged (docs/methods/README.md, "References").`,
 				]);
 			});
 
@@ -1788,6 +1789,31 @@ describe('methodsViolations', () => {
 					).toEqual([]);
 				});
 
+				it('reports an entry left as it was when a new first work moves every letter on, one identifier at a time', () => {
+					// Aardvark comes first, so Alpha is `felsenthal-2012b` and Charlie `felsenthal-2012c`. Australian Senate STV's entry cites all three, which are new to it, so that every reference is cited.
+					const works = withWorks(
+						lettered('Aardvark', 'Alpha', 'Charlie'),
+						citing('felsenthal-2012b'),
+					);
+					const senateCites = [
+						'tideman-1995',
+						'felsenthal-2012a',
+						'felsenthal-2012b',
+						'felsenthal-2012c',
+					];
+					const citing2012 = (...ids: string[]): string[] =>
+						changed({ ...works, ...entries(ids, senateCites) }, pages, mainWith());
+					// Left as it was, it reports `felsenthal-2012b`, whose work is Charlie's, since `felsenthal-2012a` seems to cite Aardvark beside Alpha's new identifier.
+					expect(citing2012('felsenthal-2012a', 'felsenthal-2012b')).toEqual([
+						`${method}: file/criteria/0/sources/1/reference cites the reference "felsenthal-2012b", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012b" named another work. ${advice}`,
+					]);
+					// Once Charlie is followed, it reports `felsenthal-2012a`, whose work is Alpha's.
+					expect(citing2012('felsenthal-2012a', 'felsenthal-2012c')).toEqual([
+						`${method}: file/criteria/0/sources/0/reference cites the reference "felsenthal-2012a", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012a" named another work. That work is "felsenthal-2012b" now, since the letter after its year moved, so cite "felsenthal-2012b" instead. To cite the work that's "felsenthal-2012a" now, do it in a later branch, once this one has merged (docs/methods/README.md, "References").`,
+					]);
+					expect(citing2012('felsenthal-2012b', 'felsenthal-2012c')).toEqual([]);
+				});
+
 				it.each([
 					['in docs/', guide, 'Guide'],
 					['in docs/methods/', 'docs/methods/families/plurality.md', 'Plurality voting'],
@@ -1904,6 +1930,13 @@ describe('methodsViolations', () => {
 					it('accepts an entry whose citation of the identifier follows another work to it', () => {
 						const base = mainCiting('felsenthal-2012a', 'felsenthal-2012b');
 						expect(removed(base, 'felsenthal-2012a')).toEqual([]);
+					});
+
+					it('reports an entry left as it was, at the removed work’s identifier', () => {
+						const base = mainCiting('felsenthal-2012a', 'felsenthal-2012b');
+						expect(removed(base, 'felsenthal-2012a', 'felsenthal-2012b')).toEqual([
+							`${method}: file/criteria/0/sources/0/reference cites the reference "felsenthal-2012a", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012a" named another work. No reference has the entry it had then, so cite that work by its identifier now, or stop citing it if it's gone. To cite the work that's "felsenthal-2012a" now, do it in a later branch, once this one has merged (docs/methods/README.md, "References").`,
+						]);
 					});
 				});
 			});

@@ -1227,28 +1227,36 @@ function unchangedCheck(files: MethodsFiles): string[] {
 }
 
 /**
+Whether a file is directly in a voting method's directory, `specs/<method>/`.
+@param file - The file's path from the repository's root.
+@returns Whether it is.
+*/
+function isVotingMethodFile(file: string): boolean {
+	return path.posix.dirname(path.posix.dirname(file)) === specsDirectory;
+}
+
+/**
 Whether a file is a voting method's spec version's page, `specs/<method>/<n>.md`.
 @param file - The file's path from the repository's root.
 @returns Whether it is.
 */
 function isSpecVersionPage(file: string): boolean {
 	return (
-		path.posix.dirname(path.posix.dirname(file)) === specsDirectory &&
-		versionFileName(path.posix.basename(file))?.extension === 'md'
+		isVotingMethodFile(file) && versionFileName(path.posix.basename(file))?.extension === 'md'
 	);
 }
 
 /**
-Finds the fragments a spec version's page names in a file, by linking it from its normative sections or from its explanatory ones, whether the link gives its target or refers to a definition elsewhere on the page, as a page names a golden dataset by linking `datasets.md#<id>` from a normative section.
+Finds the fragments that a spec version's page links to in a file from its normative sections, or from its explanatory ones, whether a link gives its target or refers to a definition elsewhere on the page. Only a normative section's links name what they lead to, as a page names a golden dataset by linking `datasets.md#<id>` from one.
 @param root - The repository's root, an absolute path, which the page's links resolve against.
 @param pageFile - The page's path from the repository's root.
 @param page - The page's text.
 @param target - The file the links lead to, from the repository's root.
 @param sections - Which of the page's sections to read the links in.
-@returns The fragments the links name, decoded.
+@returns The fragments the links lead to, decoded.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
-function fragmentsNamedBy(
+function fragmentsLinkedIn(
 	root: string,
 	pageFile: string,
 	page: string,
@@ -1282,7 +1290,7 @@ interface FragmentNaming {
 }
 
 /**
-Finds the fragments each spec version's page where the branch left the main branch names in a file, there and now, as `fragmentsNamedBy` finds them.
+Finds the fragments each spec version's page where the branch left the main branch names in a file, there and now, by linking them from its normative sections, as `fragmentsLinkedIn` finds them.
 @param files - The files the check reads.
 @param base - The files where the branch left the main branch.
 @param target - The file the pages' links lead to, from the repository's root.
@@ -1300,7 +1308,7 @@ function fragmentNamings(files: MethodsFiles, base: BaseFiles, target: string): 
 				: [
 						{
 							pageFile,
-							was: fragmentsNamedBy(
+							was: fragmentsLinkedIn(
 								files.root,
 								pageFile,
 								before,
@@ -1310,7 +1318,7 @@ function fragmentNamings(files: MethodsFiles, base: BaseFiles, target: string): 
 							is:
 								after === undefined
 									? undefined
-									: fragmentsNamedBy(
+									: fragmentsLinkedIn(
 											files.root,
 											pageFile,
 											after,
@@ -1492,11 +1500,7 @@ function referenceEntries(
 		return undefined;
 	}
 	const entries = references.map((reference: unknown) => {
-		// A reference's fields, read by name, whatever their values.
-		const { id, ...entry } =
-			typeof reference === 'object' && reference !== null
-				? (reference as Record<string, unknown>)
-				: {};
+		const { id, ...entry } = fieldsIn(reference);
 		return typeof id === 'string' ? ([id, entry] as const) : undefined;
 	});
 	return entries.every((each) => each !== undefined) ? new Map(entries) : undefined;
@@ -1570,8 +1574,11 @@ function citationViolations(
 	];
 }
 
+/** Each identifier that's passed to another work since the branch left the main branch, with the identifier the work it named then has now, or nothing when no identifier has it. */
+type MovedReferences = ReadonlyMap<string, string | undefined>;
+
 /**
-Finds the identifiers that have passed to another work since the branch left the main branch: each one listed there and now whose entry there is now under another identifier, or under none, as `followedReference` follows it. Another work by the same authors in the same year moves the letter after a reference's year on, or a removed one moves it back.
+Finds the identifiers that have passed to another work since the branch left the main branch: each one listed there and now whose entry there is now under another identifier, or under none, as `followedReference` follows it. Another work by the same authors in the same year moves the letter after a reference's year on, or a removed one moves it back. A reference whose entry changes as its letter moves can't be followed, so it's taken to have been corrected in place, and its identifier isn't found.
 @param before - Each reference's entry where the branch left the main branch, as `referenceEntries` reads them.
 @param now - Each reference's entry now, read the same way.
 @returns Each such identifier, with the identifier the work it named has now, or nothing when no identifier has it.
@@ -1579,7 +1586,7 @@ Finds the identifiers that have passed to another work since the branch left the
 function movedReferences(
 	before: ReadonlyMap<string, ReferenceEntry>,
 	now: ReadonlyMap<string, ReferenceEntry>,
-): ReadonlyMap<string, string | undefined> {
+): MovedReferences {
 	return new Map(
 		before
 			.keys()
@@ -1590,7 +1597,7 @@ function movedReferences(
 }
 
 /**
-Finds the identifiers that a place, a catalogue entry or a page in docs/, still cites from where the branch left the main branch, though they've passed to another work since. A place that also cites the identifier the work has now is taken to cite the new work too, since its citations are compared as a whole, and so is one where the identifier is what another of its citations followed. So a place cites the new work by an identifier it cited before only once the move has merged.
+Finds the identifiers that a place, a catalogue entry or a page in docs/, still cites from where the branch left the main branch, though they've passed to another work since. Its citations are compared as a whole, so a place that also cites the identifier the work has now is taken to cite the new work too. So is one that's followed another of its citations to the identifier: it no longer cites one whose work has the identifier now. So a place cites the new work by an identifier it cited before only once the move has merged.
 @param was - The identifiers the place cited where the branch left the main branch.
 @param is - The identifiers it cites now.
 @param moved - Each identifier that's passed to another work, as `movedReferences` finds them.
@@ -1599,14 +1606,20 @@ Finds the identifiers that a place, a catalogue entry or a page in docs/, still 
 function staleCitations(
 	was: ReadonlySet<string>,
 	is: ReadonlySet<string>,
-	moved: ReadonlyMap<string, string | undefined>,
+	moved: MovedReferences,
 ): [id: string, followedId: string | undefined][] {
-	const followed = new Set(was.values().map((id) => (moved.has(id) ? moved.get(id) : id)));
+	// The identifiers the place has followed its citations to.
+	const followedTo = new Set(
+		was
+			.values()
+			.filter((id) => !is.has(id))
+			.map((id) => moved.get(id)),
+	);
 	return [...moved].filter(([id, followedId]) => {
 		return (
 			was.has(id) &&
 			is.has(id) &&
-			!followed.has(id) &&
+			!followedTo.has(id) &&
 			(followedId === undefined || !is.has(followedId))
 		);
 	});
@@ -1618,7 +1631,7 @@ Says what to do about a citation of an identifier that's passed to another work.
 @param followedId - The identifier the work it named has now, or nothing when no identifier has it.
 @returns The sentences, which end by citing the rule.
 */
-function followAdvice(id: string, followedId: string | undefined): string {
+function movedCitationAdvice(id: string, followedId: string | undefined): string {
 	const fix =
 		followedId === undefined
 			? `No reference has the entry it had then, so cite that work by its identifier now, or stop citing it if it's gone.`
@@ -1632,10 +1645,7 @@ Whether a file is a voting method's catalogue entry, `specs/<method>/method.json
 @returns Whether it is.
 */
 function isCatalogueEntryFile(file: string): boolean {
-	return (
-		path.posix.dirname(path.posix.dirname(file)) === specsDirectory &&
-		path.posix.basename(file) === 'method.json'
-	);
+	return isVotingMethodFile(file) && path.posix.basename(file) === 'method.json';
 }
 
 /**
@@ -1692,7 +1702,7 @@ function staleEntryCitations(
 	file: string,
 	was: string,
 	is: string,
-	moved: ReadonlyMap<string, string | undefined>,
+	moved: MovedReferences,
 ): string[] {
 	const citations = citationsOf(fieldsOf(is));
 	const cited = referencesCitedBy(citationsOf(fieldsOf(was)));
@@ -1700,7 +1710,7 @@ function staleEntryCitations(
 	return citations.flatMap(({ pointer, reference }) => {
 		return stale.has(reference)
 			? [
-					`${file}: ${pointer} cites the reference "${reference}", as the catalogue entry did where the branch left the main branch, when "${reference}" named another work. ${followAdvice(reference, stale.get(reference))}`,
+					`${file}: ${pointer} cites the reference "${reference}", as the catalogue entry did where the branch left the main branch, when "${reference}" named another work. ${movedCitationAdvice(reference, stale.get(reference))}`,
 				]
 			: [];
 	});
@@ -1721,16 +1731,16 @@ function stalePageCitations(
 	pageFile: string,
 	was: string,
 	is: string,
-	moved: ReadonlyMap<string, string | undefined>,
+	moved: MovedReferences,
 ): string[] {
 	const cited = (page: string): ReadonlySet<string> => {
 		return isSpecVersionPage(pageFile)
-			? fragmentsNamedBy(root, pageFile, page, referencesPageFile, 'explanatory')
+			? fragmentsLinkedIn(root, pageFile, page, referencesPageFile, 'explanatory')
 			: linkedFragments(root, pageFile, page, referencesPageFile);
 	};
 	return staleCitations(cited(was), cited(is), moved).map(
 		([id, followedId]) =>
-			`${pageFile} links to the reference "${id}", as it did where the branch left the main branch, when "${id}" named another work. ${followAdvice(id, followedId)}`,
+			`${pageFile} links to the reference "${id}", as it did where the branch left the main branch, when "${id}" named another work. ${movedCitationAdvice(id, followedId)}`,
 	);
 }
 
