@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Fails when a file in docs/methods/ breaks its rules (scripts/lib/methods.ts): the ballot types, the tie-break framework, the templates, the families, the voting criteria, the reference list, the catalogue entries and their spec versions. A merged version is compared with Git's copy where this branch left the main branch, origin/main or else main, so that it never changes.
+// Fails when a file in docs/methods/ breaks its rules (scripts/lib/methods.ts): the ballot types, the tie-break framework, the templates, the families, the voting criteria, the reference list, the catalogue entries and their spec versions. A merged version is compared with Git's copy where this branch left the main branch, origin/main or else main, so that it never changes, and so is each catalogue entry and page in docs/ that cites a reference, so that it doesn't come to cite another work.
 
 import { execFileSync } from 'node:child_process';
 import { globSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -32,7 +32,7 @@ function git(...parts: string[]): string | undefined {
 
 /**
 Finds where this branch left the main branch: the merge base of `HEAD` with `origin/main`, or with `main` when there's no `origin/main`.
-@returns The files in docs/methods/ there, or why they can't be read, as a sentence that says what to do.
+@returns The files in docs/ there, or why they can't be read, as a sentence that says what to do.
 */
 function baseFiles(): BaseFiles | string {
 	if (git('rev-parse', '--git-dir') === undefined) {
@@ -48,9 +48,9 @@ function baseFiles(): BaseFiles | string {
 	if (commit === undefined) {
 		return `HEAD and ${main} share no history here, as in a shallow clone. Fetch the whole history, with git fetch --unshallow.`;
 	}
-	const listed = git('ls-tree', '-r', '--name-only', commit, '--', 'docs/methods');
+	const listed = git('ls-tree', '-r', '--name-only', commit, '--', 'docs');
 	if (listed === undefined) {
-		return `Git can't list docs/methods at ${commit}, where HEAD left ${main}.`;
+		return `Git can't list docs at ${commit}, where HEAD left ${main}.`;
 	}
 	return {
 		files: listed.split(/\r?\n/v).filter((file) => file !== ''),
