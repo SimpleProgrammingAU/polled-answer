@@ -71,7 +71,7 @@ describe('Markdown lint', () => {
 		[
 			'a link to a missing heading',
 			source('# Title', '', 'See [below](#missing).'),
-			'markdown/no-missing-link-fragments',
+			'local/markdown-links',
 		],
 		[
 			// Without the front matter option, its last line underlines it as a heading.
@@ -85,12 +85,17 @@ describe('Markdown lint', () => {
 				'',
 				'See [the status](#status-accepted).',
 			),
-			'markdown/no-missing-link-fragments',
+			'local/markdown-links',
 		],
 		[
 			'a link fragment in the wrong case',
 			source('# Title', '', 'See [below](#Poll-model).', '', '## Poll model'),
-			'markdown/no-missing-link-fragments',
+			'local/markdown-links',
+		],
+		[
+			'a heading that gives itself an id, which GitHub doesn’t honour',
+			source('# Title', '', '## Poll model {#poll-model}'),
+			'local/markdown-links',
 		],
 		[
 			'a code fence without a language',
@@ -117,6 +122,11 @@ describe('Markdown lint', () => {
 		],
 	])('rejects %s', async (_description, text, ruleId) => {
 		expect(await ruleIds(text)).toEqual([ruleId]);
+	});
+
+	it('rejects a link to the id a heading gives itself, as GitHub does, as well as the heading', async () => {
+		const text = source('# Title', '', '## Poll model {#model}', '', 'See [above](#model).');
+		expect(await ruleIds(text)).toEqual(['local/markdown-links', 'local/markdown-links']);
 	});
 
 	// GFM makes a link in each that the parser doesn't place, and five of @eslint/markdown's rules

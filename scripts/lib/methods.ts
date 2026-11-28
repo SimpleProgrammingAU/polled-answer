@@ -478,7 +478,7 @@ function identifiedSectionsCheck(
 			continue;
 		}
 		const own = slug(text);
-		if (customHeadingId(text) !== undefined) {
+		if (customHeadingId(heading) !== undefined) {
 			violations.push(
 				`${file} has the ## heading "${text}", which gives itself an id with {#…}. GitHub doesn't honour that, so a ${kind}'s identifier is the id GitHub gives its heading's words.`,
 			);
@@ -707,13 +707,18 @@ function specsLayout(directory: string, name: string | undefined): VersionedLayo
 Finds the `###` headings in a spec version's `## Tie-break points` section, each defining one of its tie-break points.
 @param pageFile - The page's path from the repository's root, for the parser's messages.
 @param page - The page's text.
-@returns Each heading's text, the id GitHub gives it, and whether its section is explanatory, in order.
+@returns Each heading's text, the id GitHub gives it, the id it tries to give itself with `{#…}`, if any, and whether its section is explanatory, in order.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
 function tieBreakHeadings(
 	pageFile: string,
 	page: string,
-): { readonly text: string; readonly id: string; readonly isExplanatory: boolean }[] {
+): {
+	readonly text: string;
+	readonly id: string;
+	readonly customId: string | undefined;
+	readonly isExplanatory: boolean;
+}[] {
 	const tree = parseMarkdown(page, pageFile);
 	const ids = headingsByNode(tree);
 	const sections = sectionsIn(tree);
@@ -730,7 +735,7 @@ function tieBreakHeadings(
 		.filter(({ heading }) => heading.depth === 3)
 		.map(({ heading, isExplanatory }) => {
 			const id = String(ids.get(heading)?.id);
-			return { text: textOf(heading), id, isExplanatory };
+			return { text: textOf(heading), id, customId: customHeadingId(heading), isExplanatory };
 		});
 }
 
@@ -748,9 +753,9 @@ function tieBreakPointViolations(
 	const { pageFile, page } = spec;
 	const jsonFile = spec.json.file;
 	const found = tieBreakHeadings(pageFile, page);
-	const headings = found.filter(({ text }) => customHeadingId(text) === undefined);
+	const headings = found.filter(({ customId }) => customId === undefined);
 	const selfNamed = found
-		.filter(({ text }) => customHeadingId(text) !== undefined)
+		.filter(({ customId }) => customId !== undefined)
 		.map(
 			({ text }) =>
 				`${pageFile} has the ### heading "${text}" under ## ${tieBreakPointsHeading}, which gives itself an id with {#…}. GitHub doesn't honour that, so a tie-break point's identifier is the id GitHub gives its heading's words.`,
