@@ -56,7 +56,7 @@ portFrom({ PORT: '8080' }); // 8080
 | `@throws A {@link Error} when` | On every function whose body throws (see [Errors](#errors)).                                      |
 | `@example`                     | On every exported function and class, default exports included (see [Examples](#examples)).       |
 | `@enum`                        | On an exported `as const` object whose values are all strings or numbers, negative ones included. |
-| `@since X.Y.Z`                 | From 1.0.0 (see [Versions](#versions)).                                                           |
+| `@since X.Y.Z` or `Unreleased` | From 1.0.0 (see [Versions](#versions)).                                                           |
 | `@deprecated …`                | From 1.0.0 (see [Versions](#versions)).                                                           |
 
 An arrow function in an exported constant counts as an exported function. A destructured parameter takes one `@param`, under any name. `erasableSyntaxOnly` rules out TypeScript's `enum`s, so an `as const` object marked `@enum` is how an enumeration is written, and TypeDoc shows it as one.
@@ -103,10 +103,13 @@ Lint and the check read each `@example` the same way, so they accept the same fe
 Below 1.0.0 a package's API can change freely, so lint rejects `@since` and `@deprecated`: change or delete the code instead. From 1.0.0:
 
 - every exported declaration carries `@since X.Y.Z`, the version that added it, which is no newer than the package's own;
+- what a PR adds carries `@since Unreleased` instead, since the package release that adds it hasn't been given a version yet. The [release PR](#the-release-pr) replaces it with the version it releases. `Unreleased` is newer than every version;
 - a member added after what holds it carries its own `@since`, newer than the one it would have from there, and other members go by what holds them: a nested property by the property it's in, and so on up to the export. An overloaded function is documented on its first signature, and a signature added later is a member of it;
 - `@deprecated` says what to use instead, and `@typescript-eslint/no-deprecated` flags each use of the declaration. A deprecated export stays until a major version, as [versioning](docs/versioning.md#deprecation) says.
 
 Both tags document a package's API, so they belong only on what [Doc comments](#doc-comments) lists. A schema's property outside any export goes by the package's version alone. Lint reads each package's version from its `package.json`, and goes by the root's for `eslint` and `scripts`. So a package's bump to 1.0.0 fails lint until every export in it carries `@since 1.0.0`.
+
+Lint accepts `@since Unreleased` only while the package's [changelog](#changelogs) has an `## Unreleased` section. A PR that adds to the package's API lists the change there anyway, and a package release renames the section, so lint fails on any `@since Unreleased` that the release PR missed. Lint can't tell what's new from what was there at the last package release, though, so review checks that what a PR adds carries `@since Unreleased`, not the version the package is at.
 
 #### Links
 
@@ -237,8 +240,9 @@ One release PR releases each package it bumps, and changes nothing but these:
 
 1. Bump the package's `version` in its `package.json`. A package at 0.0.0 becomes 0.1.0.
 2. Rename its changelog's `## Unreleased` section to the new version (see [Changelogs](#changelogs)).
-3. For the API, regenerate the OpenAPI document, whose `info.version` is the package's version: `pnpm --filter @polledanswer/api gen:openapi`.
-4. At 1.0.0, give every export in the package `@since 1.0.0`, as [Versions](#versions) requires.
+3. Replace each `@since Unreleased` in the package with the new version, as [Versions](#versions) says. Lint fails on any that's left, since step 2 renamed the section that allows it.
+4. For the API, regenerate the OpenAPI document, whose `info.version` is the package's version: `pnpm --filter @polledanswer/api gen:openapi`.
+5. At 1.0.0, give every export in the package `@since 1.0.0`, as [Versions](#versions) requires.
 
 Before it merges, the maintainer runs the [Windows check](#the-windows-check) on its branch, which must be up to date with `main`, so the merge commit holds only what was checked. If `main` moves before the merge, update the branch and check it again. The maintainer merges it.
 
