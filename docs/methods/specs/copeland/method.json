@@ -19,6 +19,11 @@
 				{ "reference": "felsenthal-2010", "at": "p. 9" },
 				{ "reference": "schulze-2026", "at": "Table 11.2" }
 			]
+		},
+		{
+			"criterion": "mutual-majority-criterion",
+			"passes": true,
+			"sources": [{ "reference": "schulze-2026", "at": "Table 11.2" }]
 		}
 	]
 }

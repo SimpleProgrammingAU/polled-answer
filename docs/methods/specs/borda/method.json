@@ -19,6 +19,14 @@
 				{ "reference": "zwicker-2016", "at": "p. 35, note 38" },
 				{ "reference": "schulze-2026", "at": "Table 11.2" }
 			]
+		},
+		{
+			"criterion": "mutual-majority-criterion",
+			"passes": false,
+			"sources": [
+				{ "reference": "schulze-2026", "at": "Table 11.2" },
+				{ "reference": "felsenthal-2010", "at": "Example 13" }
+			]
 		}
 	]
 }
