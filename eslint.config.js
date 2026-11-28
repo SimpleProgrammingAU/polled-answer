@@ -309,10 +309,12 @@ export default defineConfig(
 			'markdown/no-duplicate-headings': ['error', { checkSiblingsOnly: true }],
 			// So the docs render the same on Bitbucket, GitHub and npm.
 			'markdown/no-html': 'error',
-			// GitHub's heading ids are lowercase, and browsers match fragments exactly.
-			'markdown/no-missing-link-fragments': ['error', { ignoreCase: false }],
+			// It honours a heading's own id, as in `## Title {#id}`, which GitHub doesn't, so
+			// local/markdown-links checks a link within the file as it checks one to another file. The
+			// HTML anchors it also reads can't appear, since markdown/no-html rejects them.
+			'markdown/no-missing-link-fragments': 'off',
 			'markdown/table-column-count': ['error', { checkMissingCells: true }],
-			// Links to other files, and citations, lead to files and headings that exist.
+			// Links, and citations, lead to files and headings that exist, by the ids GitHub gives.
 			'local/markdown-links': 'error',
 			'local/citations': 'error',
 			// Text uses the glossary's terms, not the words it avoids.

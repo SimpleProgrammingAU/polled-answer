@@ -12,6 +12,8 @@ import {
 	customHeadingId,
 	headingsByNode,
 	headingsIn,
+	headingWords,
+	idsWithoutCustomIds,
 	parseMarkdown,
 	sectionsIn,
 	textOf,
@@ -19,13 +21,18 @@ import {
 	type Section,
 } from './markdown.ts';
 
-// The first heading in some Markdown, and its text as written.
-function headingText(source: string): string {
+// The first heading in some Markdown.
+function firstHeading(source: string): Heading {
 	const heading = parseMarkdown(source, 'page.md').children.find(
 		(node): node is Heading => node.type === 'heading',
 	);
 	assert.ok(heading, 'The Markdown has no heading.');
-	return writtenText(heading, source);
+	return heading;
+}
+
+// The first heading in some Markdown, and its text as written.
+function headingText(source: string): string {
+	return writtenText(firstHeading(source), source);
 }
 
 describe('parseMarkdown', () => {
@@ -63,19 +70,57 @@ describe('writtenText', () => {
 
 describe('customHeadingId', () => {
 	it.each([
-		['an id', 'Condorcet winner criterion {#condorcet-winner}', 'condorcet-winner'],
-		['an id with spaces after it', 'Notes {#notes}  ', 'notes'],
-	])('reads %s', (_, text, id) => {
-		expect(customHeadingId(text)).toBe(id);
+		['an id', '## Condorcet winner criterion {#condorcet-winner}', 'condorcet-winner'],
+		['an id with spaces after it', '## Notes {#notes}  ', 'notes'],
+		['an id after emphasis', '## *Notes* {#notes}', 'notes'],
+		['an id before a closing sequence', '## Notes {#notes} ##', 'notes'],
+	])('reads %s', (_, source, id) => {
+		expect(customHeadingId(firstHeading(source))).toBe(id);
 	});
 
 	it.each([
-		['no id', 'Condorcet winner criterion'],
-		['an id before the end', 'A {#a} heading'],
-		['an id with a space in it', 'Notes {#my notes}'],
-		['an empty id', 'Notes {#}'],
-	])('finds nothing in a heading with %s', (_, text) => {
-		expect(customHeadingId(text)).toBeUndefined();
+		['no id', '## Condorcet winner criterion'],
+		['an id before the end', '## A {#a} heading'],
+		['an id with a space in it', '## Notes {#my notes}'],
+		['an empty id', '## Notes {#}'],
+		['an id in a code span, which quotes the form', '## Why not `{#id}`'],
+		['no text', '##'],
+	])('finds nothing in a heading with %s', (_, source) => {
+		expect(customHeadingId(firstHeading(source))).toBeUndefined();
+	});
+});
+
+describe('headingsIn', () => {
+	it('gives a heading that gives itself an id the id GitHub gives its text, as GitHub doesn’t honour it', () => {
+		const tree = parseMarkdown('## Zwicker (2016) {#zwicker-2016}', 'references.md');
+		expect(headingsIn(tree)).toEqual([
+			{ depth: 2, text: 'Zwicker (2016) {#zwicker-2016}', id: 'zwicker-2016-zwicker-2016' },
+		]);
+	});
+});
+
+describe('headingWords', () => {
+	it.each([
+		['its words', '## Notes', 'Notes'],
+		['its words without the id it gives itself', '## *Notes* {#mine}', 'Notes'],
+		['nothing when it has no words', '## {#only}', ''],
+	])('gives %s', (_, source, words) => {
+		expect(headingWords(firstHeading(source))).toBe(words);
+	});
+});
+
+describe('idsWithoutCustomIds', () => {
+	it('gives each heading the id of its words without {#…}, counting repeats, and leaves a code span’s alone', () => {
+		const tree = parseMarkdown(
+			'## Notes\n\n## Notes {#mine}\n\n> ## Notes {#mine}\n\n## Why not `{#id}`',
+			'page.md',
+		);
+		expect(idsWithoutCustomIds(tree).values().toArray()).toEqual([
+			'notes',
+			'notes-1',
+			'notes-2',
+			'why-not-id',
+		]);
 	});
 });
 
@@ -90,7 +135,7 @@ describe('headingsByNode', () => {
 				.values()
 				.map(({ id }) => id)
 				.toArray(),
-		).toEqual(['notes', 'notes-1', 'mine']);
+		).toEqual(['notes', 'notes-1', 'other-mine']);
 		expect(byNode.get(first as Heading)?.id).toBe('notes');
 	});
 });

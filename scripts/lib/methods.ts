@@ -155,7 +155,7 @@ export function ballotTypesViolations(
 
 /** The repository where the branch left the main branch, which the check compares merged versions with. */
 export interface BaseFiles {
-	/** The path of every file in docs/methods/ there, from the repository's root. */
+	/** The path of every file in docs/ there, from the repository's root. */
 	readonly files: readonly string[];
 	/**
 	Reads a file there.
@@ -478,7 +478,7 @@ function identifiedSectionsCheck(
 			continue;
 		}
 		const own = slug(text);
-		if (customHeadingId(text) !== undefined) {
+		if (customHeadingId(heading) !== undefined) {
 			violations.push(
 				`${file} has the ## heading "${text}", which gives itself an id with {#…}. GitHub doesn't honour that, so a ${kind}'s identifier is the id GitHub gives its heading's words.`,
 			);
@@ -584,26 +584,41 @@ function referencesCheck(files: MethodsFiles): {
 	};
 }
 
+/** A reference a catalogue entry cites, with a JSON Pointer to the citation. */
+interface EntryCitation {
+	/** Where the citation is in the entry's file, such as `file/criteria/0/sources/1/reference`. */
+	readonly pointer: string;
+	/** The reference's identifier. */
+	readonly reference: string;
+}
+
 /**
-Lists each reference a catalogue entry cites, with a JSON Pointer to the citation.
-@param entry - The catalogue entry, which has its shape.
+Lists the references in a list of a catalogue entry's sources, read as `citationsOf` reads them.
+@param sources - The list, as parsed, whatever its type.
+@param pointer - A JSON Pointer to the list, such as `file/proportional/sources`.
+@returns Each source's reference that's a string, with a JSON Pointer to it, in the list's order.
+*/
+function sourceCitations(sources: unknown, pointer: string): EntryCitation[] {
+	return itemsIn(sources).flatMap((source, index) => {
+		const { reference } = fieldsIn(source);
+		return typeof reference === 'string'
+			? [{ pointer: `${pointer}/${String(index)}/reference`, reference }]
+			: [];
+	});
+}
+
+/**
+Lists each reference a catalogue entry cites, with a JSON Pointer to the citation. It reads the entry without today's schema, so that an entry from where the branch left the main branch, which an older schema accepted, can still be compared, and it leaves out a citation whose reference isn't a string.
+@param entry - The catalogue entry, as parsed, whatever its shape.
 @returns The citations, in the file's order.
 */
-function citationsOf(
-	entry: CatalogueEntry,
-): { readonly pointer: string; readonly reference: string }[] {
-	const proportional = entry.proportional === undefined ? [] : entry.proportional.sources;
+function citationsOf(entry: unknown): EntryCitation[] {
+	const { proportional, criteria } = fieldsIn(entry);
 	return [
-		...proportional.map(({ reference }, index) => {
-			const pointer = `file/proportional/sources/${String(index)}/reference`;
-			return { pointer, reference };
-		}),
-		...entry.criteria.flatMap(({ sources }, criterionIndex) => {
-			return sources.map(({ reference }, index) => {
-				const pointer = `file/criteria/${String(criterionIndex)}/sources/${String(index)}/reference`;
-				return { pointer, reference };
-			});
-		}),
+		...sourceCitations(fieldsIn(proportional).sources, 'file/proportional/sources'),
+		...itemsIn(criteria).flatMap((criterion, index) =>
+			sourceCitations(fieldsIn(criterion).sources, `file/criteria/${String(index)}/sources`),
+		),
 	];
 }
 
@@ -707,13 +722,18 @@ function specsLayout(directory: string, name: string | undefined): VersionedLayo
 Finds the `###` headings in a spec version's `## Tie-break points` section, each defining one of its tie-break points.
 @param pageFile - The page's path from the repository's root, for the parser's messages.
 @param page - The page's text.
-@returns Each heading's text, the id GitHub gives it, and whether its section is explanatory, in order.
+@returns Each heading's text, the id GitHub gives it, the id it tries to give itself with `{#…}`, if any, and whether its section is explanatory, in order.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
 function tieBreakHeadings(
 	pageFile: string,
 	page: string,
-): { readonly text: string; readonly id: string; readonly isExplanatory: boolean }[] {
+): {
+	readonly text: string;
+	readonly id: string;
+	readonly customId: string | undefined;
+	readonly isExplanatory: boolean;
+}[] {
 	const tree = parseMarkdown(page, pageFile);
 	const ids = headingsByNode(tree);
 	const sections = sectionsIn(tree);
@@ -730,7 +750,7 @@ function tieBreakHeadings(
 		.filter(({ heading }) => heading.depth === 3)
 		.map(({ heading, isExplanatory }) => {
 			const id = String(ids.get(heading)?.id);
-			return { text: textOf(heading), id, isExplanatory };
+			return { text: textOf(heading), id, customId: customHeadingId(heading), isExplanatory };
 		});
 }
 
@@ -748,9 +768,9 @@ function tieBreakPointViolations(
 	const { pageFile, page } = spec;
 	const jsonFile = spec.json.file;
 	const found = tieBreakHeadings(pageFile, page);
-	const headings = found.filter(({ text }) => customHeadingId(text) === undefined);
+	const headings = found.filter(({ customId }) => customId === undefined);
 	const selfNamed = found
-		.filter(({ text }) => customHeadingId(text) !== undefined)
+		.filter(({ customId }) => customId !== undefined)
 		.map(
 			({ text }) =>
 				`${pageFile} has the ### heading "${text}" under ## ${tieBreakPointsHeading}, which gives itself an id with {#…}. GitHub doesn't honour that, so a tie-break point's identifier is the id GitHub gives its heading's words.`,
@@ -932,8 +952,26 @@ function fieldsOf(json: string): Readonly<Record<string, unknown>> {
 	} catch {
 		return {};
 	}
+	return fieldsIn(value);
+}
+
+/**
+Reads a parsed JSON value's fields, whatever their values.
+@param value - The value, of any type.
+@returns Its fields, or none when it isn't an object.
+*/
+function fieldsIn(value: unknown): Readonly<Record<string, unknown>> {
 	// An object's fields, read by name, whatever their values.
 	return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+}
+
+/**
+Reads a parsed JSON value's items, whatever their values.
+@param value - The value, of any type.
+@returns Its items, or none when it isn't an array.
+*/
+function itemsIn(value: unknown): readonly unknown[] {
+	return Array.isArray(value) ? value : [];
 }
 
 /**
@@ -1189,31 +1227,41 @@ function unchangedCheck(files: MethodsFiles): string[] {
 }
 
 /**
+Whether a file is directly in a voting method's directory, `specs/<method>/`.
+@param file - The file's path from the repository's root.
+@returns Whether it is.
+*/
+function isVotingMethodFile(file: string): boolean {
+	return path.posix.dirname(path.posix.dirname(file)) === specsDirectory;
+}
+
+/**
 Whether a file is a voting method's spec version's page, `specs/<method>/<n>.md`.
 @param file - The file's path from the repository's root.
 @returns Whether it is.
 */
 function isSpecVersionPage(file: string): boolean {
 	return (
-		path.posix.dirname(path.posix.dirname(file)) === specsDirectory &&
-		versionFileName(path.posix.basename(file))?.extension === 'md'
+		isVotingMethodFile(file) && versionFileName(path.posix.basename(file))?.extension === 'md'
 	);
 }
 
 /**
-Finds the fragments a spec version's page names in a file, by linking it from a normative section, whether the link gives its target or refers to a definition elsewhere on the page, as a page names a golden dataset by linking `datasets.md#<id>`. A link from an explanatory section names nothing.
+Finds the fragments that a spec version's page links to in a file from its normative sections, or from its explanatory ones, whether a link gives its target or refers to a definition elsewhere on the page. Only a normative section's links name what they lead to, as a page names a golden dataset by linking `datasets.md#<id>` from one.
 @param root - The repository's root, an absolute path, which the page's links resolve against.
 @param pageFile - The page's path from the repository's root.
 @param page - The page's text.
 @param target - The file the links lead to, from the repository's root.
-@returns The fragments the links name, decoded.
+@param sections - Which of the page's sections to read the links in.
+@returns The fragments the links lead to, decoded.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
-function fragmentsNamedBy(
+function fragmentsLinkedIn(
 	root: string,
 	pageFile: string,
 	page: string,
 	target: string,
+	sections: 'normative' | 'explanatory',
 ): ReadonlySet<string> {
 	const tree = parseMarkdown(page, pageFile);
 	// A reference link follows the first definition of its identifier, so each later one is set first.
@@ -1225,7 +1273,7 @@ function fragmentsNamedBy(
 			.toReversed(),
 	);
 	const urls = sectionsIn(tree)
-		.filter(({ isExplanatory }) => !isExplanatory)
+		.filter(({ isExplanatory }) => isExplanatory === (sections === 'explanatory'))
 		.flatMap(({ heading, blocks }) => [heading, ...blocks])
 		.flatMap((node) => followedLinkTargets(node, definitions));
 	return fragmentsIn(root, pageFile, urls, target);
@@ -1242,7 +1290,7 @@ interface FragmentNaming {
 }
 
 /**
-Finds the fragments each spec version's page where the branch left the main branch names in a file, there and now, as `fragmentsNamedBy` finds them.
+Finds the fragments each spec version's page where the branch left the main branch names in a file, there and now, by linking them from its normative sections, as `fragmentsLinkedIn` finds them.
 @param files - The files the check reads.
 @param base - The files where the branch left the main branch.
 @param target - The file the pages' links lead to, from the repository's root.
@@ -1260,11 +1308,23 @@ function fragmentNamings(files: MethodsFiles, base: BaseFiles, target: string): 
 				: [
 						{
 							pageFile,
-							was: fragmentsNamedBy(files.root, pageFile, before, target),
+							was: fragmentsLinkedIn(
+								files.root,
+								pageFile,
+								before,
+								target,
+								'normative',
+							),
 							is:
 								after === undefined
 									? undefined
-									: fragmentsNamedBy(files.root, pageFile, after, target),
+									: fragmentsLinkedIn(
+											files.root,
+											pageFile,
+											after,
+											target,
+											'normative',
+										),
 						},
 					];
 		});
@@ -1440,11 +1500,7 @@ function referenceEntries(
 		return undefined;
 	}
 	const entries = references.map((reference: unknown) => {
-		// A reference's fields, read by name, whatever their values.
-		const { id, ...entry } =
-			typeof reference === 'object' && reference !== null
-				? (reference as Record<string, unknown>)
-				: {};
+		const { id, ...entry } = fieldsIn(reference);
 		return typeof id === 'string' ? ([id, entry] as const) : undefined;
 	});
 	return entries.every((each) => each !== undefined) ? new Map(entries) : undefined;
@@ -1518,8 +1574,238 @@ function citationViolations(
 	];
 }
 
+/** Each identifier that's passed to another work since the branch left the main branch, with the identifier the work it named then has now, or nothing when no identifier has it. */
+type MovedReferences = ReadonlyMap<string, string | undefined>;
+
+// The letter after a reference's year, as in `zwicker-2016a`, or after `n.d.`, as in `aec-nd-a`, which tells it from another work by the same authors in the same year.
+const yearLetter = /(?<=\d)[a-z]$|(?<=-nd)-[a-z]$/v;
+
 /**
-Checks that each merged spec version's normative sections cite the references they did where the branch left the main branch, as `citationViolations` checks them (docs/methods/README.md, "References").
+The part of a reference's identifier that it shares with every other work by the same authors in the same year: all of it but the letter after the year.
+@param id - The identifier, such as `zwicker-2016a`.
+@returns The part, such as `zwicker-2016`.
+*/
+function sameYearStem(id: string): string {
+	return id.replace(yearLetter, '');
+}
+
+/**
+Whether a reference list has an entry, under any identifier.
+@param entries - Each reference's entry, by its identifier.
+@param entry - The entry to look for.
+@returns Whether a reference has it.
+*/
+function hasEntry(entries: ReadonlyMap<string, ReferenceEntry>, entry: ReferenceEntry): boolean {
+	return entries.values().some((each) => isDeepStrictEqual(each, entry));
+}
+
+/**
+Lists the references in a list that share a stem, as `sameYearStem` gives it.
+@param entries - Each reference's entry, by its identifier.
+@param stem - What their identifiers share, such as `zwicker-2016`.
+@returns Each reference with that stem, with its entry.
+*/
+function sameYearEntries(
+	entries: ReadonlyMap<string, ReferenceEntry>,
+	stem: string,
+): [id: string, entry: ReferenceEntry][] {
+	return [...entries].filter(([id]) => sameYearStem(id) === stem);
+}
+
+/**
+Checks that no reference's entry has changed while the letters after its authors' year moved, as another work by them in that year was added or removed (docs/methods/README.md, "References"). A citation follows a reference by its entry, so it can't follow one whose entry and letter both change, and the reference would seem to have been corrected in place. So the works by the same authors in the same year fail when there are more or fewer of them than where the branch left the main branch, and an entry they had there is in the list nowhere now while one they have now wasn't in it there. That's stricter than it need be when the changed entry's letter didn't move after all, and it can't see a different edition put in place of a work, which reads as a correction.
+@param before - Each reference's entry where the branch left the main branch, as `referenceEntries` reads them.
+@param now - Each reference's entry now, read the same way.
+@returns A message for each such set of works, or none.
+*/
+function correctedWhileMovedViolations(
+	before: ReadonlyMap<string, ReferenceEntry>,
+	now: ReadonlyMap<string, ReferenceEntry>,
+): string[] {
+	const stems = new Set(now.keys().map((id) => sameYearStem(id)));
+	return [...stems].flatMap((stem) => {
+		const then = sameYearEntries(before, stem);
+		const after = sameYearEntries(now, stem);
+		const hasChanged =
+			then.some(([, entry]) => !hasEntry(now, entry)) &&
+			after.some(([, entry]) => !hasEntry(before, entry));
+		return !hasChanged || then.length === after.length
+			? []
+			: [
+					`${referencesFile} has changed an entry among ${quoted(after.map(([id]) => id))}, the works by the same authors in the same year, while adding or removing one of them, so their citations can't follow them by their entries. Change a reference's entry in one branch, and add or remove another work by the same authors in the same year in another (docs/methods/README.md, "References").`,
+				];
+	});
+}
+
+/**
+Finds the identifiers that have passed to another work since the branch left the main branch: each one listed there and now whose entry there is now under another identifier, or under none, as `followedReference` follows it. Another work by the same authors in the same year moves the letter after a reference's year on, or a removed one moves it back. A reference whose entry changes as its letter moves can't be followed, so it's taken to have been corrected in place, and its identifier isn't found, which `correctedWhileMovedViolations` reports.
+@param before - Each reference's entry where the branch left the main branch, as `referenceEntries` reads them.
+@param now - Each reference's entry now, read the same way.
+@returns Each such identifier, with the identifier the work it named has now, or nothing when no identifier has it.
+*/
+function movedReferences(
+	before: ReadonlyMap<string, ReferenceEntry>,
+	now: ReadonlyMap<string, ReferenceEntry>,
+): MovedReferences {
+	return new Map(
+		before
+			.keys()
+			.filter((id) => now.has(id))
+			.map((id) => [id, followedReference(id, before, now)] as const)
+			.filter(([id, followedId]) => followedId !== id),
+	);
+}
+
+/**
+Finds the identifiers that a place, a catalogue entry or a page in docs/, still cites from where the branch left the main branch, though they've passed to another work since. Its citations are compared as a whole, so a place that also cites the identifier the work has now is taken to cite the new work too. So is one that's followed another of its citations to the identifier: it no longer cites one whose work has the identifier now. So a place cites the new work by an identifier it cited before only once the move has merged.
+@param was - The identifiers the place cited where the branch left the main branch.
+@param is - The identifiers it cites now.
+@param moved - Each identifier that's passed to another work, as `movedReferences` finds them.
+@returns Each identifier it still cites for the work it named then, with the identifier that work has now, or nothing when no identifier has it.
+*/
+function staleCitations(
+	was: ReadonlySet<string>,
+	is: ReadonlySet<string>,
+	moved: MovedReferences,
+): [id: string, followedId: string | undefined][] {
+	// The identifiers the place has followed its citations to.
+	const followedTo = new Set(
+		was
+			.values()
+			.filter((id) => !is.has(id))
+			.map((id) => moved.get(id)),
+	);
+	return [...moved].filter(([id, followedId]) => {
+		return (
+			was.has(id) &&
+			is.has(id) &&
+			!followedTo.has(id) &&
+			(followedId === undefined || !is.has(followedId))
+		);
+	});
+}
+
+/**
+Says what to do about a citation of an identifier that's passed to another work.
+@param id - The identifier.
+@param followedId - The identifier the work it named has now, or nothing when no identifier has it.
+@returns The sentences, which end by citing the rule.
+*/
+function movedCitationAdvice(id: string, followedId: string | undefined): string {
+	const fix =
+		followedId === undefined
+			? `No reference has the entry it had then, so cite that work by its identifier now, or stop citing it if it's gone.`
+			: `That work is "${followedId}" now, since the letter after its year moved, so cite "${followedId}" instead.`;
+	return `${fix} To cite the work that's "${id}" now, do it in a later branch, once this one has merged (docs/methods/README.md, "References").`;
+}
+
+/**
+Whether a file is a voting method's catalogue entry, `specs/<method>/method.json`.
+@param file - The file's path from the repository's root.
+@returns Whether it is.
+*/
+function isCatalogueEntryFile(file: string): boolean {
+	return isVotingMethodFile(file) && path.posix.basename(file) === 'method.json';
+}
+
+/**
+Checks that no catalogue entry or page in docs/ that cited a reference where the branch left the main branch still cites it by an identifier that's passed to another work since, as `staleCitations` finds them (docs/methods/README.md, "References"). A merged spec version's normative sections are left to `citationViolations`. Only what a place cited where the branch left the main branch is compared, so a citation added since, in a new place or one that was there, isn't: one written against the old letters on another branch, which then merges the main branch in, isn't caught.
+@param files - The files the check reads.
+@param base - The files where the branch left the main branch.
+@param before - Each reference's entry there, as `referenceEntries` reads them.
+@param now - Each reference's entry now.
+@returns A message for each citation in a catalogue entry, and each page, that still cites such an identifier, or none. A place that's gone, or that can't be read where the branch left the main branch, isn't compared.
+@throws An {@link AssertionError} when the Markdown parser fails.
+*/
+function followedCitationsCheck(
+	files: MethodsFiles,
+	base: BaseFiles,
+	before: ReadonlyMap<string, ReferenceEntry>,
+	now: ReadonlyMap<string, ReferenceEntry>,
+): string[] {
+	const moved = movedReferences(before, now);
+	if (moved.size === 0) {
+		return [];
+	}
+	return base.files
+		.filter((file) => isCatalogueEntryFile(file) || file.endsWith('.md'))
+		.flatMap((file) => {
+			const was = base.read(file);
+			const is = files.read(file);
+			if (was === undefined || is === undefined) {
+				return [];
+			}
+			return isCatalogueEntryFile(file)
+				? staleEntryCitations(file, was, is, moved)
+				: stalePageCitations(files.root, file, was, is, moved);
+		});
+}
+
+/**
+Lists the references that catalogue entries' citations cite.
+@param citations - The citations, as `citationsOf` lists them.
+@returns The references' identifiers.
+*/
+function referencesCitedBy(citations: readonly EntryCitation[]): ReadonlySet<string> {
+	return new Set(citations.map(({ reference }) => reference));
+}
+
+/**
+Checks that a catalogue entry doesn't still cite a reference by an identifier that's passed to another work since the branch left the main branch, as `staleCitations` finds them.
+@param file - The entry's path from the repository's root.
+@param was - Its text where the branch left the main branch.
+@param is - Its text now.
+@param moved - Each identifier that's passed to another work, as `movedReferences` finds them.
+@returns A message for each citation of such an identifier, in the file's order, or none.
+*/
+function staleEntryCitations(
+	file: string,
+	was: string,
+	is: string,
+	moved: MovedReferences,
+): string[] {
+	const citations = citationsOf(fieldsOf(is));
+	const cited = referencesCitedBy(citationsOf(fieldsOf(was)));
+	const stale = new Map(staleCitations(cited, referencesCitedBy(citations), moved));
+	return citations.flatMap(({ pointer, reference }) => {
+		return stale.has(reference)
+			? [
+					`${file}: ${pointer} cites the reference "${reference}", as the catalogue entry did where the branch left the main branch, when "${reference}" named another work. ${movedCitationAdvice(reference, stale.get(reference))}`,
+				]
+			: [];
+	});
+}
+
+/**
+Checks that a page in docs/ doesn't still link to a reference by an identifier that's passed to another work since the branch left the main branch, as `staleCitations` finds them. A spec version's page is read only in its explanatory sections, since `citationViolations` checks its normative ones.
+@param root - The repository's root, an absolute path, which the page's links resolve against.
+@param pageFile - The page's path from the repository's root.
+@param was - Its text where the branch left the main branch.
+@param is - Its text now.
+@param moved - Each identifier that's passed to another work, as `movedReferences` finds them.
+@returns A message for each such identifier it links to, or none.
+@throws An {@link AssertionError} when the Markdown parser fails.
+*/
+function stalePageCitations(
+	root: string,
+	pageFile: string,
+	was: string,
+	is: string,
+	moved: MovedReferences,
+): string[] {
+	const cited = (page: string): ReadonlySet<string> => {
+		return isSpecVersionPage(pageFile)
+			? fragmentsLinkedIn(root, pageFile, page, referencesPageFile, 'explanatory')
+			: linkedFragments(root, pageFile, page, referencesPageFile);
+	};
+	return staleCitations(cited(was), cited(is), moved).map(
+		([id, followedId]) =>
+			`${pageFile} links to the reference "${id}", as it did where the branch left the main branch, when "${id}" named another work. ${movedCitationAdvice(id, followedId)}`,
+	);
+}
+
+/**
+Checks that each merged spec version's normative sections cite the references they did where the branch left the main branch, as `citationViolations` checks them, and that no other place still cites a reference by an identifier that's passed to another work since, as `followedCitationsCheck` checks them (docs/methods/README.md, "References").
 @param files - The files the check reads.
 @returns A message for each change, and one when docs/methods/references.json is listed where the branch left the main branch but can't be read there, or none. When the list can't be read now, `referencesCheck` says so, and nothing is compared. When the main branch's files can't be read at all, `unchangedCheck` says why.
 @throws An {@link AssertionError} when the Markdown parser fails.
@@ -1537,16 +1823,22 @@ function citationsUnchangedCheck(files: MethodsFiles): string[] {
 			: fragmentNamings(files, base, referencesPageFile).flatMap((naming) =>
 					citationViolations(naming, before, now),
 				)),
+		...(now === undefined || before === undefined
+			? []
+			: [
+					...correctedWhileMovedViolations(before, now),
+					...followedCitationsCheck(files, base, before, now),
+				]),
 		...(before === undefined && base.files.includes(referencesFile)
 			? [
-					`${referencesFile} can't be read as a list of references where the branch left the main branch, so a reference that a merged spec version cites and that's been renamed since can't be told from another.`,
+					`${referencesFile} can't be read as a list of references where the branch left the main branch, so a reference whose identifier has passed to another work since can't be told from it.`,
 				]
 			: []),
 	];
 }
 
 /**
-Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds"): the ballot types and the tie-break framework, whose versions run from 1 with no gaps, the templates, the families, the voting criteria, the golden datasets, the reference list and the catalogue, with each voting method's spec versions. No merged version has changed since the branch left the main branch, nor has what a golden dataset holds once a merged spec version names it, and a merged spec version's normative sections cite the same references. Every family has a voting method, and every reference is cited by a catalogue entry or linked from a page in docs/. Those two are checked only once every catalogue entry can be read, so that a problem in an entry isn't reported again as a family or a reference that nothing uses.
+Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds"): the ballot types and the tie-break framework, whose versions run from 1 with no gaps, the templates, the families, the voting criteria, the golden datasets, the reference list and the catalogue, with each voting method's spec versions. No merged version has changed since the branch left the main branch, nor has what a golden dataset holds once a merged spec version names it, and a merged spec version's normative sections cite the same references. No catalogue entry or page in docs/ still cites a reference by an identifier that's passed to another work since. Every family has a voting method, and every reference is cited by a catalogue entry or linked from a page in docs/. Those two are checked only once every catalogue entry can be read, so that a problem in an entry isn't reported again as a family or a reference that nothing uses.
 @param files - The files the check reads.
 @returns A message for each problem, or none.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.

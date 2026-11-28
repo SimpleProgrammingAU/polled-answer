@@ -33,6 +33,12 @@ function fixtureCopy(prefix = 'markdown-links-'): string {
 	return root;
 }
 
+// What the rule says of a heading that gives itself the id `id`, which GitHub gives the id `github`,
+// and whose words give `own`.
+function customIdMessage(id: string, github: string, own: string): string {
+	return `The heading gives itself the id \`${id}\` with \`{#…}\`, which GitHub doesn't honour: it shows \`{#${id}}\` as text and gives the heading the id \`${github}\`. Remove \`{#${id}}\`, and link to the heading by the id its words give, \`${own}\`.`;
+}
+
 describe('markdown-links', () => {
 	it.each([
 		['a file', '[Guide](guide.md)'],
@@ -42,7 +48,10 @@ describe('markdown-links', () => {
 		['a heading', '[Running](guide.md#running)'],
 		['a repeated heading, by its second id', '[Notes](guide.md#notes-1)'],
 		['a heading with code in it', '[Check](guide.md#the-check-script)'],
-		['a heading with its own id', '[Short](guide.md#short)'],
+		[
+			'a heading that gives itself an id, by the id GitHub gives it',
+			'[Short](guide.md#short-name-short)',
+		],
 		['the top of a file', '[Guide](guide.md#top)'],
 		['a percent-encoded path, with a query', '[Guide](guide%2Emd?plain=1#running)'],
 		['an image', '![Data](../data.json)'],
@@ -138,8 +147,96 @@ describe('markdown-links', () => {
 		expect(messageIds(text)).toEqual([]);
 	});
 
-	it('leaves a link within the file, and an empty one, alone', () => {
-		expect(messageIds(source('[Below](#missing)', '', '[Nothing]()'))).toEqual([]);
+	it('leaves an empty link alone, and one to no heading in its file', () => {
+		expect(messageIds(source('[Nothing]()', '', '[Here](#)'))).toEqual([]);
+	});
+
+	it.each([
+		['accepts', '[Below](#running)', []],
+		['accepts a repeated heading, by its second id, in', '[Notes](#notes-1)', []],
+		['accepts the top of', '[Top](#top)', []],
+		['accepts a definition of', source('[below][]', '', '[below]: #running'), []],
+		['reads unsaved headings for', '[Below](#run)', []],
+		['reads unsaved headings for a link that names', '[Below](guide.md#run)', []],
+		['rejects a missing heading in', '[Gone](#gone)', ['missingHeading']],
+		['rejects a heading in the wrong case in', '[Running](#Running)', ['missingHeading']],
+		[
+			'rejects a definition of a missing heading in',
+			source('[gone][]', '', '[gone]: #gone'),
+			['missingHeading'],
+		],
+	])('%s a link within its file', (_description, link, expected) => {
+		// The headings as they are being edited: the guide on disk has no `Run`.
+		const text = source(
+			'# Guide',
+			'',
+			'## Running',
+			'',
+			'### Notes',
+			'',
+			'## Run',
+			'',
+			'### Notes',
+		);
+		expect(messageIds(source(text, link), 'docs/guide.md')).toEqual(expected);
+	});
+
+	it('rejects a link within its file to the id a heading gives itself, as well as the heading', () => {
+		const text = source('# Guide', '', '## Short name {#short}', '', '[Short](#short)');
+		expect(messageIds(text, 'docs/guide.md')).toEqual(['customId', 'missingHeading']);
+	});
+
+	it('rejects a heading that gives itself an id, naming the id GitHub gives it and the one its words give', () => {
+		const text = source(
+			'# Guide',
+			'',
+			'## Zwicker (2016) {#zwicker-2016}',
+			'',
+			'## Notes',
+			'',
+			'## Notes {#mine}',
+			'',
+			'## Notes {#mine}',
+		);
+		const rules = { 'markdown-links': markdownLinks(fixtureRoot) };
+		expect(lintInFixture(text, 'docs/guide.md', rules)).toMatchObject([
+			{
+				line: 3,
+				message: customIdMessage(
+					'zwicker-2016',
+					'zwicker-2016-zwicker-2016',
+					'zwicker-2016',
+				),
+			},
+			{ line: 7, message: customIdMessage('mine', 'notes-mine', 'notes-1') },
+			{ line: 9, message: customIdMessage('mine', 'notes-mine-1', 'notes-2') },
+		]);
+	});
+
+	it('tells a heading with no words but the id it gives itself to have some', () => {
+		const rules = { 'markdown-links': markdownLinks(fixtureRoot) };
+		expect(
+			lintInFixture(source('# Guide', '', '## {#only}'), 'docs/guide.md', rules),
+		).toMatchObject([
+			{
+				line: 3,
+				message:
+					"The heading gives itself the id `only` with `{#…}`, which GitHub doesn't honour: it shows `{#only}` as text and gives the heading the id `only`. Give the heading words in place of `{#only}`, and link to it by the id they give.",
+			},
+		]);
+	});
+
+	it('rejects a heading whose brace is escaped, since only a code span quotes the form', () => {
+		expect(
+			messageIds(source('# Guide', '', String.raw`## Title \{#id}`), 'docs/guide.md'),
+		).toEqual(['customId']);
+	});
+
+	it.each([
+		['quotes it in a code span', '## Why not `{#id}`'],
+		['has it before its end', '## A {#a} heading'],
+	])('accepts a heading that %s', (_description, heading) => {
+		expect(messageIds(source('# Guide', '', heading), 'docs/guide.md')).toEqual([]);
 	});
 
 	it('reads a link up a directory from where the file is', () => {
@@ -168,6 +265,11 @@ describe('markdown-links', () => {
 		['a missing heading', '[Gone](guide.md#gone)', 'missingHeading'],
 		['a heading in the wrong case', '[Running](guide.md#Running)', 'missingHeading'],
 		['a malformed fragment', '[Gone](guide.md#%E0%A4%A)', 'missingHeading'],
+		[
+			"the id a heading gives itself, which GitHub doesn't honour",
+			'[Short](guide.md#short)',
+			'missingHeading',
+		],
 		[
 			'front matter, which is not a heading',
 			'[Status](adr/0001-first-decision.md#status-accepted)',
@@ -241,7 +343,11 @@ describe('markdown-links', () => {
 		['accepts more words around', '[see §1](#1-goals)', []],
 		['rejects two sections for', '[§1 and §2](#1-goals)', ['oneCitation']],
 		['rejects another heading than', '[§1](#2-phases)', ['section']],
-		['rejects a section the doc lacks for', '[§3](#3-later)', ['missingSection']],
+		[
+			'rejects a section the doc lacks, and its missing heading, for',
+			'[§3](#3-later)',
+			['missingHeading', 'missingSection'],
+		],
 	])('%s a section of the same doc', (_description, link, expected) => {
 		const text = source('# Roadmap', '', '## 1. Goals', '', '## 2. Phases', '', link);
 		expect(messageIds(text, 'docs/roadmap.md')).toEqual(expected);

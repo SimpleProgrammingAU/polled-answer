@@ -56,25 +56,28 @@ export function writtenText(heading: Heading, source: string): string {
 	return source.slice(start, end);
 }
 
-// A heading's own id, written after its text, as in `## Title {#id}`.
+// An id a heading tries to give itself, written after its text, as in `## Title {#id}`.
 const customId = /\{#(?<id>[^\s\}]+)\}\s*$/v;
 
 /**
-The id a heading gives itself, written after its text as in `## Title {#id}`, which markdown/no-missing-link-fragments honours. GitHub's renderer doesn't: it shows the `{#id}` and makes it part of the heading's own id, so the docs don't use it.
-@param text - The heading's text, as it renders.
-@returns The id it gives, or nothing when it gives none.
+The id a heading tries to give itself, written after its text as in `## Title {#id}`, which some Markdown tools honour. GitHub's doesn't: it shows the `{#id}` as text and makes it part of the heading's id, so {@link headingsIn} doesn't honour it either, and lint rejects such a heading. A `{#id}` in a code span quotes the form, and isn't one. A brace escaped with a backslash, as in `\{#id}`, doesn't quote it, since the parser drops the backslash: only a code span does.
+@param heading - A heading from a parsed page.
+@returns The id it tries to give itself, or nothing when it tries none.
 @example
 ```ts
-customHeadingId('Condorcet winner criterion {#condorcet-winner}'); // 'condorcet-winner'
+import type { Heading } from 'mdast';
+const [heading] = parseMarkdown('## Condorcet winner criterion {#condorcet-winner}', 'criteria.md').children;
+customHeadingId(heading as Heading); // 'condorcet-winner'
 ```
 */
-export function customHeadingId(text: string): string | undefined {
-	return customId.exec(text)?.groups?.id;
+export function customHeadingId(heading: Heading): string | undefined {
+	const last = heading.children.at(-1);
+	return last?.type === 'text' ? customId.exec(last.value)?.groups?.id : undefined;
 }
 
 /**
-Reads a node's text as it renders, as markdown/no-missing-link-fragments reads a heading's: every
-value under it except raw HTML's.
+Reads a node's text as it renders, as a heading's id is worked out from its text: every value under
+it except raw HTML's.
 @param node - A node in a Markdown tree.
 @returns What a reader sees of it, without its formatting.
 @example
@@ -103,18 +106,37 @@ export interface PageHeading {
 }
 
 /**
-Pairs each of a Markdown tree's headings with the id GitHub gives it: a repeated heading's id gains `-1`, `-2` and so on. A heading may name its own id, as in `## Title {#id}`, which markdown/no-missing-link-fragments honours too, though GitHub doesn't ({@link customHeadingId}).
+A heading's text as it renders, without the `{#id}` it tries to give itself, if any ({@link customHeadingId}).
+@param heading - A heading from a parsed page.
+@returns Its words, or `''` when it has none but the `{#id}`.
+@example
+```ts
+import type { Heading } from 'mdast';
+const [heading] = parseMarkdown('## Notes {#mine}', 'page.md').children;
+headingWords(heading as Heading); // 'Notes'
+```
+*/
+export function headingWords(heading: Heading): string {
+	const text = textOf(heading);
+	return customHeadingId(heading) === undefined ? text : text.replace(customId, '').trimEnd();
+}
+
+/**
+Pairs each of a Markdown tree's headings with the id GitHub gives it: a repeated heading's id gains `-1`, `-2` and so on. A heading that tries to give itself an id, as in `## Title {#id}`, gets the id its text gives, `{#id}` and all, as on GitHub ({@link customHeadingId}), unless its id is to be worked out from another reading of it.
 @param tree - The parsed file.
+@param idText - What a heading's id is worked out from: its text as it renders, unless told otherwise.
 @returns Each heading node, in order, with its level, text and id.
 */
-function pairedHeadings(tree: Root): [Heading, PageHeading][] {
+function pairedHeadings(
+	tree: Root,
+	idText: (heading: Heading) => string = textOf,
+): [Heading, PageHeading][] {
 	const slugger = new GithubSlugger();
 	const headings: [Heading, PageHeading][] = [];
 	const visit = (node: Nodes): void => {
 		if (node.type === 'heading') {
-			const text = textOf(node);
-			const id = slugger.slug(customHeadingId(text) ?? text);
-			headings.push([node, { depth: node.depth, text, id }]);
+			const id = slugger.slug(idText(node));
+			headings.push([node, { depth: node.depth, text: textOf(node), id }]);
 		} else if ('children' in node) {
 			for (const child of node.children) {
 				visit(child);
@@ -127,8 +149,8 @@ function pairedHeadings(tree: Root): [Heading, PageHeading][] {
 
 /**
 Lists a Markdown tree's headings, with the ids GitHub gives them: a repeated heading's id gains `-1`,
-`-2` and so on. A heading may name its own id, as in `## Title {#id}`, which
-markdown/no-missing-link-fragments honours too, though GitHub doesn't ({@link customHeadingId}).
+`-2` and so on. A heading that tries to give itself an id, as in `## Title {#id}`, gets the id its
+text gives, `{#id}` and all, as on GitHub ({@link customHeadingId}).
 @param tree - The parsed file.
 @returns The headings, in order.
 @example
@@ -154,6 +176,20 @@ const ids = headingsByNode(tree).values().map(({ id }) => id).toArray(); // ['no
 */
 export function headingsByNode(tree: Root): Map<Heading, PageHeading> {
 	return new Map(pairedHeadings(tree));
+}
+
+/**
+Maps each of a Markdown tree's headings to the id GitHub would give it once no heading tries to give itself an id with `{#…}` ({@link customHeadingId}): the id of its words, with repeats counted as {@link headingsIn} counts them. It's the id to link to once the `{#…}` is removed.
+@param tree - The parsed file.
+@returns Each heading node, with that id.
+@example
+```ts
+const tree = parseMarkdown('## Notes\n\n## Notes {#mine}', 'page.md');
+const ids = idsWithoutCustomIds(tree).values().toArray(); // ['notes', 'notes-1']
+```
+*/
+export function idsWithoutCustomIds(tree: Root): Map<Heading, string> {
+	return new Map(pairedHeadings(tree, headingWords).map(([heading, { id }]) => [heading, id]));
 }
 
 /** A section of a page: a `##` heading, or a deeper one, and what follows it up to the next heading. */

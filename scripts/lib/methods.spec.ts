@@ -260,6 +260,29 @@ function changed(
 
 const entryFile = 'docs/methods/specs/au-stv-senate/method.json';
 
+// A catalogue entry's sources, citing these references.
+function sourcesCiting(ids: readonly string[]): { reference: string }[] {
+	return ids.map((reference) => ({ reference }));
+}
+
+// Web pages by the Australian Electoral Commission with no date and these titles, in order, each with the letter APA gives it.
+function letteredPages(...titles: string[]): Reference[] {
+	return titles.map((title, index) => {
+		return {
+			id: `australian-electoral-commission-nd-${String.fromCodePoint(97 + index)}`,
+			type: 'webpage',
+			title,
+			publisher: 'Australian Electoral Commission',
+			url: 'https://www.aec.gov.au/',
+		};
+	});
+}
+
+// A page with this title that links to a reference, by its identifier, from the repository's root.
+function linking(title: string, id: string): string {
+	return `# ${title}\n\nSee [Felsenthal (2012)](/docs/methods/references.md#${id}).`;
+}
+
 // Plurality's spec version 1, with these lines after its sections.
 function specPage(...lines: string[]): string {
 	return [
@@ -1079,6 +1102,25 @@ describe('methodsViolations', () => {
 			};
 		}
 
+		// Catalogue entries citing these references: Plurality's in its one voting criterion, and Australian Senate STV's for being proportional.
+		function entries(
+			pluralityCites: readonly string[],
+			senateCites: readonly string[] = ['tideman-1995'],
+		): Record<string, string> {
+			const criterion = { ...plurality.criteria[0], sources: sourcesCiting(pluralityCites) };
+			return {
+				[method]: JSON.stringify({
+					...plurality,
+					criteria: [criterion],
+					expectedParameters: undefined,
+				}),
+				[entryFile]: JSON.stringify({
+					...senate,
+					proportional: { value: true, sources: sourcesCiting(senateCites) },
+				}),
+			};
+		}
+
 		it('accepts merged versions that haven’t changed, or changed only where they may', () => {
 			const values: unknown = JSON.parse(String(tree['docs/methods/ballot-types/1.json']));
 			const reformatted = JSON.stringify(values, undefined, '\t');
@@ -1507,10 +1549,7 @@ describe('methodsViolations', () => {
 			}
 
 			// The merged files, with these works by Felsenthal in 2012 in the reference list, each cited by Plurality's catalogue entry, and its spec version's page this.
-			function withWorks(
-				works: readonly (typeof felsenthal)[],
-				page: string,
-			): Record<string, string> {
+			function withWorks(works: readonly Reference[], page: string): Record<string, string> {
 				return {
 					...merged,
 					...withList(...works, ...others),
@@ -1591,6 +1630,7 @@ describe('methodsViolations', () => {
 				expect(changed(renamed(entry), pages, mergedBase)).toEqual([
 					`${specFile} cited the reference "felsenthal-2012" when it was merged. ${referencesFile} no longer lists "felsenthal-2012", and no reference there has the entry it had. ${identityRule}`,
 					`${specFile} cites the reference "felsenthal-2012a", which it didn't cite when it was merged. ${rule}`,
+					`${referencesFile} has changed an entry among "felsenthal-2012a", "felsenthal-2012b", the works by the same authors in the same year, while adding or removing one of them, so their citations can't follow them by their entries. Change a reference's entry in one branch, and add or remove another work by the same authors in the same year in another (docs/methods/README.md, "References").`,
 				]);
 			});
 
@@ -1616,13 +1656,14 @@ describe('methodsViolations', () => {
 				expect(changed(files, pages, baseFrom(base))).toEqual([]);
 			});
 
-			it('reports a citation whose identifier now has another reference’s entry from then, though the page still cites it', () => {
+			it('reports a citation whose identifier now has another reference’s entry from then, though the page and the catalogue entry still cite it', () => {
 				const base = treeWith(
 					withWorks(lettered('Bravo', 'Charlie'), citing('felsenthal-2012a')),
 				);
 				const files = withWorks(lettered('Charlie', 'Delta'), citing('felsenthal-2012a'));
 				expect(changed(files, pages, baseFrom(base))).toEqual([
 					`${specFile} cited the reference "felsenthal-2012a" when it was merged. "felsenthal-2012a" now has the entry another reference had then, and no reference has the entry it had. ${identityRule}`,
+					`${method}: file/criteria/0/sources/0/reference cites the reference "felsenthal-2012a", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012a" named another work. No reference has the entry it had then, so cite that work by its identifier now, or stop citing it if it's gone. To cite the work that's "felsenthal-2012a" now, do it in a later branch, once this one has merged (docs/methods/README.md, "References").`,
 				]);
 			});
 
@@ -1676,7 +1717,7 @@ describe('methodsViolations', () => {
 					changed(renamed({ ...felsenthal, id: 'felsenthal-2012a' }), pages, base),
 				).toEqual([
 					...recited('felsenthal-2012', 'felsenthal-2012a'),
-					`${referencesFile} can't be read as a list of references where the branch left the main branch, so a reference that a merged spec version cites and that's been renamed since can't be told from another.`,
+					`${referencesFile} can't be read as a list of references where the branch left the main branch, so a reference whose identifier has passed to another work since can't be told from it.`,
 				]);
 			});
 
@@ -1706,6 +1747,289 @@ describe('methodsViolations', () => {
 				const reported = changed(tree, pages, emptyBase);
 				expect(reported).not.toEqual([]);
 				expect(changed(tree, pages, mergedBase)).toEqual(reported);
+			});
+
+			describe('a reference whose identifier passes to another work', () => {
+				// Alpha and Charlie, `felsenthal-2012a` and `felsenthal-2012b` on the main branch.
+				const alphaAndCharlie = lettered('Alpha', 'Charlie');
+				const guide = 'docs/guide.md';
+
+				// The main branch, where Plurality's catalogue entry cites Alpha and Charlie. Its spec version's page cites Alpha from its normative section, and these files are there too.
+				function mainWith(files: Readonly<Record<string, string>> = {}): BaseFiles {
+					const works = withWorks(alphaAndCharlie, citing('felsenthal-2012a'));
+					return baseFrom(
+						treeWith({
+							...works,
+							...entries(['felsenthal-2012a', 'felsenthal-2012b']),
+							...files,
+						}),
+					);
+				}
+
+				// The violations once Bravo, added between them, moves Charlie's letter on, so that `felsenthal-2012b` passes from Charlie to Bravo, with Plurality's catalogue entry citing these references and these files changed. Australian Senate STV's entry cites Bravo and Charlie, which are new to it, so that every reference is cited whatever Plurality's entry cites.
+				function moved(
+					pluralityCites: readonly string[],
+					files: Readonly<Record<string, string | undefined>> = {},
+					base = mainWith(),
+				): string[] {
+					const works = withWorks(
+						lettered('Alpha', 'Bravo', 'Charlie'),
+						citing('felsenthal-2012a'),
+					);
+					const senateCites = ['tideman-1995', 'felsenthal-2012b', 'felsenthal-2012c'];
+					return changed(
+						{ ...works, ...entries(pluralityCites, senateCites), ...files },
+						pages,
+						base,
+					);
+				}
+
+				// What the check says of a citation still of `felsenthal-2012b`, which named Charlie, now `felsenthal-2012c`.
+				const advice = `That work is "felsenthal-2012c" now, since the letter after its year moved, so cite "felsenthal-2012c" instead. To cite the work that's "felsenthal-2012b" now, do it in a later branch, once this one has merged (docs/methods/README.md, "References").`;
+
+				it('reports a catalogue entry that still cites the identifier, at the citation', () => {
+					expect(moved(['felsenthal-2012a', 'felsenthal-2012b'])).toEqual([
+						`${method}: file/criteria/0/sources/1/reference cites the reference "felsenthal-2012b", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012b" named another work. ${advice}`,
+					]);
+				});
+
+				it('accepts a catalogue entry that follows the work, or that cites the new work as well', () => {
+					expect(moved(['felsenthal-2012a', 'felsenthal-2012c'])).toEqual([]);
+					expect(
+						moved(['felsenthal-2012a', 'felsenthal-2012b', 'felsenthal-2012c']),
+					).toEqual([]);
+				});
+
+				it('reports an entry left as it was when a new first work moves every letter on, one identifier at a time', () => {
+					// Aardvark comes first, so Alpha is `felsenthal-2012b` and Charlie `felsenthal-2012c`. Australian Senate STV's entry cites all three, which are new to it, so that every reference is cited.
+					const works = withWorks(
+						lettered('Aardvark', 'Alpha', 'Charlie'),
+						citing('felsenthal-2012b'),
+					);
+					const senateCites = [
+						'tideman-1995',
+						'felsenthal-2012a',
+						'felsenthal-2012b',
+						'felsenthal-2012c',
+					];
+					const citing2012 = (...ids: string[]): string[] =>
+						changed({ ...works, ...entries(ids, senateCites) }, pages, mainWith());
+					// Left as it was, it reports `felsenthal-2012b`, whose work is Charlie's, since `felsenthal-2012a` seems to cite Aardvark beside Alpha's new identifier.
+					expect(citing2012('felsenthal-2012a', 'felsenthal-2012b')).toEqual([
+						`${method}: file/criteria/0/sources/1/reference cites the reference "felsenthal-2012b", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012b" named another work. ${advice}`,
+					]);
+					// Once Charlie is followed, it reports `felsenthal-2012a`, whose work is Alpha's.
+					expect(citing2012('felsenthal-2012a', 'felsenthal-2012c')).toEqual([
+						`${method}: file/criteria/0/sources/0/reference cites the reference "felsenthal-2012a", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012a" named another work. That work is "felsenthal-2012b" now, since the letter after its year moved, so cite "felsenthal-2012b" instead. To cite the work that's "felsenthal-2012a" now, do it in a later branch, once this one has merged (docs/methods/README.md, "References").`,
+					]);
+					expect(citing2012('felsenthal-2012b', 'felsenthal-2012c')).toEqual([]);
+				});
+
+				it.each([
+					['in docs/', guide, 'Guide'],
+					['in docs/methods/', 'docs/methods/families/plurality.md', 'Plurality voting'],
+				])('reports a page %s that still links to the identifier', (_, file, title) => {
+					const page = linking(title, 'felsenthal-2012b');
+					const base = mainWith({ [file]: page });
+					expect(
+						moved(['felsenthal-2012a', 'felsenthal-2012c'], { [file]: page }, base),
+					).toEqual([
+						`${file} links to the reference "felsenthal-2012b", as it did where the branch left the main branch, when "felsenthal-2012b" named another work. ${advice}`,
+					]);
+					const followed = { [file]: linking(title, 'felsenthal-2012c') };
+					expect(moved(['felsenthal-2012a', 'felsenthal-2012c'], followed, base)).toEqual(
+						[],
+					);
+				});
+
+				it('reports an explanatory section of a merged spec version that still links to the identifier', () => {
+					const page = citingPage
+						.replace('#felsenthal-2012', '#felsenthal-2012a')
+						.replace('#tideman-1995', '#felsenthal-2012b');
+					const base = mainWith({ [specFile]: page });
+					expect(
+						moved(['felsenthal-2012a', 'felsenthal-2012c'], { [specFile]: page }, base),
+					).toEqual([
+						`${specFile} links to the reference "felsenthal-2012b", as it did where the branch left the main branch, when "felsenthal-2012b" named another work. ${advice}`,
+					]);
+				});
+
+				it('accepts a page the main branch didn’t have that links to the identifier, for the new work', () => {
+					const files = { [guide]: linking('Guide', 'felsenthal-2012b') };
+					expect(moved(['felsenthal-2012a', 'felsenthal-2012c'], files)).toEqual([]);
+				});
+
+				it('reads a catalogue entry on the main branch whatever its shape', () => {
+					const older = JSON.stringify({
+						...plurality,
+						proportional: 'none',
+						criteria: [
+							{ sources: [{ reference: 7 }, { reference: 'felsenthal-2012b' }] },
+							'none',
+						],
+					});
+					const base = mainWith({ [method]: older });
+					expect(moved(['felsenthal-2012a', 'felsenthal-2012b'], {}, base)).toEqual([
+						`${method}: file/criteria/0/sources/1/reference cites the reference "felsenthal-2012b", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012b" named another work. ${advice}`,
+					]);
+				});
+
+				it('leaves an identifier that’s no longer listed to the check that what an entry cites exists', () => {
+					// Charlie is removed, so Alpha needs no letter, and neither identifier is listed.
+					const works = withWorks(
+						[{ ...felsenthal, title: 'Alpha' }],
+						citing('felsenthal-2012'),
+					);
+					const files = { ...works, ...entries(['felsenthal-2012', 'felsenthal-2012b']) };
+					expect(changed(files, pages, mainWith())).toEqual([
+						`${method}: file/criteria/0/sources/1/reference names "felsenthal-2012b", which ${referencesFile} doesn't list.`,
+					]);
+				});
+
+				it('compares no place that’s gone, or that the main branch lists but can’t read', () => {
+					const page = linking('Gone', 'felsenthal-2012b');
+					const criterion = {
+						...plurality.criteria[0],
+						sources: sourcesCiting(['felsenthal-2012b']),
+					};
+					const gone = {
+						'docs/gone.md': page,
+						'docs/methods/specs/gone/method.json': JSON.stringify({
+							...plurality,
+							criteria: [criterion],
+						}),
+					};
+					const main = mainWith(gone);
+					const unread = ['docs/unread.md', 'docs/methods/specs/unread/method.json'];
+					const base = {
+						files: [...main.files, ...unread],
+						read: (file: string) => main.read(file),
+					};
+					expect(moved(['felsenthal-2012a', 'felsenthal-2012c'], {}, base)).toEqual([]);
+				});
+
+				describe('a reference whose entry changes as the letters move', () => {
+					// The URL a corrected work has.
+					const correction = { url: 'https://example.invalid/corrected' };
+					// What the check says after the works it lists.
+					const rule = `the works by the same authors in the same year, while adding or removing one of them, so their citations can't follow them by their entries. Change a reference's entry in one branch, and add or remove another work by the same authors in the same year in another (docs/methods/README.md, "References").`;
+
+					// The violations once works with the titles `after` replace those with the titles `then` on the main branch, each lettered by `works`, with the one titled `corrected` corrected. Plurality's catalogue entry cites each of them, and its spec version's page cites the first from its normative section.
+					function replaced(
+						works: (...titles: string[]) => readonly Reference[],
+						then: readonly string[],
+						after: readonly string[],
+						corrected?: string,
+					): string[] {
+						const before = works(...then);
+						const now = works(...after).map((work) =>
+							work.title === corrected ? { ...work, ...correction } : work,
+						);
+						const page = citing(String(before[0]?.id));
+						const base = treeWith({
+							...withWorks(before, page),
+							...entries(before.map(({ id }) => id)),
+						});
+						const files = {
+							...withWorks(now, page),
+							...entries(now.map(({ id }) => id)),
+						};
+						return changed(files, pages, baseFrom(base));
+					}
+
+					it.each([
+						['a year', lettered, 'felsenthal-2012'],
+						['no date', letteredPages, 'australian-electoral-commission-nd-'],
+					])(
+						'reports an entry changed as another work by the same authors with %s is added, and not one or the other alone',
+						(_, works, stem) => {
+							const three = ['a', 'b', 'c']
+								.map((letter) => `"${stem}${letter}"`)
+								.join(', ');
+							const corrected = replaced(
+								works,
+								['Alpha', 'Charlie'],
+								['Alpha', 'Bravo', 'Charlie'],
+								'Charlie',
+							);
+							expect(corrected).toEqual([
+								`${referencesFile} has changed an entry among ${three}, ${rule}`,
+							]);
+							expect(
+								replaced(
+									works,
+									['Alpha', 'Charlie'],
+									['Alpha', 'Charlie'],
+									'Charlie',
+								),
+							).toEqual([]);
+							expect(
+								replaced(
+									works,
+									['Alpha', 'Charlie'],
+									['Alpha', 'Bravo', 'Charlie'],
+								),
+							).toEqual([]);
+						},
+					);
+
+					it('reports an entry changed as a work is added after it, though its letter stays', () => {
+						const three = '"felsenthal-2012a", "felsenthal-2012b", "felsenthal-2012c"';
+						expect(
+							replaced(
+								lettered,
+								['Alpha', 'Charlie'],
+								['Alpha', 'Charlie', 'Delta'],
+								'Alpha',
+							),
+						).toEqual([
+							`${referencesFile} has changed an entry among ${three}, ${rule}`,
+						]);
+					});
+				});
+
+				describe('once a work is removed, moving the letters back', () => {
+					// Alpha, Bravo and Charlie on the main branch, and once Alpha is removed, when Bravo is `felsenthal-2012a` and Charlie `felsenthal-2012b`.
+					const then = lettered('Alpha', 'Bravo', 'Charlie');
+					const after = lettered('Bravo', 'Charlie');
+
+					// The main branch, with Plurality's catalogue entry citing these references, and its spec version's page citing Charlie from its normative section.
+					function mainCiting(...ids: string[]): BaseFiles {
+						const works = withWorks(then, citing('felsenthal-2012c'));
+						return baseFrom(treeWith({ ...works, ...entries(ids) }));
+					}
+
+					// The violations once Alpha is removed, with Plurality's catalogue entry citing these references, and its spec version's page following Charlie.
+					function removed(base: BaseFiles, ...ids: string[]): string[] {
+						const works = withWorks(after, citing('felsenthal-2012b'));
+						const senateCites = [
+							'tideman-1995',
+							'felsenthal-2012a',
+							'felsenthal-2012b',
+						];
+						return changed({ ...works, ...entries(ids, senateCites) }, pages, base);
+					}
+
+					it('reports an entry that still cites the removed work’s identifier, which no reference has the entry of', () => {
+						expect(removed(mainCiting('felsenthal-2012a'), 'felsenthal-2012a')).toEqual(
+							[
+								`${method}: file/criteria/0/sources/0/reference cites the reference "felsenthal-2012a", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012a" named another work. No reference has the entry it had then, so cite that work by its identifier now, or stop citing it if it's gone. To cite the work that's "felsenthal-2012a" now, do it in a later branch, once this one has merged (docs/methods/README.md, "References").`,
+							],
+						);
+					});
+
+					it('accepts an entry whose citation of the identifier follows another work to it', () => {
+						const base = mainCiting('felsenthal-2012a', 'felsenthal-2012b');
+						expect(removed(base, 'felsenthal-2012a')).toEqual([]);
+					});
+
+					it('reports an entry left as it was, at the removed work’s identifier', () => {
+						const base = mainCiting('felsenthal-2012a', 'felsenthal-2012b');
+						expect(removed(base, 'felsenthal-2012a', 'felsenthal-2012b')).toEqual([
+							`${method}: file/criteria/0/sources/0/reference cites the reference "felsenthal-2012a", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012a" named another work. No reference has the entry it had then, so cite that work by its identifier now, or stop citing it if it's gone. To cite the work that's "felsenthal-2012a" now, do it in a later branch, once this one has merged (docs/methods/README.md, "References").`,
+						]);
+					});
+				});
 			});
 		});
 	});
