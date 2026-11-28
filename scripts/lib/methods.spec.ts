@@ -265,6 +265,19 @@ function sourcesCiting(ids: readonly string[]): { reference: string }[] {
 	return ids.map((reference) => ({ reference }));
 }
 
+// Web pages by the Australian Electoral Commission with no date and these titles, in order, each with the letter APA gives it.
+function letteredPages(...titles: string[]): Reference[] {
+	return titles.map((title, index) => {
+		return {
+			id: `australian-electoral-commission-nd-${String.fromCodePoint(97 + index)}`,
+			type: 'webpage',
+			title,
+			publisher: 'Australian Electoral Commission',
+			url: 'https://www.aec.gov.au/',
+		};
+	});
+}
+
 // A page with this title that links to a reference, by its identifier, from the repository's root.
 function linking(title: string, id: string): string {
 	return `# ${title}\n\nSee [Felsenthal (2012)](/docs/methods/references.md#${id}).`;
@@ -1536,10 +1549,7 @@ describe('methodsViolations', () => {
 			}
 
 			// The merged files, with these works by Felsenthal in 2012 in the reference list, each cited by Plurality's catalogue entry, and its spec version's page this.
-			function withWorks(
-				works: readonly (typeof felsenthal)[],
-				page: string,
-			): Record<string, string> {
+			function withWorks(works: readonly Reference[], page: string): Record<string, string> {
 				return {
 					...merged,
 					...withList(...works, ...others),
@@ -1620,6 +1630,7 @@ describe('methodsViolations', () => {
 				expect(changed(renamed(entry), pages, mergedBase)).toEqual([
 					`${specFile} cited the reference "felsenthal-2012" when it was merged. ${referencesFile} no longer lists "felsenthal-2012", and no reference there has the entry it had. ${identityRule}`,
 					`${specFile} cites the reference "felsenthal-2012a", which it didn't cite when it was merged. ${rule}`,
+					`${referencesFile} has changed an entry among "felsenthal-2012a", "felsenthal-2012b", the works by the same authors in the same year, while adding or removing one of them, so their citations can't follow them by their entries. Change a reference's entry in one branch, and add or remove another work by the same authors in the same year in another (docs/methods/README.md, "References").`,
 				]);
 			});
 
@@ -1895,6 +1906,86 @@ describe('methodsViolations', () => {
 						read: (file: string) => main.read(file),
 					};
 					expect(moved(['felsenthal-2012a', 'felsenthal-2012c'], {}, base)).toEqual([]);
+				});
+
+				describe('a reference whose entry changes as the letters move', () => {
+					// The URL a corrected work has.
+					const correction = { url: 'https://example.invalid/corrected' };
+					// What the check says after the works it lists.
+					const rule = `the works by the same authors in the same year, while adding or removing one of them, so their citations can't follow them by their entries. Change a reference's entry in one branch, and add or remove another work by the same authors in the same year in another (docs/methods/README.md, "References").`;
+
+					// The violations once works with the titles `after` replace those with the titles `then` on the main branch, each lettered by `works`, with the one titled `corrected` corrected. Plurality's catalogue entry cites each of them, and its spec version's page cites the first from its normative section.
+					function replaced(
+						works: (...titles: string[]) => readonly Reference[],
+						then: readonly string[],
+						after: readonly string[],
+						corrected?: string,
+					): string[] {
+						const before = works(...then);
+						const now = works(...after).map((work) =>
+							work.title === corrected ? { ...work, ...correction } : work,
+						);
+						const page = citing(String(before[0]?.id));
+						const base = treeWith({
+							...withWorks(before, page),
+							...entries(before.map(({ id }) => id)),
+						});
+						const files = {
+							...withWorks(now, page),
+							...entries(now.map(({ id }) => id)),
+						};
+						return changed(files, pages, baseFrom(base));
+					}
+
+					it.each([
+						['a year', lettered, 'felsenthal-2012'],
+						['no date', letteredPages, 'australian-electoral-commission-nd-'],
+					])(
+						'reports an entry changed as another work by the same authors with %s is added, and not one or the other alone',
+						(_, works, stem) => {
+							const three = ['a', 'b', 'c']
+								.map((letter) => `"${stem}${letter}"`)
+								.join(', ');
+							const corrected = replaced(
+								works,
+								['Alpha', 'Charlie'],
+								['Alpha', 'Bravo', 'Charlie'],
+								'Charlie',
+							);
+							expect(corrected).toEqual([
+								`${referencesFile} has changed an entry among ${three}, ${rule}`,
+							]);
+							expect(
+								replaced(
+									works,
+									['Alpha', 'Charlie'],
+									['Alpha', 'Charlie'],
+									'Charlie',
+								),
+							).toEqual([]);
+							expect(
+								replaced(
+									works,
+									['Alpha', 'Charlie'],
+									['Alpha', 'Bravo', 'Charlie'],
+								),
+							).toEqual([]);
+						},
+					);
+
+					it('reports an entry changed as a work is added after it, though its letter stays', () => {
+						const three = '"felsenthal-2012a", "felsenthal-2012b", "felsenthal-2012c"';
+						expect(
+							replaced(
+								lettered,
+								['Alpha', 'Charlie'],
+								['Alpha', 'Charlie', 'Delta'],
+								'Alpha',
+							),
+						).toEqual([
+							`${referencesFile} has changed an entry among ${three}, ${rule}`,
+						]);
+					});
 				});
 
 				describe('once a work is removed, moving the letters back', () => {

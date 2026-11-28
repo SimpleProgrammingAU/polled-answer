@@ -48,12 +48,13 @@ function baseFiles(): BaseFiles | string {
 	if (commit === undefined) {
 		return `HEAD and ${main} share no history here, as in a shallow clone. Fetch the whole history, with git fetch --unshallow.`;
 	}
-	const listed = git('ls-tree', '-r', '--name-only', commit, '--', 'docs');
+	// Each name ends with a NUL, so that Git doesn't quote one with characters outside ASCII.
+	const listed = git('ls-tree', '-r', '-z', '--name-only', commit, '--', 'docs');
 	if (listed === undefined) {
 		return `Git can't list docs at ${commit}, where HEAD left ${main}.`;
 	}
 	return {
-		files: listed.split(/\r?\n/v).filter((file) => file !== ''),
+		files: listed.split('\0').filter((file) => file !== ''),
 		read: (file) => git('show', `${commit}:${file}`),
 	};
 }

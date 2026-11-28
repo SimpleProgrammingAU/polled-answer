@@ -1577,8 +1577,68 @@ function citationViolations(
 /** Each identifier that's passed to another work since the branch left the main branch, with the identifier the work it named then has now, or nothing when no identifier has it. */
 type MovedReferences = ReadonlyMap<string, string | undefined>;
 
+// The letter after a reference's year, as in `zwicker-2016a`, or after `n.d.`, as in `aec-nd-a`, which tells it from another work by the same authors in the same year.
+const yearLetter = /(?<=\d)[a-z]$|(?<=-nd)-[a-z]$/v;
+
 /**
-Finds the identifiers that have passed to another work since the branch left the main branch: each one listed there and now whose entry there is now under another identifier, or under none, as `followedReference` follows it. Another work by the same authors in the same year moves the letter after a reference's year on, or a removed one moves it back. A reference whose entry changes as its letter moves can't be followed, so it's taken to have been corrected in place, and its identifier isn't found.
+The part of a reference's identifier that it shares with every other work by the same authors in the same year: all of it but the letter after the year.
+@param id - The identifier, such as `zwicker-2016a`.
+@returns The part, such as `zwicker-2016`.
+*/
+function sameYearStem(id: string): string {
+	return id.replace(yearLetter, '');
+}
+
+/**
+Whether a reference list has an entry, under any identifier.
+@param entries - Each reference's entry, by its identifier.
+@param entry - The entry to look for.
+@returns Whether a reference has it.
+*/
+function hasEntry(entries: ReadonlyMap<string, ReferenceEntry>, entry: ReferenceEntry): boolean {
+	return entries.values().some((each) => isDeepStrictEqual(each, entry));
+}
+
+/**
+Lists the references in a list that share a stem, as `sameYearStem` gives it.
+@param entries - Each reference's entry, by its identifier.
+@param stem - What their identifiers share, such as `zwicker-2016`.
+@returns Each reference with that stem, with its entry.
+*/
+function sameYearEntries(
+	entries: ReadonlyMap<string, ReferenceEntry>,
+	stem: string,
+): [id: string, entry: ReferenceEntry][] {
+	return [...entries].filter(([id]) => sameYearStem(id) === stem);
+}
+
+/**
+Checks that no reference's entry has changed while the letters after its authors' year moved, as another work by them in that year was added or removed (docs/methods/README.md, "References"). A citation follows a reference by its entry, so it can't follow one whose entry and letter both change, and the reference would seem to have been corrected in place. So the works by the same authors in the same year fail when there are more or fewer of them than where the branch left the main branch, and an entry they had there is in the list nowhere now while one they have now wasn't in it there. That's stricter than it need be when the changed entry's letter didn't move after all, and it can't see a different edition put in place of a work, which reads as a correction.
+@param before - Each reference's entry where the branch left the main branch, as `referenceEntries` reads them.
+@param now - Each reference's entry now, read the same way.
+@returns A message for each such set of works, or none.
+*/
+function correctedWhileMovedViolations(
+	before: ReadonlyMap<string, ReferenceEntry>,
+	now: ReadonlyMap<string, ReferenceEntry>,
+): string[] {
+	const stems = new Set(now.keys().map((id) => sameYearStem(id)));
+	return [...stems].flatMap((stem) => {
+		const then = sameYearEntries(before, stem);
+		const after = sameYearEntries(now, stem);
+		const hasChanged =
+			then.some(([, entry]) => !hasEntry(now, entry)) &&
+			after.some(([, entry]) => !hasEntry(before, entry));
+		return !hasChanged || then.length === after.length
+			? []
+			: [
+					`${referencesFile} has changed an entry among ${quoted(after.map(([id]) => id))}, the works by the same authors in the same year, while adding or removing one of them, so their citations can't follow them by their entries. Change a reference's entry in one branch, and add or remove another work by the same authors in the same year in another (docs/methods/README.md, "References").`,
+				];
+	});
+}
+
+/**
+Finds the identifiers that have passed to another work since the branch left the main branch: each one listed there and now whose entry there is now under another identifier, or under none, as `followedReference` follows it. Another work by the same authors in the same year moves the letter after a reference's year on, or a removed one moves it back. A reference whose entry changes as its letter moves can't be followed, so it's taken to have been corrected in place, and its identifier isn't found, which `correctedWhileMovedViolations` reports.
 @param before - Each reference's entry where the branch left the main branch, as `referenceEntries` reads them.
 @param now - Each reference's entry now, read the same way.
 @returns Each such identifier, with the identifier the work it named has now, or nothing when no identifier has it.
@@ -1649,7 +1709,7 @@ function isCatalogueEntryFile(file: string): boolean {
 }
 
 /**
-Checks that no catalogue entry or page in docs/ that cited a reference where the branch left the main branch still cites it by an identifier that's passed to another work since, as `staleCitations` finds them (docs/methods/README.md, "References"). A merged spec version's normative sections are left to `citationViolations`. A place that's new since the branch left the main branch isn't compared, so a citation written against the old letters on another branch, which then merges the main branch in, isn't caught.
+Checks that no catalogue entry or page in docs/ that cited a reference where the branch left the main branch still cites it by an identifier that's passed to another work since, as `staleCitations` finds them (docs/methods/README.md, "References"). A merged spec version's normative sections are left to `citationViolations`. Only what a place cited where the branch left the main branch is compared, so a citation added since, in a new place or one that was there, isn't: one written against the old letters on another branch, which then merges the main branch in, isn't caught.
 @param files - The files the check reads.
 @param base - The files where the branch left the main branch.
 @param before - Each reference's entry there, as `referenceEntries` reads them.
@@ -1765,7 +1825,10 @@ function citationsUnchangedCheck(files: MethodsFiles): string[] {
 				)),
 		...(now === undefined || before === undefined
 			? []
-			: followedCitationsCheck(files, base, before, now)),
+			: [
+					...correctedWhileMovedViolations(before, now),
+					...followedCitationsCheck(files, base, before, now),
+				]),
 		...(before === undefined && base.files.includes(referencesFile)
 			? [
 					`${referencesFile} can't be read as a list of references where the branch left the main branch, so a reference whose identifier has passed to another work since can't be told from it.`,
