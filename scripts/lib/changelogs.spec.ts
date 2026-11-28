@@ -218,4 +218,11 @@ describe('hasUnreleased', () => {
 	])('finds none in %s', (_, text) => {
 		expect(hasUnreleased(text)).toBe(false);
 	});
+
+	// Lint's config reads each changelog as it loads, so a throw would stop lint for every file.
+	it('counts a heading the parser doesn’t place as an Unreleased section, rather than throwing', () => {
+		const text = changelog(section('0.1.0 a/www.example.invalid', '- A change.'));
+		expect(() => changelogViolations('packages/api', '0.1.0', text)).toThrow(/didn't place/v);
+		expect(hasUnreleased(text)).toBe(true);
+	});
 });

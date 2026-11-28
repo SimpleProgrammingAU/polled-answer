@@ -206,8 +206,15 @@ export default defineConfig(
 		settings: {
 			jsdoc: {
 				mode: 'typescript',
-				// TSDoc spells @template as @typeParam, and has no @alias.
-				tagNamePreference: { alias: false, template: 'typeParam' },
+				// TSDoc spells @template as @typeParam, and has no @alias. TypeDoc allows @license,
+				// @author and @import, but with jsdoc/check-values off nothing would check them.
+				tagNamePreference: {
+					alias: false,
+					template: 'typeParam',
+					license: false,
+					author: false,
+					import: false,
+				},
 			},
 		},
 		rules: {
@@ -274,8 +281,8 @@ export default defineConfig(
 			// It wants a space before the closing `*/`, which unicorn removes.
 			'jsdoc/check-alignment': 'off',
 			// It rejects `@since Unreleased`, which isn't semver. local/version-tags checks `@since`
-			// instead, and no doc comment uses the other tags it checks that TypeDoc allows: `@license`,
-			// `@author` and `@import`.
+			// instead, and the other tags it checks that TypeDoc allows, `@license`, `@author` and
+			// `@import`, are rejected (`tagNamePreference`).
 			'jsdoc/check-values': 'off',
 			// Without its fixer, which wraps a scoped package's name only up to the `/`, and indents the
 			// description's lines.

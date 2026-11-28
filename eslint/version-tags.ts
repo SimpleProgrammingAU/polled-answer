@@ -115,13 +115,13 @@ export const versionTags: Rule.RuleModule = {
 			beforeOne:
 				'The package is at {{version}}, and `@{{tag}}` starts at 1.0.0. Until then, change or delete code rather than marking it.',
 			missingSince:
-				'Give each exported declaration `@since X.Y.Z`, the version that added it, or `@since Unreleased` until a package release adds it. The package is at {{version}}.',
+				"Give each exported declaration `@since X.Y.Z`, the version that added it. Until a package release adds it, write `@since Unreleased`, and list the change under the changelog's `## Unreleased`. The package is at {{version}}.",
 			invalidSince:
 				'`@since` takes a version written `X.Y.Z`, such as `1.2.0`, or `Unreleased` until a package release adds what it documents.',
 			futureSince:
 				"`@since {{since}}` is newer than the package, which is at {{version}}. Until a package release adds it, write `@since Unreleased`, and list the change under the changelog's `## Unreleased`.",
 			noUnreleased:
-				"`@since Unreleased` stands for the next package release, but the package's changelog has no `## Unreleased` section. If a package release has added it, write that version, such as {{version}}. Otherwise list the change under `## Unreleased`.",
+				"`@since Unreleased` stands for the next package release, but the package's changelog has no `## Unreleased` section. If a package release has added it, write that version, such as {{release}}. Otherwise list the change under `## Unreleased`.",
 			memberSince:
 				"A member's own `@since` must be newer than the one it would have from what it's in, {{held}}. Otherwise leave it out.",
 			deprecatedReason: 'Say what to use instead after `@deprecated`.',
@@ -152,9 +152,12 @@ export const versionTags: Rule.RuleModule = {
 		// it's in. The members inside it go by it.
 		const added = new Map<object, Since | undefined>();
 
+		// A doc comment's `@since`, when it's valid. One that noUnreleased rejects gives what the
+		// comment documents nothing to go by, so its members are checked against the package alone.
 		const sinceOf = (comment: DocumentationComment | undefined): Since | undefined => {
 			const since = comment && tagsOf(comment).find((tag) => tag.name === 'since');
-			return since && readSince(since.text);
+			const named = since && readSince(since.text);
+			return named === unreleased && !hasUnreleased ? undefined : named;
 		};
 
 		/**
@@ -232,7 +235,7 @@ export const versionTags: Rule.RuleModule = {
 				} else if (since === undefined) {
 					report('invalidSince');
 				} else if (since === unreleased && !hasUnreleased) {
-					report('noUnreleased');
+					report('noUnreleased', { release: version.join('.') });
 				} else if (since !== unreleased && compareVersions(since, version) > 0) {
 					report('futureSince', { since: tag.text });
 				} else if (

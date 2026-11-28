@@ -40,7 +40,7 @@ portFrom({ PORT: '8080' }); // 8080
 
 - The description comes first, and says more than the name does: lint rejects one that only repeats it.
 - Tags follow it, with no blank line before them. A comment with no tags can be one line: `/** … */`.
-- [`tsdoc.json`](tsdoc.json) lists the tags TSDoc and TypeDoc accept. Lint narrows them further: it rejects `@alias`, and spellings such as `@template` and `@return` in favour of `@typeParam` and `@returns`.
+- [`tsdoc.json`](tsdoc.json) lists the tags TSDoc and TypeDoc accept. Lint narrows them further: it rejects `@alias`, `@license`, `@author` and `@import`, and spellings such as `@template` and `@return` in favour of `@typeParam` and `@returns`.
 - Each package has a `tsdoc.json` that extends the root's, because tsdoc/syntax and TypeDoc read it from beside the package's tsconfig. Without one, `@enum` and `@since` count as unknown tags.
 - In prose, put `@` and braces inside backticks, as in `` `@fastify/swagger` ``. Otherwise TSDoc reads them as tags. Lint reports them but doesn't fix them.
 - A line that starts with `*` loses it, so list items start with `-`.

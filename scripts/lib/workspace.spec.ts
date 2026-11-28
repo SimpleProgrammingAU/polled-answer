@@ -70,6 +70,13 @@ describe('packageChangelog', () => {
 		expect(packageChangelog(directory)).toBe('# Changelog\n');
 	});
 
+	it('reads one saved with a byte-order mark without it', () => {
+		const directory = workspace();
+		const byteOrderMark = String.fromCodePoint(0xfe_ff);
+		writeFileSync(path.join(directory, 'CHANGELOG.md'), `${byteOrderMark}# Changelog\n`);
+		expect(packageChangelog(directory)).toBe('# Changelog\n');
+	});
+
 	it('reads nothing from a package without one', () => {
 		expect(packageChangelog(workspace())).toBeUndefined();
 	});

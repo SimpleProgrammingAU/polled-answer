@@ -567,6 +567,43 @@ describe('version-tags on what the next package release adds', () => {
 		expect(message?.message).toContain('such as 1.2.0.');
 	});
 
+	it('names the version to write without a prerelease suffix, which @since takes', () => {
+		const [message] = messagesOf('1.3.0-rc.1', released, [
+			'/**',
+			'Doubles.',
+			'@since Unreleased',
+			'*/',
+			'export const double = 2;',
+		]);
+		expect(message?.message).toContain('such as 1.3.0.');
+	});
+
+	it('checks the members of an export whose @since Unreleased it rejects against the package', () => {
+		expect(
+			messagesOf('1.2.0', released, [
+				'/**',
+				'Doubles.',
+				'@since Unreleased',
+				'*/',
+				'export interface Doubler {',
+				'	/**',
+				'	The factor.',
+				'	@since 1.1.0',
+				'	*/',
+				'	readonly factor: number;',
+				'}',
+			]).map(({ messageId }) => messageId),
+		).toEqual(['noUnreleased']);
+	});
+
+	it('suggests @since Unreleased, with its changelog section, for an export without @since', () => {
+		const [message] = messagesOf('1.2.0', released, ['export const double = 2;']);
+		expect(message?.messageId).toBe('missingSince');
+		expect(message?.message).toContain(
+			"write `@since Unreleased`, and list the change under the changelog's `## Unreleased`.",
+		);
+	});
+
 	it.each(['unreleased', 'UNRELEASED', 'Unreleased 1.3.0', '`Unreleased`'])(
 		'rejects @since %s, naming the form to write',
 		(since) => {

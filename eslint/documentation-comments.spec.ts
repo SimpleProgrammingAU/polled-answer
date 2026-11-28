@@ -464,6 +464,16 @@ describe('doc comment lint', () => {
 			`${comment('Gives the answer.', '@alias Two')}\nexport const two = 2;`,
 			['jsdoc/check-tag-names', 'tsdoc/syntax'],
 		],
+		// TypeDoc allows these, but jsdoc/check-values, which checked their values, is off.
+		...['@license Apache-2.0', '@author A maintainer', "@import fs from 'node:fs'"].map(
+			(tag): [string, string, string[]] => {
+				return [
+					tag,
+					`${comment('Gives the answer.', tag)}\nexport const two = 2;`,
+					['jsdoc/check-tag-names'],
+				];
+			},
+		),
 		['invalid TSDoc', `${comment('Gives {two}.')}\nexport const two = 2;`, ['tsdoc/syntax']],
 		[
 			'an enumeration without @enum',
