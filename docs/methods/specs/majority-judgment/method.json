@@ -16,6 +16,14 @@
 			"criterion": "condorcet-loser-criterion",
 			"passes": false,
 			"sources": [{ "reference": "felsenthal-2010", "at": "Example 25" }]
+		},
+		{
+			"criterion": "mutual-majority-criterion",
+			"passes": false,
+			"sources": [
+				{ "reference": "felsenthal-2010", "at": "Example 25" },
+				{ "reference": "felsenthal-and-machover-2008", "at": "Section 3" }
+			]
 		}
 	],
 	"expectedParameters": []

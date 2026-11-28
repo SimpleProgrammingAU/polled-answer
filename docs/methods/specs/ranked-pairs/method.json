@@ -16,6 +16,11 @@
 			"criterion": "condorcet-loser-criterion",
 			"passes": true,
 			"sources": [{ "reference": "schulze-2026", "at": "Table 11.2" }]
+		},
+		{
+			"criterion": "mutual-majority-criterion",
+			"passes": true,
+			"sources": [{ "reference": "schulze-2026", "at": "Table 11.2" }]
 		}
 	]
 }

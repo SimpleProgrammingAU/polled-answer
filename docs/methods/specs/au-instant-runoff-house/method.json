@@ -1,0 +1,42 @@
+{
+	"name": "Australian House of Representatives instant-runoff",
+	"family": "stv",
+	"ballotType": "ranked",
+	"elects": "one",
+	"criteria": [
+		{
+			"criterion": "condorcet-winner-criterion",
+			"passes": false,
+			"sources": [
+				{ "reference": "tideman-1987", "at": "p. 186" },
+				{
+					"reference": "commonwealth-electoral-act-1918-cth-compilation-no-81",
+					"at": "Section 274"
+				}
+			]
+		},
+		{
+			"criterion": "condorcet-loser-criterion",
+			"passes": true,
+			"sources": [
+				{ "reference": "schulze-2026", "at": "Table 11.2" },
+				{
+					"reference": "commonwealth-electoral-act-1918-cth-compilation-no-81",
+					"at": "Section 274"
+				}
+			]
+		},
+		{
+			"criterion": "mutual-majority-criterion",
+			"passes": true,
+			"sources": [
+				{ "reference": "schulze-2026", "at": "Table 11.2" },
+				{
+					"reference": "commonwealth-electoral-act-1918-cth-compilation-no-81",
+					"at": "Section 274"
+				}
+			]
+		}
+	],
+	"expectedParameters": []
+}
