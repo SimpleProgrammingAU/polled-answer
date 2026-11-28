@@ -60,7 +60,7 @@ export function writtenText(heading: Heading, source: string): string {
 const customId = /\{#(?<id>[^\s\}]+)\}\s*$/v;
 
 /**
-The id a heading tries to give itself, written after its text as in `## Title {#id}`, which some Markdown tools honour. GitHub's doesn't: it shows the `{#id}` as text and makes it part of the heading's id, so {@link headingsIn} doesn't honour it either, and lint rejects such a heading. A `{#id}` in a code span quotes the form, and isn't one.
+The id a heading tries to give itself, written after its text as in `## Title {#id}`, which some Markdown tools honour. GitHub's doesn't: it shows the `{#id}` as text and makes it part of the heading's id, so {@link headingsIn} doesn't honour it either, and lint rejects such a heading. A `{#id}` in a code span quotes the form, and isn't one. A brace escaped with a backslash, as in `\{#id}`, doesn't quote it, since the parser drops the backslash: only a code span does.
 @param heading - A heading from a parsed page.
 @returns The id it tries to give itself, or nothing when it tries none.
 @example
@@ -76,8 +76,8 @@ export function customHeadingId(heading: Heading): string | undefined {
 }
 
 /**
-Reads a node's text as it renders, as markdown/no-missing-link-fragments reads a heading's: every
-value under it except raw HTML's.
+Reads a node's text as it renders, as a heading's id is worked out from its text: every value under
+it except raw HTML's.
 @param node - A node in a Markdown tree.
 @returns What a reader sees of it, without its formatting.
 @example
@@ -108,9 +108,15 @@ export interface PageHeading {
 /**
 A heading's text as it renders, without the `{#id}` it tries to give itself, if any ({@link customHeadingId}).
 @param heading - A heading from a parsed page.
-@returns Its words.
+@returns Its words, or `''` when it has none but the `{#id}`.
+@example
+```ts
+import type { Heading } from 'mdast';
+const [heading] = parseMarkdown('## Notes {#mine}', 'page.md').children;
+headingWords(heading as Heading); // 'Notes'
+```
 */
-function wordsOf(heading: Heading): string {
+export function headingWords(heading: Heading): string {
 	const text = textOf(heading);
 	return customHeadingId(heading) === undefined ? text : text.replace(customId, '').trimEnd();
 }
@@ -183,7 +189,7 @@ const ids = idsWithoutCustomIds(tree).values().toArray(); // ['notes', 'notes-1'
 ```
 */
 export function idsWithoutCustomIds(tree: Root): Map<Heading, string> {
-	return new Map(pairedHeadings(tree, wordsOf).map(([heading, { id }]) => [heading, id]));
+	return new Map(pairedHeadings(tree, headingWords).map(([heading, { id }]) => [heading, id]));
 }
 
 /** A section of a page: a `##` heading, or a deeper one, and what follows it up to the next heading. */

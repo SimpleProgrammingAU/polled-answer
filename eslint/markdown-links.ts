@@ -12,6 +12,7 @@ import {
 	customHeadingId,
 	headingsByNode,
 	headingsIn,
+	headingWords,
 	idsWithoutCustomIds,
 	type PageHeading,
 } from '../scripts/lib/markdown.ts';
@@ -72,6 +73,8 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 					'The link cites {{count}} things but leads to one place, so it can only agree with one. Link each on its own, as in `[roadmap §3](roadmap.md#3-guiding-principles) and [ADR 0009](adr/0009-json-schema-2020-12.md)`.',
 				customId:
 					"The heading gives itself the id `{{id}}` with `{#…}`, which GitHub doesn't honour: it shows `{#{{id}}}` as text and gives the heading the id `{{github}}`. Remove `{#{{id}}}`, and link to the heading by the id its words give, `{{own}}`.",
+				wordlessCustomId:
+					"The heading gives itself the id `{{id}}` with `{#…}`, which GitHub doesn't honour: it shows `{#{{id}}}` as text and gives the heading the id `{{github}}`. Give the heading words in place of `{#{{id}}}`, and link to it by the id they give.",
 			},
 		},
 		create: (context) => {
@@ -285,7 +288,8 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 
 			/**
 			Reports each heading that tries to give itself an id with `{#…}`, naming the id GitHub
-			gives it, and the id its words give without it, once no heading in the file tries.
+			gives it, and the id its words give without it, once no heading in the file tries. A
+			heading with no words but the `{#…}` is told to have some.
 			*/
 			const checkCustomIds = (): void => {
 				const own = idsWithoutCustomIds(sourceCode.ast);
@@ -294,7 +298,8 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 					if (customId !== undefined) {
 						context.report({
 							node: heading,
-							messageId: 'customId',
+							messageId:
+								headingWords(heading) === '' ? 'wordlessCustomId' : 'customId',
 							data: { id: customId, github: id, own: String(own.get(heading)) },
 						});
 					}

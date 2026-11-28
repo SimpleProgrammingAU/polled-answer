@@ -23,7 +23,7 @@ export interface Target {
 const external = /^(?:[a-z][a-z\d+\-.]*:|\/\/)/iv;
 
 /**
-Percent-decodes part of a URL, as markdown/no-missing-link-fragments does a fragment.
+Percent-decodes part of a URL, as a browser does a fragment to find the heading it names.
 @param text - The part, such as a path or a fragment.
 @returns It decoded, or as written when it holds a malformed escape.
 */

@@ -12,6 +12,7 @@ import {
 	customHeadingId,
 	headingsByNode,
 	headingsIn,
+	headingWords,
 	idsWithoutCustomIds,
 	parseMarkdown,
 	sectionsIn,
@@ -95,6 +96,16 @@ describe('headingsIn', () => {
 		expect(headingsIn(tree)).toEqual([
 			{ depth: 2, text: 'Zwicker (2016) {#zwicker-2016}', id: 'zwicker-2016-zwicker-2016' },
 		]);
+	});
+});
+
+describe('headingWords', () => {
+	it.each([
+		['its words', '## Notes', 'Notes'],
+		['its words without the id it gives itself', '## *Notes* {#mine}', 'Notes'],
+		['nothing when it has no words', '## {#only}', ''],
+	])('gives %s', (_, source, words) => {
+		expect(headingWords(firstHeading(source))).toBe(words);
 	});
 });
 

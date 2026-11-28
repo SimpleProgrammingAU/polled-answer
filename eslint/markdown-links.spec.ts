@@ -213,6 +213,25 @@ describe('markdown-links', () => {
 		]);
 	});
 
+	it('tells a heading with no words but the id it gives itself to have some', () => {
+		const rules = { 'markdown-links': markdownLinks(fixtureRoot) };
+		expect(
+			lintInFixture(source('# Guide', '', '## {#only}'), 'docs/guide.md', rules),
+		).toMatchObject([
+			{
+				line: 3,
+				message:
+					"The heading gives itself the id `only` with `{#…}`, which GitHub doesn't honour: it shows `{#only}` as text and gives the heading the id `only`. Give the heading words in place of `{#only}`, and link to it by the id they give.",
+			},
+		]);
+	});
+
+	it('rejects a heading whose brace is escaped, since only a code span quotes the form', () => {
+		expect(
+			messageIds(source('# Guide', '', String.raw`## Title \{#id}`), 'docs/guide.md'),
+		).toEqual(['customId']);
+	});
+
 	it.each([
 		['quotes it in a code span', '## Why not `{#id}`'],
 		['has it before its end', '## A {#a} heading'],
