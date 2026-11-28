@@ -9,9 +9,11 @@ import { ESLint, type Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
 import config from '../eslint.config.js';
+import { hasUnreleased } from '../scripts/lib/changelogs.ts';
 import {
 	code,
 	documentedFilesIn,
+	packageChangelog,
 	packageVersion,
 	toPosix,
 	workspacePackages,
@@ -604,12 +606,23 @@ describe('doc comment scoping', () => {
 		['packages/engine/src/fixture.ts', 'packages/engine'],
 		['eslint/fixture.ts', '.'],
 		['scripts/fixture.ts', '.'],
-	])("gates %s's version tags on %s's version", async (file, directory) => {
+	])("gates %s's version tags on %s's version and changelog", async (file, directory) => {
 		const rules = await rulesFor(file);
+		const packageDirectory = path.join(root, directory);
 		expect(rules['local/version-tags']).toEqual([
 			2,
-			{ version: packageVersion(path.join(root, directory)) },
+			{
+				version: packageVersion(packageDirectory),
+				hasUnreleased: hasUnreleased(packageChangelog(packageDirectory)),
+			},
 		]);
+	});
+
+	it('leaves @since to local/version-tags, so jsdoc and tsdoc take `Unreleased`', async () => {
+		const ids = await ruleIds(
+			`${comment('A limit.', '@since Unreleased')}\nexport const most = 100;`,
+		);
+		expect(ids.filter((id) => /^(?:jsdoc|tsdoc)\//v.test(id))).toEqual([]);
 	});
 });
 

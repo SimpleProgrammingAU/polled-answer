@@ -489,7 +489,9 @@ function itAgrees(code: string, expected: readonly string[]): void {
 					files: ['**/*.ts'],
 					languageOptions: { parser: ts.parser },
 					plugins: { local: { rules: { 'version-tags': versionTags } } },
-					rules: { 'local/version-tags': ['error', { version: '0.1.0' }] },
+					rules: {
+						'local/version-tags': ['error', { version: '0.1.0', hasUnreleased: true }],
+					},
 				},
 			],
 			'fixture.ts',

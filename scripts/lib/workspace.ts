@@ -117,6 +117,20 @@ export function packageVersion(directory: string): string {
 	return typeof version === 'string' ? version : '';
 }
 
+/**
+Reads a package's changelog (CONTRIBUTING.md, "Changelogs").
+@param directory - Where the package's CHANGELOG.md would be, such as `packages/api`.
+@returns Its text, or nothing when the package has none, as the repository's root package doesn't.
+@example
+```ts
+packageChangelog('.'); // undefined
+```
+*/
+export function packageChangelog(directory: string): string | undefined {
+	const changelog = path.join(directory, 'CHANGELOG.md');
+	return existsSync(changelog) ? readFileSync(changelog, 'utf8') : undefined;
+}
+
 // Whether a package has sources yet. One without a `src` has nothing to document, or to type-check
 // on their own.
 function hasSources(directory: string): boolean {

@@ -6,7 +6,13 @@ import assert from 'node:assert/strict';
 import type { Heading, Nodes, RootContent } from 'mdast';
 
 import { parseMarkdown, writtenText } from './markdown.ts';
-import { compareVersions, exactVersion, releaseVersion, type Version } from './versions.ts';
+import {
+	compareVersions,
+	exactVersion,
+	releaseVersion,
+	unreleased,
+	type Version,
+} from './versions.ts';
 
 /** A changelog's `##` heading, and what follows it up to the next `#` or `##` heading. */
 interface Section {
@@ -22,9 +28,6 @@ interface Section {
 
 // A package that has never been released, whose changelog the check doesn't require.
 const neverReleased: Version = [0, 0, 0];
-
-// The heading of the section that lists a package's changes since its last package release.
-const unreleasedHeading = 'Unreleased';
 
 // Whether a node holds a change: a list item with something in it.
 function hasChange(node: Nodes): boolean {
@@ -162,7 +165,7 @@ export function changelogViolations(
 	let unreleasedSection: Section | undefined;
 	for (const section of sections) {
 		const at = `${file}:${String(section.line)}:`;
-		const isUnreleased = section.text === unreleasedHeading;
+		const isUnreleased = section.text === unreleased;
 		if (isUnreleased) {
 			violations.push(
 				...unreleasedViolations(
@@ -197,4 +200,22 @@ export function changelogViolations(
 		violations.push(`${file} has no section for ${release.join('.')}, the package's version.`);
 	}
 	return violations;
+}
+
+/**
+Tells whether a package's changelog has an `## Unreleased` section, which lists the changes waiting
+for its next package release. The heading is read as written, as `changelogViolations` reads it.
+@param changelog - The changelog's text, or nothing when the package has none.
+@returns Whether a `##` heading is `Unreleased`.
+@throws An {@link AssertionError} when the Markdown parser fails.
+@example
+```ts
+hasUnreleased('# Changelog\n\n## Unreleased\n\n- A change.\n'); // true
+```
+*/
+export function hasUnreleased(changelog: string | undefined): boolean {
+	return (
+		changelog !== undefined &&
+		sectionsOf(changelog).some((section) => section.text === unreleased)
+	);
 }

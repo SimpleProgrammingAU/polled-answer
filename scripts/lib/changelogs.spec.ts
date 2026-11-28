@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { changelogViolations } from './changelogs.ts';
+import { changelogViolations, hasUnreleased } from './changelogs.ts';
 
 const file = 'packages/api/CHANGELOG.md';
 
@@ -197,5 +197,25 @@ describe('changelogViolations', () => {
 			`packages/api/package.json's version, "1.0", isn't written X.Y.Z.`,
 			`${file}:9: 0.2.0 is newer than 0.1.0, on line 5. List versions newest first.`,
 		]);
+	});
+});
+
+describe('hasUnreleased', () => {
+	it('finds an Unreleased section', () => {
+		const text = changelog(
+			section('Unreleased', '- A change.'),
+			section('0.1.0', '- Another.'),
+		);
+		expect(hasUnreleased(text)).toBe(true);
+	});
+
+	it.each([
+		['no changelog', undefined],
+		['a changelog of versions only', changelog(section('0.1.0', '- A change.'))],
+		['a heading in a code span', changelog(section('`Unreleased`', '- A change.'))],
+		['a heading in another case', changelog(section('unreleased', '- A change.'))],
+		['a ### heading', changelog(section('0.1.0', '### Unreleased', '', '- A change.'))],
+	])('finds none in %s', (_, text) => {
+		expect(hasUnreleased(text)).toBe(false);
 	});
 });
