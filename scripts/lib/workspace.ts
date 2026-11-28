@@ -117,6 +117,29 @@ export function packageVersion(directory: string): string {
 	return typeof version === 'string' ? version : '';
 }
 
+// The byte-order mark an editor can start a UTF-8 file with.
+const byteOrderMark = String.fromCodePoint(0xfe_ff);
+
+/**
+Reads a package's changelog (CONTRIBUTING.md, "Changelogs"), without the byte-order mark an editor
+can save it with. The Markdown parser leaves one out of its offsets, so a heading read from the text
+with it would start a character early.
+@param directory - Where the package's CHANGELOG.md would be, such as `packages/api`.
+@returns Its text, or nothing when the package has none, as the repository's root package doesn't.
+@example
+```ts
+packageChangelog('.'); // undefined
+```
+*/
+export function packageChangelog(directory: string): string | undefined {
+	const changelog = path.join(directory, 'CHANGELOG.md');
+	if (!existsSync(changelog)) {
+		return undefined;
+	}
+	const text = readFileSync(changelog, 'utf8');
+	return text.startsWith(byteOrderMark) ? text.slice(byteOrderMark.length) : text;
+}
+
 // Whether a package has sources yet. One without a `src` has nothing to document, or to type-check
 // on their own.
 function hasSources(directory: string): boolean {

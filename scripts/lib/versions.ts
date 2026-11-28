@@ -4,6 +4,12 @@
 /** A version's major, minor and patch numbers. */
 export type Version = readonly [number, number, number];
 
+/**
+What stands for the next package release, before it has a version: a changelog's `## Unreleased`
+section, and `@since Unreleased` on what it will add (CONTRIBUTING.md, "Versions").
+*/
+export const unreleased = 'Unreleased';
+
 // `X.Y.Z`, each number without leading zeros, as semver writes it.
 const exact = /^(?<major>0|[1-9]\d*)\.(?<minor>0|[1-9]\d*)\.(?<patch>0|[1-9]\d*)$/v;
 

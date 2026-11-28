@@ -6,7 +6,13 @@ import assert from 'node:assert/strict';
 import type { Heading, Nodes, RootContent } from 'mdast';
 
 import { parseMarkdown, writtenText } from './markdown.ts';
-import { compareVersions, exactVersion, releaseVersion, type Version } from './versions.ts';
+import {
+	compareVersions,
+	exactVersion,
+	releaseVersion,
+	unreleased,
+	type Version,
+} from './versions.ts';
 
 /** A changelog's `##` heading, and what follows it up to the next `#` or `##` heading. */
 interface Section {
@@ -22,9 +28,6 @@ interface Section {
 
 // A package that has never been released, whose changelog the check doesn't require.
 const neverReleased: Version = [0, 0, 0];
-
-// The heading of the section that lists a package's changes since its last package release.
-const unreleasedHeading = 'Unreleased';
 
 // Whether a node holds a change: a list item with something in it.
 function hasChange(node: Nodes): boolean {
@@ -128,7 +131,7 @@ released and comes first, once. Each section lists at least one change.
 @param version - The version in its package.json, or nothing (`''`) when it has none.
 @param changelog - Its `CHANGELOG.md`, or nothing when it has none.
 @returns A message for each way the changelog falls short, or none.
-@throws An {@link AssertionError} when the Markdown parser fails.
+@throws An {@link AssertionError} when the Markdown parser fails, or gives a heading no position.
 @example
 ```ts
 changelogViolations('packages/engine', '0.1.0', undefined); // ['packages/engine/CHANGELOG.md is missing, and the package is at 0.1.0. Add one with a section for that version.']
@@ -162,7 +165,7 @@ export function changelogViolations(
 	let unreleasedSection: Section | undefined;
 	for (const section of sections) {
 		const at = `${file}:${String(section.line)}:`;
-		const isUnreleased = section.text === unreleasedHeading;
+		const isUnreleased = section.text === unreleased;
 		if (isUnreleased) {
 			violations.push(
 				...unreleasedViolations(
@@ -197,4 +200,28 @@ export function changelogViolations(
 		violations.push(`${file} has no section for ${release.join('.')}, the package's version.`);
 	}
 	return violations;
+}
+
+/**
+Tells whether a package's changelog has an `## Unreleased` section, which lists the changes waiting
+for its next package release. The heading is read as written, as `changelogViolations` reads it.
+Lint's config calls it as it loads, so it never throws: a changelog the Markdown parser can't read
+counts as having the section, and lint reports the changelog itself instead.
+@param changelog - The changelog's text, or nothing when the package has none.
+@returns Whether a `##` heading is `Unreleased`, or `true` when the parser fails on the changelog or
+doesn't place a heading's text.
+@example
+```ts
+hasUnreleased('# Changelog\n\n## Unreleased\n\n- A change.\n'); // true
+```
+*/
+export function hasUnreleased(changelog: string | undefined): boolean {
+	if (changelog === undefined) {
+		return false;
+	}
+	try {
+		return sectionsOf(changelog).some((section) => section.text === unreleased);
+	} catch {
+		return true;
+	}
 }

@@ -28,11 +28,13 @@ import { markdown } from './eslint/markdown-plugin.ts';
 import { apiDeclarations, apiFunctionsAndClasses, apiMembers } from './eslint/package-api.ts';
 import { functions, returnsTag, untypedFunctions } from './eslint/returns-tag.ts';
 import { versionTags } from './eslint/version-tags.ts';
+import { hasUnreleased } from './scripts/lib/changelogs.ts';
 import {
 	code,
 	documentedCode,
 	exampleCode,
 	ignored,
+	packageChangelog,
 	packageVersion,
 	undocumented,
 } from './scripts/lib/workspace.ts';
@@ -76,17 +78,20 @@ const local = {
 };
 
 /**
-Gates `@since` and `@deprecated` on the version in `directory`'s package.json, read when lint runs.
+Gates `@since` and `@deprecated` on the version in `directory`'s package.json, and `@since Unreleased`
+on its changelog's `## Unreleased` section, both read when lint runs.
 @param {string} directory - The package's directory.
 @param {readonly string[]} files - The files the package's version applies to.
 @returns {import('eslint').Linter.Config} The config.
 */
 function versionTagsFor(directory, files) {
-	const version = packageVersion(path.resolve(import.meta.dirname, directory));
+	const packageDirectory = path.resolve(import.meta.dirname, directory);
+	const version = packageVersion(packageDirectory);
+	const options = { version, hasUnreleased: hasUnreleased(packageChangelog(packageDirectory)) };
 	return {
 		files: [...files],
 		ignores: [...undocumented],
-		rules: { 'local/version-tags': ['error', { version }] },
+		rules: { 'local/version-tags': ['error', options] },
 	};
 }
 
@@ -201,8 +206,15 @@ export default defineConfig(
 		settings: {
 			jsdoc: {
 				mode: 'typescript',
-				// TSDoc spells @template as @typeParam, and has no @alias.
-				tagNamePreference: { alias: false, template: 'typeParam' },
+				// TSDoc spells @template as @typeParam, and has no @alias. TypeDoc allows @license,
+				// @author and @import, but with jsdoc/check-values off nothing would check them.
+				tagNamePreference: {
+					alias: false,
+					template: 'typeParam',
+					license: false,
+					author: false,
+					import: false,
+				},
 			},
 		},
 		rules: {
@@ -268,6 +280,10 @@ export default defineConfig(
 			'jsdoc/check-tag-names': ['error', { typed: false }],
 			// It wants a space before the closing `*/`, which unicorn removes.
 			'jsdoc/check-alignment': 'off',
+			// It rejects `@since Unreleased`, which isn't semver. local/version-tags checks `@since`
+			// instead, and the other tags it checks that TypeDoc allows, `@license`, `@author` and
+			// `@import`, are rejected (`tagNamePreference`).
+			'jsdoc/check-values': 'off',
 			// Without its fixer, which wraps a scoped package's name only up to the `/`, and indents the
 			// description's lines.
 			'jsdoc/escape-inline-tags': ['error', { enableFixer: false }],
