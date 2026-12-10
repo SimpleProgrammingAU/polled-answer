@@ -57,7 +57,7 @@ graph LR
 
 Phase 1a comes before phase 2, so the specs phase 2 writes are checked from the start.
 
-Each phase ends with a package release of each package it changed, and a check of the tooling on Windows, unless that check is on hold ([CONTRIBUTING](../CONTRIBUTING.md#package-releases)).
+Each phase ends with a package release of each package it changed ([CONTRIBUTING](../CONTRIBUTING.md#package-releases)), and a check of the tooling on Windows, unless [that check is on hold](../CONTRIBUTING.md#the-windows-check).
 
 ---
 
