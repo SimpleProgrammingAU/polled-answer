@@ -231,7 +231,7 @@ A package release gives a package a new version, by the rules in [versioning](do
 
 ### When
 
-- **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Each phase has a Jira task for this, ranked last among its tasks, so its end isn't missed ([issue tracker](docs/agents/issue-tracker.md#phases)). If a package has an `## Unreleased` section, whoever works the task raises a release PR. Either way, the maintainer runs the [Windows check](#the-windows-check).
+- **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Each phase has a Jira task for this, ranked last among its tasks, so its end isn't missed ([issue tracker](docs/agents/issue-tracker.md#phases)). If a package has an `## Unreleased` section, whoever works the task raises a release PR. Either way, the maintainer runs the [Windows check](#the-windows-check), unless it's on hold.
 - **In between,** whenever the maintainer asks for one, such as before a deployment. It gets a Jira task too, whose closing includes [tagging](#tagging-a-package-release).
 
 ### The release PR
@@ -244,7 +244,7 @@ One release PR releases each package it bumps, and changes nothing but these:
 4. For the API, regenerate the OpenAPI document, whose `info.version` is the package's version: `pnpm --filter @polledanswer/api gen:openapi`.
 5. At 1.0.0, give every export in the package `@since 1.0.0`, as [Versions](#versions) requires.
 
-Before it merges, the maintainer runs the [Windows check](#the-windows-check) on its branch, which must be up to date with `main`, so the merge commit holds only what was checked. If `main` moves before the merge, update the branch and check it again. The maintainer merges it.
+Unless the [Windows check](#the-windows-check) is on hold, the maintainer runs it on the release PR's branch before it merges. The branch must be up to date with `main` for that, so the merge commit holds only what was checked, and if `main` moves before the merge, it's updated and checked again. The maintainer merges it.
 
 Prereleases, such as `1.1.0-rc.1`, aren't used yet. How a release PR handles one is worked out when one is first needed.
 
@@ -263,7 +263,7 @@ A tag is never moved or deleted ([ADR 0011](docs/adr/0011-packages-versioned-ind
 
 ## Portability
 
-The tooling runs on macOS, Linux and Windows, but CI runs it only on Linux, so a change that passes there can break Windows until the next Windows check finds it. These rules keep it portable:
+The tooling runs on macOS, Linux and Windows, but CI runs it only on Linux, so a change that passes there can break Windows until the next [Windows check](#the-windows-check) finds it. These rules keep it portable, and while the check is on hold, nothing runs the tooling on Windows, so review holds code to them:
 
 - **Paths.** A path the tooling compares, matches or prints uses `/`. `path.join` and `path.relative` use `\` on Windows, so pass what they give through `toPosix`, and compare two files with `isSamePath`, which ignores case on Windows, as the file system there does, so `c:` matches `C:`. Both are in [`workspace.ts`](scripts/lib/workspace.ts). Turn a `file:` URL into a path with `fileURLToPath`, never from its `pathname`.
 - **Line endings.** [`.gitattributes`](.gitattributes) checks files out with LF, but an editor can save one with CRLF, and the pre-commit hook lints it before Prettier fixes it. Split text into lines with `/\r?\n/v`, and match a line's end with `\r?\n`.
@@ -271,6 +271,8 @@ The tooling runs on macOS, Linux and Windows, but CI runs it only on Linux, so a
 - **Signals.** Windows can't send another process a signal, so a spec that does skips Windows, and says why.
 
 ### The Windows check
+
+**On hold since 2026-12-11.** The maintainer has no working Windows machine, and is the only developer, so nobody develops on Windows meanwhile. The tooling keeps to the [Portability](#portability) rules all the same. The hold lifts once anyone can run the check: the maintainer, once they have a working Windows machine again, or a contributor who develops on Windows. Whoever lifts it deletes this paragraph, then runs the check on `main` before the next package release merges, fixing what fails in PRs of their own. A contributor who lifts it also adds themselves wherever these docs ask the maintainer for the check.
 
 CI checks only Linux, so the tooling is checked on Windows by hand ([README](README.md#supported-platforms)): before each [package release](#package-releases) merges, and at the end of each roadmap phase, even one that releases no package.
 
