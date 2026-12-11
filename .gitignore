@@ -16,3 +16,6 @@ Thumbs.db
 
 # Test coverage
 coverage
+
+# Claude Code's worktrees, each a whole checkout, which the checks would read as part of this one
+.claude/worktrees/
