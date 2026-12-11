@@ -118,6 +118,23 @@ export function scoredKey(ballot: ScoredBallot): string {
 	return JSON.stringify(Object.entries(ballot).toSorted(([a], [b]) => byCodeUnits(a, b)));
 }
 
+/**
+What a ranked ballot means, as {@link groupBallots} groups by: the options it ranks, in its order,
+with the options of each group it ranks equally in an order of their own, so that the order a group
+lists them in makes no difference.
+@param ballot - A ranked ballot.
+@returns Its key.
+@example
+```ts
+const isSame = rankedKey([['bob', 'alice'], 'carol']) === rankedKey([['alice', 'bob'], 'carol']); // true
+```
+*/
+export function rankedKey(ballot: RankedBallot): string {
+	return JSON.stringify(
+		ballot.map((entry) => (typeof entry === 'string' ? entry : entry.toSorted(byCodeUnits))),
+	);
+}
+
 // Orders two identifiers by their UTF-16 code units. Any fixed order would do for a key, and this one
 // needs no locale. Equal identifiers, which only an invalid ballot holds, compare as equal, so the
 // key is the same on every JavaScript engine.
