@@ -145,7 +145,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
     - `TotalsComputed`: each option's total, with the round's exhausted ballots under instant-runoff, or its exhausted votes and votes lost to rounding under STV;
     - `HeadToHeadCountsComputed`: each option's head-to-head count over each other option;
     - `StrengthsComputed`: each option's strength over each other option, under Schulze;
-    - `DefeatKept` and `DefeatSetAside`: each defeat that Ranked Pairs keeps or sets aside, in the order it takes them;
+    - `DefeatKept` and `DefeatSetAside`: each defeat that Ranked Pairs keeps or sets aside, from the strongest to the weakest;
     - `BallotsTransferred`: a transfer, with the ballots each option receives and those that are exhausted;
     - `OptionElected` and `OptionExcluded`: an option elected or excluded;
     - `TieBroken`: a tie broken, as [tie-break framework version 1](methods/tie-breaks/1.md#what-the-trace-records) says;
