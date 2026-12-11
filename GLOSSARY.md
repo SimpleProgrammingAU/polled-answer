@@ -58,6 +58,10 @@ _Avoid_: Axiom, fairness criterion, property
 One of the numbered versions in which a method spec says how its voting method counts, which a poll's frozen rules name. What it specifies never changes: a correction is a new spec version, and a poll is still counted under the version its rules froze with, so it causes no recount.
 _Avoid_: Method version, spec revision, spec release
 
+**Rules**:
+What a poll's count follows: its voting method, spec version and parameters. They freeze when the poll leaves Draft, with its options and settings.
+_Avoid_: Configuration, poll settings (for the rules)
+
 **Family page**:
 The page that explains a method family's shared idea, for teaching. It never says how a voting method counts: each method spec says that in full.
 _Avoid_: Family spec, family overview
@@ -73,6 +77,9 @@ _Avoid_: Tie situation, tie-break step
 **Lot order**:
 A poll's order of its options, drawn from its seed, which breaks any tie that a spec version's own rules leave, in favour of the option that comes first.
 _Avoid_: Random order, tie-breaking order, draw
+
+**Count**:
+The working-out of a poll's result from its ballots, under its rules, which its trace records step by step. A recount is a later count of the same ballots.
 
 **Result**:
 What a poll's count gives: the options it elects to its seats, in the order its spec version gives them, with the engine version that counted it. An option that wins several seats, under a party-list method, is in it once for each.
