@@ -26,9 +26,9 @@ function errorsIn(value: unknown): string[] {
 	return (validate.errors ?? []).map((error) => `${error.instancePath} ${String(error.message)}`);
 }
 
-// A copy of a value with what a JSON Pointer names set to a replacement, or removed when no
-// replacement is given.
-function changed(value: unknown, pointer: string, ...replacement: readonly [unknown?]): unknown {
+// A copy of a value, and the object or array in it that holds what a JSON Pointer names, with the
+// last key of the pointer, which names it there.
+function copyAt(value: unknown, pointer: string): [unknown, Record<string, unknown>, string] {
 	const copied: unknown = structuredClone(value);
 	const keys = pointer.split('/').slice(1);
 	const last = keys.pop() ?? '';
@@ -36,11 +36,20 @@ function changed(value: unknown, pointer: string, ...replacement: readonly [unkn
 	for (const key of keys) {
 		parent = parent[key] as Record<string, unknown>;
 	}
-	if (replacement.length === 0) {
-		Reflect.deleteProperty(parent, last);
-	} else {
-		parent[last] = replacement[0];
-	}
+	return [copied, parent, last];
+}
+
+// A copy of a value with what a JSON Pointer names set to a replacement, added if it isn't there.
+function withValue(value: unknown, pointer: string, replacement: unknown): unknown {
+	const [copied, parent, last] = copyAt(value, pointer);
+	parent[last] = replacement;
+	return copied;
+}
+
+// A copy of a value without the property a JSON Pointer names.
+function without(value: unknown, pointer: string): unknown {
+	const [copied, parent, last] = copyAt(value, pointer);
+	Reflect.deleteProperty(parent, last);
 	return copied;
 }
 
@@ -71,12 +80,12 @@ function declared(...options: readonly string[]): ResultDeclared {
 	return { type: 'ResultDeclared', result: { engineVersion, elected: options } };
 }
 
-function byLot(...options: readonly string[]): TieBreakPlace[] {
-	return options.map((option) => ({ option, settledBy: 'lotOrder' }));
-}
-
-function byRules(...options: readonly string[]): TieBreakPlace[] {
-	return options.map((option) => ({ option, settledBy: 'rules' }));
+// The places of a tie-break's order, best first, each settled the same way.
+function places(
+	settledBy: TieBreakPlace['settledBy'],
+	...options: readonly string[]
+): TieBreakPlace[] {
+	return options.map((option) => ({ option, settledBy }));
 }
 
 // A trace whose only total is the value, which the schema takes as a whole number.
@@ -110,14 +119,14 @@ const cycleCounts: ByOption<ByOption<IntegerString>> = {
 
 // A trace for one of each method family's worked examples, from its spec version 1, so that the
 // events are shown to cover every count.
-const examples: Readonly<Record<string, Trace>> = {
+const examples = {
 	'Plurality, a tie for first': trace(
 		{ type: 'TotalsComputed', totals: { alice: '3', bob: '3', carol: '1', dave: '0' } },
 		{
 			type: 'TieBroken',
 			tieBreakPoint: 'tie-for-first',
 			choosing: 1,
-			order: byLot('bob', 'alice'),
+			order: places('lotOrder', 'bob', 'alice'),
 		},
 		elected('bob'),
 		declared('bob'),
@@ -140,7 +149,7 @@ const examples: Readonly<Record<string, Trace>> = {
 			type: 'TieBroken',
 			tieBreakPoint: 'tie-for-first',
 			choosing: 1,
-			order: byLot('bob', 'alice', 'carol'),
+			order: places('lotOrder', 'bob', 'alice', 'carol'),
 		},
 		elected('bob'),
 		declared('bob'),
@@ -189,7 +198,7 @@ const examples: Readonly<Record<string, Trace>> = {
 			tieBreakPoint: 'equally-strong-defeats',
 			margin: '1',
 			choosing: 3,
-			order: byLot('bob', 'alice', 'carol'),
+			order: places('lotOrder', 'bob', 'alice', 'carol'),
 		},
 		{ type: 'DefeatKept', winner: 'alice', loser: 'bob', margin: '1' },
 		{ type: 'DefeatKept', winner: 'bob', loser: 'carol', margin: '1' },
@@ -222,7 +231,7 @@ const examples: Readonly<Record<string, Trace>> = {
 			tieBreakPoint: 'tie-for-last',
 			round: 2,
 			choosing: 1,
-			order: byRules('carol', 'bob'),
+			order: places('rules', 'carol', 'bob'),
 		},
 		excluded('bob'),
 		round(3),
@@ -336,7 +345,7 @@ const examples: Readonly<Record<string, Trace>> = {
 			tieBreakPoint: 'tie-in-the-order-of-election',
 			round: 2,
 			choosing: 2,
-			order: byRules('carol', 'bob'),
+			order: places('rules', 'carol', 'bob'),
 		},
 		elected('carol'),
 		elected('bob'),
@@ -350,7 +359,7 @@ const examples: Readonly<Record<string, Trace>> = {
 		elected('bob'),
 		declared('alice', 'alice', 'bob'),
 	),
-};
+} satisfies Readonly<Record<string, Trace>>;
 
 // What a schema or one of its `$defs` lists, to find each one's description.
 interface Definition {
@@ -413,7 +422,7 @@ describe('trace schema v1', () => {
 
 	it('takes any identifier that isn’t empty as a key, a line break included', () => {
 		const tied = examples['Plurality, a tie for first'];
-		expect(errorsIn(changed(tied, '/events/0/totals/carol\ndave', '0'))).toEqual([]);
+		expect(errorsIn(withValue(tied, '/events/0/totals/carol\ndave', '0'))).toEqual([]);
 	});
 
 	it.each(Object.entries(examples))('accepts a trace of %s', (_, example) => {
@@ -478,21 +487,22 @@ describe('what the schema rejects', () => {
 		['a place in a tie-break order', '/events/1/order/0/extra'],
 		['the result', '/events/3/result/extra'],
 	])('rejects a field it doesn’t list on %s', (_, pointer) => {
-		expect(errorsIn(changed(tied, pointer, '1'))).not.toEqual([]);
+		expect(errorsIn(withValue(tied, pointer, '1'))).not.toEqual([]);
 	});
 
 	it('rejects a field it doesn’t list on a strength', () => {
 		const strength = '/events/1/strengths/alice/bob/extra';
 		expect(
-			errorsIn(changed(examples['Schulze, a Condorcet cycle'], strength, '1')),
+			errorsIn(withValue(examples['Schulze, a Condorcet cycle'], strength, '1')),
 		).not.toEqual([]);
 	});
 
 	it.each([
 		['another schema', '/schema', 'https://polledanswer.com/schemas/trace/2'],
 		['no events', '/events', []],
+		['a trace without a result', '/events', tied.events.slice(0, 3)],
 		['an unknown event', '/events/0', { type: 'TotalsCounted', totals: {} }],
-		['a tie broken with one place', '/events/1/order', byLot('bob')],
+		['a tie broken with one place', '/events/1/order', places('lotOrder', 'bob')],
 		['a tie broken choosing none', '/events/1/choosing', 0],
 		['a place settled by anything else', '/events/1/order/0/settledBy', 'organiser'],
 		['a tie-break point that isn’t an identifier', '/events/1/tieBreakPoint', 'Tie for first'],
@@ -501,7 +511,7 @@ describe('what the schema rejects', () => {
 		['an empty result', '/events/3/result/elected', []],
 		['an engine version that isn’t MAJOR.MINOR.PATCH', '/events/3/result/engineVersion', '0.1'],
 	])('rejects %s', (_, pointer, replacement) => {
-		expect(errorsIn(changed(tied, pointer, replacement))).not.toEqual([]);
+		expect(errorsIn(withValue(tied, pointer, replacement))).not.toEqual([]);
 	});
 
 	it.each([
@@ -510,7 +520,7 @@ describe('what the schema rejects', () => {
 		['a round written as a string', '/events/4/round', '2'],
 		['a tie broken in round 0', '/events/7/round', 0],
 	])('rejects %s', (_, pointer, replacement) => {
-		expect(errorsIn(changed(senate, pointer, replacement))).not.toEqual([]);
+		expect(errorsIn(withValue(senate, pointer, replacement))).not.toEqual([]);
 	});
 
 	it.each([
@@ -519,6 +529,6 @@ describe('what the schema rejects', () => {
 		['a tie broken without its order', '/events/7/order'],
 		['a result without its engine version', '/events/10/result/engineVersion'],
 	])('rejects %s', (_, pointer) => {
-		expect(errorsIn(changed(senate, pointer))).not.toEqual([]);
+		expect(errorsIn(without(senate, pointer))).not.toEqual([]);
 	});
 });

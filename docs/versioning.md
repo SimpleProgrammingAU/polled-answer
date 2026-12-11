@@ -17,7 +17,7 @@ The repository's root package, `polled-answer`, holds the tooling. It stays at 0
 
 ## Version numbers
 
-A package's API is what its users rely on. For `api`, that's its HTTP contract: its routes, fields and error codes. For `engine` and `verifier`, it's their exports, as [CONTRIBUTING](../CONTRIBUTING.md#doc-comments) lists them.
+A package's API is what its users rely on. For `api`, that's its HTTP contract: its routes, fields and error codes. For `engine` and `verifier`, it's their exports, as [CONTRIBUTING](../CONTRIBUTING.md#doc-comments) lists them. For `schemas`, it's its schema files, at their paths, and the exports of its types.
 
 **Before 1.0.0, nothing is promised.**
 
@@ -45,14 +45,14 @@ A version that was released is never withdrawn. Its tag is never moved or delete
 Before 1.0.0, nothing is deprecated: a route, field or export changes or goes, and the changelog says so. From 1.0.0:
 
 - **The API:** a route being retired answers with `Deprecation` and `Sunset` headers at least 6 months before it stops, as the [API conventions](api-conventions.md#paths-and-versions) say.
-- **`engine` and `verifier`:** an export is deprecated in a minor version, as semver requires. Its doc comment's `@deprecated` says what to use instead, and the changelog says it's deprecated. It's removed only in a major version, at least 6 months after the package release that deprecated it.
+- **`engine`, `schemas` and `verifier`:** an export is deprecated in a minor version, as semver requires. Its doc comment's `@deprecated` says what to use instead, and the changelog says it's deprecated. It's removed only in a major version, at least 6 months after the package release that deprecated it. A schema version, and its types, are never removed (see [Schema versions](#schema-versions)).
 
 ## Support for old major versions
 
 Before 1.0.0, only the newest version gets fixes. From 1.0.0, the newest major version gets every fix, and:
 
 - **The API:** when a new major version is served under a new path, the old path keeps being served until its sunset, and gets security fixes only.
-- **`engine` and `verifier`:** the previous major version gets security fixes for 6 months after the next major version's first package release, and nothing else.
+- **`engine`, `schemas` and `verifier`:** the previous major version gets security fixes for 6 months after the next major version's first package release, and nothing else.
 
 ## Engine versions
 

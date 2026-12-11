@@ -14,7 +14,8 @@
 			"description": "The count's events, in the order it takes its steps, as each event's description says. The last is the count's only `ResultDeclared`.",
 			"type": "array",
 			"minItems": 1,
-			"items": { "$ref": "#/$defs/Event" }
+			"items": { "$ref": "#/$defs/Event" },
+			"contains": { "$ref": "#/$defs/ResultDeclared" }
 		}
 	},
 	"additionalProperties": false,
@@ -83,7 +84,7 @@
 					"const": "TotalsComputed"
 				},
 				"totals": {
-					"description": "Each option's total, by its identifier, as a decimal string, which is negative where the voting method's totals can be, as Score's, Borda's and Copeland's can. Under a voting method that doesn't count in rounds, it holds every option. Under instant-runoff, it holds the continuing options. Under Australian Senate STV, it holds the votes of each continuing or elected option, and of each excluded option until the round that transfers its last ballot.",
+					"description": "Each option's total, by its identifier, as a decimal string, which is negative where the voting method's totals can be, as Score's, Borda's and Copeland's can. Under a voting method that doesn't count in rounds, it holds every option. Under instant-runoff, it holds the continuing options. Under Australian Senate STV, it holds the votes of each continuing or elected option, and of each excluded option until the round that transfers its last ballot. An option excluded with no ballots is in no later `TotalsComputed`.",
 					"type": "object",
 					"propertyNames": { "type": "string", "minLength": 1 },
 					"patternProperties": {

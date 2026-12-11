@@ -59,7 +59,7 @@ export interface RoundStarted {
 export interface QuotaComputed {
 	/** The event's name. */
 	readonly type: 'QuotaComputed';
-	/** The quota. */
+	/** The number of votes that elects an option. */
 	readonly quota: IntegerString;
 }
 
@@ -101,28 +101,26 @@ export interface Strength {
 	readonly loserCount: IntegerString;
 }
 
-/** Under Ranked Pairs, a defeat that the count keeps. */
-export interface DefeatKept {
-	/** The event's name. */
-	readonly type: 'DefeatKept';
+/** A defeat that Ranked Pairs takes, to keep it or set it aside. */
+export interface Defeat {
 	/** The option that wins the defeat. */
 	readonly winner: OptionIdentifier;
 	/** The option that the defeat beats. */
 	readonly loser: OptionIdentifier;
-	/** The defeat's margin. */
+	/** The winner's head-to-head count over the loser, less the loser's over the winner. */
 	readonly margin: IntegerString;
 }
 
+/** Under Ranked Pairs, a defeat that the count keeps. */
+export interface DefeatKept extends Defeat {
+	/** The event's name. */
+	readonly type: 'DefeatKept';
+}
+
 /** Under Ranked Pairs, a defeat that the count sets aside, because it would close a cycle. */
-export interface DefeatSetAside {
+export interface DefeatSetAside extends Defeat {
 	/** The event's name. */
 	readonly type: 'DefeatSetAside';
-	/** The option that wins the defeat. */
-	readonly winner: OptionIdentifier;
-	/** The option that the defeat beats. */
-	readonly loser: OptionIdentifier;
-	/** The defeat's margin. */
-	readonly margin: IntegerString;
 }
 
 /** A transfer: ballots that move to the continuing options they rank next, or are exhausted. */
@@ -183,7 +181,7 @@ export interface TieBreakPlace {
 export interface ResultDeclared {
 	/** The event's name. */
 	readonly type: 'ResultDeclared';
-	/** The result. */
+	/** What the count gives: the options it elects, and the engine version that counted it. */
 	readonly result: Result;
 }
 

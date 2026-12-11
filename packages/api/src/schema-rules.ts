@@ -140,6 +140,20 @@ export function componentName(id: string): string {
 	return name;
 }
 
+/**
+Names a shared schema's component in the OpenAPI document after its `$id`, as {@link componentName} does, for `@fastify/swagger`'s `refResolver.buildLocalReference`. Fastify requires every shared schema to have an `$id`.
+@param schema - The shared schema.
+@returns Its component's name.
+@throws An {@link Error} when its `$id` can't name a component, as {@link componentName} says.
+@example
+```ts
+componentReference({ $id: 'https://polledanswer.com/schemas/trace/1' }); // 'trace.1'
+```
+*/
+export function componentReference(schema: Readonly<Record<string, unknown>>): string {
+	return componentName(schema.$id as string);
+}
+
 function unnameable(id: string): string {
 	return `${id} can't name a component in the OpenAPI document. A shared schema's $id is a name made of letters, digits, '.', '-' and '_', or a URL under ${schemaIdPrefix} (ADR 0010).`;
 }

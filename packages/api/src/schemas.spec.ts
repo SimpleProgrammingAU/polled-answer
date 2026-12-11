@@ -10,7 +10,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { Type } from 'typebox';
 import { describe, expect, it } from 'vitest';
 
-import { componentName, schemaRuleOptions, schemaRules } from './schema-rules.ts';
+import { componentReference, schemaRuleOptions, schemaRules } from './schema-rules.ts';
 
 // A trace that holds every kind of value trace schema v1 has: maps of whole numbers, some negative,
 // Schulze's strengths with nothing among them, the fields only some voting methods use, a
@@ -70,7 +70,7 @@ async function echoing(): Promise<FastifyInstance> {
 	await app.register(schemaRules);
 	await app.register(swagger, {
 		openapi: { openapi: '3.1.0', info: { title: 'Test', version: '0.0.0' } },
-		refResolver: { buildLocalReference: (json) => componentName(json.$id as string) },
+		refResolver: { buildLocalReference: componentReference },
 	});
 	app.addSchema(traceSchema);
 	const schema = {

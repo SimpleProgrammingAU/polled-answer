@@ -13,11 +13,7 @@ function manifest(name: string): Manifest {
 	return JSON.parse(readText(file)) as Manifest;
 }
 
-const violations = dependencyViolations({
-	schemas: manifest('schemas'),
-	engine: manifest('engine'),
-	verifier: manifest('verifier'),
-});
+const violations = dependencyViolations(manifest);
 for (const violation of violations) {
 	console.error(violation);
 }

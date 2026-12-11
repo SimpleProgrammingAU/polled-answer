@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Each line marked `banned` uses one construct that eslint/determinism.ts bans in the engine and verifier. eslint/determinism.spec.ts lints this file as if it lived in each package. Unmarked lines must pass.
+// Each line marked `banned` uses one construct that eslint/determinism.ts bans in the engine, the schemas package and the verifier. eslint/determinism.spec.ts lints this file as if it lived in each package. Unmarked lines must pass.
 
 import { randomBytes } from 'node:crypto'; // banned
 import { performance as timer } from 'node:perf_hooks'; // banned

@@ -16,16 +16,17 @@ export interface Manifest {
 }
 
 /** The packages whose runtime dependencies are limited, each by its folder in `packages`. */
-export type Limited = 'schemas' | 'engine' | 'verifier';
+export const limitedPackages = ['schemas', 'engine', 'verifier'] as const;
 
-const limited: readonly Limited[] = ['schemas', 'engine', 'verifier'];
+/** One of the packages whose runtime dependencies are limited, by its folder in `packages`. */
+export type LimitedPackage = (typeof limitedPackages)[number];
 
 /**
 What each limited package may depend on at runtime. The schemas package depends on nothing, so the
 engine, which depends only on it, brings in no one else's code. The verifier trusts only the audited
 cryptography libraries and those two packages (ADR 0015).
 */
-export const allowlists: Readonly<Record<Limited, ReadonlySet<string>>> = {
+export const allowlists: Readonly<Record<LimitedPackage, ReadonlySet<string>>> = {
 	schemas: new Set(),
 	engine: new Set(['@polledanswer/schemas']),
 	verifier: new Set([
@@ -54,7 +55,7 @@ function runtimeDependencies(manifest: Manifest): Set<string> {
 }
 
 // The rule a package breaks, as in `engine may depend only on @polledanswer/schemas`.
-function rule(name: Limited, allowed: ReadonlySet<string>): string {
+function rule(name: LimitedPackage, allowed: ReadonlySet<string>): string {
 	return allowed.size === 0
 		? `${name} must have no runtime dependencies`
 		: `${name} may depend only on ${[...allowed].join(', ')}`;
@@ -63,17 +64,17 @@ function rule(name: Limited, allowed: ReadonlySet<string>): string {
 /**
 Checks the dependency rules: each limited package depends at runtime only on what `allowlists`
 gives it.
-@param manifests - Each limited package's `package.json`.
+@param manifestOf - Reads a limited package's `package.json`.
 @returns A message for each dependency that breaks a rule, or none.
 @example
 ```ts
-dependencyViolations({ schemas: {}, engine: { dependencies: { lodash: '^4.17.21' } }, verifier: {} }); // ['engine may depend only on @polledanswer/schemas, but depends on lodash.']
+dependencyViolations((name) => (name === 'engine' ? { dependencies: { lodash: '^4.17.21' } } : {})); // ['engine may depend only on @polledanswer/schemas, but depends on lodash.']
 ```
 */
-export function dependencyViolations(manifests: Readonly<Record<Limited, Manifest>>): string[] {
-	return limited.flatMap((name) => {
+export function dependencyViolations(manifestOf: (name: LimitedPackage) => Manifest): string[] {
+	return limitedPackages.flatMap((name) => {
 		const allowed = allowlists[name];
-		return [...runtimeDependencies(manifests[name])]
+		return [...runtimeDependencies(manifestOf(name))]
 			.filter((dependency) => !allowed.has(dependency))
 			.map((dependency) => `${rule(name, allowed)}, but depends on ${dependency}.`);
 	});
