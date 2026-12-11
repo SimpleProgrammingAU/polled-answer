@@ -86,10 +86,13 @@
 					"description": "Each option's total, by its identifier, as a decimal string, which is negative where the voting method's totals can be, as Score's, Borda's and Copeland's can. Under a voting method that doesn't count in rounds, it holds every option. Under instant-runoff, it holds the continuing options. Under Australian Senate STV, it holds the votes of each continuing or elected option, and of each excluded option until the round that transfers its last ballot.",
 					"type": "object",
 					"propertyNames": { "type": "string", "minLength": 1 },
-					"additionalProperties": {
-						"type": "string",
-						"pattern": "^(?:0|-?[1-9][0-9]*)$"
-					}
+					"patternProperties": {
+						"^": {
+							"type": "string",
+							"pattern": "^(?:0|-?[1-9][0-9]*)$"
+						}
+					},
+					"additionalProperties": false
 				},
 				"exhaustedBallots": {
 					"description": "Under instant-runoff only: how many of the poll's ballots are exhausted by the end of the round, as a decimal string.",
@@ -123,14 +126,20 @@
 					"description": "Each option's head-to-head counts, by its identifier: for each other option, by that option's identifier, how many ballots rank the first option above the second, as a decimal string. Every ordered pair of two different options is there.",
 					"type": "object",
 					"propertyNames": { "type": "string", "minLength": 1 },
-					"additionalProperties": {
-						"type": "object",
-						"propertyNames": { "type": "string", "minLength": 1 },
-						"additionalProperties": {
-							"type": "string",
-							"pattern": "^(?:0|[1-9][0-9]*)$"
+					"patternProperties": {
+						"^": {
+							"type": "object",
+							"propertyNames": { "type": "string", "minLength": 1 },
+							"patternProperties": {
+								"^": {
+									"type": "string",
+									"pattern": "^(?:0|[1-9][0-9]*)$"
+								}
+							},
+							"additionalProperties": false
 						}
-					}
+					},
+					"additionalProperties": false
 				}
 			},
 			"additionalProperties": false
@@ -149,13 +158,19 @@
 					"description": "Each option's strengths, by its identifier: for each other option, by that option's identifier, the first option's strength over the second, or `null` when the first has no path of defeats to the second, so that its strength over it is nothing. Every ordered pair of two different options is there.",
 					"type": "object",
 					"propertyNames": { "type": "string", "minLength": 1 },
-					"additionalProperties": {
-						"type": "object",
-						"propertyNames": { "type": "string", "minLength": 1 },
-						"additionalProperties": {
-							"anyOf": [{ "$ref": "#/$defs/Strength" }, { "type": "null" }]
+					"patternProperties": {
+						"^": {
+							"type": "object",
+							"propertyNames": { "type": "string", "minLength": 1 },
+							"patternProperties": {
+								"^": {
+									"anyOf": [{ "$ref": "#/$defs/Strength" }, { "type": "null" }]
+								}
+							},
+							"additionalProperties": false
 						}
-					}
+					},
+					"additionalProperties": false
 				}
 			},
 			"additionalProperties": false
@@ -258,10 +273,13 @@
 					"description": "How many of the ballots each continuing option receives, by its identifier, as a decimal string. Every continuing option is there, with `0` when it receives none.",
 					"type": "object",
 					"propertyNames": { "type": "string", "minLength": 1 },
-					"additionalProperties": {
-						"type": "string",
-						"pattern": "^(?:0|[1-9][0-9]*)$"
-					}
+					"patternProperties": {
+						"^": {
+							"type": "string",
+							"pattern": "^(?:0|[1-9][0-9]*)$"
+						}
+					},
+					"additionalProperties": false
 				},
 				"exhausted": {
 					"description": "How many of the ballots rank no continuing option, and so are exhausted, as a decimal string.",

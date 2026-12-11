@@ -411,6 +411,11 @@ describe('trace schema v1', () => {
 		}
 	});
 
+	it('takes any identifier that isn’t empty as a key, a line break included', () => {
+		const tied = examples['Plurality, a tie for first'];
+		expect(errorsIn(changed(tied, '/events/0/totals/carol\ndave', '0'))).toEqual([]);
+	});
+
 	it.each(Object.entries(examples))('accepts a trace of %s', (_, example) => {
 		expect(errorsIn(example)).toEqual([]);
 	});

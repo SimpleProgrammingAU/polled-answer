@@ -294,6 +294,9 @@ importers:
       '@fastify/type-provider-typebox':
         specifier: ^6.3.0
         version: 6.3.0(ajv-formats@3.0.1(ajv@8.20.0))(typebox@1.3.37)
+      '@polledanswer/schemas':
+        specifier: workspace:*
+        version: link:../schemas
       '@seriousme/openapi-schema-validator':
         specifier: ^2.11.0
         version: 2.11.0
