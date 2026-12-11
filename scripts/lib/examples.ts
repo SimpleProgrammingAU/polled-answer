@@ -4,13 +4,12 @@
 // Checks each @example in the documented files (CONTRIBUTING.md, "Examples"), from its fence to its verdict: it reads each one as lint does, with the same fence grammar (eslint/examples.ts), type-checks it against its module's exports, as though it imported them, and runs it, checking its result comments. examples.spec.ts runs each verdict.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { parseComment } from 'eslint-plugin-jsdoc/iterateJsdoc.js';
 import ts from 'typescript';
 
-import { documentedFilesIn, exampleFileName, toPosix } from './workspace.ts';
+import { documentedFilesIn, exampleFileName, readText, toPosix } from './workspace.ts';
 
 /**
 An `@example` tag's text, as lint reads it, when it's one fence: a `ts` fence, or a `ts no-run` one
@@ -658,7 +657,7 @@ interface Found {
 // The examples in a documented file, numbered as lint numbers them: by the fences it accepts.
 function foundIn(root: string, file: string, tsconfig: string): Found[] {
 	const absolute = path.resolve(root, file);
-	const source = sourceOf(absolute, readFileSync(absolute, 'utf8'));
+	const source = sourceOf(absolute, readText(absolute));
 	const exports = exportsFrom(source);
 	const found: Found[] = [];
 	let number = 0;
@@ -782,7 +781,7 @@ export function examplesPlugin(): {
 			}
 			const file = String(groups.file);
 			const number = Number(groups.number);
-			const source = sourceOf(file, readFileSync(file, 'utf8'));
+			const source = sourceOf(file, readText(file));
 			const example = examplesIn(source)
 				.filter((tag) => isExample(tag))
 				.at(number - 1);

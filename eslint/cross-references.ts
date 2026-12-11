@@ -5,12 +5,13 @@
 // a citation takes (CONTRIBUTING.md, "Links and citations"). Files are read each time a file is
 // linted, so an editor sees a renamed heading at once.
 
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import type { Nodes } from 'mdast';
 
 import { headingsIn, parseMarkdown, textOf, type PageHeading } from '../scripts/lib/markdown.ts';
+import { readText } from '../scripts/lib/workspace.ts';
 import type { Match } from './prose.ts';
 
 /** Where a citation sits in the text it was found in. */
@@ -122,7 +123,7 @@ headingsOf('docs/roadmap.md'); // [{ depth: 1, text: 'Polled Answer: Development
 */
 export function headingsOf(file: string): PageHeading[] | undefined {
 	return statSync(file, { throwIfNoEntry: false })?.isFile() === true
-		? headingsIn(parseMarkdown(readFileSync(file, 'utf8'), file))
+		? headingsIn(parseMarkdown(readText(file), file))
 		: undefined;
 }
 

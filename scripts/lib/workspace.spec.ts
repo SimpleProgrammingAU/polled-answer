@@ -14,12 +14,17 @@ import {
 	packageChangelog,
 	packagesWithSources,
 	packageVersion,
+	readText,
 	toPosix,
 	tsconfigsIn,
+	withoutByteOrderMark,
 	workspacePackages,
 } from './workspace.ts';
 
 const root = path.resolve(import.meta.dirname, '..', '..');
+
+// The byte-order mark an editor can start a UTF-8 file with.
+const byteOrderMark = String.fromCodePoint(0xfe_ff);
 
 // A temporary repository holding these files, each empty, and a `packages` folder.
 function workspace(...files: string[]): string {
@@ -34,6 +39,34 @@ function workspace(...files: string[]): string {
 	}
 	return directory;
 }
+
+describe('withoutByteOrderMark', () => {
+	it.each([
+		['one mark', `${byteOrderMark}# Changelog\n`],
+		['two marks, as lint drops', `${byteOrderMark}${byteOrderMark}# Changelog\n`],
+	])('drops every mark from text that starts with %s', (_, text) => {
+		expect(withoutByteOrderMark(text)).toBe('# Changelog\n');
+	});
+
+	it.each([
+		['no mark', '# Changelog\n'],
+		['a mark after its first character', `#${byteOrderMark} Changelog\n`],
+		['nothing', ''],
+	])('keeps text with %s as it is', (_, text) => {
+		expect(withoutByteOrderMark(text)).toBe(text);
+	});
+});
+
+describe('readText', () => {
+	it.each([
+		['with a byte-order mark', `${byteOrderMark}{ "version": "1.0.0" }\n`],
+		['without one', '{ "version": "1.0.0" }\n'],
+	])('reads a file saved %s as its text after any mark', (_, saved) => {
+		const file = path.join(workspace(), 'package.json');
+		writeFileSync(file, saved);
+		expect(readText(file)).toBe('{ "version": "1.0.0" }\n');
+	});
+});
 
 describe('workspacePackages', () => {
 	it('lists the repository’s packages', () => {
@@ -61,6 +94,15 @@ describe('packageVersion', () => {
 		writeFileSync(path.join(directory, 'package.json'), manifest);
 		expect(packageVersion(directory)).toBe('');
 	});
+
+	it('reads the version from a package.json saved with a byte-order mark', () => {
+		const directory = workspace();
+		writeFileSync(
+			path.join(directory, 'package.json'),
+			`${byteOrderMark}{ "version": "1.0.0" }`,
+		);
+		expect(packageVersion(directory)).toBe('1.0.0');
+	});
 });
 
 describe('packageChangelog', () => {
@@ -72,7 +114,6 @@ describe('packageChangelog', () => {
 
 	it('reads one saved with a byte-order mark without it', () => {
 		const directory = workspace();
-		const byteOrderMark = String.fromCodePoint(0xfe_ff);
 		writeFileSync(path.join(directory, 'CHANGELOG.md'), `${byteOrderMark}# Changelog\n`);
 		expect(packageChangelog(directory)).toBe('# Changelog\n');
 	});

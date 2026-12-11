@@ -160,7 +160,7 @@ export interface BaseFiles {
 	/**
 	Reads a file there.
 	@param file - Its path from the repository's root, such as `docs/methods/ballot-types/1.md`.
-	@returns Its text, or nothing when there's no such file.
+	@returns Its text, without a byte-order mark (`withoutByteOrderMark` in scripts/lib/workspace.ts), or nothing when there's no such file.
 	*/
 	read(file: string): string | undefined;
 }
@@ -176,7 +176,7 @@ export interface MethodsFiles {
 	/**
 	Reads a file.
 	@param file - Its path from the repository's root, such as `docs/methods/criteria.md`.
-	@returns Its text, or nothing when there's no such file.
+	@returns Its text, without a byte-order mark (`readText` in scripts/lib/workspace.ts), or nothing when there's no such file.
 	*/
 	read(file: string): string | undefined;
 	/** The path of every Markdown page in docs/, from the repository's root, with `/` between its parts. */

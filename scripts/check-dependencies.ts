@@ -3,17 +3,17 @@
 
 // Fails when the engine or verifier breaks its dependency rules (scripts/lib/dependencies.ts).
 
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { dependencyViolations, type Manifest } from './lib/dependencies.ts';
+import { readText } from './lib/workspace.ts';
 
-async function manifest(name: string): Promise<Manifest> {
+function manifest(name: string): Manifest {
 	const file = path.resolve(import.meta.dirname, '..', 'packages', name, 'package.json');
-	return JSON.parse(await readFile(file, 'utf8')) as Manifest;
+	return JSON.parse(readText(file)) as Manifest;
 }
 
-const violations = dependencyViolations(await manifest('engine'), await manifest('verifier'));
+const violations = dependencyViolations(manifest('engine'), manifest('verifier'));
 for (const violation of violations) {
 	console.error(violation);
 }

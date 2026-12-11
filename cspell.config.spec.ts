@@ -4,7 +4,6 @@
 // This spec's strings quote the misspellings and US spellings cspell must reject.
 // cspell:ignore tallly Cuont clsoed optoins color behavior serializer enroll organizer enrollment
 
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -13,6 +12,7 @@ import { spellCheckDocument } from 'cspell-lib';
 import { describe, expect, it } from 'vitest';
 
 import config from './cspell.config.js';
+import { readText } from './scripts/lib/workspace.ts';
 
 const root = import.meta.dirname;
 
@@ -141,7 +141,7 @@ describe('spelling', () => {
 });
 
 describe('the word list', () => {
-	const words = readFileSync(path.join(root, 'cspell-words.txt'), 'utf8')
+	const words = readText(path.join(root, 'cspell-words.txt'))
 		.split(/\r?\n/v)
 		.filter((line) => line !== '' && !line.startsWith('#'));
 

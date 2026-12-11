@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The pnpm workspace's layout: its packages, where doc comments are checked, what versions and type-checks the code there, and what nothing checks. Lint, the examples check, the type check and TypeDoc read it here, so they find the same files.
+// The pnpm workspace's layout: its packages, where doc comments are checked, what versions and type-checks the code there, and what nothing checks. Lint, the examples check, the type check and TypeDoc read it here, so they find the same files. It also holds the helpers that keep the tooling portable, reading paths and text the same way on every platform (CONTRIBUTING.md, "Portability").
 
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -84,6 +84,42 @@ export function isSamePath(a: string, b: string): boolean {
 	return path.relative(a, b) === '';
 }
 
+// The byte-order marks a text can start with, however many.
+const leadingByteOrderMarks = new RegExp(`^${String.fromCodePoint(0xfe_ff)}+`, 'v');
+
+/**
+Drops the byte-order mark an editor can start a UTF-8 file with, which Prettier keeps, and any more
+after it. The Markdown parser leaves a leading mark out of its offsets, so a heading read from the
+text with it would start a character early, and `JSON.parse` fails on one. Lint drops two, since
+ESLint drops one and its Markdown parser the next, so dropping them all reads a file's headings as
+lint does. A mark after the text's first character stays.
+@param text - The text, such as a file's as Git gives it.
+@returns The text, without a mark at its start.
+@example
+```ts
+withoutByteOrderMark(`${String.fromCodePoint(0xfe_ff)}# Changelog\n`); // '# Changelog\n'
+```
+*/
+export function withoutByteOrderMark(text: string): string {
+	return text.replace(leadingByteOrderMarks, '');
+}
+
+/**
+Reads a text file as UTF-8, without the byte-order marks an editor can start it with
+({@link withoutByteOrderMark}). The tooling reads every text file it parses itself this way
+(CONTRIBUTING.md, "Portability"). TypeScript reads tsconfigs, and ESLint the files it lints, and
+both drop the mark themselves.
+@param file - The file's path.
+@returns Its text.
+@example
+```ts
+readText('package.json').startsWith('{'); // true
+```
+*/
+export function readText(file: string): string {
+	return withoutByteOrderMark(readFileSync(file, 'utf8'));
+}
+
 /**
 Lists the workspace's packages: each folder in `packages` that holds a package.json. Anything else
 there isn't one, such as macOS's `.DS_Store`, or a folder a branch switch left behind holding only
@@ -112,18 +148,13 @@ packageVersion('.'); // '0.0.0'
 ```
 */
 export function packageVersion(directory: string): string {
-	const manifest = readFileSync(path.join(directory, 'package.json'), 'utf8');
+	const manifest = readText(path.join(directory, 'package.json'));
 	const { version } = JSON.parse(manifest) as { readonly version?: unknown };
 	return typeof version === 'string' ? version : '';
 }
 
-// The byte-order mark an editor can start a UTF-8 file with.
-const byteOrderMark = String.fromCodePoint(0xfe_ff);
-
 /**
-Reads a package's changelog (CONTRIBUTING.md, "Changelogs"), without the byte-order mark an editor
-can save it with. The Markdown parser leaves one out of its offsets, so a heading read from the text
-with it would start a character early.
+Reads a package's changelog (CONTRIBUTING.md, "Changelogs"), with {@link readText}.
 @param directory - Where the package's CHANGELOG.md would be, such as `packages/api`.
 @returns Its text, or nothing when the package has none, as the repository's root package doesn't.
 @example
@@ -133,11 +164,7 @@ packageChangelog('.'); // undefined
 */
 export function packageChangelog(directory: string): string | undefined {
 	const changelog = path.join(directory, 'CHANGELOG.md');
-	if (!existsSync(changelog)) {
-		return undefined;
-	}
-	const text = readFileSync(changelog, 'utf8');
-	return text.startsWith(byteOrderMark) ? text.slice(byteOrderMark.length) : text;
+	return existsSync(changelog) ? readText(changelog) : undefined;
 }
 
 // Whether a package has sources yet. One without a `src` has nothing to document, or to type-check

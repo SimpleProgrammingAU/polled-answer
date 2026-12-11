@@ -226,7 +226,7 @@ export function versionedDirectoryCheck<HasJson extends boolean>(
 /**
 Checks that a versioned page starts with its title, a `#` heading whose text is exactly the title it's given, followed directly by its first `##` section, and has no other `#` heading, so that every part of the page is in a section that's normative or explanatory (docs/methods/README.md, "What never changes").
 @param pageFile - The page's path from the repository's root, for the messages.
-@param page - The page's text.
+@param page - The page's text, without a byte-order mark, as `readText` (scripts/lib/workspace.ts) reads it.
 @param title - The title it has, such as `Ballot types, version 1`.
 @param kind - What the page is, for the messages, such as `version of the ballot types`.
 @returns A message for each problem, or none.

@@ -1,12 +1,11 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { Rule, SourceCode } from 'eslint';
 
-import { isSamePath } from '../scripts/lib/workspace.ts';
+import { isSamePath, readText } from '../scripts/lib/workspace.ts';
 import { proseLanguages, readProse, type Match } from './prose.ts';
 
 /** An avoided word found in some text, and the terms to use instead. */
@@ -108,7 +107,7 @@ export function avoidedTerms(root: string, words: readonly string[]): Rule.RuleM
 
 			// Read each time a file is linted, so an editor sees the glossary's changes at once. A word
 			// the glossary doesn't avoid is reported there, not here.
-			const avoided = avoidedIn(readFileSync(glossary, 'utf8'));
+			const avoided = avoidedIn(readText(glossary));
 			const checked = patterns.flatMap(({ word, pattern }) => {
 				const avoidedFor = avoided.get(word);
 				if (avoidedFor === undefined) {
