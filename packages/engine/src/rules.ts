@@ -111,3 +111,13 @@ export interface CountInput<R extends Rules = Rules> {
 	/** Every one of the poll's options, once each, in the lot order drawn from its seed, which breaks the ties its rules leave. */
 	readonly lotOrder: readonly OptionIdentifier[];
 }
+
+/** What a check of one ballot takes: a poll's rules and options, and the ballot. */
+export interface BallotInput {
+	/** The poll's rules: its voting method, spec version and parameters. */
+	readonly rules: Rules;
+	/** The poll's options, each once. */
+	readonly options: readonly OptionIdentifier[];
+	/** The ballot, of any shape, such as a value parsed from JSON. */
+	readonly ballot: unknown;
+}

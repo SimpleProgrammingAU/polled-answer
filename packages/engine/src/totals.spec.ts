@@ -55,6 +55,19 @@ describe('sumTotals', () => {
 		);
 	});
 
+	it('refuses a ballot that marks an option twice, rather than count it twice or once', () => {
+		const ballots = [['alice', 'alice']];
+		expect(() => {
+			return sumTotals({
+				options: ['alice', 'bob'],
+				ballots,
+				keyOf: JSON.stringify,
+				marksOf: (ballot) => ballot.map((option) => [option, 1] as const),
+				unmarked: 0,
+			});
+		}).toThrow(RangeError);
+	});
+
 	it('gives the totals that adding up each ballot on its own gives', () => {
 		const options = ['alice', 'bob', '__proto__', 'constructor'];
 		const largest = Number.MAX_SAFE_INTEGER;

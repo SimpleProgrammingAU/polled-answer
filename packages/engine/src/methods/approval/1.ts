@@ -3,7 +3,7 @@
 
 import { multiChoiceKey } from '../../ballots.ts';
 import { countByHighestTotal } from '../../highest-total.ts';
-import type { MethodCount } from '../../method-count.ts';
+import type { MethodCount, SpecVersion } from '../../method-count.ts';
 import type { ApprovalRules, CountInput } from '../../rules.ts';
 import { sumTotals } from '../../totals.ts';
 
@@ -33,3 +33,10 @@ export function countApproval({
 	});
 	return countByHighestTotal(totals, lotOrder);
 }
+
+/** Approval's spec version 1, as the engine counts it: multi-choice ballots, with no parameter fixed. */
+export const approval1: SpecVersion<ApprovalRules> = {
+	ballotType: 'multi-choice',
+	fixedParameters: {},
+	count: countApproval,
+};

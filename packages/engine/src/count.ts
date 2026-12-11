@@ -1,19 +1,25 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import type { Result, Trace } from '@polledanswer/schemas/trace/1';
+import type { OptionIdentifier, Result, Trace } from '@polledanswer/schemas/trace/1';
 
 import manifest from '../package.json' with { type: 'json' };
-import type { MethodCount } from './method-count.ts';
-import { countApproval } from './methods/approval/1.ts';
-import { countPlurality } from './methods/plurality/1.ts';
-import { countScore } from './methods/score/1.ts';
-import type { ApprovalRules, CountInput, PluralityRules, Rules, ScoreRules } from './rules.ts';
+import type { SpecVersion } from './method-count.ts';
+import type { BallotInput, CountInput, Rules } from './rules.ts';
+import { specVersionOf } from './spec-versions.ts';
+import { ballotChecker, type BallotProblem } from './validity.ts';
 
-export type { MultiChoiceBallot, ScoredBallot, SingleChoiceBallot } from './ballots.ts';
+export type {
+	GradedBallot,
+	MultiChoiceBallot,
+	RankedBallot,
+	ScoredBallot,
+	SingleChoiceBallot,
+} from './ballots.ts';
 export type {
 	ApprovalParameters,
 	ApprovalRules,
+	BallotInput,
 	BallotOf,
 	BallotTypes,
 	CountInput,
@@ -24,6 +30,7 @@ export type {
 	ScoreParameters,
 	ScoreRules,
 } from './rules.ts';
+export type { BallotProblem, ValidityRule } from './validity.ts';
 
 /** A count: the result it gives, and the trace that explains it step by step. */
 export interface Count {
@@ -33,16 +40,52 @@ export interface Count {
 	readonly trace: Trace;
 }
 
+/** Which of a count's ballots is invalid, and why, as an {@link InvalidBallotError} holds them. */
+export interface InvalidBallot extends ErrorOptions {
+	/** The ballot's place in the count's ballots, counting from 0. */
+	readonly index: number;
+	/** Every rule the ballot breaks, as {@link checkBallot} gives them. */
+	readonly problems: readonly BallotProblem[];
+}
+
+/**
+What a count throws when one of its ballots is invalid, so that it fails rather than counting the
+ballot or skipping it (ADR 0013). It's a {@link RangeError}, as the count's other errors are.
+@example
+```ts
+const error = new InvalidBallotError({ index: 2, problems: [{ rule: 'shape', path: '', message: 'A single-choice ballot is a string, not an array.' }] });
+const { index } = error; // 2
+```
+*/
+export class InvalidBallotError extends RangeError {
+	/** The ballot's place in the count's ballots, counting from 0. */
+	readonly index: number;
+	/** Every rule the ballot breaks, as {@link checkBallot} gives them. */
+	readonly problems: readonly BallotProblem[];
+
+	/**
+	Makes the error for an invalid ballot.
+	@param options - Which ballot it is, and every rule it breaks.
+	*/
+	constructor(options: InvalidBallot) {
+		const why = options.problems.map(({ message }) => message).join(' ');
+		super(`The ballot at index ${String(options.index)} is invalid. ${why}`, options);
+		this.name = 'InvalidBallotError';
+		this.index = options.index;
+		this.problems = options.problems;
+	}
+}
+
 /**
 Counts a poll's ballots under its rules, exactly and deterministically: the same input gives the
-same result and trace on any machine, whatever order the ballots come in. Each ballot must be valid
-under the rules, as ballot types version 1 and the spec version say. The engine doesn't check that
-yet: phase 3 of the roadmap adds the check, so that a count fails on an invalid ballot rather than
-counting it (ADR 0013).
+same result and trace on any machine, whatever order the ballots come in. First it checks every
+ballot, as {@link checkBallot} does, and fails on the first that's invalid rather than counting it
+(ADR 0013).
 @typeParam R - The poll's rules, which say what its ballots are.
 @param input - The poll's rules and options, its ballots, and its lot order.
 @returns The result, and the trace that explains it.
-@throws A {@link RangeError} when the poll has no options, repeats one or has an identifier that's empty or isn't a string, the lot order isn't the poll's options once each, a ballot marks an option that isn't one of them or marks one twice, a score or a scale's `min` isn't a safe integer, or the engine counts no such spec version of the voting method.
+@throws An {@link InvalidBallotError} when a ballot breaks a rule of its ballot type, with the poll's parameters.
+@throws A {@link RangeError} when the poll has no options, repeats one or has an identifier that's empty or isn't a string, the lot order isn't the poll's options once each, the engine counts no such spec version of the voting method, or the poll's parameters aren't the ones its spec version takes, in the parameter format.
 @example
 ```ts
 const { result } = count({ rules: { method: 'plurality', specVersion: 1, parameters: {} }, options: ['alice', 'bob', 'carol'], ballots: ['carol', 'alice', 'carol'], lotOrder: ['bob', 'alice', 'carol'] });
@@ -50,8 +93,18 @@ const { elected } = result; // ['carol']
 ```
 */
 export function count<R extends Rules>(input: CountInput<R>): Count {
-	checkOptions(input);
-	const { events, elected } = countUnder(input);
+	const { rules, options, ballots, lotOrder } = input;
+	checkOptions(options);
+	checkLotOrder(options, lotOrder);
+	const specVersion = specVersionOf(rules);
+	const check = checkerUnder(specVersion, rules, options);
+	for (const [index, ballot] of ballots.entries()) {
+		const problems = check(ballot);
+		if (problems.length > 0) {
+			throw new InvalidBallotError({ index, problems });
+		}
+	}
+	const { events, elected } = specVersion.count(input);
 	const result: Result = { engineVersion: manifest.version, elected };
 	return {
 		result,
@@ -62,36 +115,37 @@ export function count<R extends Rules>(input: CountInput<R>): Count {
 	};
 }
 
-// Each spec version that the engine counts, by its own module.
-function countUnder(input: CountInput): MethodCount {
-	if (isUnder<PluralityRules>(input, 'plurality/1')) {
-		return countPlurality(input);
-	}
-	if (isUnder<ApprovalRules>(input, 'approval/1')) {
-		return countApproval(input);
-	}
-	if (isUnder<ScoreRules>(input, 'score/1')) {
-		return countScore(input);
-	}
-	const { method, specVersion } = input.rules;
-	throw new RangeError(
-		`The engine counts no spec version ${JSON.stringify(specVersion)} of ${method}.`,
-	);
+/**
+Checks one ballot against a poll's rules, as ballot types version 1 defines its ballot type and its
+spec version adds to it (docs/methods/ballot-types/1.md), before the poll accepts it. It gives every
+rule the ballot breaks, each where in the ballot it breaks it, so that whoever sent the ballot can
+be told what to fix. It checks the value it's given, so a repeated member name in JSON, which
+parsing drops, is the parser's to refuse.
+@param input - The poll's rules and options, and the ballot, of any shape.
+@returns Every rule the ballot breaks, in the order the ballot holds what each concerns, with those that concern the whole ballot last, or none when it's valid.
+@throws A {@link RangeError} when the poll has no options, repeats one or has an identifier that's empty or isn't a string, the engine counts no such spec version of the voting method, or the poll's parameters aren't the ones its spec version takes, in the parameter format.
+@example
+```ts
+const problems = checkBallot({ rules: { method: 'score', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, scale: { min: 0, max: 5 } } }, options: ['alice', 'bob'], ballot: { alice: 6 } }); // [{ rule: 'score', path: '/alice', message: '"alice"\'s score, 6, is above the scale, which ends at 5.' }]
+```
+*/
+export function checkBallot({ rules, options, ballot }: BallotInput): readonly BallotProblem[] {
+	checkOptions(options);
+	return checkerUnder(specVersionOf(rules), rules, options)(ballot);
 }
 
-// Whether a count is under a spec version of a voting method, named as its module's path under
-// `methods` is, and so has that voting method's ballots.
-function isUnder<R extends Rules>(
-	input: CountInput,
-	specVersion: `${R['method']}/${R['specVersion']}`,
-): input is CountInput<R> {
-	// JSON, so that a spec version given as a string, such as `'1'`, names none.
-	return `${input.rules.method}/${JSON.stringify(input.rules.specVersion)}` === specVersion;
+// The check of a poll's ballots under its spec version, with its parameters.
+function checkerUnder(
+	{ ballotType, fixedParameters }: SpecVersion<Rules>,
+	{ parameters }: Rules,
+	options: readonly OptionIdentifier[],
+): (ballot: unknown) => readonly BallotProblem[] {
+	return ballotChecker({ ballotType, fixedParameters, parameters, options });
 }
 
-// The options are what the count elects from, and the lot order breaks its ties, so both must hold
-// every option once.
-function checkOptions({ options, lotOrder }: CountInput): void {
+// The options are what the count elects from, and what a ballot may name, so each must be an
+// identifier, once.
+function checkOptions(options: readonly OptionIdentifier[]): void {
 	const distinct = new Set(options);
 	if (distinct.size === 0) {
 		throw new RangeError('A count needs at least one option.');
@@ -102,6 +156,13 @@ function checkOptions({ options, lotOrder }: CountInput): void {
 	if (distinct.size !== options.length) {
 		throw new RangeError("A poll's options must each be different.");
 	}
+}
+
+// The lot order breaks the count's ties, so it must hold every option once.
+function checkLotOrder(
+	options: readonly OptionIdentifier[],
+	lotOrder: readonly OptionIdentifier[],
+): void {
 	const lots = new Set(lotOrder);
 	if (
 		lotOrder.length !== options.length ||
