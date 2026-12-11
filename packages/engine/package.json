@@ -12,6 +12,9 @@
 		"check": "node ../../scripts/check-types.ts",
 		"test": "vitest run --coverage"
 	},
+	"dependencies": {
+		"@polledanswer/schemas": "workspace:*"
+	},
 	"devDependencies": {
 		"@types/node": "^26.6.3",
 		"@vitest/coverage-v8": "^4.1.11",
