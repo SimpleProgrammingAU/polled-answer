@@ -1,0 +1,275 @@
+// Copyright 2026 Sam Janda
+// SPDX-License-Identifier: Apache-2.0
+
+import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json' };
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+
+import manifest from '../package.json' with { type: 'json' };
+import {
+	count,
+	type ApprovalRules,
+	type BallotOf,
+	type CountInput,
+	type MultiChoiceBallot,
+	type PluralityRules,
+	type RangeValue,
+	type Rules,
+	type ScoredBallot,
+	type ScoreRules,
+} from './count.ts';
+
+const plurality: PluralityRules = { method: 'plurality', specVersion: 1, parameters: {} };
+
+function pluralityCount(input: Partial<CountInput<PluralityRules>>): CountInput<PluralityRules> {
+	return {
+		rules: plurality,
+		options: ['alice', 'bob', 'carol'],
+		ballots: ['alice', 'bob', 'alice'],
+		lotOrder: ['carol', 'bob', 'alice'],
+		...input,
+	};
+}
+
+describe('count', () => {
+	it("declares a result that records the engine's version, as the trace's last event", () => {
+		const { result, trace } = count(pluralityCount({}));
+		expect(result).toStrictEqual({ engineVersion: manifest.version, elected: ['alice'] });
+		expect(trace.events.at(-1)).toStrictEqual({ type: 'ResultDeclared', result });
+	});
+
+	it('elects the only option of a poll with one, with no tie-break', () => {
+		const { trace } = count(
+			pluralityCount({ options: ['alice'], ballots: [], lotOrder: ['alice'] }),
+		);
+		expect(trace.events.map(({ type }) => type)).toStrictEqual([
+			'TotalsComputed',
+			'OptionElected',
+			'ResultDeclared',
+		]);
+	});
+
+	it.each([
+		['the poll lists them', ['carol', 'alice', 'bob'], '{"carol":"0","alice":"0","bob":"0"}'],
+		[
+			'the poll lists them, but array indices first',
+			['carol', '1', 'alice'],
+			'{"1":"0","carol":"0","alice":"0"}',
+		],
+	])('lists the totals in the order %s, whatever the lot order', (_, options, written) => {
+		const { trace } = count(
+			pluralityCount({ options, ballots: [], lotOrder: options.toReversed() }),
+		);
+		expect(JSON.stringify(trace.events[0])).toBe(
+			`{"type":"TotalsComputed","totals":${written}}`,
+		);
+	});
+
+	it.each([
+		['no options', { options: [], ballots: [], lotOrder: [] }],
+		[
+			'an option twice',
+			{ options: ['alice', 'bob', 'alice'], lotOrder: ['alice', 'bob', 'alice'] },
+		],
+		['a lot order missing an option', { lotOrder: ['carol', 'bob'] }],
+		['a lot order with an option twice', { lotOrder: ['carol', 'bob', 'bob'] }],
+		['a lot order with an option the poll lacks', { lotOrder: ['carol', 'bob', 'erin'] }],
+		['a lot order with an option more', { lotOrder: ['carol', 'bob', 'alice', 'erin'] }],
+		['a ballot that marks an option the poll lacks', { ballots: ['alice', 'erin'] }],
+		[
+			'an empty identifier',
+			{ options: ['', 'bob', 'carol'], ballots: [], lotOrder: ['', 'bob', 'carol'] },
+		],
+		[
+			'an identifier that is not a string',
+			{
+				options: [1, 'bob'] as unknown as string[],
+				ballots: [],
+				lotOrder: [1, 'bob'] as unknown as string[],
+			},
+		],
+	])('refuses %s', (_, input: Partial<CountInput<PluralityRules>>) => {
+		expect(() => count(pluralityCount(input))).toThrow(RangeError);
+	});
+
+	it('refuses an Approval ballot that selects an option twice, rather than counting it once', () => {
+		const approval: ApprovalRules = {
+			method: 'approval',
+			specVersion: 1,
+			parameters: { marked: { min: 1, max: 'all' } },
+		};
+		const options = ['alice', 'bob'];
+		expect(() =>
+			count({ rules: approval, options, ballots: [['alice', 'alice']], lotOrder: options }),
+		).toThrow(RangeError);
+	});
+
+	describe('a Score count', () => {
+		const options = ['alice', 'bob'];
+
+		function scoreCount(
+			ballots: readonly ScoredBallot[],
+			scale: RangeValue,
+		): CountInput<ScoreRules> {
+			return {
+				rules: {
+					method: 'score',
+					specVersion: 1,
+					parameters: { marked: { min: 1, max: 'all' }, scale },
+				},
+				options,
+				ballots,
+				lotOrder: options,
+			};
+		}
+
+		it.each([
+			['a score that is a string', [{ alice: '5' }], { min: 0, max: 5 }],
+			[
+				'a score that is null',
+				[JSON.parse('{ "alice": null }') as unknown],
+				{ min: 0, max: 5 },
+			],
+			['a scale whose min is a string', [{ alice: 5 }], { min: '-2', max: 5 }],
+		])('refuses %s, though BigInt would take it', (_, ballots, scale) => {
+			const input = scoreCount(
+				ballots as unknown as ScoredBallot[],
+				scale as unknown as RangeValue,
+			);
+			expect(() => count(input)).toThrow(RangeError);
+		});
+
+		it('refuses a score that is undefined or null, whichever comes first', () => {
+			// Two ballots with one key, since JSON writes both scores as null.
+			const undefinedScore = { bob: 1, alice: undefined };
+			const nullScore = JSON.parse('{ "bob": 1, "alice": null }') as unknown;
+			for (const ballots of [
+				[undefinedScore, nullScore],
+				[nullScore, undefinedScore],
+			]) {
+				const input = scoreCount(ballots as unknown as ScoredBallot[], { min: 0, max: 5 });
+				expect(() => count(input)).toThrow(RangeError);
+			}
+		});
+	});
+
+	it.each([
+		['a voting method', { method: 'borda', specVersion: 1, parameters: {} }],
+		['a spec version', { method: 'plurality', specVersion: 2, parameters: {} }],
+		[
+			'a spec version written as a string',
+			{ method: 'plurality', specVersion: '1', parameters: {} },
+		],
+	])('refuses %s that the engine does not count', (_, rules) => {
+		const input = { ...pluralityCount({}), rules: rules as unknown as Rules };
+		expect(() => count(input)).toThrow(
+			/^The engine counts no spec version (?:\d|"\d") of \w+\.$/v,
+		);
+	});
+});
+
+describe('ballot order', () => {
+	const ajv = new Ajv2020({ strict: true, allErrors: true });
+	const validTrace = ajv.compile(traceSchema);
+
+	// Counts a poll, which must give a valid trace, then counts its ballots in another order, which
+	// must give the same count, trace and all, written the same way, with its totals in one order.
+	function neverChanges<R extends Rules>(arbitrary: fc.Arbitrary<Reordered<R>>): void {
+		fc.assert(
+			fc.property(arbitrary, ({ input, reordered }) => {
+				const counted = count(input);
+				expect(validTrace(counted.trace), JSON.stringify(validTrace.errors)).toBe(true);
+				const recounted = count({ ...input, ballots: reordered });
+				expect(recounted).toStrictEqual(counted);
+				expect(JSON.stringify(recounted)).toBe(JSON.stringify(counted));
+			}),
+		);
+	}
+
+	it('never changes a Plurality count', () => {
+		neverChanges(polls(fc.constant(plurality), (options) => fc.constantFrom(...options)));
+	});
+
+	it('never changes an Approval count', () => {
+		const approval: Rules = {
+			method: 'approval',
+			specVersion: 1,
+			parameters: { marked: { min: 1, max: 'all' } },
+		};
+		neverChanges(polls(fc.constant(approval), (options) => someOf(options)));
+	});
+
+	it('never changes a Score count, even with totals beyond the safe integer range', () => {
+		const largest = Number.MAX_SAFE_INTEGER;
+		const scales: RangeValue[] = [
+			{ min: 0, max: 5 },
+			{ min: -2, max: 2 },
+			{ min: -largest, max: largest },
+		];
+		const rules = scales.map((scale): ScoreRules => {
+			return {
+				method: 'score',
+				specVersion: 1,
+				parameters: { marked: { min: 1, max: 'all' }, scale },
+			};
+		});
+		neverChanges(
+			polls(fc.constantFrom(...rules), (options, { parameters }) =>
+				scoredBallot(options, parameters.scale),
+			),
+		);
+	});
+});
+
+// Options named like those in the worked examples, like an object's own properties, and like an
+// array index, which an object lists before its other keys.
+const identifiers = ['alice', 'bob', 'carol', 'dave', '__proto__', 'constructor', 'toString', '1'];
+
+// A poll to count, and its ballots in another order.
+interface Reordered<R extends Rules> {
+	readonly input: CountInput<R>;
+	readonly reordered: readonly BallotOf<R>[];
+}
+
+// Polls under the given rules, each with options and a lot order of its own and ballots that
+// `ballotOf` makes, and those ballots in another order.
+function polls<R extends Rules>(
+	rules: fc.Arbitrary<R>,
+	ballotOf: (options: readonly string[], rules: R) => fc.Arbitrary<BallotOf<R>>,
+): fc.Arbitrary<Reordered<R>> {
+	const options = fc.uniqueArray(fc.constantFrom(...identifiers), { minLength: 1, maxLength: 6 });
+	return fc.record({ rules, options }).chain(({ rules: chosen, options: pollOptions }) => {
+		const ballots = fc.array(ballotOf(pollOptions, chosen), { maxLength: 40 });
+		return fc
+			.record({ lotOrder: anyOrderOf(pollOptions), ballots })
+			.chain(({ lotOrder, ballots: cast }) => {
+				const input: CountInput<R> = {
+					rules: chosen,
+					options: pollOptions,
+					ballots: cast,
+					lotOrder,
+				};
+				return anyOrderOf(cast).map((reordered) => ({ input, reordered }));
+			});
+	});
+}
+
+// Every item of a list, in any order.
+function anyOrderOf<Item>(items: readonly Item[]): fc.Arbitrary<Item[]> {
+	return fc.shuffledSubarray([...items], { minLength: items.length, maxLength: items.length });
+}
+
+// One or more of the options, in any order, as a multi-choice ballot selects them.
+function someOf(options: readonly string[]): fc.Arbitrary<MultiChoiceBallot> {
+	return fc.shuffledSubarray([...options], { minLength: 1 });
+}
+
+// A scored ballot: one or more of the options, each with a score on the scale.
+function scoredBallot(options: readonly string[], scale: RangeValue): fc.Arbitrary<ScoredBallot> {
+	const score = fc.integer(scale);
+	const marks = someOf(options).chain((scored) =>
+		fc.tuple(...scored.map((option) => fc.tuple(fc.constant(option), score))),
+	);
+	return marks.map((pairs) => Object.fromEntries(pairs));
+}

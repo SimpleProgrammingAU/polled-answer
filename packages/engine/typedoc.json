@@ -1,0 +1,8 @@
+{
+	// Every module's exports, since the package's entry point builds on the modules beside it, and each
+	// one's doc comments say how it counts. The root's typedoc.config.js sets what is checked.
+	"$schema": "https://typedoc.org/schema.json",
+	"entryPointStrategy": "expand",
+	"entryPoints": ["src"],
+	"exclude": ["**/*.spec.ts"]
+}

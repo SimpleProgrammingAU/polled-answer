@@ -8,8 +8,6 @@ export default defineConfig({
 		environment: 'node',
 		include: ['src/**/*.spec.ts'],
 		expect: { requireAssertions: true },
-		// Nothing to test until the package's first module lands. Remove this then.
-		passWithNoTests: true,
 		coverage: {
 			provider: 'v8',
 			include: ['src/**/*.ts'],

@@ -314,6 +314,10 @@ importers:
         version: 4.1.12(@types/node@26.6.5)(@vitest/coverage-v8@4.1.12)(vite@8.3.4(@types/node@26.6.5)(yaml@2.9.1))
 
   packages/engine:
+    dependencies:
+      '@polledanswer/schemas':
+        specifier: workspace:*
+        version: link:../schemas
     devDependencies:
       '@types/node':
         specifier: ^26.6.3
@@ -321,6 +325,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^4.1.11
         version: 4.1.12(vitest@4.1.12)
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
       fast-check:
         specifier: ^4.10.2
         version: 4.10.2
