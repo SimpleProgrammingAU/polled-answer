@@ -90,7 +90,7 @@ The step-by-step account of how a count reached its result, such as which option
 _Avoid_: Log, audit trail, explanation, breakdown
 
 **Round**:
-One of the numbered steps of a count under a voting method that counts in rounds, such as instant-runoff or Australian Senate STV. Under instant-runoff each round counts every ballot for the options still in the count, and under Australian Senate STV round 1 counts first preferences and each later round makes one transfer.
+One of the numbered steps of a count under a voting method that counts in rounds, such as instant-runoff or Australian Senate STV. Under instant-runoff each round counts every ballot for the continuing options, and under Australian Senate STV round 1 counts first preferences and each later round makes one transfer.
 _Avoid_: Count (for a round), stage
 
 **Total**:
@@ -105,8 +105,12 @@ _Avoid_: Distribution (for a transfer)
 An option that a count stops counting ballots for, part-way through, so that its ballots count for the options they rank next. Instant-runoff's spec version 1 says it's eliminated.
 _Avoid_: Eliminated option (except about instant-runoff), defeated option
 
+**Continuing option**:
+An option still in a count that goes in rounds: one that the count hasn't excluded or, in an STV count with a quota, elected. A ballot counts for the continuing option it ranks highest.
+_Avoid_: Remaining option, active option, hopeful
+
 **Exhausted ballot**:
-A ballot that stops counting for any option part-way through a count, because it ranks no option that's still in the count.
+A ballot that stops counting for any option part-way through a count, because it ranks no continuing option.
 _Avoid_: Inactive ballot, exhausted vote (for the ballot), wasted vote
 
 **Quota**:
