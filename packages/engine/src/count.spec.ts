@@ -13,7 +13,9 @@ import {
 	InvalidBallotError,
 	type ApprovalRules,
 	type BallotOf,
+	type BordaRules,
 	type CountInput,
+	type CountValue,
 	type InstantRunoffRules,
 	type MultiChoiceBallot,
 	type PluralityRules,
@@ -367,8 +369,41 @@ describe('ballot order', () => {
 		};
 		neverChanges(
 			polls(fc.constantFrom(full, optional), (options, { parameters }) =>
-				rankedBallot(options, { isFull: parameters.marked.min === 'all' }),
+				rankedBallot(options, parameters),
 			),
+		);
+	});
+
+	it('never changes a Borda count, with full or optional preferences, with or without equal rankings', () => {
+		neverChanges(bordaPolls());
+	});
+});
+
+describe('Borda scores', () => {
+	it('add up to 0 in every count', () => {
+		fc.assert(
+			fc.property(bordaPolls(), ({ input }) => {
+				const scores = Object.values(scoresOf(input)).map(BigInt);
+				expect(scores.reduce((sum, score) => sum + score, 0n)).toBe(0n);
+			}),
+		);
+	});
+
+	it("are each option's head-to-head counts over the others, less theirs over it, added up", () => {
+		fc.assert(
+			fc.property(bordaPolls(), ({ input: { options, ballots, ...input } }) => {
+				const over = headToHeadCounts(options, ballots);
+				const margins = options.map((option): [string, string] => {
+					let margin = 0;
+					for (const other of options) {
+						margin += countOver(over, option, other) - countOver(over, other, option);
+					}
+					return [option, String(margin)];
+				});
+				expect(scoresOf({ options, ballots, ...input })).toStrictEqual(
+					Object.fromEntries(margins),
+				);
+			}),
 		);
 	});
 });
@@ -416,13 +451,106 @@ function someOf(options: readonly string[]): fc.Arbitrary<MultiChoiceBallot> {
 	return fc.shuffledSubarray([...options], { minLength: 1 });
 }
 
-// A ranked ballot that ranks no options equally: every option, with full preferences, or else one
-// or more, in any order.
+// A ranked ballot under a poll's parameters: every option, with full preferences, or else one or
+// more, in any order. When the poll allows equal rankings, it cuts the order into places, each an
+// option or a group of two or more ranked equally.
 function rankedBallot(
 	options: readonly string[],
-	{ isFull }: { readonly isFull: boolean },
+	{
+		marked,
+		equalRankings = false,
+	}: { readonly marked: CountValue; readonly equalRankings?: boolean },
 ): fc.Arbitrary<RankedBallot> {
-	return isFull ? anyOrderOf(options) : someOf(options);
+	const ranked = marked.min === 'all' ? anyOrderOf(options) : someOf(options);
+	if (!equalRankings) {
+		return ranked;
+	}
+	return ranked.chain((order) => {
+		const joins = fc.array(fc.boolean(), { minLength: order.length, maxLength: order.length });
+		return joins.map((joined) => placesOf(order, joined));
+	});
+}
+
+// Cuts an order of options into places: each option starts a place of its own, unless `joined`
+// says it joins the place before it, so that a place of two or more is a group ranked equally.
+function placesOf(order: readonly string[], joined: readonly boolean[]): RankedBallot {
+	const places: [string, ...string[]][] = [];
+	for (const [at, option] of order.entries()) {
+		const place = places.at(-1);
+		if (place !== undefined && joined[at] === true) {
+			place.push(option);
+		} else {
+			places.push([option]);
+		}
+	}
+	return places.map(([first, ...rest]) => (rest.length === 0 ? first : [first, ...rest]));
+}
+
+// Polls under the Borda count, with full or optional preferences, with or without equal rankings,
+// and their ballots in another order.
+function bordaPolls(): fc.Arbitrary<Reordered<BordaRules>> {
+	const rules = [false, true].flatMap((canRankEqually) => {
+		return [{ min: 'all', max: 'all' } as const, { min: 1, max: 'all' } as const].map(
+			(marked): BordaRules => {
+				return {
+					method: 'borda',
+					specVersion: 1,
+					parameters: { marked, equalRankings: canRankEqually },
+				};
+			},
+		);
+	});
+	return polls(fc.constantFrom(...rules), (options, { parameters }) =>
+		rankedBallot(options, parameters),
+	);
+}
+
+// A Borda count's scores, as the first event of its trace, its `TotalsComputed`, gives them.
+function scoresOf(input: CountInput<BordaRules>): Readonly<Record<string, string>> {
+	const [first] = count(input).trace.events;
+	if (first?.type !== 'TotalsComputed') {
+		throw new Error("A Borda count's trace starts with its TotalsComputed.");
+	}
+	return first.totals;
+}
+
+// Each option's head-to-head count over each other: how many ballots rank it above that option,
+// where a ballot ranks an option above each option it ranks lower and each it leaves unranked
+// (docs/methods/specs/borda/1.md, "Counting"). Built from the ballots' places, not from points.
+function headToHeadCounts(
+	options: readonly string[],
+	ballots: readonly RankedBallot[],
+): Map<string, Map<string, number>> {
+	const over = new Map(options.map((option) => [option, new Map<string, number>()]));
+	for (const ballot of ballots) {
+		const placeOf = new Map<string, number>();
+		for (const [at, entry] of ballot.entries()) {
+			const place = typeof entry === 'string' ? [entry] : entry;
+			for (const option of place) {
+				placeOf.set(option, at);
+			}
+		}
+		for (const [option, place] of placeOf) {
+			for (const other of options) {
+				const otherPlace = placeOf.get(other);
+				if (otherPlace !== undefined && otherPlace <= place) {
+					continue;
+				}
+				const counts = over.get(option);
+				counts?.set(other, (counts.get(other) ?? 0) + 1);
+			}
+		}
+	}
+	return over;
+}
+
+// One option's head-to-head count over another, 0 when no ballot ranks it above the other.
+function countOver(
+	over: ReadonlyMap<string, ReadonlyMap<string, number>>,
+	option: string,
+	other: string,
+): number {
+	return over.get(option)?.get(other) ?? 0;
 }
 
 // A scored ballot: one or more of the options, each with a score on the scale.
