@@ -9,10 +9,10 @@ import { totalsComputed } from './totals.ts';
 
 /**
 Elects the option with the highest total to a poll's one seat, as Plurality's, Approval's,
-Score's and the Borda count's spec versions 1 each do once they have every option's total. When two or more options
-share the highest total, the lot order alone breaks the tie at their tie-break point Tie for first,
-`tie-for-first`, electing the earliest of them. The count's events are its `TotalsComputed`, a
-`TieBroken` when there's a tie, and the `OptionElected`.
+Score's and the Borda count's spec versions 1 each do once they have every option's total. When
+two or more options share the highest total, the lot order alone breaks the tie at their tie-break
+point Tie for first, `tie-for-first`, electing the earliest of them. The count's events are its
+`TotalsComputed`, a `TieBroken` when there's a tie, and the `OptionElected`.
 @param totals - Each option's total, by its identifier, in the order the trace is to list them.
 They're only compared and written, never added up, so any `bigint`s do, such as `Integer`s.
 @param lotOrder - Every one of the poll's options, once each, in its lot order.

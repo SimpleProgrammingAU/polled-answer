@@ -53,7 +53,7 @@ export function sumTotals<Ballot>({
 	unmarked,
 }: SumInput<Ballot>): Map<OptionIdentifier, Integer> {
 	const totals = new Map(options.map((option) => [option, integer(0)]));
-	const unmarkedValueOf = valueOfUnmarked(unmarked);
+	const unmarkedFor = perBallot(unmarked);
 	for (const { ballot, size } of groupBallots(ballots, keyOf)) {
 		const marks = new Map<OptionIdentifier, Integer>();
 		for (const [option, mark] of marksOf(ballot)) {
@@ -67,7 +67,7 @@ export function sumTotals<Ballot>({
 			}
 			marks.set(option, integer(mark));
 		}
-		const unmarkedValue = unmarkedValueOf(ballot);
+		const unmarkedValue = unmarkedFor(ballot);
 		for (const [option, total] of totals) {
 			const value = marks.get(option) ?? unmarkedValue;
 			totals.set(option, add(total, multiply(size, value)));
@@ -78,9 +78,7 @@ export function sumTotals<Ballot>({
 
 // What a ballot gives each option it doesn't mark, as a function of the ballot. A number is checked
 // once, before any ballot, so that it's refused even when there are none.
-function valueOfUnmarked<Ballot>(
-	unmarked: number | ((ballot: Ballot) => number),
-): (ballot: Ballot) => Integer {
+function perBallot<Ballot>(unmarked: SumInput<Ballot>['unmarked']): (ballot: Ballot) => Integer {
 	if (typeof unmarked === 'number') {
 		const value = integer(unmarked);
 		return () => value;

@@ -391,18 +391,17 @@ describe('Borda scores', () => {
 
 	it("are each option's head-to-head counts over the others, less theirs over it, added up", () => {
 		fc.assert(
-			fc.property(bordaPolls(), ({ input: { options, ballots, ...input } }) => {
+			fc.property(bordaPolls(), ({ input }) => {
+				const { options, ballots } = input;
 				const over = headToHeadCounts(options, ballots);
-				const margins = options.map((option): [string, string] => {
-					let margin = 0;
+				const scores = options.map((option): [string, string] => {
+					let score = 0n;
 					for (const other of options) {
-						margin += countOver(over, option, other) - countOver(over, other, option);
+						score += countOver(over, option, other) - countOver(over, other, option);
 					}
-					return [option, String(margin)];
+					return [option, String(score)];
 				});
-				expect(scoresOf({ options, ballots, ...input })).toStrictEqual(
-					Object.fromEntries(margins),
-				);
+				expect(scoresOf(input)).toStrictEqual(Object.fromEntries(scores));
 			}),
 		);
 	});
@@ -520,8 +519,8 @@ function scoresOf(input: CountInput<BordaRules>): Readonly<Record<string, string
 function headToHeadCounts(
 	options: readonly string[],
 	ballots: readonly RankedBallot[],
-): Map<string, Map<string, number>> {
-	const over = new Map(options.map((option) => [option, new Map<string, number>()]));
+): Map<string, Map<string, bigint>> {
+	const over = new Map(options.map((option) => [option, new Map<string, bigint>()]));
 	for (const ballot of ballots) {
 		const placeOf = new Map<string, number>();
 		for (const [at, entry] of ballot.entries()) {
@@ -537,7 +536,7 @@ function headToHeadCounts(
 					continue;
 				}
 				const counts = over.get(option);
-				counts?.set(other, (counts.get(other) ?? 0) + 1);
+				counts?.set(other, (counts.get(other) ?? 0n) + 1n);
 			}
 		}
 	}
@@ -546,11 +545,11 @@ function headToHeadCounts(
 
 // One option's head-to-head count over another, 0 when no ballot ranks it above the other.
 function countOver(
-	over: ReadonlyMap<string, ReadonlyMap<string, number>>,
+	over: ReadonlyMap<string, ReadonlyMap<string, bigint>>,
 	option: string,
 	other: string,
-): number {
-	return over.get(option)?.get(other) ?? 0;
+): bigint {
+	return over.get(option)?.get(other) ?? 0n;
 }
 
 // A scored ballot: one or more of the options, each with a score on the scale.
