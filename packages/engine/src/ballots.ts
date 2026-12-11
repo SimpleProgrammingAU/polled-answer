@@ -21,6 +21,20 @@ object's prototype instead of scoring an option.
 export type ScoredBallot = Readonly<Record<OptionIdentifier, number>>;
 
 /**
+A ranked ballot: the options it ranks, most preferred first. Each entry is an option's identifier
+or, when the poll allows equal rankings, a group of two or more options ranked equally, in an order
+that means nothing (docs/methods/ballot-types/1.md, "Ranked").
+*/
+export type RankedBallot = readonly (OptionIdentifier | readonly OptionIdentifier[])[];
+
+/**
+A graded ballot: each option it grades, by its identifier, with its grade, one of the poll's grade
+labels (docs/methods/ballot-types/1.md, "Graded"). Build one as a {@link ScoredBallot} is built,
+never as an object literal, so that an option named `__proto__` is graded.
+*/
+export type GradedBallot = Readonly<Record<OptionIdentifier, string>>;
+
+/**
 Ballots that mean the same, which a count handles once: one of them, and how many there are.
 @typeParam Ballot - The ballot type's shape.
 */
