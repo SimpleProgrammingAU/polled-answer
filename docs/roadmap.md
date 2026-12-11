@@ -142,14 +142,16 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **Trace schema v1,** whose events are named in the [glossary](../GLOSSARY.md)'s terms:
     - `RoundStarted`: a round starts, in a count that goes in rounds;
     - `QuotaComputed`: the quota, in an STV count;
-    - `TotalsComputed`: each option's total, with the round's exhausted ballots under instant-runoff, or its exhausted votes and votes lost to rounding under STV;
+    - `TotalsComputed`: each option's total, with the round's exhausted ballots under instant-runoff, or its exhausted votes and votes lost to rounding under Australian Senate STV;
     - `HeadToHeadCountsComputed`: each option's head-to-head count over each other option;
     - `StrengthsComputed`: each option's strength over each other option, under Schulze;
-    - `DefeatKept` and `DefeatSetAside`: each defeat that Ranked Pairs keeps or sets aside, from the strongest to the weakest;
+    - `DefeatKept` and `DefeatSetAside`: each defeat that Ranked Pairs keeps or sets aside, in the order it takes them, which the schema fixes where the spec leaves it open;
     - `BallotsTransferred`: a transfer, with the ballots each option receives and those that are exhausted;
     - `OptionElected` and `OptionExcluded`: an option elected or excluded;
     - `TieBroken`: a tie broken, as [tie-break framework version 1](methods/tie-breaks/1.md#what-the-trace-records) says;
     - `ResultDeclared`: the result.
+
+    These cover voting methods 1a–1c. A 1d method whose count they can't express, such as a party-list method's allocation of seats, brings its events in a later version of the trace schema.
 
     Every number a count works out from the ballots, such as a total, is written as a decimal string, and a fraction, such as a transfer value, as its numerator and denominator ([ADR 0014](adr/0014-a-trace-writes-a-counts-numbers-as-decimal-strings.md)).
 

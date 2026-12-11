@@ -83,15 +83,15 @@ The step-by-step account of how a count reached its result, such as which option
 _Avoid_: Log, audit trail, explanation, breakdown
 
 **Round**:
-One of the numbered steps of an instant-runoff or STV count. Under instant-runoff each round counts every ballot for the options still in the count, and under STV round 1 counts first preferences and each later round makes one transfer.
+One of the numbered steps of a count under a voting method that counts in rounds, such as instant-runoff or Australian Senate STV. Under instant-runoff each round counts every ballot for the options still in the count, and under Australian Senate STV round 1 counts first preferences and each later round makes one transfer.
 _Avoid_: Count (for a round), stage
 
 **Total**:
-The number a count gives an option, to elect or exclude it by, such as how many ballots mark it under Plurality, its votes under STV, or its Borda score.
+The number a count gives an option, to elect or exclude it by, such as how many ballots mark it under Plurality, its votes in an STV count with a quota, or its Borda score.
 _Avoid_: Count (for an option's total), tally (for an option's total)
 
 **Transfer**:
-A step of a count that moves ballots from an option to the options they rank next: an excluded option's ballots or, under STV, an elected option's ballots, which carry its surplus at a transfer value. STV transfers an excluded option's ballots in parcels, one transfer each.
+A step of a count that moves ballots from an option to the options they rank next: an excluded option's ballots or, in an STV count with a quota, an elected option's ballots, which carry its surplus at a transfer value. Australian Senate STV transfers an excluded option's ballots in parcels, one transfer each.
 _Avoid_: Distribution (for a transfer)
 
 **Excluded option**:
@@ -123,14 +123,14 @@ _Avoid_: Pairwise count, pairwise preference, preference matrix
 
 **Defeat**:
 One option beating another: more ballots rank the first above the second than rank the second above the first. When their head-to-head counts are equal, neither beats the other.
-_Avoid_: Link, draw (for equal head-to-head counts)
+_Avoid_: Link
 
 **Kept defeat**:
 A defeat that Ranked Pairs keeps: taking the defeats from the strongest, it keeps each one that doesn't close a cycle with those kept already, and sets the rest aside.
 _Avoid_: Locked-in defeat, affirmed defeat
 
 **Strength**:
-How strong a defeat is, which Schulze and Ranked Pairs each measure in their own way, such as by its margin under Ranked Pairs. Under Schulze, one option's strength over another is that of its strongest path of defeats to it.
+How strong a defeat is, which Schulze and Ranked Pairs each measure in their own way, such as by its margin under Ranked Pairs. Under Schulze, one option's strength over another is that of its strongest path of defeats to it, a path being as strong as its weakest defeat.
 _Avoid_: Beatpath
 
 **Engine version**:
