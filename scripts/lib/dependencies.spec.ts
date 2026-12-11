@@ -57,6 +57,20 @@ describe('dependencyViolations', () => {
 		expect(dependencyViolations(manifests)).toEqual([]);
 	});
 
+	it.each([
+		['engine', '@polledanswer/schemas', '^0.0.0'],
+		['engine', '@polledanswer/schemas', 'npm:left-pad@^1.3.0'],
+		['verifier', '@polledanswer/engine', '0.1.0'],
+	] as const)(
+		'rejects a %s that takes %s from anywhere but the workspace, as %s',
+		(name, dependency, specifier) => {
+			const manifests = reading({ [name]: { dependencies: { [dependency]: specifier } } });
+			expect(dependencyViolations(manifests)).toEqual([
+				`${name} must take ${dependency} from the workspace, with a workspace: specifier, but asks for ${specifier}.`,
+			]);
+		},
+	);
+
 	it('rejects a verifier dependency off the allowlist', () => {
 		const manifests = reading({
 			verifier: {

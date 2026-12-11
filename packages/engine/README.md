@@ -8,7 +8,7 @@ The first voting methods arrive in phase 3 of the [roadmap](../../docs/roadmap.m
 
 These hold for every file in the package, tests included.
 
-- **No runtime dependencies but the schemas.** `pnpm check:dependencies` fails if `package.json` gains `dependencies`, `peerDependencies`, `optionalDependencies` or `bundleDependencies` other than [`@polledanswer/schemas`](../schemas), which holds the trace's schema and has no dependencies of its own ([ADR 0015](../../docs/adr/0015-trace-and-record-schemas-are-hand-written-json-in-a-package-with-no-dependencies.md)). So the engine brings in no one else's code. Development dependencies are fine.
+- **No runtime dependencies but the schemas.** `pnpm check:dependencies` fails if `package.json` gains `dependencies`, `peerDependencies`, `optionalDependencies` or `bundleDependencies` other than [`@polledanswer/schemas`](../schemas), which holds the trace's schema and has no dependencies of its own. It must come from the workspace, with a `workspace:` specifier, never from a registry, where anyone could publish a package of that name ([ADR 0015](../../docs/adr/0015-trace-and-record-schemas-are-hand-written-json-in-a-package-with-no-dependencies.md)). So the engine brings in no one else's code. Development dependencies are fine.
 - **No clock, randomness or locale.** Lint ([`eslint/determinism.ts`](../../eslint/determinism.ts)) rejects:
     - the clock: `Date`, `performance`, `Temporal.Now` and `node:perf_hooks`;
     - randomness: `Math.random`, `crypto` and `node:crypto`. Random tie-breaks take a lot order, passed in and drawn from a seed committed before the poll opens ([tie-break framework](../../docs/methods/tie-breaks/1.md#what-the-engine-receives));

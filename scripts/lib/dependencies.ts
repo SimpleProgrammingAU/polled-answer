@@ -54,6 +54,17 @@ function runtimeDependencies(manifest: Manifest): Set<string> {
 	return new Set(lists.flat());
 }
 
+// Each dependency a manifest names with a specifier, which says where it comes from, as in
+// `['@polledanswer/schemas', 'workspace:*']`. A bundle list names no specifiers.
+function specified(manifest: Manifest): [string, string][] {
+	const lists = [manifest.dependencies, manifest.peerDependencies, manifest.optionalDependencies];
+	return lists.flatMap((list) => Object.entries(list ?? {}));
+}
+
+// The repository's own packages, which a limited package takes from the workspace, never from a
+// registry, where anyone could publish a package with the same name.
+const workspaceScope = '@polledanswer/';
+
 // The rule a package breaks, as in `engine may depend only on @polledanswer/schemas`.
 function rule(name: LimitedPackage, allowed: ReadonlySet<string>): string {
 	return allowed.size === 0
@@ -63,7 +74,7 @@ function rule(name: LimitedPackage, allowed: ReadonlySet<string>): string {
 
 /**
 Checks the dependency rules: each limited package depends at runtime only on what `allowlists`
-gives it.
+gives it, and takes the repository's own packages from the workspace, with a `workspace:` specifier.
 @param manifestOf - Reads a limited package's `package.json`.
 @returns A message for each dependency that breaks a rule, or none.
 @example
@@ -74,8 +85,19 @@ dependencyViolations((name) => (name === 'engine' ? { dependencies: { lodash: '^
 export function dependencyViolations(manifestOf: (name: LimitedPackage) => Manifest): string[] {
 	return limitedPackages.flatMap((name) => {
 		const allowed = allowlists[name];
-		return [...runtimeDependencies(manifestOf(name))]
+		const manifest = manifestOf(name);
+		const offList = [...runtimeDependencies(manifest)]
 			.filter((dependency) => !allowed.has(dependency))
 			.map((dependency) => `${rule(name, allowed)}, but depends on ${dependency}.`);
+		const unlinked = specified(manifest)
+			.filter(
+				([dependency, specifier]) =>
+					dependency.startsWith(workspaceScope) && !specifier.startsWith('workspace:'),
+			)
+			.map(
+				([dependency, specifier]) =>
+					`${name} must take ${dependency} from the workspace, with a workspace: specifier, but asks for ${specifier}.`,
+			);
+		return [...offList, ...unlinked];
 	});
 }

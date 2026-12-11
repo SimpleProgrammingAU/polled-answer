@@ -6,8 +6,8 @@
 	"license": "Apache-2.0",
 	"type": "module",
 	"exports": {
-		"./*.json": "./*.json",
-		"./*": "./src/*.ts"
+		"./trace/1": "./src/trace/1.ts",
+		"./trace/1.json": "./trace/1.json"
 	},
 	"engines": {
 		"node": ">=26 <27"

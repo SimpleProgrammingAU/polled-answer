@@ -19,7 +19,9 @@ export type FractionString = string;
 export type OptionIdentifier = string;
 
 /**
-A value for each option, by its identifier.
+A value for each option, by its identifier. An identifier can be any string that isn't empty, such
+as `__proto__`, so build one with `Object.fromEntries` or from a `Map`, never by assigning to a key,
+which for `__proto__` sets the object's prototype instead.
 @typeParam Value - What each option has, such as its total.
 */
 export type ByOption<Value> = Readonly<Record<OptionIdentifier, Value>>;
@@ -187,7 +189,7 @@ export interface ResultDeclared {
 
 /** What a count gives: the options it elects to its seats, and the engine version that counted it. */
 export interface Result {
-	/** The version of the tally engine that counted the result, as `MAJOR.MINOR.PATCH`. */
+	/** The version of the tally engine that counted the result, as semver writes it, such as `1.2.0`. */
 	readonly engineVersion: string;
 	/** The options elected, one for each seat filled, in the order the spec version gives them. */
 	readonly elected: readonly OptionIdentifier[];

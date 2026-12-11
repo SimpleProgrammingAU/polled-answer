@@ -425,6 +425,25 @@ describe('trace schema v1', () => {
 		expect(errorsIn(withValue(tied, '/events/0/totals/carol\ndave', '0'))).toEqual([]);
 	});
 
+	it('takes identifiers such as __proto__ as keys, parsed as JSON parses them', () => {
+		const parsed: unknown = JSON.parse(`{
+			"schema": "https://polledanswer.com/schemas/trace/1",
+			"events": [
+				{ "type": "TotalsComputed", "totals": { "__proto__": "3", "constructor": "2", "prototype": "1" } },
+				{ "type": "OptionElected", "option": "__proto__" },
+				{ "type": "ResultDeclared", "result": { "engineVersion": "0.1.0", "elected": ["__proto__"] } }
+			]
+		}`);
+		expect(errorsIn(parsed)).toEqual([]);
+	});
+
+	// A verifier checks these itself, since ADR 0009's keywords can't say so.
+	it('allows a second ResultDeclared, or events after one, which a verifier rejects itself', () => {
+		const tied = examples['Plurality, a tie for first'];
+		const twice = trace(...tied.events, elected('alice'), declared('alice'));
+		expect(errorsIn(twice)).toEqual([]);
+	});
+
 	it.each(Object.entries(examples))('accepts a trace of %s', (_, example) => {
 		expect(errorsIn(example)).toEqual([]);
 	});
@@ -438,12 +457,43 @@ describe('numbers', () => {
 		},
 	);
 
-	it.each(['007', '+5', '-0', '1e3', ' 5', '5 ', '1.5', ''])('rejects the total %j', (total) => {
-		expect(errorsIn(withTotal(total))).not.toEqual([]);
-	});
+	it.each(['007', '+5', '-0', '1e3', ' 5', '5 ', '5\n', '1.5', ''])(
+		'rejects the total %j',
+		(total) => {
+			expect(errorsIn(withTotal(total))).not.toEqual([]);
+		},
+	);
 
 	it('rejects a total written as a JSON number', () => {
 		expect(errorsIn(withTotal(3))).not.toEqual([]);
+	});
+
+	it.each([
+		['a quota of 0', { type: 'QuotaComputed', quota: '0' }],
+		['a margin of 0', { type: 'DefeatSetAside', winner: 'alice', loser: 'bob', margin: '0' }],
+		[
+			'a strength whose winner has 0',
+			{
+				type: 'StrengthsComputed',
+				strengths: {
+					alice: { bob: { winnerCount: '0', loserCount: '0' } },
+					bob: { alice: null },
+				},
+			},
+		],
+		[
+			'a tie broken at a margin of 0',
+			{
+				type: 'TieBroken',
+				tieBreakPoint: 'equally-strong-defeats',
+				margin: '0',
+				choosing: 2,
+				order: places('lotOrder', 'bob', 'alice'),
+			},
+		],
+	])('rejects %s, which no count gives', (_, event) => {
+		const value = anyTrace(event, declared('alice'));
+		expect(errorsIn(value)).not.toEqual([]);
 	});
 
 	it.each([
@@ -459,15 +509,15 @@ describe('numbers', () => {
 		expect(errorsIn(value)).not.toEqual([]);
 	});
 
-	it.each(['3/8', '1/1', '0/1', '9007199254740993/9007199254740994'])(
-		'accepts the fraction %s',
+	it.each(['3/8', '1/1', '9007199254740993/9007199254740994'])(
+		'accepts the transfer value %s',
 		(value) => {
 			expect(errorsIn(atValue(value))).toEqual([]);
 		},
 	);
 
-	it.each(['0/5', '3/0', '-0/1', '3', '03/8', '3/08', '3/-8', '3 / 8', '+3/8'])(
-		'rejects the fraction %j',
+	it.each(['0/1', '0/5', '-3/8', '3/0', '-0/1', '3', '03/8', '3/08', '3/-8', '3 / 8', '+3/8'])(
+		'rejects the transfer value %j',
 		(value) => {
 			expect(errorsIn(atValue(value))).not.toEqual([]);
 		},
@@ -506,13 +556,33 @@ describe('what the schema rejects', () => {
 		['a tie broken choosing none', '/events/1/choosing', 0],
 		['a place settled by anything else', '/events/1/order/0/settledBy', 'organiser'],
 		['a tie-break point that isn’t an identifier', '/events/1/tieBreakPoint', 'Tie for first'],
+		['a tie-break point that starts with a digit', '/events/1/tieBreakPoint', '1st-place'],
 		['an empty option identifier', '/events/2/option', ''],
 		['an empty map key', '/events/0/totals/', '0'],
 		['an empty result', '/events/3/result/elected', []],
-		['an engine version that isn’t MAJOR.MINOR.PATCH', '/events/3/result/engineVersion', '0.1'],
 	])('rejects %s', (_, pointer, replacement) => {
 		expect(errorsIn(withValue(tied, pointer, replacement))).not.toEqual([]);
 	});
+
+	it.each([
+		'1.2.0',
+		'0.0.0',
+		'1.3.0-rc.1',
+		'1.3.0-alpha.0.x-y',
+		'1.0.0+build.5',
+		'1.0.0-rc.1+build.5',
+	])('accepts the engine version %s', (version) => {
+		expect(errorsIn(withValue(tied, '/events/3/result/engineVersion', version))).toEqual([]);
+	});
+
+	it.each(['0.1', '01.0.0', '1.0.0-', '1.0.0-01', '1.0.0+', 'v1.0.0', '1.0.0\n'])(
+		'rejects the engine version %j',
+		(version) => {
+			expect(
+				errorsIn(withValue(tied, '/events/3/result/engineVersion', version)),
+			).not.toEqual([]);
+		},
+	);
 
 	it.each([
 		['round 0', '/events/1/round', 0],
