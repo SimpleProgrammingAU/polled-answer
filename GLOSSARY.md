@@ -74,6 +74,10 @@ _Avoid_: Tie situation, tie-break step
 A poll's order of its options, drawn from its seed, which breaks any tie that a spec version's own rules leave, in favour of the option that comes first.
 _Avoid_: Random order, tie-breaking order, draw
 
+**Result**:
+The options a poll's count elects to its seats, in the order its spec version gives them. An option that wins several seats, under a party-list method, is in it once for each.
+_Avoid_: Outcome
+
 **Trace**:
 The step-by-step account of how a count reached its result, such as which option was excluded in each round and where its ballots went.
 _Avoid_: Log, audit trail, explanation, breakdown
