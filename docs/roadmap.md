@@ -139,7 +139,17 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **Ballot types,** validated as [ballot types version 1](methods/ballot-types/1.md) defines them.
 - **Voting methods 1a–1c**, implemented from their specs. 1d trails as its specs are approved.
 - **Exact arithmetic:** integers and BigInt fractions only, with rounding only where a method's rules specify it. Identical ballots are grouped before counting.
-- **Trace schema v1:** `RoundStarted`, `CountsComputed`, `QuotaComputed`, `CandidateElected`, `CandidateEliminated`, `VotesTransferred`, `TieBroken`, `BallotExhausted` and `ResultDeclared`.
+- **Trace schema v1,** whose events are named in the [glossary](../GLOSSARY.md)'s terms:
+    - `RoundStarted`: a round starts, in a count that goes in rounds;
+    - `QuotaComputed`: the quota, in an STV count;
+    - `TotalsComputed`: each option's total, with the round's exhausted ballots under instant-runoff, or its exhausted votes and votes lost to rounding under STV;
+    - `HeadToHeadCountsComputed`: each option's head-to-head count over each other option;
+    - `StrengthsComputed`: each option's strength over each other option, under Schulze;
+    - `DefeatKept` and `DefeatSetAside`: each defeat that Ranked Pairs keeps or sets aside, in the order it takes them;
+    - `BallotsTransferred`: a transfer, with the ballots each option receives and those that are exhausted;
+    - `OptionElected` and `OptionExcluded`: an option elected or excluded;
+    - `TieBroken`: a tie broken, as [tie-break framework version 1](methods/tie-breaks/1.md#what-the-trace-records) says;
+    - `ResultDeclared`: the result.
 - **Tests:**
     - unit tests per method;
     - property-based tests, such as "ballot order never changes the result" and "a Condorcet method always elects the Condorcet winner when one exists";

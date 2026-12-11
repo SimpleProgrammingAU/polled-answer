@@ -75,8 +75,24 @@ A poll's order of its options, drawn from its seed, which breaks any tie that a 
 _Avoid_: Random order, tie-breaking order, draw
 
 **Trace**:
-The step-by-step account of how a count reached its result, such as which option was eliminated in each round and where its ballots went.
+The step-by-step account of how a count reached its result, such as which option was excluded in each round and where its ballots went.
 _Avoid_: Log, audit trail, explanation, breakdown
+
+**Round**:
+One step of a count that goes in rounds, numbered from 1. Under instant-runoff each round counts every ballot for the options still in the count, and under STV each round after the first makes one transfer.
+_Avoid_: Count (for a round), stage
+
+**Total**:
+The number a count gives an option, to elect or exclude it by, such as how many ballots mark it under Plurality, its votes under STV, or its Borda score.
+_Avoid_: Count (for an option's total), tally (for an option's total)
+
+**Transfer**:
+A step of a count that moves ballots from an option to the options they rank next: an excluded option's ballots, or under STV an elected option's surplus, at a transfer value.
+_Avoid_: Distribution (for a transfer)
+
+**Excluded option**:
+An option that a count which goes in rounds stops counting ballots for, part-way through, so that its ballots count for the options they rank next. Instant-runoff's spec version 1 says it's eliminated.
+_Avoid_: Eliminated option (outside instant-runoff's spec version 1), defeated option
 
 **Exhausted ballot**:
 A ballot that stops counting for any option part-way through a count, because it ranks no option that's still in the count.
@@ -100,6 +116,14 @@ An option's total in an STV count with a quota, which decides whether it's elect
 **Head-to-head count**:
 For two options, how many ballots rank one above the other. A Condorcet method compares the options two at a time by their head-to-head counts.
 _Avoid_: Pairwise count, pairwise preference, preference matrix
+
+**Defeat**:
+One option beating another: more ballots rank the first above the second than rank the second above the first. When their head-to-head counts are equal, neither beats the other.
+_Avoid_: Link, draw (for equal head-to-head counts)
+
+**Strength**:
+How strong a defeat is, which each Condorcet method measures in its own way, such as by its margin under Ranked Pairs. Under Schulze, one option's strength over another is that of its strongest path of defeats to it.
+_Avoid_: Beatpath
 
 **Engine version**:
 The version of the tally engine that counted a result, which the result records. What an engine version counts never changes: a fix is a new engine version, and a recount counts under it.
