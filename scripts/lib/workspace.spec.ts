@@ -42,14 +42,14 @@ function workspace(...files: string[]): string {
 
 describe('withoutByteOrderMark', () => {
 	it.each([
-		['a mark', `${byteOrderMark}# Changelog\n`, '# Changelog\n'],
+		['one mark', `${byteOrderMark}# Changelog\n`, '# Changelog\n'],
 		[
-			'two marks, the second of which is text',
+			'two marks, keeping the second as text',
 			`${byteOrderMark}${byteOrderMark}#`,
 			`${byteOrderMark}#`,
 		],
-	])('drops the first of %s at the start', (_, text, without) => {
-		expect(withoutByteOrderMark(text)).toBe(without);
+	])('drops the first mark from text that starts with %s', (_, text, rest) => {
+		expect(withoutByteOrderMark(text)).toBe(rest);
 	});
 
 	it.each([
@@ -65,7 +65,7 @@ describe('readText', () => {
 	it.each([
 		['with a byte-order mark', `${byteOrderMark}{ "version": "1.0.0" }\n`],
 		['without one', '{ "version": "1.0.0" }\n'],
-	])('reads a file saved %s without it', (_, saved) => {
+	])('reads a file saved %s as its text after any mark', (_, saved) => {
 		const file = path.join(workspace(), 'package.json');
 		writeFileSync(file, saved);
 		expect(readText(file)).toBe('{ "version": "1.0.0" }\n');

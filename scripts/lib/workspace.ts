@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The pnpm workspace's layout: its packages, where doc comments are checked, what versions and type-checks the code there, and what nothing checks. Lint, the examples check, the type check and TypeDoc read it here, so they find the same files.
+// The pnpm workspace's layout: its packages, where doc comments are checked, what versions and type-checks the code there, and what nothing checks. Lint, the examples check, the type check and TypeDoc read it here, so they find the same files. It also holds the helpers that keep the tooling portable, reading paths and text the same way on every platform (CONTRIBUTING.md, "Portability").
 
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -105,7 +105,7 @@ export function withoutByteOrderMark(text: string): string {
 /**
 Reads a text file as UTF-8, without the byte-order mark an editor can start it with
 ({@link withoutByteOrderMark}). The tooling reads every text file this way (CONTRIBUTING.md,
-"Portability").
+"Portability"), but for the tsconfigs that TypeScript reads, which drops the mark itself.
 @param file - The file's path.
 @returns Its text.
 @example
