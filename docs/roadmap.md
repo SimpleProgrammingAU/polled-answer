@@ -153,7 +153,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 
     These cover voting methods 1a–1c. A 1d method whose count they can't express, such as a party-list method's allocation of seats, brings its events in a later version of the trace schema.
 
-    Every number a count works out from the ballots, such as a total, is written as a decimal string, and a fraction, such as a transfer value, as its numerator and denominator ([ADR 0014](adr/0014-a-trace-writes-a-counts-numbers-as-decimal-strings.md)).
+    Every number a count works out from the ballots, such as a total, is written as a decimal string, and a fraction, such as a transfer value, as one string of its numerator and denominator, such as `3/8` ([ADR 0014](adr/0014-a-trace-writes-a-counts-numbers-as-decimal-strings.md)).
 
 - **The result,** in trace schema v1: the options elected, one for each seat filled, in the order the spec version gives them, so an option that wins several seats, under a party-list method, is in it once for each. A result that calls for a runoff, or reports a tie, waits for a later version of the trace schema, with [runoff polls](#later).
 - **Tests:**
