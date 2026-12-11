@@ -3,7 +3,7 @@
 
 import { singleChoiceKey } from '../../ballots.ts';
 import { countByHighestTotal } from '../../highest-total.ts';
-import type { MethodCount } from '../../method-count.ts';
+import type { MethodCount, SpecVersion } from '../../method-count.ts';
 import type { CountInput, PluralityRules } from '../../rules.ts';
 import { sumTotals } from '../../totals.ts';
 
@@ -33,3 +33,11 @@ export function countPlurality({
 	});
 	return countByHighestTotal(totals, lotOrder);
 }
+
+/** Plurality's spec version 1, as the engine counts it: single-choice ballots, with no parameter fixed or added. */
+export const plurality1: SpecVersion<PluralityRules> = {
+	ballotType: 'single-choice',
+	fixedParameters: {},
+	addedParameters: [],
+	count: countPlurality,
+};

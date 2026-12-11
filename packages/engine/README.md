@@ -4,7 +4,7 @@ The tally engine: it counts a poll's ballots under its voting method and explain
 
 ## Counting
 
-`count` takes a poll's rules (its voting method, spec version and parameters), its options, its ballots and its lot order, and gives its result and the trace that explains it, in [trace schema v1](../schemas/README.md). Whoever calls it draws the lot order from the poll's seed, as the [tie-break framework](../../docs/methods/tie-breaks/1.md#what-the-engine-receives) says. Each ballot must be valid under the rules: the engine doesn't check that yet, and phase 3 adds the check, so that a count fails on an invalid ballot rather than counting it ([ADR 0013](../../docs/adr/0013-every-ballot-is-valid-when-accepted.md)). It counts these spec versions, each in a module of its own under `src/methods`, at the same path as its spec:
+`count` takes a poll's rules (its voting method, spec version and parameters), its options, its ballots and its lot order, and gives its result and the trace that explains it, in [trace schema v1](../schemas/README.md). Whoever calls it draws the lot order from the poll's seed, as the [tie-break framework](../../docs/methods/tie-breaks/1.md#what-the-engine-receives) says. It counts these spec versions, each in a module of its own under `src/methods`, at the same path as its spec, which [`spec-versions.ts`](src/spec-versions.ts) lists for both counting and checking ballots:
 
 | Voting method | Spec version                                 | Module                                                 |
 | ------------- | -------------------------------------------- | ------------------------------------------------------ |
@@ -13,6 +13,12 @@ The tally engine: it counts a poll's ballots under its voting method and explain
 | Score         | [1](../../docs/methods/specs/score/1.md)     | [`methods/score/1.ts`](src/methods/score/1.ts)         |
 
 The other voting methods of phase 3 of the [roadmap](../../docs/roadmap.md#phase-3-tally-engine) arrive as their counts are built. Before counting, each groups the ballots that mean the same, so that it handles each group once.
+
+## Checking ballots
+
+A poll accepts only valid ballots, so a count never meets an invalid one ([ADR 0013](../../docs/adr/0013-every-ballot-is-valid-when-accepted.md)). `checkBallot` checks one ballot against a poll's rules and options, as [ballot types version 1](../../docs/methods/ballot-types/1.md) defines its ballot type, with the poll's parameters and any its spec version fixes, and checks any parameters the spec version adds, for whoever accepts ballots, such as the API from phase 5. It takes any value parsed from JSON as a ballot, and gives every rule the ballot breaks, each with where in the ballot it breaks it, as a JSON Pointer, and a message for a person, or none when the ballot is valid. It checks the value it's given, so a member name repeated in a ballot's JSON, which parsing drops, is the parser's to refuse.
+
+`count` makes the same check of every ballot before it counts, and fails on the first that's invalid, with an `InvalidBallotError` that says which ballot it is and why, rather than counting it or skipping it. A malformed parameter, or one the spec version doesn't take, is a mistake in the poll's rules rather than in a ballot, so both throw a `RangeError` for it.
 
 ## Rules
 

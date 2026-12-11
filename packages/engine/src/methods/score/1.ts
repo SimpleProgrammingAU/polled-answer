@@ -3,7 +3,7 @@
 
 import { scoredKey } from '../../ballots.ts';
 import { countByHighestTotal } from '../../highest-total.ts';
-import type { MethodCount } from '../../method-count.ts';
+import type { MethodCount, SpecVersion } from '../../method-count.ts';
 import type { CountInput, ScoreRules } from '../../rules.ts';
 import { sumTotals } from '../../totals.ts';
 
@@ -35,3 +35,11 @@ export function countScore({
 	});
 	return countByHighestTotal(totals, lotOrder);
 }
+
+/** Score's spec version 1, as the engine counts it: scored ballots, with no parameter fixed or added. */
+export const score1: SpecVersion<ScoreRules> = {
+	ballotType: 'scored',
+	fixedParameters: {},
+	addedParameters: [],
+	count: countScore,
+};

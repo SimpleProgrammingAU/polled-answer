@@ -8,7 +8,9 @@ import { describe, expect, it } from 'vitest';
 
 import manifest from '../package.json' with { type: 'json' };
 import {
+	checkBallot,
 	count,
+	InvalidBallotError,
 	type ApprovalRules,
 	type BallotOf,
 	type CountInput,
@@ -166,6 +168,98 @@ describe('count', () => {
 		expect(() => count(input)).toThrow(
 			/^The engine counts no spec version (?:\d|"\d") of \w+\.$/v,
 		);
+	});
+
+	it('checks every ballot before counting, and fails on the first that is invalid, saying why', () => {
+		const ballots = ['alice', 'erin', ['bob']] as unknown as string[];
+		let thrown: unknown;
+		try {
+			count(pluralityCount({ ballots }));
+		} catch (error) {
+			thrown = error;
+		}
+		expect(thrown).toBeInstanceOf(InvalidBallotError);
+		expect(thrown).toBeInstanceOf(RangeError);
+		const problem = {
+			rule: 'option',
+			path: '',
+			message: '"erin" isn\'t one of the poll\'s options.',
+		};
+		expect(thrown).toMatchObject({
+			name: 'InvalidBallotError',
+			message: `The ballot at index 1 is invalid. ${problem.message}`,
+			index: 1,
+			problems: [problem],
+		});
+	});
+
+	it('fails on a Score ballot with a score above the scale, at that score', () => {
+		const rules: ScoreRules = {
+			method: 'score',
+			specVersion: 1,
+			parameters: { marked: { min: 1, max: 'all' }, scale: { min: 0, max: 5 } },
+		};
+		const options = ['alice', 'bob', 'carol', 'dave'];
+		expect(() => count({ rules, options, ballots: [{ alice: 6 }], lotOrder: options })).toThrow(
+			expect.objectContaining({
+				index: 0,
+				problems: [
+					{
+						rule: 'score',
+						path: '/alice',
+						message: '"alice"\'s score, 6, is above the scale, which ends at 5.',
+					},
+				],
+			}),
+		);
+	});
+
+	it('refuses parameters that its spec version does not take', () => {
+		const rules = { ...plurality, parameters: { marked: { min: 1, max: 'all' } } };
+		expect(() => count(pluralityCount({ rules: rules as unknown as PluralityRules }))).toThrow(
+			'A single-choice ballot takes no parameter "marked", and the poll\'s spec version adds none of that name.',
+		);
+	});
+});
+
+describe('checkBallot', () => {
+	const score: ScoreRules = {
+		method: 'score',
+		specVersion: 1,
+		parameters: { marked: { min: 1, max: 'all' }, scale: { min: 0, max: 5 } },
+	};
+	const options = ['alice', 'bob'];
+
+	it('gives no problem for a valid ballot', () => {
+		expect(checkBallot({ rules: score, options, ballot: { alice: 5 } })).toStrictEqual([]);
+	});
+
+	it('gives every rule an invalid ballot breaks, each where it breaks it', () => {
+		const ballot = JSON.parse('{ "alice": 6, "erin": 2 }') as unknown;
+		expect(checkBallot({ rules: score, options, ballot })).toStrictEqual([
+			{
+				rule: 'score',
+				path: '/alice',
+				message: '"alice"\'s score, 6, is above the scale, which ends at 5.',
+			},
+			{ rule: 'option', path: '/erin', message: '"erin" isn\'t one of the poll\'s options.' },
+		]);
+	});
+
+	it.each([
+		['no options', score, []],
+		['an option twice', score, ['alice', 'alice']],
+		['an empty identifier', score, ['alice', '']],
+		['a voting method the engine does not count', { ...score, method: 'borda' }, options],
+		[
+			'parameters that leave one out',
+			{ ...score, parameters: { marked: { min: 1, max: 'all' } } },
+			options,
+		],
+	])('refuses a poll with %s', (_, rules, pollOptions) => {
+		expect(() =>
+			checkBallot({ rules: rules as unknown as Rules, options: pollOptions, ballot: {} }),
+		).toThrow(RangeError);
 	});
 });
 

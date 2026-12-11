@@ -169,6 +169,10 @@ _Avoid_: Vote (for the ballot), response, submission
 The shape of a poll's ballots, such as ranked or scored, and the rules every ballot of that shape follows. Each voting method counts one ballot type, so several voting methods can count the same ballots.
 _Avoid_: Ballot format, ballot style, vote type
 
+**Valid ballot**:
+A ballot that follows every rule of its ballot type, with its poll's parameters, and every rule its voting method adds. A poll accepts only valid ballots.
+_Avoid_: Formal ballot
+
 **Superseded ballot**:
 A ballot replaced by the same voter's later ballot, in a poll that allows revoting. It stays in the poll log but is not counted.
 _Avoid_: Overwritten ballot, deleted ballot
