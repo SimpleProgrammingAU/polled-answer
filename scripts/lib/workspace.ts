@@ -84,6 +84,39 @@ export function isSamePath(a: string, b: string): boolean {
 	return path.relative(a, b) === '';
 }
 
+// The byte-order mark an editor can start a UTF-8 file with.
+const byteOrderMark = String.fromCodePoint(0xfe_ff);
+
+/**
+Drops the byte-order mark an editor can start a UTF-8 file with, which Prettier keeps. The Markdown
+parser leaves one out of its offsets, so a heading read from the text with it would start a
+character early, and `JSON.parse` fails on one. A mark anywhere but first stays.
+@param text - The text, such as a file's as Git gives it.
+@returns The text, without a mark at its start.
+@example
+```ts
+withoutByteOrderMark(`${String.fromCodePoint(0xfe_ff)}# Changelog\n`); // '# Changelog\n'
+```
+*/
+export function withoutByteOrderMark(text: string): string {
+	return text.startsWith(byteOrderMark) ? text.slice(byteOrderMark.length) : text;
+}
+
+/**
+Reads a text file as UTF-8, without the byte-order mark an editor can start it with
+({@link withoutByteOrderMark}). The tooling reads every text file this way (CONTRIBUTING.md,
+"Portability").
+@param file - The file's path.
+@returns Its text.
+@example
+```ts
+readText('package.json').startsWith('{'); // true
+```
+*/
+export function readText(file: string): string {
+	return withoutByteOrderMark(readFileSync(file, 'utf8'));
+}
+
 /**
 Lists the workspace's packages: each folder in `packages` that holds a package.json. Anything else
 there isn't one, such as macOS's `.DS_Store`, or a folder a branch switch left behind holding only
@@ -112,18 +145,13 @@ packageVersion('.'); // '0.0.0'
 ```
 */
 export function packageVersion(directory: string): string {
-	const manifest = readFileSync(path.join(directory, 'package.json'), 'utf8');
+	const manifest = readText(path.join(directory, 'package.json'));
 	const { version } = JSON.parse(manifest) as { readonly version?: unknown };
 	return typeof version === 'string' ? version : '';
 }
 
-// The byte-order mark an editor can start a UTF-8 file with.
-const byteOrderMark = String.fromCodePoint(0xfe_ff);
-
 /**
-Reads a package's changelog (CONTRIBUTING.md, "Changelogs"), without the byte-order mark an editor
-can save it with. The Markdown parser leaves one out of its offsets, so a heading read from the text
-with it would start a character early.
+Reads a package's changelog (CONTRIBUTING.md, "Changelogs"), with {@link readText}.
 @param directory - Where the package's CHANGELOG.md would be, such as `packages/api`.
 @returns Its text, or nothing when the package has none, as the repository's root package doesn't.
 @example
@@ -133,11 +161,7 @@ packageChangelog('.'); // undefined
 */
 export function packageChangelog(directory: string): string | undefined {
 	const changelog = path.join(directory, 'CHANGELOG.md');
-	if (!existsSync(changelog)) {
-		return undefined;
-	}
-	const text = readFileSync(changelog, 'utf8');
-	return text.startsWith(byteOrderMark) ? text.slice(byteOrderMark.length) : text;
+	return existsSync(changelog) ? readText(changelog) : undefined;
 }
 
 // Whether a package has sources yet. One without a `src` has nothing to document, or to type-check

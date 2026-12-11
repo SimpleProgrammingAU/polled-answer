@@ -66,6 +66,11 @@ describe('writtenText', () => {
 			`The parser didn't place the ${end} of a heading's text.`,
 		);
 	});
+
+	it('refuses Markdown that starts with a byte-order mark, which the parser leaves out of its offsets', () => {
+		const source = `${String.fromCodePoint(0xfe_ff)}## Unreleased`;
+		expect(() => headingText(source)).toThrow('The Markdown starts with a byte-order mark');
+	});
 });
 
 describe('customHeadingId', () => {

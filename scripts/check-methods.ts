@@ -4,11 +4,11 @@
 // Fails when a file in docs/methods/ breaks its rules (scripts/lib/methods.ts): the ballot types, the tie-break framework, the templates, the families, the voting criteria, the reference list, the catalogue entries and their spec versions. A merged version is compared with Git's copy where this branch left the main branch, origin/main or else main, so that it never changes, and so is each catalogue entry and page in docs/ that cites a reference, so that it doesn't come to cite another work.
 
 import { execFileSync } from 'node:child_process';
-import { globSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { globSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { methodsViolations, type BaseFiles } from './lib/methods.ts';
-import { toPosix } from './lib/workspace.ts';
+import { readText, toPosix, withoutByteOrderMark } from './lib/workspace.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -55,7 +55,10 @@ function baseFiles(): BaseFiles | string {
 	}
 	return {
 		files: listed.split('\0').filter((file) => file !== ''),
-		read: (file) => git('show', `${commit}:${file}`),
+		read: (file) => {
+			const text = git('show', `${commit}:${file}`);
+			return text === undefined ? undefined : withoutByteOrderMark(text);
+		},
 	};
 }
 
@@ -69,7 +72,7 @@ const violations = methodsViolations({
 	read: (file) => {
 		const full = path.join(root, file);
 		return statSync(full, { throwIfNoEntry: false })?.isFile() === true
-			? readFileSync(full, 'utf8')
+			? readText(full)
 			: undefined;
 	},
 	pages: globSync('docs/**/*.md', { cwd: root }).map((page) => toPosix(page)),

@@ -7,6 +7,8 @@ import { MarkdownLanguage } from '@eslint/markdown';
 import GithubSlugger from 'github-slugger';
 import type { Heading, Nodes, Root, RootContent } from 'mdast';
 
+import { withoutByteOrderMark } from './workspace.ts';
+
 // Parses Markdown as eslint.config.js does, so a heading here is a heading there.
 const markdown = new MarkdownLanguage({ mode: 'gfm' });
 const languageOptions = { frontmatter: 'yaml' } as const;
@@ -34,9 +36,9 @@ export function parseMarkdown(source: string, file: string): Root {
 /**
 A heading's text as written, Markdown and all, rather than as it renders, so a check that compares it with a name or a version tells plain text from a code span or a link.
 @param heading - The heading, from {@link parseMarkdown}'s tree of `source`.
-@param source - The Markdown it's in.
+@param source - The Markdown it's in, without a byte-order mark, as `readText` (scripts/lib/workspace.ts) reads a file.
 @returns Its text, or `''` when it has none.
-@throws An {@link AssertionError} when the parser didn't place the heading's first or last part, as with a URL that GFM makes a link of (eslint/markdown#619), rather than give the wrong text. Lint rejects such a heading too.
+@throws An {@link AssertionError} when the parser didn't place the heading's first or last part, as with a URL that GFM makes a link of (eslint/markdown#619), rather than give the wrong text. Lint rejects such a heading too. Also when `source` starts with a byte-order mark, which the parser leaves out of its offsets, so the text would start a character early.
 @example
 ```ts
 import type { Heading } from 'mdast';
@@ -46,6 +48,10 @@ writtenText(heading as Heading, source); // '[0.1.0](https://example.com)'
 ```
 */
 export function writtenText(heading: Heading, source: string): string {
+	assert.ok(
+		withoutByteOrderMark(source) === source,
+		'The Markdown starts with a byte-order mark, which the parser leaves out of its offsets. Read the file with readText, or pass the text through withoutByteOrderMark (scripts/lib/workspace.ts).',
+	);
 	if (heading.children.length === 0) {
 		return '';
 	}
