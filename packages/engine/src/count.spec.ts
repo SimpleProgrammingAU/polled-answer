@@ -193,10 +193,31 @@ describe('count', () => {
 		});
 	});
 
+	it('fails on a Score ballot with a score above the scale, at that score', () => {
+		const rules: ScoreRules = {
+			method: 'score',
+			specVersion: 1,
+			parameters: { marked: { min: 1, max: 'all' }, scale: { min: 0, max: 5 } },
+		};
+		const options = ['alice', 'bob', 'carol', 'dave'];
+		expect(() => count({ rules, options, ballots: [{ alice: 6 }], lotOrder: options })).toThrow(
+			expect.objectContaining({
+				index: 0,
+				problems: [
+					{
+						rule: 'score',
+						path: '/alice',
+						message: '"alice"\'s score, 6, is above the scale, which ends at 5.',
+					},
+				],
+			}),
+		);
+	});
+
 	it('refuses parameters that its spec version does not take', () => {
 		const rules = { ...plurality, parameters: { marked: { min: 1, max: 'all' } } };
 		expect(() => count(pluralityCount({ rules: rules as unknown as PluralityRules }))).toThrow(
-			'A single-choice ballot takes no parameter "marked".',
+			'A single-choice ballot takes no parameter "marked", and the poll\'s spec version adds none of that name.',
 		);
 	});
 });

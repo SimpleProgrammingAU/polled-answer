@@ -34,9 +34,10 @@ export function countPlurality({
 	return countByHighestTotal(totals, lotOrder);
 }
 
-/** Plurality's spec version 1, as the engine counts it: single-choice ballots, with no parameter fixed. */
+/** Plurality's spec version 1, as the engine counts it: single-choice ballots, with no parameter fixed or added. */
 export const plurality1: SpecVersion<PluralityRules> = {
 	ballotType: 'single-choice',
 	fixedParameters: {},
+	addedParameters: [],
 	count: countPlurality,
 };

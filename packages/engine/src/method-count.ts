@@ -4,7 +4,7 @@
 import type { OptionIdentifier, TraceEvent } from '@polledanswer/schemas/trace/1';
 
 import type { CountInput, Rules } from './rules.ts';
-import type { BallotTypeId } from './validity.ts';
+import type { CountedBallots } from './validity.ts';
 
 /** What a spec version's count works out, for `count` to declare as its result. */
 export interface MethodCount {
@@ -19,11 +19,7 @@ A spec version that the engine counts, as its module gives it: the ballots it co
 checks first, and its count of them.
 @typeParam R - The rules of a poll counted under it.
 */
-export interface SpecVersion<R extends Rules> {
-	/** The ballot type its voting method counts, as its catalogue entry, `method.json`, names it. */
-	readonly ballotType: BallotTypeId;
-	/** Each of the ballot type's parameters it fixes, at the value it fixes it, as its `<n>.json`'s `fixedParameters` gives them. */
-	readonly fixedParameters: Readonly<Record<string, unknown>>;
+export interface SpecVersion<R extends Rules> extends CountedBallots {
 	/**
 	Counts a poll under the spec version, once its options, lot order and ballots are checked. A
 	method, not a property, so that each spec version's entry can stand in a table of them all,

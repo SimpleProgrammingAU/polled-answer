@@ -4,7 +4,6 @@
 import type { OptionIdentifier, Result, Trace } from '@polledanswer/schemas/trace/1';
 
 import manifest from '../package.json' with { type: 'json' };
-import type { SpecVersion } from './method-count.ts';
 import type { BallotInput, CountInput, Rules } from './rules.ts';
 import { specVersionOf } from './spec-versions.ts';
 import { ballotChecker, type BallotProblem } from './validity.ts';
@@ -41,7 +40,7 @@ export interface Count {
 }
 
 /** Which of a count's ballots is invalid, and why, as an {@link InvalidBallotError} holds them. */
-export interface InvalidBallot extends ErrorOptions {
+export interface InvalidBallotOptions extends ErrorOptions {
 	/** The ballot's place in the count's ballots, counting from 0. */
 	readonly index: number;
 	/** Every rule the ballot breaks, as {@link checkBallot} gives them. */
@@ -67,7 +66,7 @@ export class InvalidBallotError extends RangeError {
 	Makes the error for an invalid ballot.
 	@param options - Which ballot it is, and every rule it breaks.
 	*/
-	constructor(options: InvalidBallot) {
+	constructor(options: InvalidBallotOptions) {
 		const why = options.problems.map(({ message }) => message).join(' ');
 		super(`The ballot at index ${String(options.index)} is invalid. ${why}`, options);
 		this.name = 'InvalidBallotError';
@@ -97,7 +96,7 @@ export function count<R extends Rules>(input: CountInput<R>): Count {
 	checkOptions(options);
 	checkLotOrder(options, lotOrder);
 	const specVersion = specVersionOf(rules);
-	const check = checkerUnder(specVersion, rules, options);
+	const check = ballotChecker({ counted: specVersion, parameters: rules.parameters, options });
 	for (const [index, ballot] of ballots.entries()) {
 		const problems = check(ballot);
 		if (problems.length > 0) {
@@ -131,16 +130,8 @@ const problems = checkBallot({ rules: { method: 'score', specVersion: 1, paramet
 */
 export function checkBallot({ rules, options, ballot }: BallotInput): readonly BallotProblem[] {
 	checkOptions(options);
-	return checkerUnder(specVersionOf(rules), rules, options)(ballot);
-}
-
-// The check of a poll's ballots under its spec version, with its parameters.
-function checkerUnder(
-	{ ballotType, fixedParameters }: SpecVersion<Rules>,
-	{ parameters }: Rules,
-	options: readonly OptionIdentifier[],
-): (ballot: unknown) => readonly BallotProblem[] {
-	return ballotChecker({ ballotType, fixedParameters, parameters, options });
+	const counted = specVersionOf(rules);
+	return ballotChecker({ counted, parameters: rules.parameters, options })(ballot);
 }
 
 // The options are what the count elects from, and what a ballot may name, so each must be an

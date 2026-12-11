@@ -12,6 +12,7 @@ import {
 	parametersOf,
 	type BallotProblem,
 	type BallotTypeId,
+	type CountedBallots,
 	type ValidityRule,
 } from './validity.ts';
 
@@ -28,9 +29,19 @@ function check(
 	ballot: unknown,
 	pollOptions: readonly string[] = options,
 ): readonly BallotProblem[] {
-	return ballotChecker({ ballotType, fixedParameters: {}, parameters, options: pollOptions })(
+	return ballotChecker({ counted: counted(ballotType), parameters, options: pollOptions })(
 		ballot,
 	);
+}
+
+// The ballots a spec version counts, of a ballot type, with any parameters it fixes and none it adds
+// unless it's given them.
+function counted(
+	ballotType: BallotTypeId,
+	fixedParameters: CountedBallots['fixedParameters'] = {},
+	addedParameters: readonly string[] = [],
+): CountedBallots {
+	return { ballotType, fixedParameters, addedParameters };
 }
 
 // Each rule a ballot breaks, and where.
@@ -215,7 +226,7 @@ describe('the rules every ballot type has', () => {
 			expect(unknown.map(({ rule }) => rule)).toStrictEqual(['option']);
 		});
 
-		it('the members of a group, even one that breaks a rule, but nothing nested in it', () => {
+		it('the options in a group, even one that breaks a rule, but nothing nested in it', () => {
 			const ofOne = check('ranked', { marked: every, equalRankings: true }, [
 				'alice',
 				['bob'],
@@ -346,7 +357,7 @@ describe('the shape of a ballot', () => {
 		]);
 	});
 
-	it('refuses a group of one that equal rankings would forbid anyway, for both, before its members', () => {
+	it('refuses a group of one that equal rankings would forbid anyway, for both, before its options', () => {
 		expect(
 			check('ranked', { marked: anyNumber, equalRankings: false }, [['erin']]),
 		).toStrictEqual([
@@ -450,13 +461,15 @@ describe('the parameters', () => {
 		const taken = Object.fromEntries(
 			ballotTypesFile.ballotTypes.map(({ id, parameters }) => [id, parameters]),
 		);
-		expect(parametersOf).toStrictEqual(taken);
+		const ballotTypes = ballotTypesFile.ballotTypes.map(({ id }) => id as BallotTypeId);
+		expect(Object.fromEntries(ballotTypes.map((id) => [id, parametersOf(id)]))).toStrictEqual(
+			taken,
+		);
 	});
 
 	it('apply those a spec version fixes', () => {
 		const fixed = ballotChecker({
-			ballotType: 'ranked',
-			fixedParameters: { equalRankings: false },
+			counted: counted('ranked', { equalRankings: false }),
 			parameters: { marked: anyNumber },
 			options,
 		});
@@ -537,12 +550,43 @@ describe('the parameters', () => {
 	it('are refused when they set one that the spec version fixes', () => {
 		expect(() => {
 			return ballotChecker({
-				ballotType: 'ranked',
-				fixedParameters: { equalRankings: false },
+				counted: counted('ranked', { equalRankings: false }),
 				parameters: { marked: anyNumber, equalRankings: false },
 				options,
 			});
-		}).toThrow(RangeError);
+		}).toThrow(
+			"The poll's spec version fixes equalRankings, so the poll's rules don't set it.",
+		);
+	});
+
+	it('are refused when the spec version fixes one that the ballot type does not take', () => {
+		expect(() => {
+			return ballotChecker({
+				counted: counted('multi-choice', { equalRankings: false }),
+				parameters: { marked: anyNumber },
+				options,
+			});
+		}).toThrow(
+			"The poll's spec version fixes equalRankings, which a multi-choice ballot doesn't take.",
+		);
+	});
+
+	it('let through those the spec version adds, which its count reads', () => {
+		const check = ballotChecker({
+			counted: counted('ranked', { equalRankings: false }, ['seats']),
+			parameters: { marked: anyNumber, seats: 2 },
+			options,
+		});
+		expect(check(['alice', 'bob'])).toStrictEqual([]);
+		expect(() => {
+			return ballotChecker({
+				counted: counted('ranked', { equalRankings: false }, ['seats']),
+				parameters: { marked: anyNumber, quota: 'droop' },
+				options,
+			});
+		}).toThrow(
+			'A ranked ballot takes no parameter "quota", and the poll\'s spec version adds none of that name.',
+		);
 	});
 });
 
@@ -571,8 +615,7 @@ describe('the check', () => {
 		'never throws on any value as a %s ballot, and gives only the rules there are',
 		(ballotType, parameters) => {
 			const checkBallot = ballotChecker({
-				ballotType,
-				fixedParameters: {},
+				counted: counted(ballotType),
 				parameters,
 				options,
 			});

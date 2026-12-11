@@ -36,9 +36,10 @@ export function countScore({
 	return countByHighestTotal(totals, lotOrder);
 }
 
-/** Score's spec version 1, as the engine counts it: scored ballots, with no parameter fixed. */
+/** Score's spec version 1, as the engine counts it: scored ballots, with no parameter fixed or added. */
 export const score1: SpecVersion<ScoreRules> = {
 	ballotType: 'scored',
 	fixedParameters: {},
+	addedParameters: [],
 	count: countScore,
 };

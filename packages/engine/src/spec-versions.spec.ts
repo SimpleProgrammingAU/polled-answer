@@ -18,15 +18,17 @@ function specFile(method: string, file: string): unknown {
 
 describe('specVersions', () => {
 	it.each(Object.entries(specVersions))(
-		'gives %s the ballot type and fixed parameters its method spec does',
-		(key, { ballotType, fixedParameters }) => {
+		'gives %s the ballot type, and the fixed and added parameters, its method spec does',
+		(key, { ballotType, fixedParameters, addedParameters }) => {
 			const [method = '', number = ''] = key.split('/', 2);
 			const entry = specFile(method, 'method.json') as { readonly ballotType: string };
 			const version = specFile(method, `${number}.json`) as {
 				readonly fixedParameters?: Readonly<Record<string, unknown>>;
+				readonly parameters: readonly { readonly id: string }[];
 			};
 			expect(ballotType).toBe(entry.ballotType);
 			expect(fixedParameters).toStrictEqual(version.fixedParameters ?? {});
+			expect(addedParameters).toStrictEqual(version.parameters.map(({ id }) => id));
 		},
 	);
 });

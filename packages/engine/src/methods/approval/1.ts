@@ -34,9 +34,10 @@ export function countApproval({
 	return countByHighestTotal(totals, lotOrder);
 }
 
-/** Approval's spec version 1, as the engine counts it: multi-choice ballots, with no parameter fixed. */
+/** Approval's spec version 1, as the engine counts it: multi-choice ballots, with no parameter fixed or added. */
 export const approval1: SpecVersion<ApprovalRules> = {
 	ballotType: 'multi-choice',
 	fixedParameters: {},
+	addedParameters: [],
 	count: countApproval,
 };
