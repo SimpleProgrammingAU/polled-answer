@@ -368,16 +368,26 @@ describe('countInstantRunoff', () => {
 		parameters: { marked: optional },
 	} as const;
 
-	it('refuses a ballot that ranks options equally, rather than counting it some other way', () => {
-		const ballots = [[['alice', 'bob'], 'carol']];
-		expect(() => countInstantRunoff({ rules, options, ballots, lotOrder })).toThrow(
-			"A ballot ranks options equally, which Instant-runoff's spec version 1 doesn't allow.",
-		);
-	});
+	// In each poll, `alice` has a majority in round 1, so a count that read only the rankings it
+	// needed would elect her without reaching the ballot's second entry.
+	it.each([
+		['first', [['alice', 'bob'], 'carol']],
+		['below an option it reaches', ['alice', ['bob', 'carol']]],
+	])(
+		'refuses a ballot that ranks options equally, %s, rather than counting it some other way',
+		(_, ballot) => {
+			const ballots = [ballot, ['alice'], ['bob']];
+			expect(() => countInstantRunoff({ rules, options, ballots, lotOrder })).toThrow(
+				"A ballot ranks options equally, which Instant-runoff's spec version 1 doesn't allow.",
+			);
+		},
+	);
 
-	it("refuses a ballot that ranks an option that isn't the poll's, even once its higher rankings are excluded", () => {
-		// `carol`, then `dave`, is excluded before `erin` is read.
-		const ballots = [['alice'], ['alice'], ['bob'], ['dave', 'erin']];
+	it.each([
+		['first', ['erin', 'alice']],
+		['below an option it reaches', ['alice', 'erin']],
+	])("refuses a ballot that ranks an option that isn't the poll's, %s", (_, ballot) => {
+		const ballots = [ballot, ['alice'], ['bob']];
 		expect(() => countInstantRunoff({ rules, options, ballots, lotOrder })).toThrow(
 			`A ballot ranks "erin", which isn't one of the poll's options.`,
 		);

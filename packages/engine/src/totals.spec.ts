@@ -5,7 +5,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { ScoredBallot } from './ballots.ts';
-import { sumTotals, totalsComputed } from './totals.ts';
+import { sumTotals, totalsComputed, writtenTotals } from './totals.ts';
 
 // Each scored ballot's members, as Score marks them.
 function scored(
@@ -101,5 +101,19 @@ describe('totalsComputed', () => {
 		const { totals } = totalsComputed(new Map([['__proto__', -18_014_398_509_481_982n]]));
 		expect(Object.hasOwn(totals, '__proto__')).toBe(true);
 		expect(JSON.stringify(totals)).toBe('{"__proto__":"-18014398509481982"}');
+	});
+});
+
+describe('writtenTotals', () => {
+	it("writes each number as a decimal string, under the option's own name, in the map's order", () => {
+		const written = writtenTotals(
+			new Map([
+				['carol', 0n],
+				['__proto__', 12n],
+				['alice', -3n],
+			]),
+		);
+		expect(Object.hasOwn(written, '__proto__')).toBe(true);
+		expect(JSON.stringify(written)).toBe('{"carol":"0","__proto__":"12","alice":"-3"}');
 	});
 });

@@ -14,7 +14,6 @@ import {
 	type ApprovalRules,
 	type BallotOf,
 	type CountInput,
-	type CountValue,
 	type InstantRunoffRules,
 	type MultiChoiceBallot,
 	type PluralityRules,
@@ -368,7 +367,7 @@ describe('ballot order', () => {
 		};
 		neverChanges(
 			polls(fc.constantFrom(full, optional), (options, { parameters }) =>
-				rankedBallot(options, parameters.marked),
+				rankedBallot(options, { isFull: parameters.marked.min === 'all' }),
 			),
 		);
 	});
@@ -417,10 +416,13 @@ function someOf(options: readonly string[]): fc.Arbitrary<MultiChoiceBallot> {
 	return fc.shuffledSubarray([...options], { minLength: 1 });
 }
 
-// A ranked ballot that ranks no options equally: every option, when `marked` asks for all of them,
-// or else one or more, in any order.
-function rankedBallot(options: readonly string[], marked: CountValue): fc.Arbitrary<RankedBallot> {
-	return marked.min === 'all' ? anyOrderOf(options) : someOf(options);
+// A ranked ballot that ranks no options equally: every option, with full preferences, or else one
+// or more, in any order.
+function rankedBallot(
+	options: readonly string[],
+	{ isFull }: { readonly isFull: boolean },
+): fc.Arbitrary<RankedBallot> {
+	return isFull ? anyOrderOf(options) : someOf(options);
 }
 
 // A scored ballot: one or more of the options, each with a score on the scale.
