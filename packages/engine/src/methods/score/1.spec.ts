@@ -151,19 +151,27 @@ describe("Score's spec version 1", () => {
 	});
 
 	it("counts totals beyond JavaScript's safe integer range exactly, and writes them as ADR 0014 says", () => {
+		// Three times the largest safe integer, which a double can't hold: adding the scores up as
+		// numbers would give 27021597764222972.
 		const largest = Number.MAX_SAFE_INTEGER;
 		const ballots = [
 			{ alice: largest, bob: largest },
 			{ alice: largest, bob: -largest },
+			{ alice: largest },
 		];
 		const { result, trace } = counted(ballots, {
 			scale: { min: -largest, max: largest },
 			options: ['alice', 'bob', 'carol'],
 		});
+		expect(String(largest + largest + largest)).not.toBe('27021597764222973');
 		expect(result.elected).toStrictEqual(['alice']);
 		expect(trace.events[0]).toStrictEqual({
 			type: 'TotalsComputed',
-			totals: { alice: '18014398509481982', bob: '0', carol: '-18014398509481982' },
+			totals: {
+				alice: '27021597764222973',
+				bob: '-9007199254740991',
+				carol: '-27021597764222973',
+			},
 		});
 	});
 });

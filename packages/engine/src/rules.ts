@@ -1,6 +1,8 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
+import type { OptionIdentifier } from '@polledanswer/schemas/trace/1';
+
 import type { MultiChoiceBallot, ScoredBallot, SingleChoiceBallot } from './ballots.ts';
 
 /**
@@ -89,3 +91,23 @@ The shape of the ballots a poll's voting method counts.
 @typeParam R - The poll's rules.
 */
 export type BallotOf<R extends Rules> = BallotTypes[R['method']];
+
+/**
+What a count takes, as the tie-break framework's "What the engine receives" says
+(docs/methods/tie-breaks/1.md): a poll's rules and options, its ballots, and its lot order.
+@typeParam R - The poll's rules, which say what its ballots are.
+*/
+export interface CountInput<R extends Rules = Rules> {
+	/** The poll's rules: its voting method, spec version and parameters. */
+	readonly rules: R;
+	/**
+	The poll's options, each once, in the poll's own order. The trace lists totals in this order,
+	except that a JavaScript object, and so the trace's JSON, lists an identifier that's an array
+	index, such as `1`, before the rest.
+	*/
+	readonly options: readonly OptionIdentifier[];
+	/** The poll's ballots, each valid under its rules, in any order. */
+	readonly ballots: readonly BallotOf<R>[];
+	/** Every one of the poll's options, once each, in the lot order drawn from its seed, which breaks the ties its rules leave. */
+	readonly lotOrder: readonly OptionIdentifier[];
+}

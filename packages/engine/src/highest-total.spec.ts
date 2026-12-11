@@ -3,11 +3,11 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { electHighestTotal } from './highest-total.ts';
+import { countByHighestTotal } from './highest-total.ts';
 
 const lotOrder = ['bob', 'alice', 'carol', 'dave'];
 
-describe('electHighestTotal', () => {
+describe('countByHighestTotal', () => {
 	it('elects the one option with the highest total, with no tie-break', () => {
 		const totals = new Map([
 			['alice', 4n],
@@ -15,9 +15,12 @@ describe('electHighestTotal', () => {
 			['carol', 5n],
 			['dave', 0n],
 		]);
-		expect(electHighestTotal(totals, lotOrder, 'tie-for-first')).toStrictEqual({
-			elected: 'carol',
-			events: [{ type: 'OptionElected', option: 'carol' }],
+		expect(countByHighestTotal(totals, lotOrder)).toStrictEqual({
+			events: [
+				{ type: 'TotalsComputed', totals: { alice: '4', bob: '3', carol: '5', dave: '0' } },
+				{ type: 'OptionElected', option: 'carol' },
+			],
+			elected: ['carol'],
 		});
 	});
 
@@ -28,9 +31,9 @@ describe('electHighestTotal', () => {
 			['carol', 2n],
 			['dave', 1n],
 		]);
-		expect(electHighestTotal(totals, lotOrder, 'tie-for-first')).toStrictEqual({
-			elected: 'alice',
+		expect(countByHighestTotal(totals, lotOrder)).toStrictEqual({
 			events: [
+				{ type: 'TotalsComputed', totals: { alice: '2', bob: '1', carol: '2', dave: '1' } },
 				{
 					type: 'TieBroken',
 					tieBreakPoint: 'tie-for-first',
@@ -42,6 +45,7 @@ describe('electHighestTotal', () => {
 				},
 				{ type: 'OptionElected', option: 'alice' },
 			],
+			elected: ['alice'],
 		});
 	});
 
@@ -51,19 +55,18 @@ describe('electHighestTotal', () => {
 			['bob', -2n],
 			['carol', -9_007_199_254_740_993n],
 		]);
-		expect(electHighestTotal(totals, lotOrder, 'tie-for-first').elected).toBe('bob');
-	});
-
-	it('names the tie-break point it is given', () => {
-		const totals = new Map([
-			['alice', 0n],
-			['bob', 0n],
-		]);
-		const { events } = electHighestTotal(totals, lotOrder, 'a-tie-break-point');
-		expect(events[0]).toMatchObject({ type: 'TieBroken', tieBreakPoint: 'a-tie-break-point' });
+		expect(countByHighestTotal(totals, lotOrder).elected).toStrictEqual(['bob']);
 	});
 
 	it('refuses no totals, since there is no option to elect', () => {
-		expect(() => electHighestTotal(new Map(), lotOrder, 'tie-for-first')).toThrow(RangeError);
+		expect(() => countByHighestTotal(new Map(), lotOrder)).toThrow(RangeError);
+	});
+
+	it('refuses a lot order that leaves out an option that ties for first', () => {
+		const totals = new Map([
+			['alice', 1n],
+			['erin', 1n],
+		]);
+		expect(() => countByHighestTotal(totals, lotOrder)).toThrow(RangeError);
 	});
 });

@@ -22,9 +22,9 @@ describe('groupBallots', () => {
 		expect(
 			groupBallots(['carol', 'alice', 'carol', 'carol', 'bob'], singleChoiceKey),
 		).toStrictEqual([
-			{ ballot: 'carol', ballots: 3n },
-			{ ballot: 'alice', ballots: 1n },
-			{ ballot: 'bob', ballots: 1n },
+			{ ballot: 'carol', size: 3n },
+			{ ballot: 'alice', size: 1n },
+			{ ballot: 'bob', size: 1n },
 		]);
 	});
 
@@ -37,9 +37,9 @@ describe('groupBallots', () => {
 			['carol', 'alice', 'bob'],
 		];
 		expect(groupBallots(ballots, multiChoiceKey)).toStrictEqual([
-			{ ballot: ['bob', 'alice'], ballots: 2n },
-			{ ballot: ['alice'], ballots: 1n },
-			{ ballot: ['alice', 'bob', 'carol'], ballots: 2n },
+			{ ballot: ['bob', 'alice'], size: 2n },
+			{ ballot: ['alice'], size: 1n },
+			{ ballot: ['alice', 'bob', 'carol'], size: 2n },
 		]);
 	});
 
@@ -51,9 +51,9 @@ describe('groupBallots', () => {
 			{ alice: 5 },
 		];
 		expect(groupBallots(ballots, scoredKey)).toStrictEqual([
-			{ ballot: { alice: 5, bob: 0 }, ballots: 2n },
-			{ ballot: { alice: 5, bob: 1 }, ballots: 1n },
-			{ ballot: { alice: 5 }, ballots: 1n },
+			{ ballot: { alice: 5, bob: 0 }, size: 2n },
+			{ ballot: { alice: 5, bob: 1 }, size: 1n },
+			{ ballot: { alice: 5 }, size: 1n },
 		]);
 	});
 
@@ -65,7 +65,7 @@ describe('groupBallots', () => {
 			{ '","': 1 },
 			{},
 		];
-		expect(groupBallots(ballots, scoredKey).map(({ ballots: size }) => size)).toStrictEqual([
+		expect(groupBallots(ballots, scoredKey).map(({ size }) => size)).toStrictEqual([
 			1n,
 			1n,
 			1n,
@@ -83,11 +83,11 @@ describe('groupBallots', () => {
 		fc.assert(
 			fc.property(fc.array(ballot, { maxLength: 30 }), (ballots) => {
 				const groups = groupBallots(ballots, scoredKey);
-				const sizes = groups.reduce((sum, { ballots: size }) => sum + size, 0n);
+				const sizes = groups.reduce((sum, { size }) => sum + size, 0n);
 				expect(sizes).toBe(BigInt(ballots.length));
 				const keys = new Set(groups.map(({ ballot: first }) => scoredKey(first)));
 				expect(keys.size).toBe(groups.length);
-				for (const { ballot: first, ballots: size } of groups) {
+				for (const { ballot: first, size } of groups) {
 					const same = ballots.filter((each) => scoredKey(each) === scoredKey(first));
 					expect(BigInt(same.length)).toBe(size);
 				}

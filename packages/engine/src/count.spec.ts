@@ -49,13 +49,20 @@ describe('count', () => {
 		]);
 	});
 
-	it("writes the totals in the poll's order of its options, whatever its lot order", () => {
-		const { trace } = count(pluralityCount({ options: ['carol', 'alice', 'bob'] }));
-		expect(trace.events[0]).toStrictEqual({
-			type: 'TotalsComputed',
-			totals: { carol: '0', alice: '2', bob: '1' },
-		});
-		expect(Object.keys(trace.events[0] ?? {})).toStrictEqual(['type', 'totals']);
+	it.each([
+		['the poll lists them', ['carol', 'alice', 'bob'], '{"carol":"0","alice":"0","bob":"0"}'],
+		[
+			'the poll lists them, but array indices first',
+			['carol', '1', 'alice'],
+			'{"1":"0","carol":"0","alice":"0"}',
+		],
+	])('lists the totals in the order %s, whatever the lot order', (_, options, written) => {
+		const { trace } = count(
+			pluralityCount({ options, ballots: [], lotOrder: options.toReversed() }),
+		);
+		expect(JSON.stringify(trace.events[0])).toBe(
+			`{"type":"TotalsComputed","totals":${written}}`,
+		);
 	});
 
 	it.each([
@@ -76,9 +83,15 @@ describe('count', () => {
 	it.each([
 		['a voting method', { method: 'borda', specVersion: 1, parameters: {} }],
 		['a spec version', { method: 'plurality', specVersion: 2, parameters: {} }],
+		[
+			'a spec version written as a string',
+			{ method: 'plurality', specVersion: '1', parameters: {} },
+		],
 	])('refuses %s that the engine does not count', (_, rules) => {
 		const input = { ...pluralityCount({}), rules: rules as unknown as Rules };
-		expect(() => count(input)).toThrow(/^The engine counts no spec version \d of \w+\.$/v);
+		expect(() => count(input)).toThrow(
+			/^The engine counts no spec version (?:\d|"\d") of \w+\.$/v,
+		);
 	});
 });
 

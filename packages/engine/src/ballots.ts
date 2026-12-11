@@ -3,7 +3,7 @@
 
 import type { OptionIdentifier } from '@polledanswer/schemas/trace/1';
 
-import { integer, type Integer } from './integer.ts';
+import { add, integer, type Integer } from './integer.ts';
 
 /** A single-choice ballot: the identifier of the one option it marks (docs/methods/ballot-types/1.md, "Single choice"). */
 export type SingleChoiceBallot = OptionIdentifier;
@@ -13,7 +13,10 @@ export type MultiChoiceBallot = readonly OptionIdentifier[];
 
 /**
 A scored ballot: each option it scores, by its identifier, with its score, a safe integer on the
-poll's scale. An option it leaves out is unscored (docs/methods/ballot-types/1.md, "Scored").
+poll's scale. An option it leaves out is unscored (docs/methods/ballot-types/1.md, "Scored"). An
+identifier can be any string that isn't empty, such as `__proto__`, so build one with
+`Object.fromEntries` or `JSON.parse`, never as an object literal, where `__proto__` sets the
+object's prototype instead of scoring an option.
 */
 export type ScoredBallot = Readonly<Record<OptionIdentifier, number>>;
 
@@ -25,12 +28,12 @@ export interface IdenticalBallots<Ballot> {
 	/** One of the ballots, which stands for them all. */
 	readonly ballot: Ballot;
 	/** How many of the poll's ballots mean the same as it: at least 1. */
-	readonly ballots: Integer;
+	readonly size: Integer;
 }
 
 /**
-Groups the ballots that mean the same, so that a count handles each group once, as the roadmap's
-phase 3 says. Two ballots are in one group when `keyOf` gives them the same key. The groups come in
+Groups the ballots that mean the same, so that a count handles each group once
+(docs/roadmap.md, "Phase 3: Tally engine"). Two ballots are in one group when `keyOf` gives them the same key. The groups come in
 the order in which each first appears, which a count must not depend on.
 @typeParam Ballot - The ballot type's shape.
 @param ballots - A poll's ballots, all of one ballot type.
@@ -39,27 +42,25 @@ same, such as {@link multiChoiceKey}.
 @returns Each group of ballots that mean the same, once.
 @example
 ```ts
-groupBallots([['bob', 'alice'], ['carol'], ['alice', 'bob']], multiChoiceKey); // [{ ballot: ['bob', 'alice'], ballots: 2n }, { ballot: ['carol'], ballots: 1n }]
+groupBallots([['bob', 'alice'], ['carol'], ['alice', 'bob']], multiChoiceKey); // [{ ballot: ['bob', 'alice'], size: 2n }, { ballot: ['carol'], size: 1n }]
 ```
 */
 export function groupBallots<Ballot>(
 	ballots: readonly Ballot[],
 	keyOf: (ballot: Ballot) => string,
 ): IdenticalBallots<Ballot>[] {
-	const groups = new Map<string, { readonly ballot: Ballot; size: number }>();
+	const one = integer(1);
+	const groups = new Map<string, IdenticalBallots<Ballot>>();
 	for (const ballot of ballots) {
 		const key = keyOf(ballot);
 		const group = groups.get(key);
 		if (group === undefined) {
-			groups.set(key, { ballot, size: 1 });
+			groups.set(key, { ballot, size: one });
 		} else {
-			group.size += 1;
+			groups.set(key, { ballot: group.ballot, size: add(group.size, one) });
 		}
 	}
-	return groups
-		.values()
-		.map(({ ballot, size }) => ({ ballot, ballots: integer(size) }))
-		.toArray();
+	return groups.values().toArray();
 }
 
 /**

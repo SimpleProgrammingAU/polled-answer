@@ -10,7 +10,7 @@ import { add, integer, multiply, type Integer } from './integer.ts';
 What {@link sumTotals} adds up: a poll's options and ballots, and what each ballot gives each option.
 @typeParam Ballot - The ballot type's shape.
 */
-export interface Summing<Ballot> {
+export interface SumInput<Ballot> {
 	/** The poll's options, each once, in the order the totals are to follow. */
 	readonly options: readonly OptionIdentifier[];
 	/** The poll's ballots, all of one ballot type. */
@@ -28,7 +28,7 @@ Adds up each option's total: the sum, over the poll's ballots, of what each ball
 It handles each group of ballots that mean the same once, and computes every total exactly, however
 large it grows.
 @typeParam Ballot - The ballot type's shape.
-@param summing - The options and ballots, and what each ballot gives each option.
+@param input - The options and ballots, and what each ballot gives each option.
 @returns Each option's total, by its identifier, in the options' order.
 @throws A {@link RangeError} when a ballot marks an option that isn't one of the poll's, rather than skipping it (ADR 0013), or gives one a number that isn't a safe integer.
 @example
@@ -42,10 +42,10 @@ export function sumTotals<Ballot>({
 	keyOf,
 	marksOf,
 	unmarked,
-}: Summing<Ballot>): Map<OptionIdentifier, Integer> {
+}: SumInput<Ballot>): Map<OptionIdentifier, Integer> {
 	const totals = new Map(options.map((option) => [option, integer(0)]));
 	const unmarkedValue = integer(unmarked);
-	for (const { ballot, ballots: size } of groupBallots(ballots, keyOf)) {
+	for (const { ballot, size } of groupBallots(ballots, keyOf)) {
 		const marks = new Map(marksOf(ballot));
 		for (const option of marks.keys()) {
 			if (!totals.has(option)) {

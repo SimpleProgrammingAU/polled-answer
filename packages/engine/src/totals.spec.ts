@@ -1,6 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import type { ScoredBallot } from './ballots.ts';
@@ -51,6 +52,29 @@ describe('sumTotals', () => {
 		expect(() => scored(['alice'], [{ erin: 1 }])).toThrow(RangeError);
 		expect(() => scored(['alice'], [JSON.parse('{ "__proto__": 1 }') as ScoredBallot])).toThrow(
 			RangeError,
+		);
+	});
+
+	it('gives the totals that adding up each ballot on its own gives', () => {
+		const options = ['alice', 'bob', '__proto__', 'constructor'];
+		const largest = Number.MAX_SAFE_INTEGER;
+		const score = fc.constantFrom(-largest, -2, 0, 3, largest);
+		const ballot = fc
+			.subarray(options)
+			.chain((marked) =>
+				fc.tuple(...marked.map((option) => fc.tuple(fc.constant(option), score))),
+			)
+			.map((pairs): ScoredBallot => Object.fromEntries(pairs));
+		fc.assert(
+			fc.property(fc.array(ballot, { maxLength: 30 }), score, (ballots, unmarked) => {
+				const oneByOne = options.map((option): [string, bigint] => {
+					const scores = ballots.map((each) =>
+						BigInt(Object.hasOwn(each, option) ? (each[option] ?? 0) : unmarked),
+					);
+					return [option, scores.reduce((sum, each) => sum + each, 0n)];
+				});
+				expect([...scored(options, ballots, unmarked)]).toStrictEqual(oneByOne);
+			}),
 		);
 	});
 

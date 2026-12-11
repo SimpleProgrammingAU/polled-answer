@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { scoredKey } from '../../ballots.ts';
-import type { CountInput, MethodCount } from '../../count.ts';
-import { electHighestTotal } from '../../highest-total.ts';
-import type { ScoreRules } from '../../rules.ts';
-import { sumTotals, totalsComputed } from '../../totals.ts';
+import { countByHighestTotal } from '../../highest-total.ts';
+import type { MethodCount } from '../../method-count.ts';
+import type { CountInput, ScoreRules } from '../../rules.ts';
+import { sumTotals } from '../../totals.ts';
 
 /**
 Counts a poll under Score's spec version 1 (docs/methods/specs/score/1.md). Each option's total is
@@ -14,7 +14,7 @@ scale's `min`. Every total is computed exactly, however large it grows, and the 
 highest total is elected. At its tie-break point Tie for first, the lot order alone breaks the tie.
 @param input - The poll's rules and options, its ballots, and its lot order.
 @returns The count's events, up to its result, and the option it elects.
-@throws A {@link RangeError} when a ballot scores an option that isn't one of the poll's, or gives a score that isn't a safe integer.
+@throws A {@link RangeError} when a ballot scores an option that isn't one of the poll's, a score or the scale's `min` isn't a safe integer, the poll has no options, or the lot order leaves out an option that ties for first.
 @example
 ```ts
 const { elected } = countScore({ rules: { method: 'score', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, scale: { min: -2, max: 2 } } }, options: ['alice', 'bob'], ballots: [{ alice: 2 }, { bob: 1 }, { bob: 1 }], lotOrder: ['alice', 'bob'] }); // ['bob']
@@ -33,6 +33,5 @@ export function countScore({
 		marksOf: (ballot) => Object.entries(ballot),
 		unmarked: rules.parameters.scale.min,
 	});
-	const { elected, events } = electHighestTotal(totals, lotOrder, 'tie-for-first');
-	return { events: [totalsComputed(totals), ...events], elected: [elected] };
+	return countByHighestTotal(totals, lotOrder);
 }
