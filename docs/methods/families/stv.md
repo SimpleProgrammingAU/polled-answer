@@ -1,6 +1,6 @@
 # Single transferable vote
 
-In the single transferable vote, a ballot ranks the options, and it counts for one option at a time: the one it ranks highest of those still in the count. When that option is eliminated, or is elected with more support than it needs, the ballot moves on to the next option it ranks. So a voter can rank first an option with little support, and if it's eliminated, their ballot still counts for their next choice. Few ballots end up counting for no one. Instant-runoff and Australian House of Representatives instant-runoff fill one seat this way. The other voting methods in the family fill several, so that each group of voters large enough to fill a share of the seats, who rank the same options highest, wins about that share.
+In the single transferable vote, a ballot ranks the options, and it counts for one option at a time: the one it ranks highest of those still in the count. When that option is excluded, or is elected with more support than it needs, the ballot moves on to the next option it ranks. So a voter can rank first an option with little support, and if it's excluded, their ballot still counts for their next choice. Few ballots end up counting for no one. Instant-runoff and Australian House of Representatives instant-runoff fill one seat this way. The other voting methods in the family fill several, so that each group of voters large enough to fill a share of the seats, who rank the same options highest, wins about that share.
 
 ## Voting methods
 

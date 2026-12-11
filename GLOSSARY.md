@@ -74,9 +74,29 @@ _Avoid_: Tie situation, tie-break step
 A poll's order of its options, drawn from its seed, which breaks any tie that a spec version's own rules leave, in favour of the option that comes first.
 _Avoid_: Random order, tie-breaking order, draw
 
+**Result**:
+What a poll's count gives: the options it elects to its seats, in the order its spec version gives them, with the engine version that counted it. An option that wins several seats, under a party-list method, is in it once for each.
+_Avoid_: Outcome
+
 **Trace**:
-The step-by-step account of how a count reached its result, such as which option was eliminated in each round and where its ballots went.
+The step-by-step account of how a count reached its result, such as which option was excluded in each round and where its ballots went.
 _Avoid_: Log, audit trail, explanation, breakdown
+
+**Round**:
+One of the numbered steps of a count under a voting method that counts in rounds, such as instant-runoff or Australian Senate STV. Under instant-runoff each round counts every ballot for the options still in the count, and under Australian Senate STV round 1 counts first preferences and each later round makes one transfer.
+_Avoid_: Count (for a round), stage
+
+**Total**:
+The number a count gives an option, to elect or exclude it by, such as how many ballots mark it under Plurality, its votes in an STV count with a quota, or its Borda score.
+_Avoid_: Count (for an option's total), tally (for an option's total)
+
+**Transfer**:
+A step of a count that moves ballots from an option to the options they rank next: an excluded option's ballots or, in an STV count with a quota, an elected option's ballots, which carry its surplus at a transfer value. Australian Senate STV transfers an excluded option's ballots in parcels, one transfer each.
+_Avoid_: Distribution (for a transfer)
+
+**Excluded option**:
+An option that a count stops counting ballots for, part-way through, so that its ballots count for the options they rank next. Instant-runoff's spec version 1 says it's eliminated.
+_Avoid_: Eliminated option (except about instant-runoff), defeated option
 
 **Exhausted ballot**:
 A ballot that stops counting for any option part-way through a count, because it ranks no option that's still in the count.
@@ -100,6 +120,18 @@ An option's total in an STV count with a quota, which decides whether it's elect
 **Head-to-head count**:
 For two options, how many ballots rank one above the other. A Condorcet method compares the options two at a time by their head-to-head counts.
 _Avoid_: Pairwise count, pairwise preference, preference matrix
+
+**Defeat**:
+One option beating another: more ballots rank the first above the second than rank the second above the first. When their head-to-head counts are equal, neither beats the other.
+_Avoid_: Link
+
+**Kept defeat**:
+A defeat that Ranked Pairs keeps: taking the defeats from the strongest, it keeps each one that doesn't close a cycle with those kept already, and sets the rest aside.
+_Avoid_: Locked-in defeat, affirmed defeat
+
+**Strength**:
+How strong a defeat is, which Schulze and Ranked Pairs each measure in their own way, such as by its margin under Ranked Pairs. Under Schulze, one option's strength over another is that of its strongest path of defeats to it, a path being as strong as its weakest defeat.
+_Avoid_: Beatpath
 
 **Engine version**:
 The version of the tally engine that counted a result, which the result records. What an engine version counts never changes: a fix is a new engine version, and a recount counts under it.

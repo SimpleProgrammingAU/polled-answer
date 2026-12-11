@@ -139,12 +139,29 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **Ballot types,** validated as [ballot types version 1](methods/ballot-types/1.md) defines them.
 - **Voting methods 1a–1c**, implemented from their specs. 1d trails as its specs are approved.
 - **Exact arithmetic:** integers and BigInt fractions only, with rounding only where a method's rules specify it. Identical ballots are grouped before counting.
-- **Trace schema v1:** `RoundStarted`, `CountsComputed`, `QuotaComputed`, `CandidateElected`, `CandidateEliminated`, `VotesTransferred`, `TieBroken`, `BallotExhausted` and `ResultDeclared`.
+- **Trace schema v1,** whose events are named in the [glossary](../GLOSSARY.md)'s terms:
+    - `RoundStarted`: a round starts, in a count that goes in rounds;
+    - `QuotaComputed`: the quota, in an STV count;
+    - `TotalsComputed`: each option's total, with the round's exhausted ballots under instant-runoff, or its exhausted votes and votes lost to rounding under Australian Senate STV;
+    - `HeadToHeadCountsComputed`: each option's head-to-head count over each other option;
+    - `StrengthsComputed`: each option's strength over each other option, under Schulze;
+    - `DefeatKept` and `DefeatSetAside`: each defeat that Ranked Pairs keeps or sets aside, in the order it takes them, which the schema fixes where the spec leaves it open;
+    - `BallotsTransferred`: a transfer, with the ballots each option receives and those that are exhausted;
+    - `OptionElected` and `OptionExcluded`: an option elected or excluded;
+    - `TieBroken`: a tie broken, as [tie-break framework version 1](methods/tie-breaks/1.md#what-the-trace-records) says;
+    - `ResultDeclared`: the result.
+
+    These cover voting methods 1a–1c. A 1d method whose count they can't express, such as a party-list method's allocation of seats, brings its events in a later version of the trace schema.
+
+    Every number a count works out from the ballots, such as a total, is written as a decimal string, and a fraction, such as a transfer value, as one string of its numerator and denominator, such as `3/8` ([ADR 0014](adr/0014-a-trace-writes-a-counts-numbers-as-decimal-strings.md)).
+
+- **The result,** in trace schema v1: the engine version that counted it, and the options elected, one for each seat filled, in the order the spec version gives them, so an option that wins several seats, under a party-list method, is in it once for each. A result that calls for a runoff, or reports a tie, waits for a later version of the trace schema, with [runoff polls](#later).
 - **Tests:**
     - unit tests per method;
     - property-based tests, such as "ballot order never changes the result" and "a Condorcet method always elects the Condorcet winner when one exists";
     - golden tests against each spec's worked examples and datasets, including the AEC's official distributions of preferences;
-    - cross-checks against independent implementations.
+    - cross-checks against independent implementations;
+    - a trace that holds a total beyond JavaScript's safe integer range, as Score's can.
 
 **Exit:** 1a–1c pass their golden and property tests and produce traces. The engine counts the largest Senate state dataset in **under 5 minutes** on the production server, and runs in the browser on polls of up to **100,000 ballots**. These targets can be revised.
 
