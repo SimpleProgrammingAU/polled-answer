@@ -118,6 +118,6 @@ export interface BallotInput {
 	readonly rules: Rules;
 	/** The poll's options, each once. */
 	readonly options: readonly OptionIdentifier[];
-	/** The ballot, of any shape, such as a value parsed from JSON. */
+	/** The ballot, which may be any value parsed from JSON, whatever its shape. */
 	readonly ballot: unknown;
 }

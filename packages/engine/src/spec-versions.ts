@@ -30,7 +30,7 @@ const byKey = new Map<string, SpecVersion<Rules>>(Object.entries(specVersions));
 Finds the spec version that a poll's rules name, among those the engine counts.
 @param rules - What the poll is counted under: its voting method, spec version and parameters.
 @returns Its entry: the ballot type its voting method counts, the parameters it fixes, and its count.
-@throws A {@link RangeError} when the engine counts no such spec version, including when the spec version is given as a string, such as `'1'`.
+@throws A {@link RangeError} when the engine counts no such spec version, including when the spec version is given as a string, such as `'1'`, or when the voting method isn't named by a string or the spec version by a number.
 @example
 ```ts
 const { ballotType } = specVersionOf({ method: 'approval', specVersion: 1, parameters: { marked: { min: 1, max: 'all' } } }); // 'multi-choice'
@@ -38,6 +38,15 @@ const { ballotType } = specVersionOf({ method: 'approval', specVersion: 1, param
 */
 export function specVersionOf(rules: Rules): SpecVersion<Rules> {
 	const { method, specVersion } = rules;
+	// A caller in JavaScript, or with JSON, could pass anything, and not every value can be written.
+	if (
+		typeof method !== 'string' ||
+		(typeof specVersion !== 'number' && typeof specVersion !== 'string')
+	) {
+		throw new RangeError(
+			"A poll's rules name their voting method with a string, and their spec version with a number.",
+		);
+	}
 	// JSON, so that a spec version given as a string, such as `'1'`, names none.
 	const found = byKey.get(`${method}/${JSON.stringify(specVersion)}`);
 	if (found === undefined) {

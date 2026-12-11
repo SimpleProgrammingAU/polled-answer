@@ -9,6 +9,17 @@ export type BallotTypeId = 'single-choice' | 'multi-choice' | 'ranked' | 'scored
 /** A ballot type's parameter's identifier, as ballot types version 1's `1.json` gives it. */
 export type ParameterId = 'marked' | 'equalRankings' | 'scale' | 'grades';
 
+/** A kind of parameter, which says what values it takes (docs/methods/README.md, "The parameter format"). */
+export type ParameterKind = 'boolean' | 'count' | 'range' | 'labels' | 'size';
+
+/** A parameter that a spec version adds to its ballot type's, as its `<n>.json`'s `parameters` defines it. */
+export interface AddedParameter {
+	/** Its identifier, which the poll's parameters name it by. */
+	readonly id: string;
+	/** Its kind, which says what values it takes. */
+	readonly kind: ParameterKind;
+}
+
 /**
 A rule of ballot types version 1 that a ballot can break, one for each rule it states
 (docs/methods/ballot-types/1.md, "Validity" and each ballot type's section):
@@ -61,8 +72,8 @@ export interface CountedBallots {
 	readonly ballotType: BallotTypeId;
 	/** Each of the ballot type's parameters it fixes, at the value it fixes it, as its `<n>.json`'s `fixedParameters` gives them. */
 	readonly fixedParameters: Readonly<Partial<Record<ParameterId, unknown>>>;
-	/** Each parameter it adds to its ballot type's, such as `seats`, by its identifier, as its `<n>.json`'s `parameters` gives them. Its count reads them, not a check of a ballot. */
-	readonly addedParameters: readonly string[];
+	/** Each parameter it adds to its ballot type's, such as `seats`, with its kind, as its `<n>.json`'s `parameters` gives them. A check of a ballot checks that the poll gives each a value of its kind, and its count reads them. */
+	readonly addedParameters: readonly AddedParameter[];
 }
 
 /** What {@link ballotChecker} checks a poll's ballots against. */
@@ -78,14 +89,16 @@ export interface CheckerInput {
 /**
 Makes the check of a poll's ballots against its ballot type, with the parameters its rules give
 and any its spec version fixes, as ballot types version 1 defines them
-(docs/methods/ballot-types/1.md). The check takes a ballot of any shape, such as parsed JSON, and
+(docs/methods/ballot-types/1.md). The check takes any value parsed from JSON as a ballot, and
 gives every rule it breaks, in the order the ballot holds what each concerns, with those that
-concern the whole ballot last. A ballot that isn't its ballot type's shape breaks only `shape`. A
+concern the whole ballot last. That's an array's order, or an object's as `Object.entries` gives
+it, which puts names that are array indices, such as `1`, first. A ballot that isn't its ballot
+type's shape breaks only `shape`. A
 ballot marks each option it names wherever an identifier may stand, once, whether or not it's one
 of the poll's.
 @param input - The ballots the poll's spec version counts, and the poll's parameters and options.
 @returns The check, which gives a ballot's problems, or none when it's valid.
-@throws A {@link RangeError} when the poll's parameters aren't an object, leave out one that the ballot type takes and the spec version doesn't fix, hold one that neither the ballot type takes nor the spec version adds, hold one that the spec version fixes, or hold one that the parameter format refuses (docs/methods/README.md, "The parameter format"), or when the spec version fixes one that the ballot type doesn't take.
+@throws A {@link RangeError} when the poll's parameters aren't an object, leave out one that the ballot type takes and the spec version doesn't fix, or one that the spec version adds, hold one that neither the ballot type takes nor the spec version adds, hold one that the spec version fixes, or hold one that the parameter format refuses for its kind (docs/methods/README.md, "The parameter format"), or when the spec version fixes one that the ballot type doesn't take.
 @example
 ```ts
 const check = ballotChecker({ counted: { ballotType: 'multi-choice', fixedParameters: {}, addedParameters: [] }, parameters: { marked: { min: 1, max: 'all' } }, options: ['alice', 'bob'] });
@@ -98,8 +111,8 @@ export function ballotChecker({
 	options,
 }: CheckerInput): (ballot: unknown) => readonly BallotProblem[] {
 	const ballotType = ballotTypes[counted.ballotType];
-	const read = parameterReader(counted, ballotType.parameters, parameters);
 	const optionCount = options.length;
+	const read = parameterReader(counted, ballotType.parameters, parameters, optionCount);
 	const terms: Terms = {
 		options: new Set(options),
 		optionCount,
@@ -233,22 +246,25 @@ function checkOne(
 	terms: Terms,
 ): readonly BallotProblem[] {
 	const reading: Reading = { terms, problems: [], marks: new Set() };
-	const wrongShape: BallotProblem = {
-		rule: 'shape',
-		path: '',
-		message: `A ${ballotType} ballot is ${shapeNames[shape.holds]}, not ${kindOf(ballot)}.`,
+	// Built only for a ballot of another shape, which is its only problem.
+	const wrongShape = (): BallotProblem => {
+		return {
+			rule: 'shape',
+			path: '',
+			message: `A ${ballotType} ballot is ${shapeNames[shape.holds]}, not ${kindOf(ballot)}.`,
+		};
 	};
 	switch (shape.holds) {
 		case 'string': {
 			if (typeof ballot !== 'string') {
-				return [wrongShape];
+				return [wrongShape()];
 			}
 			mark(reading, ballot, '');
 			break;
 		}
 		case 'array': {
 			if (!isList(ballot)) {
-				return [wrongShape];
+				return [wrongShape()];
 			}
 			for (const [index, entry] of ballot.entries()) {
 				const path = `/${String(index)}`;
@@ -261,8 +277,8 @@ function checkOne(
 			break;
 		}
 		case 'object': {
-			if (!isRecord(ballot)) {
-				return [wrongShape];
+			if (!isPlainObject(ballot)) {
+				return [wrongShape()];
 			}
 			for (const [option, value] of Object.entries(ballot)) {
 				const path = pointerTo(option);
@@ -361,7 +377,7 @@ function checkRankedEntry(
 function scoreProblem(option: string, score: unknown, scale: Bounds): Problem | undefined {
 	const whose = `${JSON.stringify(option)}'s score`;
 	if (typeof score !== 'number') {
-		return { rule: 'score', message: `${whose} is ${kindOf(score)}, not an integer.` };
+		return { rule: 'score', message: `${whose} is ${kindOf(score)}, not a number.` };
 	}
 	// eslint-disable-next-line unicorn/prefer-number-is-safe-integer -- An integer outside the safe range breaks a rule of its own, so this tells it from a fraction.
 	if (!Number.isInteger(score)) {
@@ -440,12 +456,13 @@ function markedMessage({ marks, terms }: Reading): string {
 }
 
 // Gives each of the ballot type's parameters, from the poll's or the spec version's fixed ones,
-// having refused any that the ballot type doesn't take, the spec version doesn't add, or the spec
-// version fixes.
+// having checked each the spec version adds, and refused any that the ballot type doesn't take, the
+// spec version doesn't add, or the spec version fixes.
 function parameterReader(
 	{ ballotType, fixedParameters, addedParameters }: CountedBallots,
 	taken: readonly ParameterId[],
 	parameters: unknown,
+	optionCount: number,
 ): (id: ParameterId) => unknown {
 	const takes = new Set<string>(taken);
 	for (const id of Object.keys(fixedParameters)) {
@@ -458,7 +475,15 @@ function parameterReader(
 	if (!isRecord(parameters)) {
 		throw new RangeError(`A poll's parameters are an object, not ${kindOf(parameters)}.`);
 	}
-	const adds = new Set(addedParameters);
+	const adds = new Set(addedParameters.map(({ id }) => id));
+	for (const { id, kind } of addedParameters) {
+		if (!Object.hasOwn(parameters, id)) {
+			throw new RangeError(
+				`The poll's spec version adds the parameter ${id}, which is missing.`,
+			);
+		}
+		checkKind(id, kind, parameters[id], optionCount);
+	}
 	for (const id of Object.keys(parameters)) {
 		if (!takes.has(id) && !adds.has(id)) {
 			throw new RangeError(
@@ -482,8 +507,45 @@ function parameterReader(
 	};
 }
 
+// Refuses a parameter's value that the parameter format doesn't allow for its kind.
+function checkKind(id: string, kind: ParameterKind, value: unknown, optionCount: number): void {
+	switch (kind) {
+		case 'boolean': {
+			isTrue(id, value);
+			break;
+		}
+		case 'count': {
+			countOf(id, value, optionCount);
+			break;
+		}
+		case 'range': {
+			rangeOf(id, value);
+			break;
+		}
+		case 'labels': {
+			labelsOf(id, value);
+			break;
+		}
+		case 'size': {
+			sizeOf(id, value);
+			break;
+		}
+	}
+}
+
+// A `size` parameter's value: a safe integer of at least 1, which the number of options doesn't
+// bound.
+function sizeOf(id: string, value: unknown): number {
+	if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+		throw new RangeError(
+			`The parameter ${id} must be a safe integer of at least 1, not ${describe(value)}.`,
+		);
+	}
+	return value;
+}
+
 // A `count` parameter's value, with each bound read against the number of options.
-function countOf(id: ParameterId, value: unknown, optionCount: number): Bounds {
+function countOf(id: string, value: unknown, optionCount: number): Bounds {
 	const bounds = minMaxOf(id, value);
 	const min = countBound(id, bounds.min, optionCount);
 	const max = countBound(id, bounds.max, optionCount);
@@ -497,7 +559,7 @@ function countOf(id: ParameterId, value: unknown, optionCount: number): Bounds {
 
 // One bound of a `count` parameter: `'all'` or a safe integer of at least 1, which stands for the
 // number of options when it's larger.
-function countBound(id: ParameterId, value: unknown, optionCount: number): number {
+function countBound(id: string, value: unknown, optionCount: number): number {
 	if (value === 'all') {
 		return optionCount;
 	}
@@ -510,7 +572,7 @@ function countBound(id: ParameterId, value: unknown, optionCount: number): numbe
 }
 
 // Whether a `boolean` parameter is `true`.
-function isTrue(id: ParameterId, value: unknown): boolean {
+function isTrue(id: string, value: unknown): boolean {
 	if (typeof value !== 'boolean') {
 		throw new RangeError(`The parameter ${id} must be true or false, not ${describe(value)}.`);
 	}
@@ -518,7 +580,7 @@ function isTrue(id: ParameterId, value: unknown): boolean {
 }
 
 // A `range` parameter's value: two safe integers, with `min` less than `max`.
-function rangeOf(id: ParameterId, value: unknown): Bounds {
+function rangeOf(id: string, value: unknown): Bounds {
 	const bounds = minMaxOf(id, value);
 	const min = rangeBound(id, bounds.min);
 	const max = rangeBound(id, bounds.max);
@@ -529,7 +591,7 @@ function rangeOf(id: ParameterId, value: unknown): Bounds {
 }
 
 // One bound of a `range` parameter: a safe integer.
-function rangeBound(id: ParameterId, value: unknown): number {
+function rangeBound(id: string, value: unknown): number {
 	if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
 		throw new RangeError(
 			`The parameter ${id}'s min and max must each be a safe integer, not ${describe(value)}.`,
@@ -540,10 +602,7 @@ function rangeBound(id: ParameterId, value: unknown): number {
 
 // A `count` or `range` parameter's value, as written: an object holding `min` and `max`, and
 // nothing else.
-function minMaxOf(
-	id: ParameterId,
-	value: unknown,
-): { readonly min: unknown; readonly max: unknown } {
+function minMaxOf(id: string, value: unknown): { readonly min: unknown; readonly max: unknown } {
 	if (!isRecord(value) || !hasOnly(value, ['min', 'max'])) {
 		throw new RangeError(`The parameter ${id} must be an object holding only min and max.`);
 	}
@@ -551,7 +610,7 @@ function minMaxOf(
 }
 
 // A `labels` parameter's value: two or more strings, all different and none empty.
-function labelsOf(id: ParameterId, value: unknown): ReadonlySet<string> {
+function labelsOf(id: string, value: unknown): ReadonlySet<string> {
 	if (!isList(value)) {
 		throw new RangeError(`The parameter ${id} must be an array, not ${kindOf(value)}.`);
 	}
@@ -581,6 +640,16 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+// Whether a value is an object as JSON makes one, with no prototype but `Object`'s, so not a Map,
+// a Date or the like, whose members aren't what it holds.
+function isPlainObject(value: unknown): value is Readonly<Record<string, unknown>> {
+	if (!isRecord(value)) {
+		return false;
+	}
+	const prototype: unknown = Object.getPrototypeOf(value);
+	return prototype === Object.prototype || prototype === null;
+}
+
 function isList(value: unknown): value is readonly unknown[] {
 	return Array.isArray(value);
 }
@@ -597,8 +666,19 @@ function kindOf(value: unknown): string {
 	if (value === null) {
 		return 'null';
 	}
-	return Array.isArray(value) ? 'an array' : kinds[typeof value];
+	if (Array.isArray(value)) {
+		return 'an array';
+	}
+	if (typeof value === 'object' && !isPlainObject(value)) {
+		// Such as a Map or a Date, by the name its type gives it.
+		const name = Object.prototype.toString.call(value).slice(8, -1);
+		return `${vowels.has(name.charAt(0)) ? 'an' : 'a'} ${name}`;
+	}
+	return kinds[typeof value];
 }
+
+// The letters that a type's name takes `an` before, such as `an Error`.
+const vowels = new Set(['A', 'E', 'I', 'O', 'U']);
 
 // Each type that `typeof` gives, as a message names a value of that type.
 const kinds: Readonly<

@@ -24,11 +24,13 @@ describe('specVersions', () => {
 			const entry = specFile(method, 'method.json') as { readonly ballotType: string };
 			const version = specFile(method, `${number}.json`) as {
 				readonly fixedParameters?: Readonly<Record<string, unknown>>;
-				readonly parameters: readonly { readonly id: string }[];
+				readonly parameters: readonly { readonly id: string; readonly kind: string }[];
 			};
 			expect(ballotType).toBe(entry.ballotType);
 			expect(fixedParameters).toStrictEqual(version.fixedParameters ?? {});
-			expect(addedParameters).toStrictEqual(version.parameters.map(({ id }) => id));
+			expect(addedParameters).toStrictEqual(
+				version.parameters.map(({ id, kind }) => ({ id, kind })),
+			);
 		},
 	);
 });
@@ -40,12 +42,15 @@ describe('specVersionOf', () => {
 	});
 
 	it.each([
-		['__proto__', 1],
-		['toString', 1],
-		['constructor', 1],
-		['plurality', '1'],
-		['plurality', 2],
-	])('finds none for %s, spec version %j', (method, specVersion) => {
+		['a voting method named __proto__', '__proto__', 1],
+		['a voting method named toString', 'toString', 1],
+		['a voting method named constructor', 'constructor', 1],
+		['a spec version given as a string', 'plurality', '1'],
+		['a spec version the engine does not count', 'plurality', 2],
+		['a voting method given as a symbol', Symbol('plurality'), 1],
+		['a spec version given as a bigint', 'plurality', 1n],
+		['no spec version', 'plurality', undefined],
+	])('finds none for %s', (_, method, specVersion) => {
 		const rules = { method, specVersion, parameters: {} } as unknown as Rules;
 		expect(() => specVersionOf(rules)).toThrow(RangeError);
 	});

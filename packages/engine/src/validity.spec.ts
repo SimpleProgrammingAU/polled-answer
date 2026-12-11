@@ -39,7 +39,7 @@ function check(
 function counted(
 	ballotType: BallotTypeId,
 	fixedParameters: CountedBallots['fixedParameters'] = {},
-	addedParameters: readonly string[] = [],
+	addedParameters: CountedBallots['addedParameters'] = [],
 ): CountedBallots {
 	return { ballotType, fixedParameters, addedParameters };
 }
@@ -376,7 +376,8 @@ describe('the shape of a ballot', () => {
 		[Infinity, '"alice"\'s score, Infinity, isn\'t an integer.'],
 		[6, '"alice"\'s score, 6, is above the scale, which ends at 5.'],
 		[-1, '"alice"\'s score, -1, is below the scale, which starts at 0.'],
-		[true, '"alice"\'s score is a boolean, not an integer.'],
+		[true, '"alice"\'s score is a boolean, not a number.'],
+		[5n, '"alice"\'s score is a bigint, not a number.'],
 	])('refuses a score of %s', (score, message) => {
 		const ballot = Object.fromEntries([['alice', score]]);
 		expect(
@@ -411,6 +412,21 @@ describe('the shape of a ballot', () => {
 		expect(check('graded', { marked: anyNumber, grades }, ballot)).toStrictEqual([
 			{ rule: 'grade', path: '/alice', message },
 		]);
+	});
+
+	it('refuses an object that JSON would not make, such as a Map, as a scored ballot', () => {
+		const parameters = { marked: anyNumber, scale: { min: 0, max: 5 } };
+		for (const [ballot, kind] of [
+			[new Map([['alice', 1]]), 'a Map'],
+			[new Set(['alice']), 'a Set'],
+			[new Error('alice'), 'an Error'],
+		] as const) {
+			expect(check('scored', parameters, ballot)).toStrictEqual([
+				{ rule: 'shape', path: '', message: `A scored ballot is an object, not ${kind}.` },
+			]);
+		}
+		const bare = Object.assign(Object.create(null) as Record<string, unknown>, { alice: 1 });
+		expect(check('scored', parameters, bare)).toStrictEqual([]);
 	});
 
 	it("points at a member whose name holds JSON Pointer's own characters", () => {
@@ -571,22 +587,61 @@ describe('the parameters', () => {
 		);
 	});
 
-	it('let through those the spec version adds, which its count reads', () => {
-		const check = ballotChecker({
-			counted: counted('ranked', { equalRankings: false }, ['seats']),
-			parameters: { marked: anyNumber, seats: 2 },
-			options,
-		});
-		expect(check(['alice', 'bob'])).toStrictEqual([]);
-		expect(() => {
-			return ballotChecker({
-				counted: counted('ranked', { equalRankings: false }, ['seats']),
-				parameters: { marked: anyNumber, quota: 'droop' },
+	describe('that the spec version adds', () => {
+		const seats = { id: 'seats', kind: 'size' } as const;
+
+		// Makes the check of ranked ballots for a spec version that fixes equal rankings and adds
+		// `seats`, as Australian Senate STV's does.
+		function senate(parameters: Readonly<Record<string, unknown>>): void {
+			ballotChecker({
+				counted: counted('ranked', { equalRankings: false }, [seats]),
+				parameters: { marked: anyNumber, ...parameters },
 				options,
 			});
-		}).toThrow(
-			'A ranked ballot takes no parameter "quota", and the poll\'s spec version adds none of that name.',
-		);
+		}
+
+		it('are taken, and left to its count to read', () => {
+			const check = ballotChecker({
+				counted: counted('ranked', { equalRankings: false }, [seats]),
+				parameters: { marked: anyNumber, seats: 12 },
+				options,
+			});
+			expect(check(['alice', 'bob'])).toStrictEqual([]);
+		});
+
+		it('are refused when one is missing', () => {
+			expect(() => {
+				senate({});
+			}).toThrow("The poll's spec version adds the parameter seats, which is missing.");
+		});
+
+		it('do not stand for any other parameter', () => {
+			expect(() => {
+				senate({ seats: 2, quota: 'droop' });
+			}).toThrow(
+				'A ranked ballot takes no parameter "quota", and the poll\'s spec version adds none of that name.',
+			);
+		});
+
+		it.each([
+			['boolean', true, 'yes'],
+			['count', { min: 1, max: 'all' }, { min: 0, max: 'all' }],
+			['range', { min: 0, max: 5 }, { min: 5, max: 0 }],
+			['labels', ['Good', 'Poor'], ['Good']],
+			['size', 12, 0],
+			['size', 2 ** 52, 2.5],
+			['size', 1, '1'],
+		] as const)('are checked as their kind, %s', (kind, valid, invalid) => {
+			const make = (value: unknown) => {
+				return ballotChecker({
+					counted: counted('single-choice', {}, [{ id: 'added', kind }]),
+					parameters: { added: value },
+					options,
+				});
+			};
+			expect(make(valid)('alice')).toStrictEqual([]);
+			expect(() => make(invalid)).toThrow(RangeError);
+		});
 	});
 });
 
@@ -612,7 +667,7 @@ describe('the check', () => {
 	]);
 
 	it.each(parameterSets)(
-		'never throws on any value as a %s ballot, and gives only the rules there are',
+		'never throws on any JSON value, or other plain data, as a %s ballot, and gives only the rules there are',
 		(ballotType, parameters) => {
 			const checkBallot = ballotChecker({
 				counted: counted(ballotType),

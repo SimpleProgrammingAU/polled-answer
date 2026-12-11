@@ -120,8 +120,8 @@ spec version adds to it (docs/methods/ballot-types/1.md), before the poll accept
 rule the ballot breaks, each where in the ballot it breaks it, so that whoever sent the ballot can
 be told what to fix. It checks the value it's given, so a repeated member name in JSON, which
 parsing drops, is the parser's to refuse.
-@param input - The poll's rules and options, and the ballot, of any shape.
-@returns Every rule the ballot breaks, in the order the ballot holds what each concerns, with those that concern the whole ballot last, or none when it's valid.
+@param input - The poll's rules and options, and the ballot, which may be any value parsed from JSON.
+@returns Every rule the ballot breaks, in the order the ballot holds what each concerns, which for an object is the order `Object.entries` gives, with names that are array indices first, and with those that concern the whole ballot last, or none when it's valid.
 @throws A {@link RangeError} when the poll has no options, repeats one or has an identifier that's empty or isn't a string, the engine counts no such spec version of the voting method, or the poll's parameters aren't the ones its spec version takes, in the parameter format.
 @example
 ```ts
@@ -139,7 +139,7 @@ export function checkBallot({ rules, options, ballot }: BallotInput): readonly B
 function checkOptions(options: readonly OptionIdentifier[]): void {
 	const distinct = new Set(options);
 	if (distinct.size === 0) {
-		throw new RangeError('A count needs at least one option.');
+		throw new RangeError('A poll needs at least one option.');
 	}
 	if (options.some((option) => !isIdentifier(option))) {
 		throw new RangeError("An option's identifier is a string that isn't empty.");
