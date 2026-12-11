@@ -12,6 +12,7 @@ The tally engine: it counts a poll's ballots under its voting method and explain
 | Approval       | [1](../../docs/methods/specs/approval/1.md)       | [`methods/approval/1.ts`](src/methods/approval/1.ts)             |
 | Score          | [1](../../docs/methods/specs/score/1.md)          | [`methods/score/1.ts`](src/methods/score/1.ts)                   |
 | Instant-runoff | [1](../../docs/methods/specs/instant-runoff/1.md) | [`methods/instant-runoff/1.ts`](src/methods/instant-runoff/1.ts) |
+| Borda count    | [1](../../docs/methods/specs/borda/1.md)          | [`methods/borda/1.ts`](src/methods/borda/1.ts)                   |
 
 The other voting methods of phase 3 of the [roadmap](../../docs/roadmap.md#phase-3-tally-engine) arrive as their counts are built. Before counting, each groups the ballots that mean the same, so that it handles each group once.
 

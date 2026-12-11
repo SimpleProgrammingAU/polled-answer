@@ -38,6 +38,26 @@ describe('sumTotals', () => {
 		]);
 	});
 
+	it('gives the options a ballot leaves unmarked what a function of the ballot gives, once for each group of ballots that mean the same', () => {
+		const asked: (readonly string[])[] = [];
+		const totals = sumTotals({
+			options: ['alice', 'bob', 'carol'],
+			ballots: [['alice'], ['bob', 'carol'], ['alice']],
+			keyOf: JSON.stringify,
+			marksOf: (ballot) => ballot.map((option) => [option, 2] as const),
+			unmarked: (ballot) => {
+				asked.push(ballot);
+				return -ballot.length;
+			},
+		});
+		expect([...totals]).toStrictEqual([
+			['alice', 2n],
+			['bob', 0n],
+			['carol', 0n],
+		]);
+		expect(asked).toStrictEqual([['alice'], ['bob', 'carol']]);
+	});
+
 	it("counts options named like an object's own properties", () => {
 		const options = ['__proto__', 'constructor', 'toString'];
 		const ballots = [JSON.parse('{ "__proto__": 2, "constructor": 1 }') as ScoredBallot];
@@ -93,6 +113,19 @@ describe('sumTotals', () => {
 
 	it('refuses a mark that is not a safe integer', () => {
 		expect(() => scored(['alice'], [{ alice: 2.5 }])).toThrow(RangeError);
+	});
+
+	it('refuses a value for an unmarked option that is not a safe integer, from a number or a function', () => {
+		expect(() => scored(['alice'], [], 2 ** 53)).toThrow(RangeError);
+		expect(() => {
+			return sumTotals({
+				options: ['alice', 'bob'],
+				ballots: [['alice']],
+				keyOf: JSON.stringify,
+				marksOf: (ballot) => ballot.map((option) => [option, 1] as const),
+				unmarked: () => 0.5,
+			});
+		}).toThrow(RangeError);
 	});
 });
 

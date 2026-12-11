@@ -21,6 +21,8 @@ export type {
 	BallotInput,
 	BallotOf,
 	BallotTypes,
+	BordaParameters,
+	BordaRules,
 	CountInput,
 	CountValue,
 	InstantRunoffParameters,
