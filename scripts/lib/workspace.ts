@@ -84,13 +84,15 @@ export function isSamePath(a: string, b: string): boolean {
 	return path.relative(a, b) === '';
 }
 
-// The byte-order mark an editor can start a UTF-8 file with.
-const byteOrderMark = String.fromCodePoint(0xfe_ff);
+// The byte-order marks a text can start with, however many.
+const leadingByteOrderMarks = new RegExp(`^${String.fromCodePoint(0xfe_ff)}+`, 'v');
 
 /**
-Drops the byte-order mark an editor can start a UTF-8 file with, which Prettier keeps. The Markdown
-parser leaves one out of its offsets, so a heading read from the text with it would start a
-character early, and `JSON.parse` fails on one. A mark anywhere but first stays.
+Drops the byte-order mark an editor can start a UTF-8 file with, which Prettier keeps, and any more
+after it. The Markdown parser leaves a leading mark out of its offsets, so a heading read from the
+text with it would start a character early, and `JSON.parse` fails on one. Lint drops two, since
+ESLint drops one and its Markdown parser the next, so dropping them all reads a file's headings as
+lint does. A mark after the text's first character stays.
 @param text - The text, such as a file's as Git gives it.
 @returns The text, without a mark at its start.
 @example
@@ -99,13 +101,14 @@ withoutByteOrderMark(`${String.fromCodePoint(0xfe_ff)}# Changelog\n`); // '# Cha
 ```
 */
 export function withoutByteOrderMark(text: string): string {
-	return text.startsWith(byteOrderMark) ? text.slice(byteOrderMark.length) : text;
+	return text.replace(leadingByteOrderMarks, '');
 }
 
 /**
-Reads a text file as UTF-8, without the byte-order mark an editor can start it with
-({@link withoutByteOrderMark}). The tooling reads every text file this way (CONTRIBUTING.md,
-"Portability"), but for the tsconfigs that TypeScript reads, which drops the mark itself.
+Reads a text file as UTF-8, without the byte-order marks an editor can start it with
+({@link withoutByteOrderMark}). The tooling reads every text file it parses itself this way
+(CONTRIBUTING.md, "Portability"). TypeScript reads tsconfigs, and ESLint the files it lints, and
+both drop the mark themselves.
 @param file - The file's path.
 @returns Its text.
 @example

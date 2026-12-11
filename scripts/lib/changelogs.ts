@@ -39,7 +39,7 @@ function hasChange(node: Nodes): boolean {
 
 /**
 Reads a changelog's `##` sections. A heading's text is read as written, so a version in a code span or a link doesn't read as a version.
-@param changelog - The changelog's text.
+@param changelog - The changelog's text, without a byte-order mark, as `readText` (scripts/lib/workspace.ts) reads it.
 @returns Each `##` heading's section, in order.
 @throws An {@link AssertionError} when the Markdown parser fails, or gives a heading no position.
 */
@@ -129,7 +129,7 @@ package, except an `## Unreleased` section, which lists the changes since the pa
 released and comes first, once. Each section lists at least one change.
 @param directory - The package's directory, from the repository's root, such as `packages/api`.
 @param version - The version in its package.json, or nothing (`''`) when it has none.
-@param changelog - Its `CHANGELOG.md`, or nothing when it has none.
+@param changelog - Its `CHANGELOG.md`, without a byte-order mark, as `packageChangelog` (scripts/lib/workspace.ts) reads it, or nothing when it has none.
 @returns A message for each way the changelog falls short, or none.
 @throws An {@link AssertionError} when the Markdown parser fails, or gives a heading no position.
 @example
@@ -207,9 +207,10 @@ Tells whether a package's changelog has an `## Unreleased` section, which lists 
 for its next package release. The heading is read as written, as `changelogViolations` reads it.
 Lint's config calls it as it loads, so it never throws: a changelog the Markdown parser can't read
 counts as having the section, and lint reports the changelog itself instead.
-@param changelog - The changelog's text, or nothing when the package has none.
+@param changelog - The changelog's text, without a byte-order mark, as `packageChangelog`
+(scripts/lib/workspace.ts) reads it, or nothing when the package has none.
 @returns Whether a `##` heading is `Unreleased`, or `true` when the parser fails on the changelog or
-doesn't place a heading's text.
+doesn't place a heading's text, or the text starts with a byte-order mark.
 @example
 ```ts
 hasUnreleased('# Changelog\n\n## Unreleased\n\n- A change.\n'); // true

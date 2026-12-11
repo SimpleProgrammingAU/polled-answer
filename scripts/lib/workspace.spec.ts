@@ -42,14 +42,10 @@ function workspace(...files: string[]): string {
 
 describe('withoutByteOrderMark', () => {
 	it.each([
-		['one mark', `${byteOrderMark}# Changelog\n`, '# Changelog\n'],
-		[
-			'two marks, keeping the second as text',
-			`${byteOrderMark}${byteOrderMark}#`,
-			`${byteOrderMark}#`,
-		],
-	])('drops the first mark from text that starts with %s', (_, text, rest) => {
-		expect(withoutByteOrderMark(text)).toBe(rest);
+		['one mark', `${byteOrderMark}# Changelog\n`],
+		['two marks, as lint drops', `${byteOrderMark}${byteOrderMark}# Changelog\n`],
+	])('drops every mark from text that starts with %s', (_, text) => {
+		expect(withoutByteOrderMark(text)).toBe('# Changelog\n');
 	});
 
 	it.each([
