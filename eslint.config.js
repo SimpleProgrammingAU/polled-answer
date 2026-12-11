@@ -31,6 +31,7 @@ import { versionTags } from './eslint/version-tags.ts';
 import { hasUnreleased } from './scripts/lib/changelogs.ts';
 import {
 	code,
+	codeIn,
 	documentedCode,
 	exampleCode,
 	ignored,
@@ -196,6 +197,14 @@ export default defineConfig(
 		},
 	},
 	determinism,
+	{
+		// The engine's sources must run in browsers that lack ES2025's iterator helpers, which its
+		// tsconfig.src.json leaves out of their types, so they spread an iterator into an array instead.
+		files: [codeIn('packages/engine/src')],
+		rules: {
+			'unicorn/prefer-iterator-to-array': 'off',
+		},
+	},
 	apiSpecs,
 	{
 		// Doc comments: a package's API has them (eslint/package-api.ts), and every doc comment is

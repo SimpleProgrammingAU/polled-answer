@@ -18,15 +18,17 @@ export type Integer = bigint & {
 Makes an {@link Integer} of a whole number.
 @param value - A safe integer, such as a score on a ballot, or a `bigint` of any size.
 @returns The same whole number, as an {@link Integer}.
-@throws A {@link RangeError} when `value` is a `number` that isn't a safe integer, since it may not be the number it was meant to be.
+@throws A {@link RangeError} when `value` is neither a `bigint` nor a safe integer, such as a `number` that may not be the number it was meant to be, or a string that only looks like one.
 @example
 ```ts
 integer(5); // 5n
 ```
 */
 export function integer(value: number | bigint): Integer {
-	if (typeof value === 'number' && !Number.isSafeInteger(value)) {
-		throw new RangeError(`An Integer is made from a safe integer, not ${String(value)}.`);
+	if (typeof value !== 'bigint' && !Number.isSafeInteger(value)) {
+		throw new RangeError(
+			`An Integer is made from a safe integer or a bigint, not ${String(value)}, a ${typeof value}.`,
+		);
 	}
 	return BigInt(value) as Integer;
 }

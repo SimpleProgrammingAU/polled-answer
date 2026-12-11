@@ -106,4 +106,10 @@ describe('the keys', () => {
 		expect(scoredKey({ alice: 1, bob: 2 })).toBe(scoredKey({ bob: 2, alice: 1 }));
 		expect(scoredKey({ alice: 1, bob: 2 })).not.toBe(scoredKey({ alice: 2, bob: 1 }));
 	});
+
+	it('are the same for a multi-choice ballot with a repeat, whatever its order', () => {
+		expect(multiChoiceKey(['bob', 'alice', 'alice'])).toBe(
+			multiChoiceKey(['alice', 'bob', 'alice']),
+		);
+	});
 });

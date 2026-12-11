@@ -5,6 +5,9 @@
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
 		"types": [],
+		// No built-in newer than ES2024, the target, such as ES2025's iterator helpers, which browsers
+		// still in use lack.
+		"lib": ["es2024"],
 		// For package.json, whose version the result records.
 		"resolveJsonModule": true
 	},

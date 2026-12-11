@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import manifest from '../package.json' with { type: 'json' };
 import {
 	count,
+	type ApprovalRules,
 	type BallotOf,
 	type CountInput,
 	type MultiChoiceBallot,
@@ -76,8 +77,81 @@ describe('count', () => {
 		['a lot order with an option the poll lacks', { lotOrder: ['carol', 'bob', 'erin'] }],
 		['a lot order with an option more', { lotOrder: ['carol', 'bob', 'alice', 'erin'] }],
 		['a ballot that marks an option the poll lacks', { ballots: ['alice', 'erin'] }],
+		[
+			'an empty identifier',
+			{ options: ['', 'bob', 'carol'], ballots: [], lotOrder: ['', 'bob', 'carol'] },
+		],
+		[
+			'an identifier that is not a string',
+			{
+				options: [1, 'bob'] as unknown as string[],
+				ballots: [],
+				lotOrder: [1, 'bob'] as unknown as string[],
+			},
+		],
 	])('refuses %s', (_, input: Partial<CountInput<PluralityRules>>) => {
 		expect(() => count(pluralityCount(input))).toThrow(RangeError);
+	});
+
+	it('refuses an Approval ballot that selects an option twice, rather than counting it once', () => {
+		const approval: ApprovalRules = {
+			method: 'approval',
+			specVersion: 1,
+			parameters: { marked: { min: 1, max: 'all' } },
+		};
+		const options = ['alice', 'bob'];
+		expect(() =>
+			count({ rules: approval, options, ballots: [['alice', 'alice']], lotOrder: options }),
+		).toThrow(RangeError);
+	});
+
+	describe('a Score count', () => {
+		const options = ['alice', 'bob'];
+
+		function scoreCount(
+			ballots: readonly ScoredBallot[],
+			scale: RangeValue,
+		): CountInput<ScoreRules> {
+			return {
+				rules: {
+					method: 'score',
+					specVersion: 1,
+					parameters: { marked: { min: 1, max: 'all' }, scale },
+				},
+				options,
+				ballots,
+				lotOrder: options,
+			};
+		}
+
+		it.each([
+			['a score that is a string', [{ alice: '5' }], { min: 0, max: 5 }],
+			[
+				'a score that is null',
+				[JSON.parse('{ "alice": null }') as unknown],
+				{ min: 0, max: 5 },
+			],
+			['a scale whose min is a string', [{ alice: 5 }], { min: '-2', max: 5 }],
+		])('refuses %s, though BigInt would take it', (_, ballots, scale) => {
+			const input = scoreCount(
+				ballots as unknown as ScoredBallot[],
+				scale as unknown as RangeValue,
+			);
+			expect(() => count(input)).toThrow(RangeError);
+		});
+
+		it('refuses a score that is undefined or null, whichever comes first', () => {
+			// Two ballots with one key, since JSON writes both scores as null.
+			const undefinedScore = { bob: 1, alice: undefined };
+			const nullScore = JSON.parse('{ "bob": 1, "alice": null }') as unknown;
+			for (const ballots of [
+				[undefinedScore, nullScore],
+				[nullScore, undefinedScore],
+			]) {
+				const input = scoreCount(ballots as unknown as ScoredBallot[], { min: 0, max: 5 });
+				expect(() => count(input)).toThrow(RangeError);
+			}
+		});
 	});
 
 	it.each([

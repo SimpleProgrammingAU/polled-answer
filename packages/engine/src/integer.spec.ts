@@ -24,6 +24,13 @@ describe('integer', () => {
 		},
 	);
 
+	it.each(['5', '0x10', '', true, JSON.parse('null'), undefined, [3]])(
+		'refuses %j, which a caller in JavaScript could pass, though BigInt would take it',
+		(value) => {
+			expect(() => integer(value as unknown as number)).toThrow(RangeError);
+		},
+	);
+
 	it('is the only way to make one from a number or a bigint', () => {
 		// @ts-expect-error A number isn't an Integer.
 		const fromNumber: Integer = 5;

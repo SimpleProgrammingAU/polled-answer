@@ -60,7 +60,7 @@ export function groupBallots<Ballot>(
 			groups.set(key, { ballot: group.ballot, size: add(group.size, one) });
 		}
 	}
-	return groups.values().toArray();
+	return [...groups.values()];
 }
 
 /**
@@ -105,7 +105,11 @@ export function scoredKey(ballot: ScoredBallot): string {
 }
 
 // Orders two identifiers by their UTF-16 code units. Any fixed order would do for a key, and this one
-// needs no locale. A valid ballot names no option twice, so no two are equal.
+// needs no locale. Equal identifiers, which only an invalid ballot holds, compare as equal, so the
+// key is the same on every JavaScript engine.
 function byCodeUnits(a: string, b: string): number {
+	if (a === b) {
+		return 0;
+	}
 	return a < b ? -1 : 1;
 }

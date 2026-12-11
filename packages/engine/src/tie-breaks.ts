@@ -11,7 +11,7 @@ front of these.
 @param tied - The options still tied, which the lot order is to put in order.
 @param lotOrder - Every one of the poll's options, once each, in its lot order.
 @returns The tied options, earliest in the lot order first.
-@throws A {@link RangeError} when the lot order leaves out a tied option, which the tie-break would otherwise skip.
+@throws A {@link RangeError} when the lot order doesn't hold each tied option exactly once, so that the tie-break would skip one or place it twice.
 @example
 ```ts
 byLotOrder(new Set(['alice', 'bob']), ['bob', 'alice', 'carol', 'dave']); // [{ option: 'bob', settledBy: 'lotOrder' }, { option: 'alice', settledBy: 'lotOrder' }]
@@ -24,8 +24,9 @@ export function byLotOrder(
 	const order = lotOrder
 		.filter((option) => tied.has(option))
 		.map((option): TieBreakPlace => ({ option, settledBy: 'lotOrder' }));
-	if (order.length !== tied.size) {
-		throw new RangeError('The lot order must hold every tied option.');
+	const placed = new Set(order.map(({ option }) => option));
+	if (placed.size !== tied.size || order.length !== placed.size) {
+		throw new RangeError('The lot order must hold each tied option exactly once.');
 	}
 	return order;
 }

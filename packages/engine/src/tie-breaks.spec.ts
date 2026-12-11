@@ -22,7 +22,11 @@ describe('byLotOrder', () => {
 		);
 	});
 
-	it('refuses a lot order that leaves out a tied option', () => {
-		expect(() => byLotOrder(new Set(['alice', 'erin']), lotOrder)).toThrow(RangeError);
+	it.each([
+		['leaves out a tied option', ['bob', 'alice', 'carol']],
+		['repeats one tied option in place of another', ['alice', 'alice', 'carol']],
+		['repeats a tied option', ['bob', 'alice', 'erin', 'alice']],
+	])('refuses a lot order that %s', (_, order) => {
+		expect(() => byLotOrder(new Set(['alice', 'erin']), order)).toThrow(RangeError);
 	});
 });

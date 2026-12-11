@@ -30,7 +30,7 @@ large it grows.
 @typeParam Ballot - The ballot type's shape.
 @param input - The options and ballots, and what each ballot gives each option.
 @returns Each option's total, by its identifier, in the options' order.
-@throws A {@link RangeError} when a ballot marks an option that isn't one of the poll's, rather than skipping it (ADR 0013), or gives one a number that isn't a safe integer.
+@throws A {@link RangeError} when a ballot marks an option that isn't one of the poll's, or marks one twice, rather than counting it some other way (ADR 0013), or gives one something that isn't a safe integer.
 @example
 ```ts
 const totals = sumTotals({ options: ['alice', 'bob'], ballots: [['alice'], ['alice', 'bob']], keyOf: JSON.stringify, marksOf: (ballot) => ballot.map((option) => [option, 1] as const), unmarked: 0 }); // new Map([['alice', 2n], ['bob', 1n]])
@@ -46,17 +46,20 @@ export function sumTotals<Ballot>({
 	const totals = new Map(options.map((option) => [option, integer(0)]));
 	const unmarkedValue = integer(unmarked);
 	for (const { ballot, size } of groupBallots(ballots, keyOf)) {
-		const marks = new Map(marksOf(ballot));
-		for (const option of marks.keys()) {
+		const marks = new Map<OptionIdentifier, Integer>();
+		for (const [option, mark] of marksOf(ballot)) {
 			if (!totals.has(option)) {
 				throw new RangeError(
 					`A ballot marks ${JSON.stringify(option)}, which isn't one of the poll's options.`,
 				);
 			}
+			if (marks.has(option)) {
+				throw new RangeError(`A ballot marks ${JSON.stringify(option)} twice.`);
+			}
+			marks.set(option, integer(mark));
 		}
 		for (const [option, total] of totals) {
-			const mark = marks.get(option);
-			const value = mark === undefined ? unmarkedValue : integer(mark);
+			const value = marks.get(option) ?? unmarkedValue;
 			totals.set(option, add(total, multiply(size, value)));
 		}
 	}
@@ -73,10 +76,9 @@ totalsComputed(new Map([['alice', 32n], ['dave', -6n]])); // { type: 'TotalsComp
 ```
 */
 export function totalsComputed(totals: ReadonlyMap<OptionIdentifier, bigint>): TotalsComputed {
-	return {
-		type: 'TotalsComputed',
-		totals: Object.fromEntries(
-			totals.entries().map(([option, total]) => [option, String(total)]),
-		),
-	};
+	const written = new Map<OptionIdentifier, string>();
+	for (const [option, total] of totals) {
+		written.set(option, String(total));
+	}
+	return { type: 'TotalsComputed', totals: Object.fromEntries(written) };
 }

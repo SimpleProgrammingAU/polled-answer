@@ -42,7 +42,7 @@ counting it (ADR 0013).
 @typeParam R - The poll's rules, which say what its ballots are.
 @param input - The poll's rules and options, its ballots, and its lot order.
 @returns The result, and the trace that explains it.
-@throws A {@link RangeError} when the poll has no options or repeats one, the lot order isn't the poll's options once each, a ballot marks an option that isn't one of them, a score or a scale's `min` isn't a safe integer, or the engine counts no such spec version of the voting method.
+@throws A {@link RangeError} when the poll has no options, repeats one or has an identifier that's empty or isn't a string, the lot order isn't the poll's options once each, a ballot marks an option that isn't one of them or marks one twice, a score or a scale's `min` isn't a safe integer, or the engine counts no such spec version of the voting method.
 @example
 ```ts
 const { result } = count({ rules: { method: 'plurality', specVersion: 1, parameters: {} }, options: ['alice', 'bob', 'carol'], ballots: ['carol', 'alice', 'carol'], lotOrder: ['bob', 'alice', 'carol'] });
@@ -96,6 +96,9 @@ function checkOptions({ options, lotOrder }: CountInput): void {
 	if (distinct.size === 0) {
 		throw new RangeError('A count needs at least one option.');
 	}
+	if (options.some((option) => !isIdentifier(option))) {
+		throw new RangeError("An option's identifier is a string that isn't empty.");
+	}
 	if (distinct.size !== options.length) {
 		throw new RangeError("A poll's options must each be different.");
 	}
@@ -107,4 +110,10 @@ function checkOptions({ options, lotOrder }: CountInput): void {
 	) {
 		throw new RangeError("The lot order must hold each of the poll's options once.");
 	}
+}
+
+// Whether a value is an option's identifier, as a trace writes one: a string that isn't empty. A
+// caller in JavaScript, or with JSON, could pass anything.
+function isIdentifier(value: unknown): boolean {
+	return typeof value === 'string' && value !== '';
 }

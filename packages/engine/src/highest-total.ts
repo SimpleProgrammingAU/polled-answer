@@ -28,17 +28,16 @@ export function countByHighestTotal(
 	lotOrder: readonly OptionIdentifier[],
 ): MethodCount {
 	let highest: bigint | undefined;
-	for (const total of totals.values()) {
+	const tied = new Set<OptionIdentifier>();
+	for (const [option, total] of totals) {
 		if (highest === undefined || total > highest) {
 			highest = total;
+			tied.clear();
+		}
+		if (total === highest) {
+			tied.add(option);
 		}
 	}
-	const tied = new Set(
-		totals
-			.entries()
-			.filter(([, total]) => total === highest)
-			.map(([option]) => option),
-	);
 	const order = byLotOrder(tied, lotOrder);
 	const [first] = order;
 	if (first === undefined) {
