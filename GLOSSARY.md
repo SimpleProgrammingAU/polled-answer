@@ -117,6 +117,14 @@ _Avoid_: Weight, ballot value
 **Votes**:
 An option's total in an STV count with a quota, which decides whether it's elected or excluded. A ballot adds one vote to the option it counts for, or only part of one once it has been transferred as part of a surplus. Votes are never ballots.
 
+**Exhausted votes**:
+The votes that exhausted ballots take out of an STV count with a quota: at each transfer, the number of ballots it exhausts multiplied by their transfer value, rounded down.
+_Avoid_: Exhausted ballots (for the votes)
+
+**Votes lost to rounding**:
+The votes that leave an STV count with a quota because a transfer rounds down what it gives each option: the votes the transferring option loses, less those the others gain and the exhausted votes the transfer adds. They can be fewer than 0.
+_Avoid_: Loss by fraction
+
 **Head-to-head count**:
 For two options, how many ballots rank one above the other. A Condorcet method compares the options two at a time by their head-to-head counts.
 _Avoid_: Pairwise count, pairwise preference, preference matrix
@@ -124,6 +132,9 @@ _Avoid_: Pairwise count, pairwise preference, preference matrix
 **Defeat**:
 One option beating another: more ballots rank the first above the second than rank the second above the first. When their head-to-head counts are equal, neither beats the other.
 _Avoid_: Link
+
+**Margin**:
+A defeat's winner's head-to-head count less its loser's, which is how Ranked Pairs measures the defeat's strength.
 
 **Kept defeat**:
 A defeat that Ranked Pairs keeps: taking the defeats from the strongest, it keeps each one that doesn't close a cycle with those kept already, and sets the rest aside.

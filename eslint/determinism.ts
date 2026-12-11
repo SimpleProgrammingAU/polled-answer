@@ -6,11 +6,11 @@ import type { Linter } from 'eslint';
 import { codeIn } from '../scripts/lib/workspace.ts';
 
 const clock =
-	'The engine and verifier read no clock: the same ballots and rules must give the same result at any time (docs/roadmap.md, "3. Guiding principles").';
+	'The engine, the verifier and their schemas read no clock: the same ballots and rules must give the same result at any time (docs/roadmap.md, "3. Guiding principles").';
 const randomness =
-	'The engine and verifier use no randomness except a seed committed before the poll opens (docs/roadmap.md, "3. Guiding principles").';
+	'The engine, the verifier and their schemas use no randomness except a seed committed before the poll opens (docs/roadmap.md, "3. Guiding principles").';
 const locale =
-	'The engine and verifier never depend on the machine\'s locale: comparisons must give the same order everywhere (docs/roadmap.md, "3. Guiding principles").';
+	'The engine, the verifier and their schemas never depend on the machine\'s locale: comparisons must give the same order everywhere (docs/roadmap.md, "3. Guiding principles").';
 
 /** The rules `determinism` sets, for linting with only them (`ESLint`'s `ruleFilter`). */
 export const determinismRules: ReadonlySet<string> = new Set([
@@ -21,14 +21,14 @@ export const determinismRules: ReadonlySet<string> = new Set([
 ]);
 
 /**
-Bans the ways code in the engine and verifier could reach the clock, randomness or the locale.
+Bans the ways code in the engine, the verifier and the schemas package could reach the clock, randomness or the locale.
 Floating point can't be linted for: the engine's README says how vote quantities are typed instead
 (ADR 0003). It must come after the shared rules, because flat config replaces a rule's options
 rather than merging them.
 */
 export const determinism: Linter.Config = {
 	name: 'polled-answer/determinism',
-	files: [codeIn('packages/engine'), codeIn('packages/verifier')],
+	files: [codeIn('packages/engine'), codeIn('packages/schemas'), codeIn('packages/verifier')],
 	rules: {
 		'no-restricted-globals': [
 			'error',

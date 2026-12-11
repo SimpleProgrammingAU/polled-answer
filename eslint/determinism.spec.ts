@@ -33,12 +33,13 @@ describe('determinism rules', () => {
 		expect(bannedLines.length).toBeGreaterThan(0);
 	});
 
-	it.each(['packages/engine/src/fixture.ts', 'packages/verifier/src/fixture.ts'])(
-		'reject each banned construct once in %s',
-		async (filePath) => {
-			expect(await flaggedLines(filePath)).toEqual(bannedLines);
-		},
-	);
+	it.each([
+		'packages/engine/src/fixture.ts',
+		'packages/schemas/src/fixture.ts',
+		'packages/verifier/src/fixture.ts',
+	])('reject each banned construct once in %s', async (filePath) => {
+		expect(await flaggedLines(filePath)).toEqual(bannedLines);
+	});
 
 	it('reject spec files in the engine too', async () => {
 		expect(await flaggedLines('packages/engine/src/fixture.spec.ts')).toEqual(bannedLines);

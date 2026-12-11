@@ -1,0 +1,9 @@
+{
+	// Every module's exports: each schema version's types are a module of their own, which consumers
+	// import by its path, as `@polledanswer/schemas/trace/1`. The root's typedoc.config.js sets what
+	// is checked.
+	"$schema": "https://typedoc.org/schema.json",
+	"entryPointStrategy": "expand",
+	"entryPoints": ["src"],
+	"exclude": ["**/*.spec.ts"]
+}

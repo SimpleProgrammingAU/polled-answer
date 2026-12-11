@@ -8,6 +8,7 @@ Each package has its own version, the `version` in its `package.json`, and follo
 
 - **`@polledanswer/api`**, the HTTP API. Its version is also the OpenAPI document's `info.version`.
 - **`@polledanswer/engine`**, the tally engine. A result records the engine version that counted it (see [Engine versions](#engine-versions)).
+- **`@polledanswer/schemas`**, the schemas of the traces and records that verifiers read. Each schema has versions of its own (see [Schema versions](#schema-versions)).
 - **`@polledanswer/verifier`**, which checks a poll's result and integrity evidence.
 
 The packages are versioned independently ([ADR 0011](adr/0011-packages-versioned-independently-and-tagged.md)): a package release of one leaves the others' versions as they are. Each package's changelog, such as [the API's](../packages/api/CHANGELOG.md), lists the changes in each version.
@@ -16,7 +17,7 @@ The repository's root package, `polled-answer`, holds the tooling. It stays at 0
 
 ## Version numbers
 
-A package's API is what its users rely on. For `api`, that's its HTTP contract: its routes, fields and error codes. For `engine` and `verifier`, it's their exports, as [CONTRIBUTING](../CONTRIBUTING.md#doc-comments) lists them.
+A package's API is what its users rely on. For `api`, that's its HTTP contract: its routes, fields and error codes. For `engine` and `verifier`, it's their exports, as [CONTRIBUTING](../CONTRIBUTING.md#doc-comments) lists them. For `schemas`, it's its schema files, at their paths, and the exports of its types.
 
 **Before 1.0.0, nothing is promised.**
 
@@ -44,14 +45,14 @@ A version that was released is never withdrawn. Its tag is never moved or delete
 Before 1.0.0, nothing is deprecated: a route, field or export changes or goes, and the changelog says so. From 1.0.0:
 
 - **The API:** a route being retired answers with `Deprecation` and `Sunset` headers at least 6 months before it stops, as the [API conventions](api-conventions.md#paths-and-versions) say.
-- **`engine` and `verifier`:** an export is deprecated in a minor version, as semver requires. Its doc comment's `@deprecated` says what to use instead, and the changelog says it's deprecated. It's removed only in a major version, at least 6 months after the package release that deprecated it.
+- **`engine`, `schemas` and `verifier`:** an export is deprecated in a minor version, as semver requires. Its doc comment's `@deprecated` says what to use instead, and the changelog says it's deprecated. It's removed only in a major version, at least 6 months after the package release that deprecated it. A schema version, and its types, are never removed (see [Schema versions](#schema-versions)).
 
 ## Support for old major versions
 
 Before 1.0.0, only the newest version gets fixes. From 1.0.0, the newest major version gets every fix, and:
 
 - **The API:** when a new major version is served under a new path, the old path keeps being served until its sunset, and gets security fixes only.
-- **`engine` and `verifier`:** the previous major version gets security fixes for 6 months after the next major version's first package release, and nothing else.
+- **`engine`, `schemas` and `verifier`:** the previous major version gets security fixes for 6 months after the next major version's first package release, and nothing else.
 
 ## Engine versions
 
@@ -61,10 +62,19 @@ A result records the engine version that counted it, and anyone in its audience 
 - An engine version that a result names must stay available, so it's never withdrawn, as [Package releases](#package-releases) says.
 - Which corrected engine version a recount uses is decided in phase 5, and how the verifier gets the engine version a result names, in phase 6.
 
+## Schema versions
+
+Every trace and record names the version of its schema, and verifiers read them long after they're written ([API conventions](api-conventions.md#trace-and-record-versions)). So:
+
+- A schema version is published by the first package release of `@polledanswer/schemas` that holds it ([ADR 0015](adr/0015-trace-and-record-schemas-are-hand-written-json-in-a-package-with-no-dependencies.md)). Until then, it can still change.
+- A published schema version never changes. A change of any size is a new version, numbered on from the last ([ADR 0016](adr/0016-a-trace-or-record-names-its-schemas-id-in-its-schema-field.md)).
+- No schema version is ever removed, because verifiers keep supporting every one.
+- Adding a schema version is a minor package release of `@polledanswer/schemas`, since it adds to the package's API.
+
 ## Other versions
 
 A package's version isn't the only version in Polled Answer. Each of these is versioned separately, and none of them is a package's version:
 
 - **The API's path,** `/v1`. A breaking change from 1.0.0 is served under a new one, such as `/v2` ([API conventions](api-conventions.md#paths-and-versions)).
 - **A voting method's spec version,** which a poll's frozen rules name ([roadmap §6](roadmap.md#6-poll-model)). Each voting method's spec versions are numbered 1, 2, 3 and so on, and what a spec version specifies never changes ([ADR 0012](adr/0012-what-a-spec-version-specifies-never-changes.md)). The ballot types and the tie-break framework that spec versions rely on are versioned the same way, and the [voting methods' README](methods/README.md#spec-versions) says what makes a new version.
-- **A schema's version,** such as `trace/1` in a schema's `$id` ([ADR 0010](adr/0010-schema-ids-name-the-format.md)). It's decided with the first trace schema, in phase 3.
+- **A schema's version,** such as the `1` of `trace/1` in a schema's `$id`, `https://polledanswer.com/schemas/trace/1`, which every trace and record names in its `schema` field ([ADR 0010](adr/0010-schema-ids-name-the-format.md), [ADR 0016](adr/0016-a-trace-or-record-names-its-schemas-id-in-its-schema-field.md)). See [Schema versions](#schema-versions).

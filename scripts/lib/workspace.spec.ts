@@ -70,7 +70,7 @@ describe('readText', () => {
 
 describe('workspacePackages', () => {
 	it('lists the repository’s packages', () => {
-		expect(workspacePackages(root)).toEqual(['api', 'engine', 'verifier']);
+		expect(workspacePackages(root)).toEqual(['api', 'engine', 'schemas', 'verifier']);
 	});
 
 	it('skips a stray file and a folder without a package.json', () => {
@@ -156,12 +156,15 @@ describe('tsconfigsIn', () => {
 		);
 	});
 
-	// The engine's and verifier's sources must run unchanged in Node and in a browser, so a
-	// tsconfig.src.json checks them without Node's types. tsconfigsIn names it only if it's there, so
-	// losing one would quietly drop that check.
-	it.each(['engine', 'verifier'])('keeps a tsconfig.src.json for packages/%s', (name) => {
-		expect(existsSync(path.join(root, 'packages', name, 'tsconfig.src.json'))).toBe(true);
-	});
+	// The sources of the engine, the schemas package and the verifier must run unchanged in Node and
+	// in a browser, so a tsconfig.src.json checks them without Node's types. tsconfigsIn names it
+	// only if it's there, so losing one would quietly drop that check.
+	it.each(['engine', 'schemas', 'verifier'])(
+		'keeps a tsconfig.src.json for packages/%s',
+		(name) => {
+			expect(existsSync(path.join(root, 'packages', name, 'tsconfig.src.json'))).toBe(true);
+		},
+	);
 });
 
 describe('ignored', () => {

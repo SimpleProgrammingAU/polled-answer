@@ -1,0 +1,5 @@
+{
+	// The repository's tags (../../tsdoc.json), found here by tsdoc/syntax and TypeDoc.
+	"$schema": "https://developer.microsoft.com/json-schemas/tsdoc/v0/tsdoc.schema.json",
+	"extends": ["../../tsdoc.json"]
+}

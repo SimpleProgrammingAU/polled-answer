@@ -1,0 +1,9 @@
+{
+	// Type-checks sources, tests and the Vitest config. There is no build.
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		// For the schemas themselves, which the tests import.
+		"resolveJsonModule": true
+	},
+	"include": ["src/**/*.ts", "vitest.config.ts"]
+}

@@ -93,7 +93,7 @@ Writes that could do harm if repeated, such as casting a ballot, take an `Idempo
     - nothing beside a `$ref`, not even a `description`;
     - `$id`, `$schema` and `$defs` only at the root of a shared schema;
     - a `$ref` is a JSON Pointer fragment within its schema, such as `#/$defs/Event`, or a shared schema's whole `$id`. The OpenAPI document and the response serialiser resolve no other kind, such as one relative to a URL `$id`.
-- Response schemas leave their objects open, without `additionalProperties: false`, so a client that checks responses against an older document still accepts a field added later. `error.code` is an open string that lists today's codes as examples, for the same reason.
+- Response schemas leave their objects open, without `additionalProperties: false`, so a client that checks responses against an older document still accepts a field added later. Trace and record schemas are the exception (see [Trace and record versions](#trace-and-record-versions)). `error.code` is an open string that lists today's codes as examples, for the same reason.
 - Every route's responses include `ErrorBody` for 4XX and 5XX. [`packages/api/src/errors.ts`](../packages/api/src/errors.ts) adds them to each route, so no route can leave them out.
 - Schemas shared between routes, such as `ErrorBody`, have an `$id`. Each appears under the document's `components.schemas`, named after its `$id`:
     - A plain `$id`, such as `ErrorBody`, is the name as it is.
@@ -131,4 +131,6 @@ Traces explain a tally (phase 3). Records are everything Polled Answer hashes or
 - Each trace and record schema has an `$id` under `https://polledanswer.com/schemas/`, such as `https://polledanswer.com/schemas/trace/1`, and declares `"$schema": "https://json-schema.org/draft/2020-12/schema"` ([ADR 0010](adr/0010-schema-ids-name-the-format.md)). Other shared schemas have plain `$id`s.
     - The `$id` names the format, not a deployment.
     - It's an identifier only: verifiers bundle every version they support, and never fetch one from its `$id`.
-- The rest of each `$id`'s path, and the field that names the version, are decided with the first trace schema in phase 3.
+- Each `$id` is `https://polledanswer.com/schemas/<format>/<n>`, where `<format>` names what the schema describes, in kebab-case, and `<n>` is its version, a whole number from 1. Every trace and record names its schema's whole `$id` in a top-level `schema` field ([ADR 0016](adr/0016-a-trace-or-record-names-its-schemas-id-in-its-schema-field.md)).
+- The schemas live in `@polledanswer/schemas`, as JSON files written by hand ([ADR 0015](adr/0015-trace-and-record-schemas-are-hand-written-json-in-a-package-with-no-dependencies.md)).
+- Their objects are closed, with `additionalProperties: false`, unlike response schemas: a published version never gains a field, so a field it doesn't list is a mistake, which a verifier rejects.

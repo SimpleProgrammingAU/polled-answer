@@ -13,4 +13,4 @@ A schema that verifiers read long after the fact, a trace's or a record's, has a
 
 ## Consequences
 
-The rest of the path, and the field that names a record's version, are decided with the first trace schema in phase 3. Serving each schema at its `$id` for people to read can come later, such as by proxying `/schemas/` on polledanswer.com to the API.
+ADR 0016 completes the path, as `https://polledanswer.com/schemas/<format>/<n>`, and names a record's version in its `schema` field. ADR 0015 says where the schemas live. Serving each schema at its `$id` for people to read can come later, such as by proxying `/schemas/` on polledanswer.com to the API.

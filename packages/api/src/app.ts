@@ -12,7 +12,7 @@ import manifest from '../package.json' with { type: 'json' };
 import { errorHandlers, errorOptions } from './errors.ts';
 import { methods } from './methods.ts';
 import {
-	componentName,
+	componentReference,
 	contractPath,
 	dialect,
 	schemaRuleOptions,
@@ -72,7 +72,7 @@ export async function buildApp(options: AppOptions = {}) {
 			servers: [{ url: 'https://api.polledanswer.com' }],
 		},
 		// Shared schemas are named after their `$id`, which Fastify requires them to have.
-		refResolver: { buildLocalReference: (json) => componentName(json.$id as string) },
+		refResolver: { buildLocalReference: componentReference },
 		// The app only builds OpenAPI documents, never Swagger 2.0 ones.
 		transformObject: (document) => {
 			return withDialect(

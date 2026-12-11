@@ -13,3 +13,5 @@ The shapes of the API's requests and responses, and later of traces and records,
 ## Consequences
 
 Polled Answer's API code differs from SPAU's, which validates with Zod on Hono. Code moving between them is rewritten rather than copied.
+
+ADR 0015 amends this for trace and record schemas: they're written by hand as JSON, in a package with no dependencies, so that the engine and the verifier can read them.

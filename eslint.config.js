@@ -159,8 +159,9 @@ export default defineConfig(
 		},
 	},
 	{
-		// JSON has null, such as a list's `nextCursor` on its last page.
-		files: ['packages/api/**/*.ts'],
+		// JSON has null, such as a list's `nextCursor` on its last page, or a Schulze strength that's
+		// nothing in a trace.
+		files: ['packages/api/**/*.ts', 'packages/schemas/**/*.ts'],
 		rules: {
 			'unicorn/no-null': 'off',
 		},
@@ -338,10 +339,11 @@ export default defineConfig(
 		},
 	},
 	{
-		// The machine-readable files in docs/methods/, which never change once merged (ADR 0012).
-		// JSON.parse keeps the last of two keys with one name, and another language's parser may keep
-		// the first, so no-duplicate-keys makes sure every reader reads the same file.
-		files: ['docs/methods/**/*.json'],
+		// The machine-readable files in docs/methods/, which never change once merged (ADR 0012), and
+		// the schemas, which never change once published (ADR 0015). JSON.parse keeps the last of two
+		// keys with one name, and another language's parser may keep the first, so no-duplicate-keys
+		// makes sure every reader reads the same file.
+		files: ['docs/methods/**/*.json', 'packages/schemas/*/*.json'],
 		extends: [json.configs.recommended],
 		language: 'json/json',
 	},
