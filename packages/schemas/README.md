@@ -4,7 +4,18 @@ The schemas of the traces and records that verifiers read long after the fact, e
 
 Each schema version is a JSON file, written by hand, at the path its `$id` gives after `https://polledanswer.com/schemas/`, and its types are at the same path in `src` ([ADR 0015](../../docs/adr/0015-trace-and-record-schemas-are-hand-written-json-in-a-package-with-no-dependencies.md)). Every trace and record names its schema's `$id` in its `schema` field ([ADR 0016](../../docs/adr/0016-a-trace-or-record-names-its-schemas-id-in-its-schema-field.md)).
 
-The first schema, trace schema v1, arrives in phase 3 of the [roadmap](../../docs/roadmap.md).
+| Schema          | `$id`                                      | JSON Schema                    | Types                              |
+| --------------- | ------------------------------------------ | ------------------------------ | ---------------------------------- |
+| Trace schema v1 | `https://polledanswer.com/schemas/trace/1` | [`trace/1.json`](trace/1.json) | [`src/trace/1.ts`](src/trace/1.ts) |
+
+A schema's descriptions say what each field holds, and when a count writes each event. Import a schema, or its types, by the path its `$id` gives:
+
+```ts
+import type { Trace } from '@polledanswer/schemas/trace/1';
+import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json' };
+```
+
+A schema version is published by the first package release that holds it. Until then, it can still change.
 
 ## Rules
 

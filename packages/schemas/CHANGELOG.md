@@ -4,4 +4,4 @@ Changes to the schemas package, by its `version`. A schema version that a packag
 
 ## Unreleased
 
-- The package, which holds the schemas of the traces and records that verifiers read.
+- Trace schema v1, `https://polledanswer.com/schemas/trace/1`: the JSON Schema `trace/1.json`, and its types, which `@polledanswer/schemas/trace/1` exports. Every trace names it in its `schema` field.

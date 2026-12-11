@@ -159,8 +159,9 @@ export default defineConfig(
 		},
 	},
 	{
-		// JSON has null, such as a list's `nextCursor` on its last page.
-		files: ['packages/api/**/*.ts'],
+		// JSON has null, such as a list's `nextCursor` on its last page, or a Schulze strength that's
+		// nothing in a trace.
+		files: ['packages/api/**/*.ts', 'packages/schemas/**/*.ts'],
 		rules: {
 			'unicorn/no-null': 'off',
 		},

@@ -179,7 +179,7 @@ Lists the packages that have sources, in a `src`, which TypeDoc documents.
 @returns Each package's directory, from the root, in order.
 @example
 ```ts
-packagesWithSources('.'); // ['packages/api']
+packagesWithSources('.'); // ['packages/api', 'packages/schemas']
 ```
 */
 export function packagesWithSources(root: string): string[] {

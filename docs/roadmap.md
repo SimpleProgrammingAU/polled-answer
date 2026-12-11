@@ -139,7 +139,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **Ballot types,** validated as [ballot types version 1](methods/ballot-types/1.md) defines them.
 - **Voting methods 1a–1c**, implemented from their specs. 1d trails as its specs are approved.
 - **Exact arithmetic:** integers and BigInt fractions only, with rounding only where a method's rules specify it. Identical ballots are grouped before counting.
-- **Trace schema v1,** whose events are named in the [glossary](../GLOSSARY.md)'s terms:
+- **Trace schema v1,** [`packages/schemas/trace/1.json`](../packages/schemas/trace/1.json), whose events are named in the [glossary](../GLOSSARY.md)'s terms:
     - `RoundStarted`: a round starts, in a count that goes in rounds;
     - `QuotaComputed`: the quota, in an STV count;
     - `TotalsComputed`: each option's total, with the round's exhausted ballots under instant-runoff, or its exhausted votes and votes lost to rounding under Australian Senate STV;
