@@ -159,7 +159,7 @@ describe('count', () => {
 	});
 
 	it.each([
-		['a voting method', { method: 'borda', specVersion: 1, parameters: {} }],
+		['a voting method', { method: 'sortition', specVersion: 1, parameters: {} }],
 		['a spec version', { method: 'plurality', specVersion: 2, parameters: {} }],
 		[
 			'a spec version written as a string',
@@ -290,7 +290,7 @@ describe('checkBallot', () => {
 		['no options', score, []],
 		['an option twice', score, ['alice', 'alice']],
 		['an empty identifier', score, ['alice', '']],
-		['a voting method the engine does not count', { ...score, method: 'borda' }, options],
+		['a voting method the engine does not count', { ...score, method: 'sortition' }, options],
 		[
 			'parameters that leave one out',
 			{ ...score, parameters: { marked: { min: 1, max: 'all' } } },
