@@ -150,11 +150,15 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
     - `OptionElected` and `OptionExcluded`: an option elected or excluded;
     - `TieBroken`: a tie broken, as [tie-break framework version 1](methods/tie-breaks/1.md#what-the-trace-records) says;
     - `ResultDeclared`: the result.
+
+    Every number a count works out from the ballots, such as a total or a transfer value, is written as a decimal string ([ADR 0014](adr/0014-a-trace-writes-a-counts-numbers-as-decimal-strings.md)).
+
 - **Tests:**
     - unit tests per method;
     - property-based tests, such as "ballot order never changes the result" and "a Condorcet method always elects the Condorcet winner when one exists";
     - golden tests against each spec's worked examples and datasets, including the AEC's official distributions of preferences;
-    - cross-checks against independent implementations.
+    - cross-checks against independent implementations;
+    - a trace that holds a total beyond JavaScript's safe integer range, as Score's can.
 
 **Exit:** 1a–1c pass their golden and property tests and produce traces. The engine counts the largest Senate state dataset in **under 5 minutes** on the production server, and runs in the browser on polls of up to **100,000 ballots**. These targets can be revised.
 
