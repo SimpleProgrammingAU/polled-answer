@@ -14,6 +14,7 @@ import {
 	type ApprovalRules,
 	type BallotOf,
 	type CountInput,
+	type InstantRunoffRules,
 	type MultiChoiceBallot,
 	type PluralityRules,
 	type RangeValue,
@@ -212,6 +213,44 @@ describe('count', () => {
 				],
 			}),
 		);
+	});
+
+	describe('an Instant-runoff count', () => {
+		const instantRunoff: InstantRunoffRules = {
+			method: 'instant-runoff',
+			specVersion: 1,
+			parameters: { marked: { min: 1, max: 'all' } },
+		};
+		const options = ['alice', 'bob', 'carol'];
+
+		it('fails on a ballot that ranks options equally, since its spec version fixes equalRankings at false', () => {
+			const ballots = [['carol'], ['carol', ['alice', 'bob']]];
+			expect(() =>
+				count({ rules: instantRunoff, options, ballots, lotOrder: options }),
+			).toThrow(
+				expect.objectContaining({
+					index: 1,
+					problems: [
+						{
+							rule: 'equal-rankings',
+							path: '/1',
+							message:
+								"It ranks options equally, which the poll's rules don't allow.",
+						},
+					],
+				}),
+			);
+		});
+
+		it('refuses a poll whose rules set equalRankings, which its spec version fixes', () => {
+			const rules = {
+				...instantRunoff,
+				parameters: { ...instantRunoff.parameters, equalRankings: true },
+			};
+			expect(() => count({ rules, options, ballots: [], lotOrder: options })).toThrow(
+				"The poll's spec version fixes equalRankings, so the poll's rules don't set it.",
+			);
+		});
 	});
 
 	it('refuses parameters that its spec version does not take', () => {

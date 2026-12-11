@@ -23,6 +23,8 @@ export type {
 	BallotTypes,
 	CountInput,
 	CountValue,
+	InstantRunoffParameters,
+	InstantRunoffRules,
 	PluralityRules,
 	RangeValue,
 	Rules,

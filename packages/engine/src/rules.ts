@@ -3,7 +3,12 @@
 
 import type { OptionIdentifier } from '@polledanswer/schemas/trace/1';
 
-import type { MultiChoiceBallot, ScoredBallot, SingleChoiceBallot } from './ballots.ts';
+import type {
+	MultiChoiceBallot,
+	RankedBallot,
+	ScoredBallot,
+	SingleChoiceBallot,
+} from './ballots.ts';
 
 /**
 A `count` parameter's value: how many of the poll's options, from `min` to `max`. Each is a safe
@@ -70,11 +75,30 @@ export interface ScoreRules {
 }
 
 /**
+Instant-runoff's parameters under its spec version 1, those of a ranked ballot that it doesn't fix:
+it fixes `equalRankings` at `false`, so that no ballot ranks two options equally.
+*/
+export interface InstantRunoffParameters {
+	/** How many options a ballot ranks. */
+	readonly marked: CountValue;
+}
+
+/** Instant-runoff's spec version 1 (docs/methods/specs/instant-runoff/1.md). */
+export interface InstantRunoffRules {
+	/** The voting method's identifier. */
+	readonly method: 'instant-runoff';
+	/** The spec version the poll is counted under. */
+	readonly specVersion: 1;
+	/** The poll's parameters. */
+	readonly parameters: InstantRunoffParameters;
+}
+
+/**
 A poll's rules, which its count follows: its voting method, by the identifier its method spec's
 folder gives it, its spec version and its parameters, for each spec version the engine counts. They
 freeze with the poll's options when it leaves Draft.
 */
-export type Rules = PluralityRules | ApprovalRules | ScoreRules;
+export type Rules = PluralityRules | ApprovalRules | ScoreRules | InstantRunoffRules;
 
 /** The ballot type each voting method counts, by the voting method's identifier, as its catalogue entry names it. */
 export interface BallotTypes {
@@ -84,6 +108,8 @@ export interface BallotTypes {
 	readonly approval: MultiChoiceBallot;
 	/** Score counts scored ballots. */
 	readonly score: ScoredBallot;
+	/** Instant-runoff counts ranked ballots. */
+	readonly 'instant-runoff': RankedBallot;
 }
 
 /**
