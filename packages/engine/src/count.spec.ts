@@ -14,10 +14,12 @@ import {
 	type ApprovalRules,
 	type BallotOf,
 	type CountInput,
+	type CountValue,
 	type InstantRunoffRules,
 	type MultiChoiceBallot,
 	type PluralityRules,
 	type RangeValue,
+	type RankedBallot,
 	type Rules,
 	type ScoredBallot,
 	type ScoreRules,
@@ -353,6 +355,23 @@ describe('ballot order', () => {
 			),
 		);
 	});
+
+	it('never changes an Instant-runoff count, with full or optional preferences', () => {
+		const full: InstantRunoffRules = {
+			method: 'instant-runoff',
+			specVersion: 1,
+			parameters: { marked: { min: 'all', max: 'all' } },
+		};
+		const optional: InstantRunoffRules = {
+			...full,
+			parameters: { marked: { min: 1, max: 'all' } },
+		};
+		neverChanges(
+			polls(fc.constantFrom(full, optional), (options, { parameters }) =>
+				rankedBallot(options, parameters.marked),
+			),
+		);
+	});
 });
 
 // Options named like those in the worked examples, like an object's own properties, and like an
@@ -396,6 +415,12 @@ function anyOrderOf<Item>(items: readonly Item[]): fc.Arbitrary<Item[]> {
 // One or more of the options, in any order, as a multi-choice ballot selects them.
 function someOf(options: readonly string[]): fc.Arbitrary<MultiChoiceBallot> {
 	return fc.shuffledSubarray([...options], { minLength: 1 });
+}
+
+// A ranked ballot that ranks no options equally: every option, when `marked` asks for all of them,
+// or else one or more, in any order.
+function rankedBallot(options: readonly string[], marked: CountValue): fc.Arbitrary<RankedBallot> {
+	return marked.min === 'all' ? anyOrderOf(options) : someOf(options);
 }
 
 // A scored ballot: one or more of the options, each with a score on the scale.
