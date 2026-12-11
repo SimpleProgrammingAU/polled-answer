@@ -8,6 +8,7 @@ Each package has its own version, the `version` in its `package.json`, and follo
 
 - **`@polledanswer/api`**, the HTTP API. Its version is also the OpenAPI document's `info.version`.
 - **`@polledanswer/engine`**, the tally engine. A result records the engine version that counted it (see [Engine versions](#engine-versions)).
+- **`@polledanswer/schemas`**, the schemas of the traces and records that verifiers read. Each schema has versions of its own (see [Schema versions](#schema-versions)).
 - **`@polledanswer/verifier`**, which checks a poll's result and integrity evidence.
 
 The packages are versioned independently ([ADR 0011](adr/0011-packages-versioned-independently-and-tagged.md)): a package release of one leaves the others' versions as they are. Each package's changelog, such as [the API's](../packages/api/CHANGELOG.md), lists the changes in each version.

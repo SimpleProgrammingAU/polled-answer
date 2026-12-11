@@ -5,6 +5,7 @@ A platform for running polls and teaching how ballots are cast and counted under
 ## Packages
 
 - [`engine`](packages/engine): the tally engine
+- [`schemas`](packages/schemas): the schemas of the traces and records that verifiers read
 - [`verifier`](packages/verifier): checks a poll's result and integrity evidence
 - [`api`](packages/api): the HTTP API
 

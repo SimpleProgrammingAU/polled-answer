@@ -326,7 +326,7 @@ The [threat model](threat-model.md) lists every threat, the phase that mitigates
 | Area                 | Choice                                                                                                                                                                        |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Language and runtime | TypeScript on Node 26                                                                                                                                                         |
-| Repository           | pnpm workspace: `engine`, `verifier`, `api`                                                                                                                                   |
+| Repository           | pnpm workspace: `engine`, `schemas`, `verifier`, `api`                                                                                                                        |
 | Quality              | Strictest TypeScript settings, ESLint (typescript-eslint's strict rules, unicorn and @eslint/markdown), Prettier and lefthook, determinism lint rules, Vitest with fast-check |
 | Counting             | Exact integer and BigInt fraction arithmetic ([ADR 0003](adr/0003-exact-arithmetic-in-counting.md))                                                                           |
 | API                  | Fastify, JSON Schema 2020-12 (TypeBox) as the source of truth, generated OpenAPI ([ADR 0009](adr/0009-json-schema-2020-12.md))                                                |

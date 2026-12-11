@@ -8,4 +8,4 @@ It arrives in phase 6 of the [roadmap](../../docs/roadmap.md).
 
 The verifier follows the engine's rules on the clock, randomness, the locale and running anywhere (see [its README](../engine/README.md#rules)), and one of its own:
 
-- **Audited dependencies only.** `pnpm check:dependencies` fails if the verifier depends on anything other than `@noble/hashes`, `@noble/curves` and `@polledanswer/engine`. The noble libraries are audited cryptography, and the engine has no dependencies of its own, so the verifier trusts nothing else.
+- **Audited dependencies only.** `pnpm check:dependencies` fails if the verifier depends on anything other than `@noble/hashes`, `@noble/curves`, `@polledanswer/engine` and `@polledanswer/schemas`. The noble libraries are audited cryptography, the schemas package has no dependencies, and the engine has none but the schemas package, so the verifier trusts nothing else.

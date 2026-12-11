@@ -1,0 +1,11 @@
+{
+	// Type-checks the sources alone, with neither Node's types nor the DOM's, because they must run
+	// unchanged in Node and in a browser. tsconfig.json adds the tests and the Vitest config, which
+	// need Node.
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"types": []
+	},
+	"include": ["src/**/*.ts"],
+	"exclude": ["src/**/*.spec.ts"]
+}

@@ -15,12 +15,26 @@ export interface Manifest {
 	readonly bundledDependencies?: readonly string[] | boolean;
 }
 
-/** The audited cryptography libraries, and the engine, which has no dependencies of its own. */
-export const verifierAllowlist: ReadonlySet<string> = new Set([
-	'@noble/curves',
-	'@noble/hashes',
-	'@polledanswer/engine',
-]);
+/** The packages whose runtime dependencies are limited, each by its folder in `packages`. */
+export type Limited = 'schemas' | 'engine' | 'verifier';
+
+const limited: readonly Limited[] = ['schemas', 'engine', 'verifier'];
+
+/**
+What each limited package may depend on at runtime. The schemas package depends on nothing, so the
+engine, which depends only on it, brings in no one else's code. The verifier trusts only the audited
+cryptography libraries and those two packages (ADR 0015).
+*/
+export const allowlists: Readonly<Record<Limited, ReadonlySet<string>>> = {
+	schemas: new Set(),
+	engine: new Set(['@polledanswer/schemas']),
+	verifier: new Set([
+		'@noble/curves',
+		'@noble/hashes',
+		'@polledanswer/engine',
+		'@polledanswer/schemas',
+	]),
+};
 
 // A bundle list names what to bundle. `true` bundles everything in `dependencies`, which is counted
 // anyway.
@@ -39,25 +53,28 @@ function runtimeDependencies(manifest: Manifest): Set<string> {
 	return new Set(lists.flat());
 }
 
+// The rule a package breaks, as in `engine may depend only on @polledanswer/schemas`.
+function rule(name: Limited, allowed: ReadonlySet<string>): string {
+	return allowed.size === 0
+		? `${name} must have no runtime dependencies`
+		: `${name} may depend only on ${[...allowed].join(', ')}`;
+}
+
 /**
-Checks the dependency rules: the engine has no runtime dependencies, and the verifier has only
-those on `verifierAllowlist`.
-@param engine - The engine's `package.json`.
-@param verifier - The verifier's `package.json`.
+Checks the dependency rules: each limited package depends at runtime only on what `allowlists`
+gives it.
+@param manifests - Each limited package's `package.json`.
 @returns A message for each dependency that breaks a rule, or none.
 @example
 ```ts
-dependencyViolations({ dependencies: { lodash: '^4.17.21' } }, {}); // ['engine must have no runtime dependencies, but depends on lodash.']
+dependencyViolations({ schemas: {}, engine: { dependencies: { lodash: '^4.17.21' } }, verifier: {} }); // ['engine may depend only on @polledanswer/schemas, but depends on lodash.']
 ```
 */
-export function dependencyViolations(engine: Manifest, verifier: Manifest): string[] {
-	const allowed = [...verifierAllowlist].join(', ');
-	return [
-		...[...runtimeDependencies(engine)].map(
-			(name) => `engine must have no runtime dependencies, but depends on ${name}.`,
-		),
-		...[...runtimeDependencies(verifier)]
-			.filter((name) => !verifierAllowlist.has(name))
-			.map((name) => `verifier may depend only on ${allowed}, but depends on ${name}.`),
-	];
+export function dependencyViolations(manifests: Readonly<Record<Limited, Manifest>>): string[] {
+	return limited.flatMap((name) => {
+		const allowed = allowlists[name];
+		return [...runtimeDependencies(manifests[name])]
+			.filter((dependency) => !allowed.has(dependency))
+			.map((dependency) => `${rule(name, allowed)}, but depends on ${dependency}.`);
+	});
 }

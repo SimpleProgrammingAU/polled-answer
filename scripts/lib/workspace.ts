@@ -128,7 +128,7 @@ ignored files.
 @returns Each package's folder name, in order.
 @example
 ```ts
-workspacePackages('.'); // ['api', 'engine', 'verifier']
+workspacePackages('.'); // ['api', 'engine', 'schemas', 'verifier']
 ```
 */
 export function workspacePackages(root: string): string[] {
@@ -278,7 +278,7 @@ root's version, and each package's `src` and `scripts`, which go by the package'
 @returns The tooling's code, then each package's.
 @example
 ```ts
-const versions = documentedCode('.').map(({ versionedBy }) => versionedBy); // ['.', 'packages/api', 'packages/engine', 'packages/verifier']
+const versions = documentedCode('.').map(({ versionedBy }) => versionedBy); // ['.', 'packages/api', 'packages/engine', 'packages/schemas', 'packages/verifier']
 ```
 */
 export function documentedCode(root: string): DocumentedCode[] {
