@@ -1,7 +1,12 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import type { OptionIdentifier, TotalsComputed } from '@polledanswer/schemas/trace/1';
+import type {
+	ByOption,
+	IntegerString,
+	OptionIdentifier,
+	TotalsComputed,
+} from '@polledanswer/schemas/trace/1';
 
 import { groupBallots } from './ballots.ts';
 import { add, integer, multiply, type Integer } from './integer.ts';
@@ -76,9 +81,25 @@ totalsComputed(new Map([['alice', 32n], ['dave', -6n]])); // { type: 'TotalsComp
 ```
 */
 export function totalsComputed(totals: ReadonlyMap<OptionIdentifier, bigint>): TotalsComputed {
-	const written = new Map<OptionIdentifier, string>();
+	return { type: 'TotalsComputed', totals: writtenTotals(totals) };
+}
+
+/**
+Writes a number for each option as a trace does, each as a decimal string (ADR 0014), such as each
+option's total, or the ballots each receives in a transfer.
+@param totals - The number for each option, by its identifier, in the order the trace is to list them.
+@returns The same numbers, written, under each option's own identifier, `__proto__` included.
+@example
+```ts
+writtenTotals(new Map([['alice', 3n], ['bob', 0n]])); // { alice: '3', bob: '0' }
+```
+*/
+export function writtenTotals(
+	totals: ReadonlyMap<OptionIdentifier, bigint>,
+): ByOption<IntegerString> {
+	const written = new Map<OptionIdentifier, IntegerString>();
 	for (const [option, total] of totals) {
 		written.set(option, String(total));
 	}
-	return { type: 'TotalsComputed', totals: Object.fromEntries(written) };
+	return Object.fromEntries(written);
 }

@@ -7,9 +7,11 @@ import { describe, expect, it } from 'vitest';
 import {
 	groupBallots,
 	multiChoiceKey,
+	rankedKey,
 	scoredKey,
 	singleChoiceKey,
 	type MultiChoiceBallot,
+	type RankedBallot,
 	type ScoredBallot,
 } from './ballots.ts';
 
@@ -57,6 +59,23 @@ describe('groupBallots', () => {
 		]);
 	});
 
+	it('groups ranked ballots by the order they rank their options in, whatever order a group of equal rankings lists them in', () => {
+		const ballots: RankedBallot[] = [
+			['alice', 'bob'],
+			['bob', 'alice'],
+			['alice', 'bob'],
+			[['carol', 'alice'], 'bob'],
+			[['alice', 'carol'], 'bob'],
+			['alice', 'carol', 'bob'],
+		];
+		expect(groupBallots(ballots, rankedKey)).toStrictEqual([
+			{ ballot: ['alice', 'bob'], size: 2n },
+			{ ballot: ['bob', 'alice'], size: 1n },
+			{ ballot: [['carol', 'alice'], 'bob'], size: 2n },
+			{ ballot: ['alice', 'carol', 'bob'], size: 1n },
+		]);
+	});
+
 	it('tells apart identifiers that only an object or a JSON string could confuse', () => {
 		const ballots: ScoredBallot[] = [
 			JSON.parse('{ "__proto__": 1 }') as ScoredBallot,
@@ -75,6 +94,9 @@ describe('groupBallots', () => {
 		expect(
 			groupBallots([['a,b'], ['a', 'b'], ['a"', 'b'], ['a', '"b']], multiChoiceKey),
 		).toHaveLength(4);
+		expect(
+			groupBallots([['a,b'], ['a', 'b'], [['a', 'b']], ['a"', 'b'], ['a', '"b']], rankedKey),
+		).toHaveLength(5);
 	});
 
 	it("puts every ballot in exactly one group, of ballots that mean the same as the group's", () => {
@@ -105,6 +127,9 @@ describe('the keys', () => {
 		expect(multiChoiceKey(['alice'])).not.toBe(multiChoiceKey(['alice', 'bob']));
 		expect(scoredKey({ alice: 1, bob: 2 })).toBe(scoredKey({ bob: 2, alice: 1 }));
 		expect(scoredKey({ alice: 1, bob: 2 })).not.toBe(scoredKey({ alice: 2, bob: 1 }));
+		expect(rankedKey([['bob', 'carol'], 'alice'])).toBe(rankedKey([['carol', 'bob'], 'alice']));
+		expect(rankedKey(['alice', 'bob'])).not.toBe(rankedKey(['bob', 'alice']));
+		expect(rankedKey(['alice', 'bob'])).not.toBe(rankedKey([['alice', 'bob']]));
 	});
 
 	it('are the same for a multi-choice ballot with a repeat, whatever its order', () => {

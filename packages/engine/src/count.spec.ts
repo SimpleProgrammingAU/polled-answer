@@ -14,9 +14,11 @@ import {
 	type ApprovalRules,
 	type BallotOf,
 	type CountInput,
+	type InstantRunoffRules,
 	type MultiChoiceBallot,
 	type PluralityRules,
 	type RangeValue,
+	type RankedBallot,
 	type Rules,
 	type ScoredBallot,
 	type ScoreRules,
@@ -214,6 +216,44 @@ describe('count', () => {
 		);
 	});
 
+	describe('an Instant-runoff count', () => {
+		const instantRunoff: InstantRunoffRules = {
+			method: 'instant-runoff',
+			specVersion: 1,
+			parameters: { marked: { min: 1, max: 'all' } },
+		};
+		const options = ['alice', 'bob', 'carol'];
+
+		it('fails on a ballot that ranks options equally, since its spec version fixes equalRankings at false', () => {
+			const ballots = [['carol'], ['carol', ['alice', 'bob']]];
+			expect(() =>
+				count({ rules: instantRunoff, options, ballots, lotOrder: options }),
+			).toThrow(
+				expect.objectContaining({
+					index: 1,
+					problems: [
+						{
+							rule: 'equal-rankings',
+							path: '/1',
+							message:
+								"It ranks options equally, which the poll's rules don't allow.",
+						},
+					],
+				}),
+			);
+		});
+
+		it('refuses a poll whose rules set equalRankings, which its spec version fixes', () => {
+			const rules = {
+				...instantRunoff,
+				parameters: { ...instantRunoff.parameters, equalRankings: true },
+			};
+			expect(() => count({ rules, options, ballots: [], lotOrder: options })).toThrow(
+				"The poll's spec version fixes equalRankings, so the poll's rules don't set it.",
+			);
+		});
+	});
+
 	it('refuses parameters that its spec version does not take', () => {
 		const rules = { ...plurality, parameters: { marked: { min: 1, max: 'all' } } };
 		expect(() => count(pluralityCount({ rules: rules as unknown as PluralityRules }))).toThrow(
@@ -314,6 +354,23 @@ describe('ballot order', () => {
 			),
 		);
 	});
+
+	it('never changes an Instant-runoff count, with full or optional preferences', () => {
+		const full: InstantRunoffRules = {
+			method: 'instant-runoff',
+			specVersion: 1,
+			parameters: { marked: { min: 'all', max: 'all' } },
+		};
+		const optional: InstantRunoffRules = {
+			...full,
+			parameters: { marked: { min: 1, max: 'all' } },
+		};
+		neverChanges(
+			polls(fc.constantFrom(full, optional), (options, { parameters }) =>
+				rankedBallot(options, { isFull: parameters.marked.min === 'all' }),
+			),
+		);
+	});
 });
 
 // Options named like those in the worked examples, like an object's own properties, and like an
@@ -357,6 +414,15 @@ function anyOrderOf<Item>(items: readonly Item[]): fc.Arbitrary<Item[]> {
 // One or more of the options, in any order, as a multi-choice ballot selects them.
 function someOf(options: readonly string[]): fc.Arbitrary<MultiChoiceBallot> {
 	return fc.shuffledSubarray([...options], { minLength: 1 });
+}
+
+// A ranked ballot that ranks no options equally: every option, with full preferences, or else one
+// or more, in any order.
+function rankedBallot(
+	options: readonly string[],
+	{ isFull }: { readonly isFull: boolean },
+): fc.Arbitrary<RankedBallot> {
+	return isFull ? anyOrderOf(options) : someOf(options);
 }
 
 // A scored ballot: one or more of the options, each with a score on the scale.

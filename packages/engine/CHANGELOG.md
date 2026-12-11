@@ -5,5 +5,6 @@ Changes to the tally engine, by its `version`. A result records the engine versi
 ## Unreleased
 
 - `count`, the engine's entry point: it takes a poll's rules, options, ballots and lot order, and gives its result and its trace, in trace schema v1. It checks every ballot first, and throws an `InvalidBallotError` on the first that's invalid.
-- `checkBallot`, which checks a ballot against a poll's rules under a spec version the engine counts, as ballot types version 1 defines the ballot type it counts, and gives every rule the ballot breaks. Single-choice, multi-choice and scored ballots are checked now, and ranked and graded ballots will be once a spec version that counts them is.
+- `checkBallot`, which checks a ballot against a poll's rules under a spec version the engine counts, as ballot types version 1 defines the ballot type it counts, and gives every rule the ballot breaks. Single-choice, multi-choice, scored and ranked ballots are checked now, and graded ballots will be once a spec version that counts them is.
 - Plurality, Approval and Score, each under its spec version 1.
+- Instant-runoff, under its spec version 1, which counts in rounds.
