@@ -75,7 +75,7 @@ A poll's order of its options, drawn from its seed, which breaks any tie that a 
 _Avoid_: Random order, tie-breaking order, draw
 
 **Result**:
-The options a poll's count elects to its seats, in the order its spec version gives them. An option that wins several seats, under a party-list method, is in it once for each.
+What a poll's count gives: the options it elects to its seats, in the order its spec version gives them, with the engine version that counted it. An option that wins several seats, under a party-list method, is in it once for each.
 _Avoid_: Outcome
 
 **Trace**:
