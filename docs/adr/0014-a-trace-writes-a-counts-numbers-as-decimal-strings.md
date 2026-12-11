@@ -4,7 +4,7 @@ status: accepted
 
 # A trace writes a count's numbers as decimal strings
 
-A trace writes every number that a count works out from the ballots as a decimal string: totals, votes, quotas, head-to-head counts, margins, numbers of ballots, exhausted votes and votes lost to rounding. The string has no leading zeros and no `+`, puts `-` before a negative number, and writes zero as `0`. A fraction, such as a transfer value, is written as its numerator and denominator in lowest terms, each a decimal string. Round numbers, and numbers of options or seats, stay JSON integers. Score's totals can pass JavaScript's safe integer range, which ADR 0006 keeps every number in a record within, unless it's a string, and the engine counts in BigInt (ADR 0003), which `JSON.stringify` can't write.
+A trace writes every number that a count works out from the ballots as a decimal string: totals of every kind, Borda and Copeland scores included, votes, quotas, head-to-head counts, margins, numbers of ballots, exhausted votes and votes lost to rounding. The string has no leading zeros and no `+`, puts `-` before a negative number, and writes zero as `0`. A fraction, such as a transfer value, is written as its numerator and denominator in lowest terms, each a decimal string. Round numbers, and numbers of options or seats, stay JSON integers. Score's totals can pass JavaScript's safe integer range, which ADR 0006 keeps every number in a record within, unless it's a string, and the engine counts in BigInt (ADR 0003), which `JSON.stringify` can't write.
 
 ## Considered Options
 

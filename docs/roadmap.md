@@ -151,7 +151,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
     - `TieBroken`: a tie broken, as [tie-break framework version 1](methods/tie-breaks/1.md#what-the-trace-records) says;
     - `ResultDeclared`: the result.
 
-    Every number a count works out from the ballots, such as a total or a transfer value, is written as a decimal string ([ADR 0014](adr/0014-a-trace-writes-a-counts-numbers-as-decimal-strings.md)).
+    Every number a count works out from the ballots, such as a total, is written as a decimal string, and a fraction, such as a transfer value, as its numerator and denominator ([ADR 0014](adr/0014-a-trace-writes-a-counts-numbers-as-decimal-strings.md)).
 
 - **The result,** in trace schema v1: the options elected, one for each seat filled, in the order the spec version gives them, so an option that holds several seats, under a party-list method, is in it once for each. A result that calls for a runoff, or reports a tie, waits for a later version of the trace schema, with [runoff polls](#later).
 - **Tests:**
