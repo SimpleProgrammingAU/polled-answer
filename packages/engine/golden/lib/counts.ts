@@ -3,13 +3,15 @@
 
 // What the golden tests share: counting a golden poll, with the worked examples' seed and its trace checked against trace/1, and reading from a trace what each spec version's Golden datasets section checks.
 
+import assert from 'node:assert/strict';
+
 import type { TraceEvent } from '@polledanswer/schemas/trace/1';
 import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json' };
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { expect } from 'vitest';
 
-import { count, type Count, type CountInput, type Rules } from '../src/count.ts';
-import { lotOrderOf, workedExamplesSeed } from './lib/lot-order.ts';
+import { count, type Count, type CountInput, type Rules } from '../../src/count.ts';
+import { lotOrderOf, workedExamplesSeed } from './lot-order.ts';
 
 const ajv = new Ajv2020({ strict: true, allErrors: true });
 const validTrace = ajv.compile(traceSchema);
@@ -168,10 +170,16 @@ Writes a table of instant-runoff rounds as each round's totals, of the options s
 and its exhausted ballots, which its last row gives.
 @param table - The rows, the options' first and `Exhausted` last.
 @returns Each round's totals and exhausted ballots.
+@throws An {@link AssertionError} when the table's last row isn't `Exhausted`.
 */
 export function roundsOf(table: readonly RoundsRow[]): RoundTotals[] {
 	const rounds: RoundTotals[] = [];
-	const exhausted = table.at(-1)?.slice(1) ?? [];
+	const last = table.at(-1);
+	assert.ok(
+		last?.[0] === 'Exhausted',
+		'A table of rounds ends with its row of exhausted ballots.',
+	);
+	const exhausted = last.slice(1);
 	const options = table.slice(0, -1);
 	for (const [index, ballots] of exhausted.entries()) {
 		const totals: Record<string, string> = {};

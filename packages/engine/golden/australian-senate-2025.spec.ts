@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import type { TieBroken } from '@polledanswer/schemas/trace/1';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { countGolden, eventsOf } from './counts.ts';
+import { countGolden, eventsOf } from './lib/counts.ts';
 import { csvFields, linesIn, type ByteCount } from './lib/csv.ts';
 import { goldenFile } from './lib/files.ts';
 import { goldenTests } from './lib/golden-tests.ts';
@@ -222,7 +222,7 @@ beforeAll(async () => {
 	const zip = await goldenFile(dataset, distributionsFile);
 	for (const { state } of polls) {
 		const entry = await zipEntry(zip, `SenateStateDOPDownload-31496-${state}.csv`);
-		const lines = await Array.fromAsync(linesIn(entry, { bytes: 0 }));
+		const lines = await Array.fromAsync(linesIn(entry));
 		distributions.set(state, readDistribution(lines));
 	}
 	const informal = readFileSync(await goldenFile(dataset, informalFile), 'utf8');

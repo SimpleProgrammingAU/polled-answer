@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { CountValue, RankedBallot } from '../src/count.ts';
+import { burlingtonBallot } from './lib/burlington.ts';
 import {
 	countGolden,
 	defeatsIn,
@@ -21,8 +22,7 @@ import {
 	totalsIn,
 	type Beat,
 	type RoundsRow,
-} from './counts.ts';
-import { burlingtonBallot } from './lib/burlington.ts';
+} from './lib/counts.ts';
 import { goldenFile } from './lib/files.ts';
 import { goldenTests, type SpecVersionKey } from './lib/golden-tests.ts';
 import { readPreflib, type PreflibFile, type PreflibRanking } from './lib/preflib.ts';
@@ -155,6 +155,7 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 			'Dan Smith',
 			'Andy Montroll',
 		]);
+		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Bob Kiss']);
 	},
 	'schulze/1': () => {
@@ -164,6 +165,7 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 			poll.ballots,
 		);
 		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(poll.options, beats));
+		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Andy Montroll']);
 	},
 	'ranked-pairs/1': () => {
@@ -178,6 +180,7 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 		);
 		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(poll.options, beats));
 		expect(defeatsIn(counted)).toStrictEqual(defeatsTaken(beats));
+		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Andy Montroll']);
 	},
 	'copeland/1': () => {
@@ -188,6 +191,7 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 		);
 		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(poll.options, beats));
 		expect(totalsIn(counted)).toStrictEqual(scoresOf(copelandScores));
+		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Andy Montroll']);
 	},
 	'borda/1': () => {
@@ -197,6 +201,7 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 			poll.ballots,
 		);
 		expect(totalsIn(counted)).toStrictEqual(scoresOf(bordaScores));
+		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Andy Montroll']);
 	},
 };

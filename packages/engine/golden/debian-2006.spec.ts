@@ -12,13 +12,14 @@ import {
 	countGolden,
 	defeatsIn,
 	defeatsTaken,
+	eventsOf,
 	headToHeadCountsIn,
 	headToHeadCountsOf,
 	scoresOf,
 	totalsIn,
 	type Beat,
 	type Tie,
-} from './counts.ts';
+} from './lib/counts.ts';
 import { readDebianTally, type DebianTally } from './lib/debian.ts';
 import { goldenFile } from './lib/files.ts';
 import { goldenTests, type SpecVersionKey } from './lib/golden-tests.ts';
@@ -108,6 +109,7 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 		expect(headToHeadCountsIn(counted)).toStrictEqual(
 			headToHeadCountsOf(poll.options, beats, ties),
 		);
+		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Anthony Towns']);
 	},
 	'ranked-pairs/1': () => {
@@ -120,6 +122,7 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 			headToHeadCountsOf(poll.options, beats, ties),
 		);
 		expect(defeatsIn(counted)).toStrictEqual(defeatsTaken(beats));
+		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Anthony Towns']);
 	},
 	'copeland/1': () => {
@@ -132,6 +135,7 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 			headToHeadCountsOf(poll.options, beats, ties),
 		);
 		expect(totalsIn(counted)).toStrictEqual(scoresOf(copelandScores));
+		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Anthony Towns']);
 	},
 	'borda/1': () => {
@@ -141,6 +145,7 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 			poll.ballots,
 		);
 		expect(totalsIn(counted)).toStrictEqual(scoresOf(bordaScores));
+		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Steve McIntyre']);
 	},
 };

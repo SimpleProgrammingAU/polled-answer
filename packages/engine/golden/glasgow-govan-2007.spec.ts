@@ -18,7 +18,7 @@ import {
 	scoresOf,
 	totalsIn,
 	type Beat,
-} from './counts.ts';
+} from './lib/counts.ts';
 import { goldenFile } from './lib/files.ts';
 import { goldenTests, type SpecVersionKey } from './lib/golden-tests.ts';
 import { lotOf, workedExamplesSeed } from './lib/lot-order.ts';
@@ -158,6 +158,12 @@ beforeAll(async () => {
 	Object.assign(poll, await readPoll());
 });
 
+// Whether a ballot ranks each option at most once, as the Conversion says every ballot does.
+function hasNoOptionTwice(ballot: RankedBallot): boolean {
+	const ranked = new Set(ballot);
+	return ranked.size === ballot.length;
+}
+
 const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 	'schulze/1': () => {
 		const counted = countGolden(
@@ -173,6 +179,7 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 				loserCount: String(loserCount),
 			});
 		}
+		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['John Flanagan']);
 	},
 	'ranked-pairs/1': () => {
@@ -185,6 +192,7 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 		expect(defeatsIn(counted)).toStrictEqual(
 			defeatsTaken(beats, [['Allison Hunter', 'Stephen Dornan']]),
 		);
+		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Stephen Dornan']);
 	},
 	'copeland/1': () => {
@@ -215,6 +223,7 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 			poll.ballots,
 		);
 		expect(totalsIn(counted)).toStrictEqual(scoresOf(bordaScores));
+		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Allison Hunter']);
 	},
 };
@@ -229,6 +238,7 @@ describe(dataset, () => {
 		expect(
 			poll.ballots.every((ballot) => ballot.every((entry) => typeof entry === 'string')),
 		).toBe(true);
+		expect(poll.ballots.every((ballot) => hasNoOptionTwice(ballot))).toBe(true);
 	});
 
 	it('is counted under every spec version that names it, and no other', () => {
