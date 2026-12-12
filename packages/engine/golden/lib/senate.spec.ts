@@ -18,6 +18,7 @@ import {
 	readSenateBallots,
 	senateFileLayout,
 	senateRounds,
+	type CountedPoll,
 } from './senate.ts';
 
 const leading =
@@ -191,10 +192,15 @@ function distributionLines(
 	];
 }
 
-const options = { options: [alpha, beta, gamma, delta], groupColumns: 1, ballots: 11, seats: 2 };
+const poll: CountedPoll = {
+	options: [alpha, beta, gamma, delta],
+	groupColumns: 1,
+	ballots: 11,
+	seats: 2,
+};
 
 function mismatches(change?: (row: (string | number)[]) => (string | number)[]): string[] {
-	return distributionMismatches(trace, readDistribution(distributionLines(change)), options);
+	return distributionMismatches(trace, readDistribution(distributionLines(change)), poll);
 }
 
 // Changes one field of the row at a count and ballot position.
@@ -375,6 +381,7 @@ describe('distributionMismatches', () => {
 			'a ballot position',
 			changing(1, 5, 1, 6),
 			[
+				'Count 1: the distribution has no row for UG:DELTA Dan.',
 				'Count 1, ballot position 6: the distribution gives its candidate as UG:DELTA Dan, but the count .',
 				'Count 1, : the distribution gives its votes as 1, but the count 0.',
 				'Count 1, : the distribution gives its votes moved as 1, but the count 0.',
@@ -411,12 +418,32 @@ describe('distributionMismatches', () => {
 			.filter((line) => !line.startsWith('NT,2,11,4,3,'))
 			.map((line) => line.replace(/^NT,2,11,4,/v, 'NT,3,12,5,'));
 		const distribution = readDistribution(lines);
-		expect(distributionMismatches(trace, distribution, options)).toStrictEqual([
+		expect(distributionMismatches(trace, distribution, poll)).toStrictEqual([
 			'The quota: the distribution gives it as 5, but the count 4.',
 			'The seats: the distribution gives them as 3, but the count 2.',
 			'The formal papers: the distribution gives them as 12, but the count 11.',
 			'The counts: the distribution gives their number as 2, but the count 3.',
 			'Round 3: the distribution has no count 3.',
+		]);
+	});
+
+	it('finds a count that has no row for an option, the exhausted votes or the votes lost to rounding', () => {
+		const lines = distributionLines().filter(
+			(line) => !/^NT,2,11,4,2,(?:3|1001|1002),/v.test(line),
+		);
+		expect(distributionMismatches(trace, readDistribution(lines), poll)).toStrictEqual([
+			'Count 2: the distribution has no row for A:BETA Bob.',
+			'Count 2: the distribution has no row for the exhausted votes.',
+			'Count 2: the distribution has no row for the votes lost to rounding.',
+		]);
+	});
+
+	it('finds a round after the first that transfers no papers', () => {
+		const events = trace.events.filter((event) => event.type !== 'BallotsTransferred');
+		const distribution = readDistribution(distributionLines());
+		expect(distributionMismatches({ ...trace, events }, distribution, poll)).toStrictEqual([
+			'Round 2: the count transfers no papers.',
+			'Round 3: the count transfers no papers.',
 		]);
 	});
 });

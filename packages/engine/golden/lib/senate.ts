@@ -327,21 +327,26 @@ function writtenPlaces(transferValue: string): string {
 	return /^0*$/v.test(rest) ? transferValue.slice(0, point + 16) : transferValue;
 }
 
+/** A state's poll, as a check against its distribution of preferences needs it. */
+export interface CountedPoll extends Pick<SenateFileLayout, 'options' | 'groupColumns'> {
+	/** The ballots it counts, one for each formal paper. */
+	readonly ballots: number;
+	/** The seats it fills. */
+	readonly seats: number;
+}
+
 /**
 Checks a Senate count against a state's distribution of preferences, count n against round n, as
 the spec version's Golden datasets section says, adding the transfer values to 15 decimal places.
 @param trace - The count's trace.
 @param distribution - The state's distribution of preferences.
-@param options - The poll's options, and how many group columns come before them, which a row's ballot position counts.
+@param poll - The poll's options, how many group columns come before them, which a row's ballot position counts, its ballots and its seats.
 @returns A message for each way they differ, or none.
 */
 export function distributionMismatches(
 	trace: Trace,
 	distribution: Distribution,
-	options: Pick<SenateFileLayout, 'options' | 'groupColumns'> & {
-		readonly ballots: number;
-		readonly seats: number;
-	},
+	poll: CountedPoll,
 ): string[] {
 	const mismatches: string[] = [];
 	const differ = (where: string, what: string, given: string, expected: string): void => {
@@ -353,11 +358,11 @@ export function distributionMismatches(
 	};
 	const { quota, rounds } = senateRounds(trace);
 	differ('The quota', 'it as', quota, distribution.quota);
-	differ('The seats', 'them as', String(options.seats), String(distribution.vacancies));
+	differ('The seats', 'them as', String(poll.seats), String(distribution.vacancies));
 	differ(
 		'The formal papers',
 		'them as',
-		String(options.ballots),
+		String(poll.ballots),
 		String(distribution.totalFormalPapers),
 	);
 	differ(
@@ -369,6 +374,12 @@ export function distributionMismatches(
 	const elected = trace.events.flatMap((event) =>
 		event.type === 'ResultDeclared' ? event.result.elected : [],
 	);
+	// Every row a count has: one for each option, by its ballot position, and the exhausted votes' and the votes lost to rounding.
+	const everyRow = [
+		...poll.options.map((option, index) => [poll.groupColumns + index + 1, option] as const),
+		[exhaustedPosition, 'the exhausted votes'] as const,
+		[roundingPosition, 'the votes lost to rounding'] as const,
+	];
 	let previous: TotalsComputed | undefined;
 	for (const { round, transfer, totals, elected: electedNow, excluded } of rounds) {
 		const rows = distribution.counts.get(round);
@@ -377,6 +388,17 @@ export function distributionMismatches(
 				`Round ${String(round)}: the distribution has no count ${String(round)}.`,
 			);
 			continue;
+		}
+		// Round 1 counts first preferences, and every later round is a transfer.
+		if (transfer === undefined && round > 1) {
+			mismatches.push(`Round ${String(round)}: the count transfers no papers.`);
+			continue;
+		}
+		const positions = new Set(rows.map(({ ballotPosition }) => ballotPosition));
+		for (const [position, what] of everyRow) {
+			if (!positions.has(position)) {
+				mismatches.push(`Count ${String(round)}: the distribution has no row for ${what}.`);
+			}
 		}
 		const transferValue = fifteenPlaces(transfer?.transferValue ?? '1/1');
 		const changed = new Set<string>();
@@ -413,7 +435,7 @@ export function distributionMismatches(
 				);
 				continue;
 			}
-			const option = options.options[row.ballotPosition - options.groupColumns - 1] ?? '';
+			const option = poll.options[row.ballotPosition - poll.groupColumns - 1] ?? '';
 			const name = [`${row.ticket.trim()}:${row.surname}`, row.givenName]
 				.filter((part) => part !== '')
 				.join(' ');
@@ -436,6 +458,7 @@ export function distributionMismatches(
 				String(BigInt(votes) - BigInt(previous?.totals[option] ?? 0)),
 				row.voteTransferred,
 			);
+			// Round 1, the only round without a transfer, gives each option its first preferences.
 			const moved = transfer === undefined ? votes : papersMoved(transfer, option);
 			differ(`Count ${String(round)}, ${option}`, 'its papers as', moved, row.papers);
 			// A candidate's row gives the count's transfer value only when the count moves its papers, and 0 otherwise.
