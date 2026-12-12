@@ -175,6 +175,10 @@ _Avoid_: Engine release, engine build
 A real election's ballots, taken from a public source, that the engine's count is checked against, as a spec version names them. What it holds never changes: a different file, conversion or expected result is a different golden dataset.
 _Avoid_: Test fixture, reference data, real-world dataset
 
+**Golden test**:
+A test that counts a golden dataset under a spec version that names it, and checks the result that spec version records.
+_Avoid_: Golden-file test, snapshot test
+
 ## Ballots
 
 **Ballot**:

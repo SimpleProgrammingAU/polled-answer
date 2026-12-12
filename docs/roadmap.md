@@ -159,7 +159,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **Tests:**
     - unit tests per method;
     - property-based tests, such as "ballot order never changes the result" and "a Condorcet method always elects the Condorcet winner when one exists";
-    - golden tests against each spec's worked examples and datasets, including the AEC's official distributions of preferences;
+    - tests of each spec's worked examples, and golden tests of its golden datasets, including the AEC's official distributions of preferences;
     - cross-checks against independent implementations;
     - a trace that holds a total beyond JavaScript's safe integer range, as Score's can.
 
