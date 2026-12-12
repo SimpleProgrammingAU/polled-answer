@@ -3,6 +3,7 @@
 
 import type { SpecVersion } from './method-count.ts';
 import { approval1 } from './methods/approval/1.ts';
+import { australianSenateStv1 } from './methods/au-stv-senate/1.ts';
 import { borda1 } from './methods/borda/1.ts';
 import { copeland1 } from './methods/copeland/1.ts';
 import { instantRunoff1 } from './methods/instant-runoff/1.ts';
@@ -31,6 +32,7 @@ export const specVersions: SpecVersions = {
 	'schulze/1': schulze1,
 	'ranked-pairs/1': rankedPairs1,
 	'copeland/1': copeland1,
+	'au-stv-senate/1': australianSenateStv1,
 };
 
 // The same, as a Map, so that a voting method named `__proto__` or `toString` finds nothing.

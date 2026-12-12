@@ -166,6 +166,28 @@ export interface CopelandRules {
 }
 
 /**
+Australian Senate STV's parameters under its spec version 1: those of a ranked ballot that it
+doesn't fix, since it fixes `equalRankings` at `false`, so that no ballot ranks two options equally,
+and the one it adds, `seats`.
+*/
+export interface AustralianSenateStvParameters {
+	/** How many options a ballot ranks. */
+	readonly marked: CountValue;
+	/** How many seats the poll fills: a safe integer of at least 1. A poll with no more options than seats elects every option. */
+	readonly seats: number;
+}
+
+/** Australian Senate STV's spec version 1 (docs/methods/specs/au-stv-senate/1.md). */
+export interface AustralianSenateStvRules {
+	/** The voting method's identifier. */
+	readonly method: 'au-stv-senate';
+	/** The spec version the poll is counted under. */
+	readonly specVersion: 1;
+	/** The poll's parameters. */
+	readonly parameters: AustralianSenateStvParameters;
+}
+
+/**
 A poll's rules, which its count follows: its voting method, by the identifier its method spec's
 folder gives it, its spec version and its parameters, for each spec version the engine counts. They
 freeze with the poll's options when it leaves Draft.
@@ -178,7 +200,8 @@ export type Rules =
 	| BordaRules
 	| SchulzeRules
 	| RankedPairsRules
-	| CopelandRules;
+	| CopelandRules
+	| AustralianSenateStvRules;
 
 /** The ballot type each voting method counts, by the voting method's identifier, as its catalogue entry names it. */
 export interface BallotTypes {
@@ -198,6 +221,8 @@ export interface BallotTypes {
 	readonly 'ranked-pairs': RankedBallot;
 	/** Copeland counts ranked ballots. */
 	readonly copeland: RankedBallot;
+	/** Australian Senate STV counts ranked ballots. */
+	readonly 'au-stv-senate': RankedBallot;
 }
 
 /**
