@@ -6,18 +6,19 @@ The tally engine: it counts a poll's ballots under its voting method and explain
 
 `count` takes a poll's rules (its voting method, spec version and parameters), its options, its ballots and its lot order, and gives its result and the trace that explains it, in [trace schema v1](../schemas/README.md). Whoever calls it draws the lot order from the poll's seed, as the [tie-break framework](../../docs/methods/tie-breaks/1.md#what-the-engine-receives) says. It counts these spec versions, each in a module of its own under `src/methods`, at the same path as its spec, which [`spec-versions.ts`](src/spec-versions.ts) lists for both counting and checking ballots:
 
-| Voting method  | Spec version                                      | Module                                                           |
-| -------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
-| Plurality      | [1](../../docs/methods/specs/plurality/1.md)      | [`methods/plurality/1.ts`](src/methods/plurality/1.ts)           |
-| Approval       | [1](../../docs/methods/specs/approval/1.md)       | [`methods/approval/1.ts`](src/methods/approval/1.ts)             |
-| Score          | [1](../../docs/methods/specs/score/1.md)          | [`methods/score/1.ts`](src/methods/score/1.ts)                   |
-| Instant-runoff | [1](../../docs/methods/specs/instant-runoff/1.md) | [`methods/instant-runoff/1.ts`](src/methods/instant-runoff/1.ts) |
-| Borda count    | [1](../../docs/methods/specs/borda/1.md)          | [`methods/borda/1.ts`](src/methods/borda/1.ts)                   |
-| Schulze        | [1](../../docs/methods/specs/schulze/1.md)        | [`methods/schulze/1.ts`](src/methods/schulze/1.ts)               |
-| Ranked Pairs   | [1](../../docs/methods/specs/ranked-pairs/1.md)   | [`methods/ranked-pairs/1.ts`](src/methods/ranked-pairs/1.ts)     |
-| Copeland       | [1](../../docs/methods/specs/copeland/1.md)       | [`methods/copeland/1.ts`](src/methods/copeland/1.ts)             |
+| Voting method         | Spec version                                      | Module                                                           |
+| --------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
+| Plurality             | [1](../../docs/methods/specs/plurality/1.md)      | [`methods/plurality/1.ts`](src/methods/plurality/1.ts)           |
+| Approval              | [1](../../docs/methods/specs/approval/1.md)       | [`methods/approval/1.ts`](src/methods/approval/1.ts)             |
+| Score                 | [1](../../docs/methods/specs/score/1.md)          | [`methods/score/1.ts`](src/methods/score/1.ts)                   |
+| Instant-runoff        | [1](../../docs/methods/specs/instant-runoff/1.md) | [`methods/instant-runoff/1.ts`](src/methods/instant-runoff/1.ts) |
+| Borda count           | [1](../../docs/methods/specs/borda/1.md)          | [`methods/borda/1.ts`](src/methods/borda/1.ts)                   |
+| Schulze               | [1](../../docs/methods/specs/schulze/1.md)        | [`methods/schulze/1.ts`](src/methods/schulze/1.ts)               |
+| Ranked Pairs          | [1](../../docs/methods/specs/ranked-pairs/1.md)   | [`methods/ranked-pairs/1.ts`](src/methods/ranked-pairs/1.ts)     |
+| Copeland              | [1](../../docs/methods/specs/copeland/1.md)       | [`methods/copeland/1.ts`](src/methods/copeland/1.ts)             |
+| Australian Senate STV | [1](../../docs/methods/specs/au-stv-senate/1.md)  | [`methods/au-stv-senate/1.ts`](src/methods/au-stv-senate/1.ts)   |
 
-The other voting methods of phase 3 of the [roadmap](../../docs/roadmap.md#phase-3-tally-engine) arrive as their counts are built. Before counting, each groups the ballots that mean the same, so that it handles each group once.
+These are every voting method in 1a to 1c of phase 3's build order in the [roadmap](../../docs/roadmap.md#phase-3-tally-engine). Those of 1d, which it specifies later, arrive as their counts are built. Before counting, each groups the ballots that mean the same, so that it handles each group once.
 
 ## Checking ballots
 

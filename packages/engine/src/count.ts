@@ -18,6 +18,8 @@ export type {
 export type {
 	ApprovalParameters,
 	ApprovalRules,
+	AustralianSenateStvParameters,
+	AustralianSenateStvRules,
 	BallotInput,
 	BallotOf,
 	BallotTypes,
