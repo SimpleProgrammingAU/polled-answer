@@ -125,6 +125,10 @@ _Avoid_: Excess
 The part of a vote that a ballot carries in an STV count: a whole vote at first, and less once it's transferred as part of a surplus.
 _Avoid_: Weight, ballot value
 
+**Parcel**:
+The ballots an excluded option holds at one transfer value, which Australian Senate STV transfers together, in one round.
+_Avoid_: Bundle, batch
+
 **Votes**:
 An option's total in an STV count with a quota, which decides whether it's elected or excluded. A ballot adds one vote to the option it counts for, or only part of one once it has been transferred as part of a surplus. Votes are never ballots.
 
@@ -135,6 +139,10 @@ _Avoid_: Exhausted ballots (for the votes)
 **Votes lost to rounding**:
 The votes that leave an STV count with a quota because a transfer rounds down what it gives each option: the votes the transferring option loses, less those the others gain and the exhausted votes the transfer adds. They can be fewer than 0.
 _Avoid_: Loss by fraction
+
+**Order of election**:
+The order in which an STV count with a quota elects its options, which its result gives them in; options elected in the same round go in the order of their votes, most first.
+_Avoid_: Election order
 
 **Head-to-head count**:
 For two options, how many ballots rank one above the other. A Condorcet method compares the options two at a time by their head-to-head counts.
@@ -180,6 +188,10 @@ _Avoid_: Ballot format, ballot style, vote type
 **Valid ballot**:
 A ballot that follows every rule of its ballot type, with its poll's parameters, and every rule its voting method adds. A poll accepts only valid ballots.
 _Avoid_: Formal ballot
+
+**Ballot paper**:
+A paper that a voter marks by hand, such as a Senate ballot paper, whose marks a spec version's rules turn into a ballot when it's formal; an informal paper gives no ballot.
+_Avoid_: Ballot (for the paper)
 
 **Superseded ballot**:
 A ballot replaced by the same voter's later ballot, in a poll that allows revoting. It stays in the poll log but is not counted.
