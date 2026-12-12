@@ -11,20 +11,23 @@ export interface ByteCount {
 }
 
 /**
-Reads UTF-8 text a line at a time, as `\n` or `\r\n` ends each line, counting the bytes it reads.
+Reads UTF-8 text a line at a time, as `\n` or `\r\n` ends each line, counting the bytes it reads
+when asked to.
 @param chunks - The text's bytes, such as a stream of a file.
-@param counted - Where to add up the bytes read.
+@param counted - Where to add up the bytes read, if anywhere.
 @returns Each line, without its line ending, and the last line when the text doesn't end with one.
 @throws A {@link TypeError} when the bytes aren't UTF-8.
 */
 export async function* linesIn(
 	chunks: AsyncIterable<Uint8Array>,
-	counted: ByteCount,
+	counted?: ByteCount,
 ): AsyncGenerator<string, void, undefined> {
 	const decoder = new TextDecoder('utf-8', { fatal: true });
 	let rest = '';
 	for await (const chunk of chunks) {
-		counted.bytes += chunk.length;
+		if (counted !== undefined) {
+			counted.bytes += chunk.length;
+		}
 		const lines = (rest + decoder.decode(chunk, { stream: true })).split('\n');
 		const last = lines.pop();
 		// Splitting gives at least one piece.

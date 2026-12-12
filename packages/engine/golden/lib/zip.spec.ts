@@ -11,7 +11,7 @@ import { deflateRawSync } from 'node:zlib';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
 
-import { zipEntry, zipEntryNames } from './zip.ts';
+import { zipEntry } from './zip.ts';
 
 interface Member {
 	readonly name: string;
@@ -92,8 +92,8 @@ async function text(stream: Readable): Promise<string> {
 
 const csv = 'State,Count\nNT,1\n'.repeat(1000);
 
-describe('zipEntryNames', () => {
-	it("lists a zip's files in its central directory's order, past a comment", async () => {
+describe("zipEntry's central directory", () => {
+	it("finds a file by its central directory, past the zip's comment", async () => {
 		const zip = saved(
 			zipOf(
 				[
@@ -103,22 +103,22 @@ describe('zipEntryNames', () => {
 				{ comment: 'A comment.' },
 			),
 		);
-		await expect(zipEntryNames(zip)).resolves.toStrictEqual(['b.csv', 'a.csv']);
+		await expect(text(await zipEntry(zip, 'a.csv'))).resolves.toBe('a');
 	});
 
 	it("refuses a file that isn't a zip", async () => {
 		const file = saved(Buffer.from('Not a zip.'));
-		await expect(zipEntryNames(file)).rejects.toThrow('The file has no zip end record.');
+		await expect(zipEntry(file, 'a.csv')).rejects.toThrow('The file has no zip end record.');
 	});
 
 	it('refuses a zip whose central directory is cut short or out of step', async () => {
 		const members = [{ name: 'a.csv', data: Buffer.from('a') }];
 		const miscounted = saved(zipOf(members, { count: 2 }));
-		await expect(zipEntryNames(miscounted)).rejects.toThrow(
+		await expect(zipEntry(miscounted, 'a.csv')).rejects.toThrow(
 			"The zip's central directory is cut short or out of step.",
 		);
 		const misplaced = saved(zipOf(members, { directoryOffset: 0 }));
-		await expect(zipEntryNames(misplaced)).rejects.toThrow(
+		await expect(zipEntry(misplaced, 'a.csv')).rejects.toThrow(
 			"The zip's central directory is cut short or out of step.",
 		);
 	});
@@ -127,14 +127,16 @@ describe('zipEntryNames', () => {
 		const zip = saved(
 			zipOf([{ name: 'a.csv', data: Buffer.from('a') }], { directoryOffset: 1000 }),
 		);
-		await expect(zipEntryNames(zip)).rejects.toThrow('The zip ends before a record it names.');
+		await expect(zipEntry(zip, 'a.csv')).rejects.toThrow(
+			'The zip ends before a record it names.',
+		);
 	});
 
 	it('refuses a zip that needs zip64 records', async () => {
 		const zip = saved(
 			zipOf([{ name: 'a.csv', data: Buffer.from('a') }], { directoryOffset: 0xff_ff_ff_ff }),
 		);
-		await expect(zipEntryNames(zip)).rejects.toThrow(
+		await expect(zipEntry(zip, 'a.csv')).rejects.toThrow(
 			"The zip needs zip64 records, which this reader doesn't read.",
 		);
 	});

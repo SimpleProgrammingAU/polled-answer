@@ -91,18 +91,6 @@ async function entriesOf(handle: FileHandle): Promise<Entry[]> {
 	return entries;
 }
 
-/**
-Lists the names of the files in a zip, in the order its central directory gives them.
-@param zip - The zip's path.
-@returns Each file's name.
-@throws A {@link RangeError} when the file isn't a zip this reader reads.
-*/
-export async function zipEntryNames(zip: string): Promise<string[]> {
-	await using handle = await open(zip);
-	const entries = await entriesOf(handle);
-	return entries.map(({ name }) => name);
-}
-
 // Where an entry's bytes are in the zip, and how they're compressed.
 async function located(
 	zip: string,

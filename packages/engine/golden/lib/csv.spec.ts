@@ -15,7 +15,7 @@ function chunksOf(...texts: (string | Uint8Array)[]): Readable {
 	);
 }
 
-async function lines(chunks: AsyncIterable<Uint8Array>, counted: ByteCount): Promise<string[]> {
+async function lines(chunks: AsyncIterable<Uint8Array>, counted?: ByteCount): Promise<string[]> {
 	return Array.fromAsync(linesIn(chunks, counted));
 }
 
@@ -31,16 +31,16 @@ describe('linesIn', () => {
 	it('gives a last line with no line ending, and a character split between chunks', async () => {
 		const accented = Buffer.from('é', 'utf8');
 		const chunks = chunksOf('a\nb', accented.subarray(0, 1), accented.subarray(1), '\r');
-		await expect(lines(chunks, { bytes: 0 })).resolves.toStrictEqual(['a', 'bé']);
+		await expect(lines(chunks)).resolves.toStrictEqual(['a', 'bé']);
 	});
 
 	it('gives nothing for no bytes', async () => {
-		await expect(lines(chunksOf(), { bytes: 0 })).resolves.toStrictEqual([]);
+		await expect(lines(chunksOf())).resolves.toStrictEqual([]);
 	});
 
 	it("refuses bytes that aren't UTF-8", async () => {
 		const chunks = chunksOf(new Uint8Array([0x61, 0xff, 0x0a]));
-		await expect(lines(chunks, { bytes: 0 })).rejects.toThrow(TypeError);
+		await expect(lines(chunks)).rejects.toThrow(TypeError);
 	});
 });
 
