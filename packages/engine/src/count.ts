@@ -41,6 +41,12 @@ export type {
 	ScoreParameters,
 	ScoreRules,
 } from './rules.ts';
+export {
+	senateBallotPaperReader,
+	type SenateBallotPaperLayout,
+	type SenateBallotPaperMarks,
+	type SenateBallotPaperReading,
+} from './methods/au-stv-senate/1-papers.ts';
 export type { BallotProblem, ValidityRule } from './validity.ts';
 
 /** A count: the result it gives, and the trace that explains it step by step. */

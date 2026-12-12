@@ -26,6 +26,10 @@ A poll accepts only valid ballots, so a count never meets an invalid one ([ADR 0
 
 `count` makes the same check of every ballot before it counts, and fails on the first that's invalid, with an `InvalidBallotError` that says which ballot it is and why, rather than counting it or skipping it. A malformed parameter, or one the spec version doesn't take, is a mistake in the poll's rules rather than in a ballot, so both throw a `RangeError` for it.
 
+## Senate ballot papers
+
+A poll counted under Australian Senate STV whose voters mark Senate ballot papers, as the [golden dataset](../../docs/methods/datasets.md#australian-senate-election-2025)'s did, turns each paper's marks into a ranked ballot first, as its spec version's [Senate ballot papers](../../docs/methods/specs/au-stv-senate/1.md#senate-ballot-papers) says. `senateBallotPaperReader` takes the papers' layout, their options below the line and their groups above it, once, and gives a reader that takes each paper's marks, the whole number recorded in each square, a tick or cross recorded as 1. It gives where the paper counts, below the line or above it, and the ballot it gives, or nothing when the paper is informal. It refuses a layout that isn't a Senate ballot paper's, and a mark that isn't a safe integer, with a `RangeError`.
+
 ## Rules
 
 These hold for every file in the package, tests included.

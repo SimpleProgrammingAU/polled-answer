@@ -13,3 +13,4 @@ Changes to the tally engine, by its `version`. A result records the engine versi
 - Ranked Pairs, under its spec version 1, from the same head-to-head counts.
 - Copeland, under its spec version 1, from the same head-to-head counts.
 - Australian Senate STV, under its spec version 1, which fills several seats in rounds, transferring surpluses and excluded options' parcels at exact transfer values.
+- `senateBallotPaperReader`, which turns a Senate ballot paper's marks into a ranked ballot for Australian Senate STV, or finds the paper informal, as its spec version 1 says.
