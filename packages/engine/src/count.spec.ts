@@ -14,6 +14,7 @@ import {
 	type ApprovalRules,
 	type BallotOf,
 	type BordaRules,
+	type CopelandRules,
 	type CountInput,
 	type CountValue,
 	type InstantRunoffRules,
@@ -21,7 +22,9 @@ import {
 	type PluralityRules,
 	type RangeValue,
 	type RankedBallot,
+	type RankedPairsRules,
 	type Rules,
+	type SchulzeRules,
 	type ScoredBallot,
 	type ScoreRules,
 } from './count.ts';
@@ -317,7 +320,9 @@ describe('ballot order', () => {
 				const counted = count(input);
 				expect(validTrace(counted.trace), JSON.stringify(validTrace.errors)).toBe(true);
 				const recounted = count({ ...input, ballots: reordered });
-				expect(recounted).toStrictEqual(counted);
+				// As JSON, which a trace is published as, since Vitest's strict equality takes an option
+				// named `constructor`, whose value can be an object, for an object's type.
+				expect(recounted).toEqual(counted);
 				expect(JSON.stringify(recounted)).toBe(JSON.stringify(counted));
 			}),
 		);
@@ -374,16 +379,19 @@ describe('ballot order', () => {
 		);
 	});
 
-	it('never changes a Borda count, with full or optional preferences, with or without equal rankings', () => {
-		neverChanges(bordaPolls());
-	});
+	it.each(rankedMethods)(
+		'never changes a count under %s, with full or optional preferences, with or without equal rankings',
+		(method) => {
+			neverChanges(rankedPolls(method));
+		},
+	);
 });
 
 describe('Borda scores', () => {
 	it('add up to 0 in every count', () => {
 		fc.assert(
-			fc.property(bordaPolls(), ({ input }) => {
-				const scores = Object.values(scoresOf(input)).map(BigInt);
+			fc.property(rankedPolls('borda'), ({ input }) => {
+				const scores = Object.values(totalsOf(input)).map(BigInt);
 				expect(scores.reduce((sum, score) => sum + score, 0n)).toBe(0n);
 			}),
 		);
@@ -391,7 +399,7 @@ describe('Borda scores', () => {
 
 	it("are each option's head-to-head counts over the others, less theirs over it, added up", () => {
 		fc.assert(
-			fc.property(bordaPolls(), ({ input }) => {
+			fc.property(rankedPolls('borda'), ({ input }) => {
 				const { options, ballots } = input;
 				const over = headToHeadCounts(options, ballots);
 				const scores = options.map((option): [string, string] => {
@@ -401,7 +409,48 @@ describe('Borda scores', () => {
 					}
 					return [option, String(score)];
 				});
-				expect(scoresOf(input)).toStrictEqual(Object.fromEntries(scores));
+				expect(totalsOf(input)).toStrictEqual(Object.fromEntries(scores));
+			}),
+		);
+	});
+});
+
+describe('head-to-head counts', () => {
+	it.each(['schulze', 'ranked-pairs', 'copeland'] as const)(
+		'are, in a count under %s, how many ballots rank each option above each other, every pair included',
+		(method) => {
+			fc.assert(
+				fc.property(rankedPolls(method), ({ input }) => {
+					const { options, ballots } = input;
+					const over = headToHeadCounts(options, ballots);
+					const expected = new Map<string, Record<string, string>>();
+					for (const option of options) {
+						const others = options.filter((other) => other !== option);
+						const row = others.map(
+							(other) => [other, String(countOver(over, option, other))] as const,
+						);
+						expected.set(option, Object.fromEntries(row));
+					}
+					const [first] = count(input).trace.events;
+					const event = {
+						type: 'HeadToHeadCountsComputed',
+						headToHeadCounts: Object.fromEntries(expected),
+					};
+					// As JSON, as the ballot order's properties compare counts.
+					expect(first).toEqual(event);
+					expect(JSON.stringify(first)).toBe(JSON.stringify(event));
+				}),
+			);
+		},
+	);
+});
+
+describe('Copeland scores', () => {
+	it('add up to 0 in every count', () => {
+		fc.assert(
+			fc.property(rankedPolls('copeland'), ({ input }) => {
+				const scores = Object.values(totalsOf(input)).map(BigInt);
+				expect(scores.reduce((sum, score) => sum + score, 0n)).toBe(0n);
 			}),
 		);
 	});
@@ -485,14 +534,24 @@ function placesOf(order: readonly string[], joined: readonly boolean[]): RankedB
 	return places.map(([first, ...rest]) => (rest.length === 0 ? first : [first, ...rest]));
 }
 
-// Polls under the Borda count, with full or optional preferences, with or without equal rankings,
-// and their ballots in another order.
-function bordaPolls(): fc.Arbitrary<Reordered<BordaRules>> {
+// The voting methods that count ranked ballots and whose spec versions 1 fix neither of a ranked
+// ballot's parameters, so that a poll sets both.
+type RankedRules = BordaRules | SchulzeRules | RankedPairsRules | CopelandRules;
+const rankedMethods: readonly RankedRules['method'][] = [
+	'borda',
+	'schulze',
+	'ranked-pairs',
+	'copeland',
+];
+
+// Polls under one of those voting methods, with full or optional preferences, with or without equal
+// rankings, and their ballots in another order.
+function rankedPolls(method: RankedRules['method']): fc.Arbitrary<Reordered<RankedRules>> {
 	const rules = [false, true].flatMap((canRankEqually) => {
 		return [{ min: 'all', max: 'all' } as const, { min: 1, max: 'all' } as const].map(
-			(marked): BordaRules => {
+			(marked): RankedRules => {
 				return {
-					method: 'borda',
+					method,
 					specVersion: 1,
 					parameters: { marked, equalRankings: canRankEqually },
 				};
@@ -504,18 +563,21 @@ function bordaPolls(): fc.Arbitrary<Reordered<BordaRules>> {
 	);
 }
 
-// A Borda count's scores, as the first event of its trace, its `TotalsComputed`, gives them.
-function scoresOf(input: CountInput<BordaRules>): Readonly<Record<string, string>> {
-	const [first] = count(input).trace.events;
-	if (first?.type !== 'TotalsComputed') {
-		throw new Error("A Borda count's trace starts with its TotalsComputed.");
+// The totals of a count whose trace has one `TotalsComputed`: the Borda scores, or the Copeland
+// scores.
+function totalsOf(input: CountInput): Readonly<Record<string, string>> {
+	const event = count(input).trace.events.find(({ type }) => type === 'TotalsComputed');
+	if (event?.type !== 'TotalsComputed') {
+		throw new Error("The count's trace has no TotalsComputed.");
 	}
-	return first.totals;
+	return event.totals;
 }
 
 // Each option's head-to-head count over each other: how many ballots rank it above that option,
 // where a ballot ranks an option above each option it ranks lower and each it leaves unranked
-// (docs/methods/specs/borda/1.md, "Counting"). Built from the ballots' places, not from points.
+// (docs/methods/specs/borda/1.md, "Counting"), as Schulze's, Ranked Pairs' and Copeland's spec
+// versions 1 say too. Built from each ballot's places, one ballot at a time, not from Borda's points
+// or the engine's head-to-head counts.
 function headToHeadCounts(
 	options: readonly string[],
 	ballots: readonly RankedBallot[],
