@@ -153,13 +153,13 @@ const rows: readonly (readonly (string | number)[])[] = [
 	[1, 1002, ' ', 'Gain/Loss', '', 0, 0, 0, zero, '', '', 0],
 	[2, 2, ' A', 'ALPHA', 'Ann', -6, -2, 4, third, 'Elected', '', 1],
 	[2, 3, ' A', 'BETA', 'Bob', 4, 1, 2, third, '', '', 0],
-	[2, 4, 'UG', 'GAMMA', 'Cat', 0, 0, 3, third, '', '', 0],
-	[2, 5, 'UG', 'DELTA', 'Dan', 0, 0, 1, third, 'Excluded', 'True', 0],
+	[2, 4, 'UG', 'GAMMA', 'Cat', 0, 0, 3, zero, '', '', 0],
+	[2, 5, 'UG', 'DELTA', 'Dan', 0, 0, 1, zero, 'Excluded', 'True', 0],
 	[2, 1001, ' ', 'Exhausted', '', 2, 0, 0, third, '', '', 0],
 	[2, 1002, ' ', 'Gain/Loss', '', 0, 1, 1, zero, '', '', 0],
-	[3, 2, ' A', 'ALPHA', 'Ann', 0, 0, 4, one, 'Elected', '', 1],
-	[3, 3, ' A', 'BETA', 'Bob', 0, 0, 2, one, '', '', 0],
-	[3, 4, 'UG', 'GAMMA', 'Cat', 0, 0, 3, one, 'Elected', 'True', 2],
+	[3, 2, ' A', 'ALPHA', 'Ann', 0, 0, 4, zero, 'Elected', '', 1],
+	[3, 3, ' A', 'BETA', 'Bob', 0, 0, 2, zero, '', '', 0],
+	[3, 4, 'UG', 'GAMMA', 'Cat', 0, 0, 3, zero, 'Elected', 'True', 2],
 	[3, 5, 'UG', 'DELTA', 'Dan', -1, -1, 0, one, 'Excluded', '', 0],
 	[3, 1001, ' ', 'Exhausted', '', 1, 1, 1, one, '', '', 0],
 	[3, 1002, ' ', 'Gain/Loss', '', 0, 0, 1, zero, '', '', 0],
@@ -292,7 +292,7 @@ describe('distributionMismatches', () => {
 
 	it.each([
 		[
-			'a candidate',
+			"a candidate's votes",
 			changing(2, 3, 7, 3),
 			['Count 2, A:BETA Bob: the distribution gives its votes as 3, but the count 2.'],
 		],
@@ -316,6 +316,13 @@ describe('distributionMismatches', () => {
 			changing(2, 3, 8, '0.333333333333334000000000000'),
 			[
 				'Count 2, A:BETA Bob: the distribution gives its transfer value as 0.333333333333334, but the count 0.333333333333333.',
+			],
+		],
+		[
+			"a transfer value on a row whose papers the count doesn't move",
+			changing(3, 2, 8, '1.000000000000000000000000000'),
+			[
+				'Count 3, A:ALPHA Ann: the distribution gives its transfer value as 1.000000000000000, but the count 0.000000000000000.',
 			],
 		],
 		[
@@ -372,6 +379,7 @@ describe('distributionMismatches', () => {
 				'Count 1, : the distribution gives its votes as 1, but the count 0.',
 				'Count 1, : the distribution gives its votes moved as 1, but the count 0.',
 				'Count 1, : the distribution gives its papers as 1, but the count 0.',
+				'Count 1, : the distribution gives its transfer value as 1.000000000000000, but the count 0.000000000000000.',
 			],
 		],
 		[
@@ -388,7 +396,7 @@ describe('distributionMismatches', () => {
 				'Count 2: the distribution gives the options whose status changes as , but the count Excluded UG:DELTA Dan.',
 			],
 		],
-	])('finds a different %s', (_what, change, found) => {
+	])('finds a mismatch in %s', (_what, change, found) => {
 		expect(mismatches(change)).toStrictEqual(found);
 	});
 

@@ -238,6 +238,9 @@ export function readDistribution(lines: readonly string[]): Distribution {
 	};
 }
 
+// The transfer value of a row whose count moves none of its papers.
+const noTransferValue = fifteenPlaces('0/1');
+
 // The ballot positions of the rows that aren't a candidate's.
 const exhaustedPosition = 1001;
 const roundingPosition = 1002;
@@ -435,10 +438,11 @@ export function distributionMismatches(
 			);
 			const moved = transfer === undefined ? votes : papersMoved(transfer, option);
 			differ(`Count ${String(round)}, ${option}`, 'its papers as', moved, row.papers);
+			// A candidate's row gives the count's transfer value only when the count moves its papers, and 0 otherwise.
 			differ(
 				`Count ${String(round)}, ${option}`,
 				'its transfer value as',
-				transferValue,
+				moved === '0' ? noTransferValue : transferValue,
 				writtenPlaces(row.transferValue),
 			);
 			if (row.changed !== 'True') {
