@@ -3,7 +3,7 @@
 
 /**
 A whole number that a count works out from the ballots, of any size, such as a total or a number of
-ballots. It's a `bigint` that only {@link integer}, {@link add} and {@link multiply} make, so that
+ballots. It's a `bigint` that only {@link integer}, {@link add}, {@link subtract} and {@link multiply} make, so that
 neither a `number` nor a `bigint` from anywhere else can stand in for one, and no vote quantity is
 ever floating point (ADR 0003). Compare two with `<`, `===` and the like. `String(value)` writes
 one as a trace does, as ADR 0014 says: no leading zeros or `+`, a `-` before a negative number,
@@ -45,6 +45,20 @@ add(integer(Number.MAX_SAFE_INTEGER), integer(1)); // 9007199254740992n
 */
 export function add(augend: Integer, addend: Integer): Integer {
 	return (augend + addend) as Integer;
+}
+
+/**
+Subtracts one {@link Integer} from another, exactly however large they are.
+@param minuend - The first number.
+@param subtrahend - The number taken from it.
+@returns Their difference.
+@example
+```ts
+subtract(integer(6), integer(9)); // -3n
+```
+*/
+export function subtract(minuend: Integer, subtrahend: Integer): Integer {
+	return (minuend - subtrahend) as Integer;
 }
 
 /**

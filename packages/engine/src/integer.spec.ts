@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { add, integer, multiply, type Integer } from './integer.ts';
+import { add, integer, multiply, subtract, type Integer } from './integer.ts';
 
 describe('integer', () => {
 	it.each([
@@ -36,17 +36,24 @@ describe('integer', () => {
 		const fromNumber: Integer = 5;
 		// @ts-expect-error Nor is a bigint that integer() didn't make.
 		const fromBigint: Integer = 5n;
-		// @ts-expect-error Arithmetic gives a plain bigint, which add() and multiply() make an Integer.
+		// @ts-expect-error Arithmetic gives a plain bigint, which add(), subtract() and multiply() make an Integer.
 		const fromSum: Integer = integer(2) + integer(3);
 		expect([fromNumber, fromBigint, fromSum]).toStrictEqual([5, 5n, 5n]);
 	});
 });
 
-describe('add and multiply', () => {
+describe('add, subtract and multiply', () => {
 	it('add exactly beyond the safe integer range', () => {
 		const largest = integer(Number.MAX_SAFE_INTEGER);
 		expect(add(largest, largest)).toBe(18_014_398_509_481_982n);
 		expect(add(largest, integer(-Number.MAX_SAFE_INTEGER))).toBe(0n);
+	});
+
+	it('subtract exactly beyond the safe integer range', () => {
+		const largest = integer(Number.MAX_SAFE_INTEGER);
+		expect(subtract(largest, integer(-Number.MAX_SAFE_INTEGER))).toBe(18_014_398_509_481_982n);
+		expect(subtract(integer(-Number.MAX_SAFE_INTEGER), largest)).toBe(-18_014_398_509_481_982n);
+		expect(subtract(largest, largest)).toBe(0n);
 	});
 
 	it('multiply exactly beyond the safe integer range', () => {
