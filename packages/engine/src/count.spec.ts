@@ -387,17 +387,17 @@ describe('ballot order', () => {
 	);
 });
 
-describe('Borda scores', () => {
-	it('add up to 0 in every count', () => {
+describe('Borda and Copeland scores', () => {
+	it.each(['borda', 'copeland'] as const)('add up to 0 in every count under %s', (method) => {
 		fc.assert(
-			fc.property(rankedPolls('borda'), ({ input }) => {
+			fc.property(rankedPolls(method), ({ input }) => {
 				const scores = Object.values(totalsOf(input)).map(BigInt);
 				expect(scores.reduce((sum, score) => sum + score, 0n)).toBe(0n);
 			}),
 		);
 	});
 
-	it("are each option's head-to-head counts over the others, less theirs over it, added up", () => {
+	it("are, under Borda, each option's head-to-head counts over the others, less theirs over it, added up", () => {
 		fc.assert(
 			fc.property(rankedPolls('borda'), ({ input }) => {
 				const { options, ballots } = input;
@@ -415,8 +415,37 @@ describe('Borda scores', () => {
 	});
 });
 
+describe('Schulze strengths', () => {
+	it("are each option's strongest path of defeats to each other, found by trying every path", () => {
+		fc.assert(
+			fc.property(rankedPolls('schulze'), ({ input }) => {
+				const { options, ballots } = input;
+				const over = headToHeadCounts(options, ballots);
+				const expected = new Map<string, Record<string, WrittenStrength>>();
+				for (const from of options) {
+					const others = options.filter((to) => to !== from);
+					const row = others.map(
+						(to) => [to, written(strongestPath(over, options, from, to))] as const,
+					);
+					expected.set(from, Object.fromEntries(row));
+				}
+				const strengths = count(input).trace.events.find(
+					({ type }) => type === 'StrengthsComputed',
+				);
+				const event = {
+					type: 'StrengthsComputed',
+					strengths: Object.fromEntries(expected),
+				};
+				// As JSON, as the ballot order's properties compare counts.
+				expect(strengths).toEqual(event);
+				expect(JSON.stringify(strengths)).toBe(JSON.stringify(event));
+			}),
+		);
+	});
+});
+
 describe('head-to-head counts', () => {
-	it.each(['schulze', 'ranked-pairs', 'copeland'] as const)(
+	it.each(condorcetMethods)(
 		'are, in a count under %s, how many ballots rank each option above each other, every pair included',
 		(method) => {
 			fc.assert(
@@ -443,17 +472,6 @@ describe('head-to-head counts', () => {
 			);
 		},
 	);
-});
-
-describe('Copeland scores', () => {
-	it('add up to 0 in every count', () => {
-		fc.assert(
-			fc.property(rankedPolls('copeland'), ({ input }) => {
-				const scores = Object.values(totalsOf(input)).map(BigInt);
-				expect(scores.reduce((sum, score) => sum + score, 0n)).toBe(0n);
-			}),
-		);
-	});
 });
 
 // Options named like those in the worked examples, like an object's own properties, and like an
@@ -537,12 +555,9 @@ function placesOf(order: readonly string[], joined: readonly boolean[]): RankedB
 // The voting methods that count ranked ballots and whose spec versions 1 fix neither of a ranked
 // ballot's parameters, so that a poll sets both.
 type RankedRules = BordaRules | SchulzeRules | RankedPairsRules | CopelandRules;
-const rankedMethods: readonly RankedRules['method'][] = [
-	'borda',
-	'schulze',
-	'ranked-pairs',
-	'copeland',
-];
+// The Condorcet methods among them, which count from the head-to-head counts.
+const condorcetMethods = ['schulze', 'ranked-pairs', 'copeland'] as const;
+const rankedMethods: readonly RankedRules['method'][] = ['borda', ...condorcetMethods];
 
 // Polls under one of those voting methods, with full or optional preferences, with or without equal
 // rankings, and their ballots in another order.
@@ -612,6 +627,63 @@ function countOver(
 	other: string,
 ): bigint {
 	return over.get(option)?.get(other) ?? 0n;
+}
+
+// A defeat's two head-to-head counts, its winner's and its loser's, as a Schulze strength is.
+interface PathStrength {
+	readonly winnerCount: bigint;
+	readonly loserCount: bigint;
+}
+
+// A strength as a trace writes it, or `null` for nothing.
+type WrittenStrength = { readonly winnerCount: string; readonly loserCount: string } | null;
+
+// The strongest path of defeats from one option to another, by trying every path that passes
+// through no option twice, a path being as strong as its weakest defeat
+// (docs/methods/specs/schulze/1.md, "Counting"), or `undefined` when there's no path.
+function strongestPath(
+	over: ReadonlyMap<string, ReadonlyMap<string, bigint>>,
+	options: readonly string[],
+	from: string,
+	to: string,
+): PathStrength | undefined {
+	let strongest: PathStrength | undefined;
+	const walk = (at: string, passed: ReadonlySet<string>, weakest?: PathStrength): void => {
+		for (const next of options) {
+			const winnerCount = countOver(over, at, next);
+			const loserCount = countOver(over, next, at);
+			if (passed.has(next) || winnerCount <= loserCount) {
+				continue;
+			}
+			const defeat = { winnerCount, loserCount };
+			const path = weakest === undefined || isStronger(weakest, defeat) ? defeat : weakest;
+			if (next !== to) {
+				walk(next, new Set([...passed, next]), path);
+			} else if (strongest === undefined || isStronger(path, strongest)) {
+				strongest = path;
+			}
+		}
+	};
+	walk(from, new Set([from]));
+	return strongest;
+}
+
+// Whether one strength is stronger than another: its winner's count is greater, or, when those are
+// equal, its loser's count is smaller.
+function isStronger(strength: PathStrength, other: PathStrength): boolean {
+	return (
+		strength.winnerCount > other.winnerCount ||
+		(strength.winnerCount === other.winnerCount && strength.loserCount < other.loserCount)
+	);
+}
+
+// A strength as a trace writes it.
+function written(strength: PathStrength | undefined): WrittenStrength {
+	if (strength === undefined) {
+		// eslint-disable-next-line unicorn/no-null -- Trace schema v1 writes a strength that's nothing as null.
+		return null;
+	}
+	return { winnerCount: String(strength.winnerCount), loserCount: String(strength.loserCount) };
 }
 
 // A scored ballot: one or more of the options, each with a score on the scale.

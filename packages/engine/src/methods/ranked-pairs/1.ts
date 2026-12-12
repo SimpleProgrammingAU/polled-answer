@@ -104,7 +104,7 @@ function takeEquallyStrong(
 	const rest: Defeat[] = [];
 	for (const defeat of defeats.toSorted(byOptions)) {
 		if (isClosingCycle(defeat, kept)) {
-			events.push(taken('DefeatSetAside', defeat, margin));
+			events.push(defeatEvent('DefeatSetAside', defeat, margin));
 		} else {
 			rest.push(defeat);
 		}
@@ -112,7 +112,7 @@ function takeEquallyStrong(
 	if (!isAnyClosingCycle(rest, kept)) {
 		for (const defeat of rest) {
 			keep(defeat, kept);
-			events.push(taken('DefeatKept', defeat, margin));
+			events.push(defeatEvent('DefeatKept', defeat, margin));
 		}
 		return events;
 	}
@@ -129,14 +129,14 @@ function takeEquallyStrong(
 		choosing: order.length,
 		order,
 	});
-	const lots = order.map(({ option }) => option);
-	const ordered = rest.toSorted((a, b) => byPlaces(a, b, lots));
+	const tiedOrder = order.map(({ option }) => option);
+	const ordered = rest.toSorted((a, b) => byPlaces(a, b, tiedOrder));
 	for (const defeat of ordered) {
 		if (isClosingCycle(defeat, kept)) {
-			events.push(taken('DefeatSetAside', defeat, margin));
+			events.push(defeatEvent('DefeatSetAside', defeat, margin));
 		} else {
 			keep(defeat, kept);
-			events.push(taken('DefeatKept', defeat, margin));
+			events.push(defeatEvent('DefeatKept', defeat, margin));
 		}
 	}
 	return events;
@@ -176,7 +176,7 @@ function keep({ winner, loser }: Defeat, kept: Kept): void {
 }
 
 // A defeat's event, once the count has kept it or set it aside.
-function taken(
+function defeatEvent(
 	type: (DefeatKept | DefeatSetAside)['type'],
 	{ winner, loser }: Defeat,
 	margin: Integer,
@@ -198,18 +198,18 @@ function byOptions(a: Defeat, b: Defeat): number {
 
 // Orders defeats as the tie-break point Equally strong defeats does: each defeat's two options are
 // taken in the order it gave them, and defeats go by their earlier options, then by their later.
-function byPlaces(a: Defeat, b: Defeat, lots: readonly OptionIdentifier[]): number {
-	const [aEarlier, aLater] = placesOf(a, lots);
-	const [bEarlier, bLater] = placesOf(b, lots);
+function byPlaces(a: Defeat, b: Defeat, tiedOrder: readonly OptionIdentifier[]): number {
+	const [aEarlier, aLater] = defeatPlaces(a, tiedOrder);
+	const [bEarlier, bLater] = defeatPlaces(b, tiedOrder);
 	return aEarlier - bEarlier || aLater - bLater;
 }
 
 // A defeat's two options' places in an order of options, the earlier first, whichever of them won.
-function placesOf(
+function defeatPlaces(
 	{ winner, loser }: Defeat,
-	lots: readonly OptionIdentifier[],
+	tiedOrder: readonly OptionIdentifier[],
 ): readonly [number, number] {
-	const places = [lots.indexOf(winner), lots.indexOf(loser)];
+	const places = [tiedOrder.indexOf(winner), tiedOrder.indexOf(loser)];
 	return [Math.min(...places), Math.max(...places)];
 }
 

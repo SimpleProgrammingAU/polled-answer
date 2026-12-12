@@ -82,16 +82,18 @@ function strengthsOf(counts: HeadToHeadCounts): Strengths {
 	for (const defeat of defeatsIn(counts)) {
 		strengths.get(defeat.winner)?.set(defeat.loser, defeat);
 	}
-	for (const [through, fromThrough] of strengths) {
-		for (const [from, fromFrom] of strengths) {
-			const toThrough = fromFrom.get(through);
-			if (toThrough === undefined) {
+	// `via` is the step on the way, and `viaOver` its strengths over the options it has paths to. Each
+	// `from` option's `fromOver` gains a path through it to each of those, where that's stronger.
+	for (const [via, viaOver] of strengths) {
+		for (const [from, fromOver] of strengths) {
+			const toVia = fromOver.get(via);
+			if (toVia === undefined) {
 				continue;
 			}
-			for (const [to, onward] of fromThrough) {
-				const path = isStronger(toThrough, onward) ? onward : toThrough;
-				if (to !== from && isStronger(path, fromFrom.get(to))) {
-					fromFrom.set(to, path);
+			for (const [to, onward] of viaOver) {
+				const path = isStronger(toVia, onward) ? onward : toVia;
+				if (to !== from && isStronger(path, fromOver.get(to))) {
+					fromOver.set(to, path);
 				}
 			}
 		}

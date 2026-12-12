@@ -381,6 +381,57 @@ describe("Ranked Pairs' spec version 1", () => {
 		},
 	);
 
+	it('orders a lone surrogate, which no valid UTF-8 holds, by its code unit, as WTF-8 writes it', () => {
+		const identifiers = ['\u{D800}', '\u{E000}', '\u{10000}'];
+		const { trace } = counted([identifiers], { options: identifiers, lotOrder: identifiers });
+		expect(trace.events.slice(1, -2)).toStrictEqual([
+			kept('\u{D800}', '\u{E000}', 1),
+			kept('\u{D800}', '\u{10000}', 1),
+			kept('\u{E000}', '\u{10000}', 1),
+		]);
+	});
+
+	// dave beats erin and erin beats frank by 3, so frank's defeat of dave, by 1, closes a cycle with
+	// them. alice, bob and carol go round in a cycle of their own, each defeat with a margin of 1, and
+	// every option in one cycle and every option in the other each rank above the other on 7
+	// ballots. So frank's defeat of dave is set aside first, and the rest of its margin, which can't
+	// all be kept, are ordered by the lot order of their own options alone.
+	it('sets aside a defeat that closes a cycle with those kept before it ahead of the tie-break that orders the rest of its margin, which ties only their options', () => {
+		const ballots = [
+			['alice', 'bob', 'carol'],
+			['bob', 'carol', 'alice'],
+			['carol', 'alice', 'bob'],
+			...repeated(['alice', 'bob', 'carol'], 2),
+			...repeated(['carol', 'bob', 'alice'], 2),
+			...repeated(['dave', 'erin', 'frank'], 3),
+			...repeated(['erin', 'frank', 'dave'], 2),
+			...repeated(['frank', 'dave', 'erin'], 2),
+		];
+		const pollOptions = ['alice', 'bob', 'carol', 'dave', 'erin', 'frank'];
+		const pollLotOrder = ['frank', 'bob', 'dave', 'alice', 'erin', 'carol'];
+		expect(counted(ballots, { options: pollOptions, lotOrder: pollLotOrder })).toStrictEqual(
+			declared('dave', [
+				headToHead({
+					alice: { bob: 4, carol: 3, dave: 7, erin: 7, frank: 7 },
+					bob: { alice: 3, carol: 4, dave: 7, erin: 7, frank: 7 },
+					carol: { alice: 4, bob: 3, dave: 7, erin: 7, frank: 7 },
+					dave: { alice: 7, bob: 7, carol: 7, erin: 5, frank: 3 },
+					erin: { alice: 7, bob: 7, carol: 7, dave: 2, frank: 5 },
+					frank: { alice: 7, bob: 7, carol: 7, dave: 4, erin: 2 },
+				}),
+				kept('dave', 'erin', 3),
+				kept('erin', 'frank', 3),
+				setAside('frank', 'dave', 1),
+				equallyStrong(1, 'bob', 'alice', 'carol'),
+				kept('alice', 'bob', 1),
+				kept('bob', 'carol', 1),
+				setAside('carol', 'alice', 1),
+				tieForFirst('dave', 'alice'),
+				elected('dave'),
+			]),
+		);
+	});
+
 	it('elects the only option of a poll with one, which has no defeats', () => {
 		expect(counted([['alice']], { options: ['alice'] })).toStrictEqual(
 			declared('alice', [headToHead({ alice: {} }), elected('alice')]),

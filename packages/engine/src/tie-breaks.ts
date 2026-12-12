@@ -36,12 +36,12 @@ export function byLotOrder(
 /**
 Elects one of the options a count puts first to a poll's one seat: the only one, or, when two or
 more are tied for first, the earliest of them in the poll's lot order, which alone breaks the tie at
-the spec version's tie-break point Tie for first, `tie-for-first`. Plurality's, Approval's, Score's,
-the Borda count's, Schulze's, Ranked Pairs' and Copeland's spec versions 1 each end this way.
+the spec version's tie-break point Tie for first, `tie-for-first`. A count whose Tie for first the
+lot order alone breaks can end this way, once it knows which options it puts first.
 @param first - The options that the count puts first, such as those with the highest total.
 @param lotOrder - Every one of the poll's options, once each, in its lot order.
 @returns The events that elect it, a `TieBroken` when there's a tie and then its `OptionElected`, and the option elected.
-@throws A {@link RangeError} when no option is first, so there's none to elect, or when the lot order leaves out one that is.
+@throws A {@link RangeError} when no option is first, so there's none to elect, or when the lot order doesn't hold each that is exactly once.
 @example
 ```ts
 const { elected } = electFirst(new Set(['alice', 'carol']), ['bob', 'carol', 'alice']); // ['carol']

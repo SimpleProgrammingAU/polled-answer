@@ -19,7 +19,7 @@ and the `OptionElected`.
 They're only compared and written, never added up, so any `bigint`s do, such as `Integer`s.
 @param lotOrder - Every one of the poll's options, once each, in its lot order.
 @returns The count's events, up to its result, and the option it elects.
-@throws A {@link RangeError} when there are no totals, so no option to elect, or when the lot order leaves out an option that ties for first.
+@throws A {@link RangeError} when there are no totals, so no option to elect, or when the lot order doesn't hold each option that ties for first exactly once.
 @example
 ```ts
 const { elected } = countByHighestTotal(new Map([['alice', 3n], ['bob', 3n], ['carol', 1n]]), ['bob', 'alice', 'carol']); // ['bob']
