@@ -108,6 +108,7 @@ unscored
 untriaged
 VVSG
 Walther
+Warshall
 wayfinder
 wayfinding
 Wolffelaar

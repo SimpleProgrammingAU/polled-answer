@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { byLotOrder } from './tie-breaks.ts';
+import { byLotOrder, electFirst } from './tie-breaks.ts';
 
 // The lot order that the tie-break framework's worked example draws from its seed (docs/methods/tie-breaks/1.md, "Worked example").
 const lotOrder = ['bob', 'alice', 'carol', 'dave'];
@@ -28,5 +28,31 @@ describe('byLotOrder', () => {
 		['repeats a tied option', ['bob', 'alice', 'erin', 'alice']],
 	])('refuses a lot order that %s', (_, order) => {
 		expect(() => byLotOrder(new Set(['alice', 'erin']), order)).toThrow(RangeError);
+	});
+});
+
+describe('electFirst', () => {
+	it('elects the only option first, with no tie-break', () => {
+		expect(electFirst(new Set(['carol']), lotOrder)).toStrictEqual({
+			events: [{ type: 'OptionElected', option: 'carol' }],
+			elected: ['carol'],
+		});
+	});
+
+	it('elects the earliest in the lot order of two or more tied for first, after the TieBroken', () => {
+		const order = byLotOrder(new Set(['alice', 'carol', 'dave']), lotOrder);
+		expect(electFirst(new Set(['dave', 'carol', 'alice']), lotOrder)).toStrictEqual({
+			events: [
+				{ type: 'TieBroken', tieBreakPoint: 'tie-for-first', choosing: 1, order },
+				{ type: 'OptionElected', option: 'alice' },
+			],
+			elected: ['alice'],
+		});
+	});
+
+	it('refuses when no option is first, since there is none to elect', () => {
+		expect(() => electFirst(new Set(), lotOrder)).toThrow(
+			'A count needs at least one option to elect.',
+		);
 	});
 });
