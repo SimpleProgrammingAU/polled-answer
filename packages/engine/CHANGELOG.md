@@ -9,3 +9,4 @@ Changes to the tally engine, by its `version`. A result records the engine versi
 - Plurality, Approval and Score, each under its spec version 1.
 - Instant-runoff, under its spec version 1, which counts in rounds.
 - The Borda count, under its spec version 1.
+- Schulze, under its spec version 1, from each option's head-to-head counts over the others.

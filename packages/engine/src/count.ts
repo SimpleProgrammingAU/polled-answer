@@ -30,6 +30,8 @@ export type {
 	PluralityRules,
 	RangeValue,
 	Rules,
+	SchulzeParameters,
+	SchulzeRules,
 	ScoreParameters,
 	ScoreRules,
 } from './rules.ts';
