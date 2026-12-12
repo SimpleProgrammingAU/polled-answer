@@ -131,14 +131,14 @@ function checkLayout({ options, groups }: SenateBallotPaperLayout): void {
 function countedSquares<Square>(
 	squares: readonly Square[],
 	marks: readonly (number | undefined)[],
-	side: 'above' | 'below',
+	side: SenateBallotPaperReading['counts'],
 ): Square[] {
 	if (marks.length > squares.length) {
 		throw new RangeError(
 			`A paper has ${String(squares.length)} squares ${side} the line, but ${String(marks.length)} marks there.`,
 		);
 	}
-	const byNumber = new Map<number, Square[]>();
+	const marked: { readonly square: Square; readonly mark: number }[] = [];
 	for (const [index, square] of squares.entries()) {
 		const mark = marks[index];
 		if (mark === undefined) {
@@ -150,19 +150,15 @@ function countedSquares<Square>(
 				`A square's mark is a whole number, recorded as a safe integer, not ${String(mark)}.`,
 			);
 		}
-		const numbered = byNumber.get(mark);
-		if (numbered === undefined) {
-			byNumber.set(mark, [square]);
-		} else {
-			numbered.push(square);
-		}
+		marked.push({ square, mark });
 	}
+	const byNumber = Map.groupBy(marked, ({ mark }) => mark);
 	const counted: Square[] = [];
 	for (let number = 1; ; number += 1) {
-		const [square, ...others] = byNumber.get(number) ?? [];
-		if (square === undefined || others.length > 0) {
+		const [first, ...others] = byNumber.get(number) ?? [];
+		if (first === undefined || others.length > 0) {
 			return counted;
 		}
-		counted.push(square);
+		counted.push(first.square);
 	}
 }

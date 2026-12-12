@@ -35,7 +35,7 @@ exclusion and Tie in the order of election, the earlier rounds and then the lot 
 and at Tie for the last seat, the lot order alone.
 @param input - The poll's rules and options, its ballots, and its lot order.
 @returns The count's events, up to its result, and the options it elects, in their order of election.
-@throws A {@link RangeError} when a ballot ranks no option, ranks options equally or ranks an option that isn't one of the poll's, anywhere in its ranking, rather than counting it some other way (ADR 0013).
+@throws A {@link RangeError} when a ballot ranks no option, ranks options equally or ranks an option that isn't one of the poll's, anywhere in its ranking, rather than counting it some other way (ADR 0013), when the lot order leaves out one of the poll's options or holds one twice, or when `seats` isn't a safe integer of at least 1.
 @example
 ```ts
 const { elected } = countAustralianSenateStv({ rules: { method: 'au-stv-senate', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, seats: 2 } }, options: ['alice', 'bob', 'carol'], ballots: [['alice', 'bob'], ['alice', 'bob'], ['alice', 'bob'], ['bob'], ['carol']], lotOrder: ['bob', 'alice', 'carol'] }); // ['alice', 'bob']
@@ -62,8 +62,9 @@ interface Placed {
 	readonly at: number;
 }
 
-// The ballots an option holds at one transfer value, and the votes they brought it: for each round
-// in which it received some of them, their number times the transfer value, rounded down.
+// The ballots an option holds at one transfer value, which are one parcel once the option is
+// excluded, and the votes they brought it: for each round in which it received some of them, their
+// number times the transfer value, rounded down.
 interface Parcel {
 	readonly transferValue: Fraction;
 	readonly ballots: Placed[];
@@ -76,7 +77,7 @@ interface Parcel {
 interface Holding {
 	readonly option: OptionIdentifier;
 	// Its place in the lot order, from 0.
-	readonly lot: number;
+	readonly lotPlace: number;
 	status: 'continuing' | 'elected' | 'excluded';
 	votes: Integer;
 	readonly parcels: Map<FractionString, Parcel>;
@@ -100,7 +101,8 @@ interface Moved {
 	readonly gained: Integer;
 }
 
-// The count's working, from the quota to its result, as the spec's "Counting" numbers its steps.
+// The count's working, from the quota to its result, as docs/methods/specs/au-stv-senate/1.md,
+// "Counting", numbers its steps.
 class SenateCount {
 	readonly #seats: number;
 	readonly #lotOrder: readonly OptionIdentifier[];
@@ -115,20 +117,32 @@ class SenateCount {
 	readonly #events: TraceEvent[] = [];
 	// The options elected, in their order of election.
 	readonly #elected: Holding[] = [];
-	// The parcels of the exclusion in progress still to be transferred, the lowest transfer value
-	// first, so that the next, the highest, is last.
-	readonly #parcels: { readonly holding: Holding; readonly parcel: Parcel }[] = [];
+	// The exclusion in progress: its parcels still to be transferred, the lowest transfer value first,
+	// so that the next, the highest, is last.
+	readonly #exclusion: { readonly holding: Holding; readonly parcel: Parcel }[] = [];
 	#round = 0;
 	#exhaustedVotes = integer(0);
 	#votesLostToRounding = integer(0);
 
 	constructor({ rules, options, ballots, lotOrder }: CountInput<AustralianSenateStvRules>) {
-		this.#seats = rules.parameters.seats;
+		const { seats } = rules.parameters;
+		// A caller in JavaScript, or with JSON, could pass anything, and `count` checks neither of
+		// these before it calls the spec version's count.
+		if (!Number.isSafeInteger(seats) || seats < 1) {
+			throw new RangeError(
+				`The parameter seats must be a safe integer of at least 1, not ${String(seats)}.`,
+			);
+		}
+		const lots = new Set(lotOrder);
+		if (lots.size !== lotOrder.length || options.some((option) => !lots.has(option))) {
+			throw new RangeError("The lot order must hold each of the poll's options once.");
+		}
+		this.#seats = seats;
 		this.#lotOrder = lotOrder;
 		this.#holdings = options.map((option): Holding => {
 			return {
 				option,
-				lot: lotOrder.indexOf(option),
+				lotPlace: lotOrder.indexOf(option),
 				status: 'continuing',
 				votes: integer(0),
 				parcels: new Map(),
@@ -138,15 +152,15 @@ class SenateCount {
 		this.#byOption = new Map<RankedBallot[number] | undefined, Holding>(
 			this.#holdings.map((holding) => [holding.option, holding]),
 		);
-		let ballotCount = integer(0);
 		for (const { ballot, size } of groupBallots(ballots, rankedKey)) {
 			checkRanking(ballot, this.#byOption);
-			ballotCount = add(ballotCount, size);
 			this.#unplaced.push({ ranking: ballot, size, at: -1 });
 		}
-		// Step 1: the ballots divided by one more than the seats, rounded down, plus 1.
-		const share = multiplyRoundedDown(ballotCount, fraction(1, this.#seats + 1));
-		this.#quota = add(share, integer(1));
+		// Step 1: the ballots divided by one more than the seats, rounded down, plus 1. The seats are
+		// added to as an Integer, since one more than the largest safe integer isn't one.
+		const one = integer(1);
+		const share = fraction(one, add(integer(seats), one));
+		this.#quota = add(multiplyRoundedDown(ballotsIn(this.#unplaced), share), one);
 	}
 
 	#startRound(): void {
@@ -194,7 +208,7 @@ class SenateCount {
 				return undefined;
 			}
 			// 2. The exclusion in progress has a parcel to transfer.
-			const next = this.#parcels.pop();
+			const next = this.#exclusion.pop();
 			if (next !== undefined) {
 				return this.#parcelTransfer(next.holding, next.parcel);
 			}
@@ -229,16 +243,9 @@ class SenateCount {
 	// Elects options in the round just finished, in their order of election: by their votes, the
 	// most first, with a tie in the order of election before each group of them with equal votes.
 	#electInOrder(holdings: readonly Holding[]): void {
-		const byVotes = new Map<Integer, Holding[]>();
-		const inOrder = holdings.toSorted((first, second) => standing(first, second));
-		for (const holding of inOrder) {
-			const equal = byVotes.get(holding.votes);
-			if (equal === undefined) {
-				byVotes.set(holding.votes, [holding]);
-			} else {
-				equal.push(holding);
-			}
-		}
+		const inOrder = holdings.toSorted((first, second) => byStanding(first, second));
+		// A Map keeps its keys in the order they're first set, so the votes go from the most down.
+		const byVotes = Map.groupBy(inOrder, ({ votes }) => votes);
 		for (const equal of byVotes.values()) {
 			if (equal.length > 1) {
 				this.#events.push({
@@ -269,7 +276,7 @@ class SenateCount {
 		for (const holding of others) {
 			if (
 				holding.votes > elected.votes ||
-				(holding.votes === elected.votes && holding.lot < elected.lot)
+				(holding.votes === elected.votes && holding.lotPlace < elected.lotPlace)
 			) {
 				elected = holding;
 			}
@@ -296,7 +303,7 @@ class SenateCount {
 	#exclude(first: Holding, others: readonly Holding[]): void {
 		let excluded = first;
 		for (const holding of others) {
-			if (standing(holding, excluded) > 0) {
+			if (byStanding(holding, excluded) > 0) {
 				excluded = holding;
 			}
 		}
@@ -307,7 +314,7 @@ class SenateCount {
 				tieBreakPoint: 'tie-for-exclusion',
 				round: this.#round,
 				choosing: 1,
-				order: places(tied.toSorted((one, other) => standing(one, other))),
+				order: places(tied.toSorted((one, other) => byStanding(one, other))),
 			});
 		}
 		excluded.status = 'excluded';
@@ -316,7 +323,7 @@ class SenateCount {
 			compareFractions(one.transferValue, other.transferValue),
 		);
 		for (const parcel of parcels) {
-			this.#parcels.push({ holding: excluded, parcel });
+			this.#exclusion.push({ holding: excluded, parcel });
 		}
 	}
 
@@ -324,17 +331,15 @@ class SenateCount {
 	// the surplus divided by their number, and leaves it the quota.
 	#surplusTransfer(holding: Holding): Transfer {
 		const ballots: Placed[] = [];
-		let ballotCount = integer(0);
 		for (const parcel of holding.parcels.values()) {
 			for (const placed of parcel.ballots) {
 				ballots.push(placed);
-				ballotCount = add(ballotCount, placed.size);
 			}
 		}
 		const fall = subtract(holding.votes, this.#quota);
 		holding.parcels.clear();
 		holding.votes = this.#quota;
-		return { from: holding, transferValue: fraction(fall, ballotCount), ballots, fall };
+		return { from: holding, transferValue: fraction(fall, ballotsIn(ballots)), ballots, fall };
 	}
 
 	// Step 6: one parcel of an excluded option's ballots, at the transfer value they carry, which
@@ -387,10 +392,7 @@ class SenateCount {
 		const received = new Map<OptionIdentifier, Integer>();
 		let gained = integer(0);
 		for (const [holding, arrived] of arriving) {
-			let ballotCount = integer(0);
-			for (const placed of arrived) {
-				ballotCount = add(ballotCount, placed.size);
-			}
+			const ballotCount = ballotsIn(arrived);
 			received.set(holding.option, ballotCount);
 			if (arrived.length === 0) {
 				continue;
@@ -447,13 +449,15 @@ class SenateCount {
 	}
 }
 
-// Compares two options as both of the tie-break points that look back do (spec, "Tie for exclusion"
-// and "Tie in the order of election"), as words are compared letter by letter: by their votes at
-// the latest round at which they had different votes, the more first, and when they had equal votes
-// at every round, by the lot order, the earlier first. So of two options with different votes now,
-// the one with more comes first. Gives a number below 0 when the first comes first.
-function standing(first: Holding, second: Holding): number {
-	return byEarlierRounds(first, second) || first.lot - second.lot;
+// Compares two options as both of the tie-break points that look back do
+// (docs/methods/specs/au-stv-senate/1.md, "Tie for exclusion", and
+// docs/methods/specs/au-stv-senate/1.md, "Tie in the order of election"), as words are compared
+// letter by letter: by their votes at the latest round at which they had different votes, the more
+// first, and when they had equal votes at every round, by the lot order, the earlier first. So of two
+// options with different votes now, the one with more comes first. Gives a number below 0 when the
+// first comes first.
+function byStanding(first: Holding, second: Holding): number {
+	return byEarlierRounds(first, second) || first.lotPlace - second.lotPlace;
 }
 
 // Compares two options by their votes at the latest round at which they differed, the more first,
@@ -479,6 +483,15 @@ function places(tied: readonly Holding[]): TieBreakPlace[] {
 		);
 		return { option: holding.option, settledBy: isUnbreakable ? 'lotOrder' : 'rules' };
 	});
+}
+
+// How many ballots some groups of them hold.
+function ballotsIn(groups: readonly Placed[]): Integer {
+	let ballots = integer(0);
+	for (const { size } of groups) {
+		ballots = add(ballots, size);
+	}
+	return ballots;
 }
 
 // Refuses a ranking that ranks no option, ranks options equally, or ranks an option that isn't one

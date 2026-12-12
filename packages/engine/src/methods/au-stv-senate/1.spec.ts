@@ -17,6 +17,7 @@ import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json'
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 
+import specVersion from '../../../../../docs/methods/specs/au-stv-senate/1.json' with { type: 'json' };
 import manifest from '../../../package.json' with { type: 'json' };
 import { count, type Count, type RankedBallot } from '../../count.ts';
 import { countAustralianSenateStv } from './1.ts';
@@ -619,10 +620,37 @@ describe("Australian Senate STV's spec version 1", () => {
 		);
 	});
 
+	it('elects every option of a poll whose seats are the largest safe integer', () => {
+		const { result } = counted(Number.MAX_SAFE_INTEGER, [['alice', 'bob']]);
+		expect(result.elected).toStrictEqual(['alice', 'bob', 'carol', 'dave']);
+	});
+
 	it('refuses a poll whose seats are not a safe integer of at least 1', () => {
 		for (const seats of [0, 1.5, NaN]) {
 			expect(() => counted(seats, [['alice']])).toThrow(RangeError);
 		}
+	});
+
+	it('breaks ties only at the tie-break points its 1.json declares, reaching each', () => {
+		const declaredPoints = specVersion.tieBreakPoints.map(({ id }) => id);
+		const lotOrderBreaks = [
+			...repeated(['alice', 'carol'], 11),
+			...repeated(['bob'], 7),
+			...repeated(['carol'], 6),
+			['dave', 'carol'],
+			...repeated(['dave'], 5),
+		];
+		const reached = new Set<string>();
+		for (const { trace } of [counted(2, []), counted(2, lotOrderBreaks)]) {
+			for (const event of trace.events) {
+				if (event.type !== 'TieBroken') {
+					continue;
+				}
+				expect(declaredPoints).toContain(event.tieBreakPoint);
+				reached.add(event.tieBreakPoint);
+			}
+		}
+		expect(reached).toStrictEqual(new Set(declaredPoints));
 	});
 
 	describe('when called directly, without the checks count makes', () => {
@@ -643,6 +671,24 @@ describe("Australian Senate STV's spec version 1", () => {
 				ballots: [['alice'], ballot as RankedBallot],
 				lotOrder,
 			};
+			expect(() => countAustralianSenateStv(input)).toThrow(RangeError);
+		});
+
+		it.each([0, 1.5])('refuses seats of %s', (seats) => {
+			const input = {
+				rules: { ...rules, parameters: { ...rules.parameters, seats } },
+				options,
+				ballots: [['alice']],
+				lotOrder,
+			};
+			expect(() => countAustralianSenateStv(input)).toThrow(RangeError);
+		});
+
+		it.each([
+			['leaves out an option', ['bob', 'alice', 'carol']],
+			['holds an option twice', ['bob', 'alice', 'carol', 'dave', 'alice']],
+		])('refuses a lot order that %s, rather than breaking a tie without it', (_, order) => {
+			const input = { rules, options, ballots: [['alice']], lotOrder: order };
 			expect(() => countAustralianSenateStv(input)).toThrow(RangeError);
 		});
 	});

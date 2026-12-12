@@ -3,11 +3,12 @@
 
 /**
 A whole number that a count works out from the ballots, of any size, such as a total or a number of
-ballots. It's a `bigint` that only {@link integer}, {@link add}, {@link subtract} and {@link multiply} make, with
-fraction.ts's `fraction` and `multiplyRoundedDown`, so that neither a `number` nor a `bigint` from
-anywhere else can stand in for one, and no vote quantity is ever floating point (ADR 0003). Compare two with `<`, `===` and the like. `String(value)` writes
-one as a trace does, as ADR 0014 says: no leading zeros or `+`, a `-` before a negative number,
-and `0` for zero.
+ballots. It's a `bigint` that only {@link integer}, {@link add}, {@link subtract} and
+{@link multiply} make, with fraction.ts's `fraction` and `multiplyRoundedDown`, so that neither a
+`number` nor a `bigint` from anywhere else can stand in for one, and no vote quantity is ever
+floating point (ADR 0003). Compare two with `<`, `===` and the like. `String(value)` writes one as
+a trace does, as ADR 0014 says: no leading zeros or `+`, a `-` before a negative number, and `0`
+for zero.
 */
 export type Integer = bigint & {
 	/** Only in the type, never at runtime: what keeps a plain `bigint` from passing as an {@link Integer}. */
