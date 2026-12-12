@@ -26,7 +26,7 @@ Each phase ends with a Task named `Phase N: Release the phase's packages`. It's 
 - **With a release PR,** when a package's changelog has an `## Unreleased` section. The task follows the workflow, and its [release PR](../../CONTRIBUTING.md#the-release-pr) adds to two steps. When it asks the maintainer to merge, the agent also asks for the [Windows check](../../CONTRIBUTING.md#the-windows-check) on the PR's branch, up to date with `main`, unless the check is on hold. Closing the task, it [tags](../../CONTRIBUTING.md#tagging-a-package-release) the merge commit for each package the PR released, and pushes the tags.
 - **With nothing to release,** when no package's changelog has an `## Unreleased` section. A phase's release task then has no pull request, so it skips the workflow's steps. Whoever works it assigns it to themselves, moves it to In Progress, confirms that no changelog has an `## Unreleased` section, and asks the maintainer for the [Windows check](../../CONTRIBUTING.md#the-windows-check) on `main`, unless the check is on hold. Once the check passes, or at once while it's on hold, they comment and move the task to In Review, then Done. Whatever the check finds is fixed in a ticket and pull request of its own, then checked again.
 
-Either way, the release task runs `pnpm test:golden` on `main` before the release, as [Checks](#checks) says, and its pull request's `## Checks`, or its comment when it has none, says so.
+Either way, the release task runs the [golden tests](../../CONTRIBUTING.md#golden-tests), `pnpm test:golden`, on `main` before the release, and its pull request's `## Checks`, or its comment when it has none, says so.
 
 ## Deploying
 
