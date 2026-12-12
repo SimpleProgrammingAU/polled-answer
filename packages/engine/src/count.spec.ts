@@ -12,6 +12,7 @@ import {
 	count,
 	InvalidBallotError,
 	type ApprovalRules,
+	type AustralianSenateStvRules,
 	type BallotOf,
 	type BordaRules,
 	type CopelandRules,
@@ -385,6 +386,44 @@ describe('ballot order', () => {
 			neverChanges(rankedPolls(method));
 		},
 	);
+
+	it('never changes an Australian Senate STV count, with full or optional preferences, for any number of seats', () => {
+		neverChanges(senatePolls());
+	});
+});
+
+describe('Australian Senate STV counts', () => {
+	it("add up, at the end of every round, the options' votes, the exhausted votes and the votes lost to rounding to the ballots", () => {
+		fc.assert(
+			fc.property(senatePolls(), ({ input }) => {
+				const ballots = BigInt(input.ballots.length);
+				for (const event of count(input).trace.events) {
+					if (event.type !== 'TotalsComputed') {
+						continue;
+					}
+					// An option the event leaves out has transferred its last ballot, and has no votes.
+					const votes = Object.values(event.totals).map(BigInt);
+					const kept = votes.reduce((sum, each) => sum + each, 0n);
+					const left =
+						BigInt(event.exhaustedVotes ?? '') +
+						BigInt(event.votesLostToRounding ?? '');
+					expect(kept + left).toBe(ballots);
+				}
+			}),
+		);
+	});
+
+	it('elect as many options as there are seats, or every option when there are no more, each once', () => {
+		fc.assert(
+			fc.property(senatePolls(), ({ input }) => {
+				const { elected } = count(input).result;
+				const { seats } = input.rules.parameters;
+				expect(elected).toHaveLength(Math.min(seats, input.options.length));
+				const distinct = new Set(elected);
+				expect(distinct.size).toBe(elected.length);
+			}),
+		);
+	});
 });
 
 describe('Borda and Copeland scores', () => {
@@ -576,6 +615,21 @@ function rankedPolls(method: RankedRules['method']): fc.Arbitrary<Reordered<Rank
 	return polls(fc.constantFrom(...rules), (options, { parameters }) =>
 		rankedBallot(options, parameters),
 	);
+}
+
+// Polls under Australian Senate STV, with full or optional preferences, filling from 1 to 7 seats,
+// more than some polls have options, and their ballots in another order.
+function senatePolls(): fc.Arbitrary<Reordered<AustralianSenateStvRules>> {
+	const method = 'au-stv-senate';
+	const markings = [{ min: 'all', max: 'all' } as const, { min: 1, max: 'all' } as const];
+	const parameters = fc.record({
+		marked: fc.constantFrom(...markings),
+		seats: fc.integer({ min: 1, max: 7 }),
+	});
+	const rules = parameters.map(
+		(chosen) => ({ method, specVersion: 1, parameters: chosen }) as const,
+	);
+	return polls(rules, (options, { parameters: chosen }) => rankedBallot(options, chosen));
 }
 
 // The totals of a count whose trace has one `TotalsComputed`: the Borda scores, or the Copeland
