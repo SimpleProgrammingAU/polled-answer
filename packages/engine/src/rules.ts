@@ -147,6 +147,24 @@ export interface RankedPairsRules {
 	readonly parameters: RankedPairsParameters;
 }
 
+/** Copeland's parameters under its spec version 1, those of a ranked ballot, neither of which it fixes. */
+export interface CopelandParameters {
+	/** How many options a ballot ranks. */
+	readonly marked: CountValue;
+	/** Whether a ballot may rank options equally, in a group. */
+	readonly equalRankings: boolean;
+}
+
+/** Copeland's spec version 1 (docs/methods/specs/copeland/1.md). */
+export interface CopelandRules {
+	/** The voting method's identifier. */
+	readonly method: 'copeland';
+	/** The spec version the poll is counted under. */
+	readonly specVersion: 1;
+	/** The poll's parameters. */
+	readonly parameters: CopelandParameters;
+}
+
 /**
 A poll's rules, which its count follows: its voting method, by the identifier its method spec's
 folder gives it, its spec version and its parameters, for each spec version the engine counts. They
@@ -159,7 +177,8 @@ export type Rules =
 	| InstantRunoffRules
 	| BordaRules
 	| SchulzeRules
-	| RankedPairsRules;
+	| RankedPairsRules
+	| CopelandRules;
 
 /** The ballot type each voting method counts, by the voting method's identifier, as its catalogue entry names it. */
 export interface BallotTypes {
@@ -177,6 +196,8 @@ export interface BallotTypes {
 	readonly schulze: RankedBallot;
 	/** Ranked Pairs counts ranked ballots. */
 	readonly 'ranked-pairs': RankedBallot;
+	/** Copeland counts ranked ballots. */
+	readonly copeland: RankedBallot;
 }
 
 /**

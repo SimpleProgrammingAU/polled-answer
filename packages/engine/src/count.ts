@@ -23,6 +23,8 @@ export type {
 	BallotTypes,
 	BordaParameters,
 	BordaRules,
+	CopelandParameters,
+	CopelandRules,
 	CountInput,
 	CountValue,
 	InstantRunoffParameters,

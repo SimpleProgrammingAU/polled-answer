@@ -37,7 +37,7 @@ export function byLotOrder(
 Elects one of the options a count puts first to a poll's one seat: the only one, or, when two or
 more are tied for first, the earliest of them in the poll's lot order, which alone breaks the tie at
 the spec version's tie-break point Tie for first, `tie-for-first`. Plurality's, Approval's, Score's,
-the Borda count's and Schulze's spec versions 1 each end this way.
+the Borda count's, Schulze's, Ranked Pairs' and Copeland's spec versions 1 each end this way.
 @param first - The options that the count puts first, such as those with the highest total.
 @param lotOrder - Every one of the poll's options, once each, in its lot order.
 @returns The events that elect it, a `TieBroken` when there's a tie and then its `OptionElected`, and the option elected.
