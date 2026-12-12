@@ -270,76 +270,85 @@ describe(dataset, () => {
 		expect(specVersions).toStrictEqual(['au-stv-senate/1']);
 	});
 
-	it.each(polls)('counts $state as the AEC distributes its preferences', async (poll) => {
-		const distribution = distributions.get(poll.state);
-		const informalRow = informalRows.get(poll.state);
-		assert.ok(distribution !== undefined && informalRow !== undefined);
-		expect(distribution.vacancies).toBe(poll.seats);
-		expect(distribution.totalFormalPapers).toBe(poll.ballots);
-		expect(distribution.counts.size).toBe(poll.rounds);
-		expect(informalRow.slice(2, 4)).toStrictEqual([
-			String(poll.ballots),
-			String(poll.informal),
-		]);
-
-		const zip = await goldenFile(dataset, preferencesFile(poll.state));
-		const entry = await zipEntry(zip, `aec-senate-formalpreferences-31496-${poll.state}.csv`);
-		const counted: ByteCount = { bytes: 0 };
-		const { layout, ballots, informal } = await readSenateBallots(linesIn(entry, counted));
-		expect(counted.bytes).toBe(poll.csvBytes);
-		expect(ballots.length).toBe(poll.ballots);
-		expect(informal).toBe(0);
-
-		const count = countGolden(
-			{
-				method: 'au-stv-senate',
-				specVersion: 1,
-				parameters: { marked: { min: 1, max: 'all' }, seats: poll.seats },
-			},
-			layout.options,
-			ballots,
-		);
-		expect(
-			distributionMismatches(count.trace, distribution, {
-				options: layout.options,
-				groupColumns: layout.groupColumns,
-				ballots: ballots.length,
-				seats: poll.seats,
-			}),
-		).toStrictEqual([]);
-
-		const { quota, rounds } = senateRounds(count.trace);
-		expect(quota).toBe(String(poll.quota));
-		expect(rounds.length).toBe(poll.rounds);
-		expect(count.result.elected).toStrictEqual(poll.elected);
-		const excluded = new Set(eventsOf(count, 'OptionExcluded').map(({ option }) => option));
-		const lastTotals = rounds.at(-1)?.totals?.totals ?? {};
-		expect(endingOf(lastTotals, poll.quota, poll.elected, layout.options, excluded)).toBe(
-			poll.ends,
-		);
-
-		const ties: TieBroken[] = [];
-		if (poll.tie !== undefined) {
-			const { round, votes, earlierRound, kept, excluded: out } = poll.tie;
-			const tied = rounds[round - 1]?.totals?.totals;
-			expect([tied?.[kept[0]], tied?.[out[0]]]).toStrictEqual([String(votes), String(votes)]);
-			const earlier = rounds[earlierRound - 1]?.totals?.totals;
-			expect([earlier?.[kept[0]], earlier?.[out[0]]]).toStrictEqual([
-				String(kept[1]),
-				String(out[1]),
+	it.each(polls.map((poll) => [poll.state, poll] as const))(
+		'counts %s as the AEC distributes its preferences',
+		async (_state, poll) => {
+			const distribution = distributions.get(poll.state);
+			const informalRow = informalRows.get(poll.state);
+			assert.ok(distribution !== undefined && informalRow !== undefined);
+			expect(distribution.vacancies).toBe(poll.seats);
+			expect(distribution.totalFormalPapers).toBe(poll.ballots);
+			expect(distribution.counts.size).toBe(poll.rounds);
+			expect(informalRow.slice(2, 4)).toStrictEqual([
+				String(poll.ballots),
+				String(poll.informal),
 			]);
-			expect(rounds[round - 1]?.excluded).toStrictEqual([out[0]]);
-			ties.push({
-				type: 'TieBroken',
-				tieBreakPoint: 'tie-for-exclusion',
-				round,
-				choosing: 1,
-				order: [
-					{ option: kept[0], settledBy: 'rules' },
-					{ option: out[0], settledBy: 'rules' },
-				],
-			});
-		}
-		expect(eventsOf(count, 'TieBroken')).toStrictEqual(ties);
-	});
+
+			const zip = await goldenFile(dataset, preferencesFile(poll.state));
+			const entry = await zipEntry(
+				zip,
+				`aec-senate-formalpreferences-31496-${poll.state}.csv`,
+			);
+			const counted: ByteCount = { bytes: 0 };
+			const { layout, ballots, informal } = await readSenateBallots(linesIn(entry, counted));
+			expect(counted.bytes).toBe(poll.csvBytes);
+			expect(ballots.length).toBe(poll.ballots);
+			expect(informal).toBe(0);
+
+			const count = countGolden(
+				{
+					method: 'au-stv-senate',
+					specVersion: 1,
+					parameters: { marked: { min: 1, max: 'all' }, seats: poll.seats },
+				},
+				layout.options,
+				ballots,
+			);
+			expect(
+				distributionMismatches(count.trace, distribution, {
+					options: layout.options,
+					groupColumns: layout.groupColumns,
+					ballots: ballots.length,
+					seats: poll.seats,
+				}),
+			).toStrictEqual([]);
+
+			const { quota, rounds } = senateRounds(count.trace);
+			expect(quota).toBe(String(poll.quota));
+			expect(rounds.length).toBe(poll.rounds);
+			expect(count.result.elected).toStrictEqual(poll.elected);
+			const excluded = new Set(eventsOf(count, 'OptionExcluded').map(({ option }) => option));
+			const lastTotals = rounds.at(-1)?.totals?.totals ?? {};
+			expect(endingOf(lastTotals, poll.quota, poll.elected, layout.options, excluded)).toBe(
+				poll.ends,
+			);
+
+			const ties: TieBroken[] = [];
+			if (poll.tie !== undefined) {
+				const { round, votes, earlierRound, kept, excluded: out } = poll.tie;
+				const tied = rounds[round - 1]?.totals?.totals;
+				expect([tied?.[kept[0]], tied?.[out[0]]]).toStrictEqual([
+					String(votes),
+					String(votes),
+				]);
+				const earlier = rounds[earlierRound - 1]?.totals?.totals;
+				expect([earlier?.[kept[0]], earlier?.[out[0]]]).toStrictEqual([
+					String(kept[1]),
+					String(out[1]),
+				]);
+				expect(rounds[round - 1]?.excluded).toStrictEqual([out[0]]);
+				ties.push({
+					type: 'TieBroken',
+					tieBreakPoint: 'tie-for-exclusion',
+					round,
+					choosing: 1,
+					order: [
+						{ option: kept[0], settledBy: 'rules' },
+						{ option: out[0], settledBy: 'rules' },
+					],
+				});
+			}
+			expect(eventsOf(count, 'TieBroken')).toStrictEqual(ties);
+		},
+	);
 });
