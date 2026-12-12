@@ -23,6 +23,7 @@ import path from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { toPosix } from '../../../../scripts/lib/workspace.ts';
 import { cacheFolder, goldenFile, goldenFileOf, goldenFilesIn } from './files.ts';
 
 const content = 'Each line a ballot.\n';
@@ -113,62 +114,86 @@ async function inCache(folder: string, name: string, text: string): Promise<stri
 	return goldenFile(dataset, name, { cache: folder, page: text });
 }
 
+// A file at example.com, whose SHA-256 is one digit, repeated.
+function exampleFile(name: string, size: number, digit: string): object {
+	return { name, url: `https://example.com/${name}`, bytes: size, sha256: digit.repeat(64) };
+}
+
+// A Files table's header, then these rows.
+function table(...rows: string[]): string[] {
+	return ['| File | Bytes | SHA-256 |', '| ---- | ----: | ------- |', ...rows];
+}
+
 describe('goldenFilesIn', () => {
 	it("reads each golden dataset's Files tables, by the id GitHub gives its heading", () => {
 		const text = [
+			'# Golden datasets',
+			'',
 			'## Burlington mayoral election, 2009',
 			'',
 			"**Source.** A table here isn't a Files table:",
 			'',
-			`| [\`source.txt\`](https://example.com/source.txt) | 1 | \`${'0'.repeat(64)}\` |`,
+			...table(
+				`| [\`source.txt\`](https://example.com/source.txt) | 1 | \`${'0'.repeat(64)}\` |`,
+			),
 			'',
 			'**Files.**',
 			'',
-			'| File | Bytes | SHA-256 |',
-			'| ---- | ----: | ------- |',
-			`| [\`a.toi\`](https://example.com/a.toi), the ballots | 4,997 | \`${'a'.repeat(64)}\` |`,
+			...table(
+				`| [\`a.toi\`](https://example.com/a.toi), the ballots | 4,997 | \`${'a'.repeat(64)}\` |`,
+			),
 			'',
-			'The official count is in a second table.',
+			'The official count is in a second table, after a paragraph that **starts in bold**.',
 			'',
-			`| [\`b.zip\`](https://example.com/b.zip) | 112,180 | \`${'b'.repeat(64)}\` |`,
+			'**Bold, but no part**',
+			'',
+			...table(
+				`| [\`b.zip\`](https://example.com/b.zip) | 112,180 | \`${'b'.repeat(64)}\` |`,
+			),
+			'',
+			'### A subsection',
+			'',
+			...table(`| [\`c.zip\`](https://example.com/c.zip) | 3 | \`${'c'.repeat(64)}\` |`),
 			'',
 			'**Ballots.** 8,976.',
+			'',
+			...table(`| [\`d.zip\`](https://example.com/d.zip) | 4 | \`${'d'.repeat(64)}\` |`),
 			'',
 			'## Glasgow City Council election, Govan, 2007',
 			'',
 			'**Files.**',
 			'',
-			`| [\`c.soi\`](https://example.com/c.soi) | 34,120 | \`${'c'.repeat(64)}\` |`,
+			...table(`| [\`e.soi\`](https://example.com/e.soi) | 34,120 | \`${'e'.repeat(64)}\` |`),
+			'',
+			'## Glasgow City Council election, Govan, 2007',
 		].join('\n');
 		expect(Object.fromEntries(goldenFilesIn(text))).toStrictEqual({
 			'burlington-mayoral-election-2009': [
-				{
-					name: 'a.toi',
-					url: 'https://example.com/a.toi',
-					bytes: 4997,
-					sha256: 'a'.repeat(64),
-				},
-				{
-					name: 'b.zip',
-					url: 'https://example.com/b.zip',
-					bytes: 112_180,
-					sha256: 'b'.repeat(64),
-				},
+				exampleFile('a.toi', 4997, 'a'),
+				exampleFile('b.zip', 112_180, 'b'),
+				exampleFile('c.zip', 3, 'c'),
 			],
-			'glasgow-city-council-election-govan-2007': [
-				{
-					name: 'c.soi',
-					url: 'https://example.com/c.soi',
-					bytes: 34_120,
-					sha256: 'c'.repeat(64),
-				},
-			],
+			'glasgow-city-council-election-govan-2007': [exampleFile('e.soi', 34_120, 'e')],
+			'glasgow-city-council-election-govan-2007-1': [],
 		});
 	});
 
 	it('reads no file before the first golden dataset', () => {
-		const text = `**Files.**\n\n${row('early.txt', '/good.txt')}`;
+		const text = ['**Files.**', '', ...table(row('early.txt', '/good.txt'))].join('\n');
 		expect(goldenFilesIn(text).size).toBe(0);
+	});
+
+	it.each([
+		['no code span for its name', '| [a.txt](https://example.com/a.txt) | 1 | `HASH` |'],
+		['no size', '| [`a.txt`](https://example.com/a.txt) | | `HASH` |'],
+		['a size that is not a number', '| [`a.txt`](https://example.com/a.txt) | one | `HASH` |'],
+		['no SHA-256', '| [`a.txt`](https://example.com/a.txt) | 1 | |'],
+		['a SHA-256 that is too short', '| [`a.txt`](https://example.com/a.txt) | 1 | `abc` |'],
+	])('refuses a row of a Files table with %s', (_what, written) => {
+		const text = page(written.replace('HASH', 'f'.repeat(64)));
+		expect(() => goldenFilesIn(text)).toThrow(
+			"A Files table's row for https://example.com/a.txt gives the file's name, its size and its SHA-256.",
+		);
 	});
 });
 
@@ -256,7 +281,7 @@ describe('goldenFile', () => {
 		writeFileSync(saved, altered);
 		const found = `It has ${String(Buffer.byteLength(altered))} bytes and SHA-256 ${hashOf(altered)}`;
 		await expect(inCache(folder, 'good.txt', text)).rejects.toThrow(
-			`${saved} isn't the file the golden dataset holds. ${found}, where docs/methods/datasets.md gives ${String(bytes)} bytes and ${sha256}. A golden dataset's files never change, so check where it came from, then remove it to fetch it again.`,
+			`${toPosix(saved)} isn't the file the golden dataset holds. ${found}, where docs/methods/datasets.md gives ${String(bytes)} bytes and ${sha256}. A golden dataset's files never change, so check where it came from, then remove it to fetch it again.`,
 		);
 		expect(readFileSync(saved, 'utf8')).toBe(altered);
 	});
@@ -286,7 +311,7 @@ describe('goldenFile', () => {
 		const folder = cache();
 		const text = page(row('a.txt', at));
 		await expect(inCache(folder, 'a.txt', text)).rejects.toThrow(
-			`${origin()}${at} answered HTTP ${String(status)}, so a.txt isn't in ${path.join(folder, dataset)}. Some sources refuse some networks, such as a VPN's, or a request repeated soon after another. Try again later or from another network, or save the file there by hand.`,
+			`${origin()}${at} answered HTTP ${String(status)}, so a.txt isn't in ${toPosix(path.join(folder, dataset))}. Some sources refuse some networks, such as a VPN's, or a request repeated soon after another. Try again later or from another network, or save the file there by hand.`,
 		);
 		expect(existsSync(path.join(folder, dataset))).toBe(false);
 	});
@@ -300,7 +325,7 @@ describe('goldenFile', () => {
 		const url = `http://127.0.0.1:${String(port)}/a.txt`;
 		const text = page(`| [\`a.txt\`](${url}) | ${String(bytes)} | \`${sha256}\` |`);
 		await expect(inCache(folder, 'a.txt', text)).rejects.toThrow(
-			`Fetching ${url} failed, so a.txt isn't in ${path.join(folder, dataset)}. Save it there by hand, or try again later.`,
+			`Fetching ${url} failed, so a.txt isn't in ${toPosix(path.join(folder, dataset))}. Save it there by hand, or try again later.`,
 		);
 	});
 });

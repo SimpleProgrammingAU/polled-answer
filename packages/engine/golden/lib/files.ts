@@ -5,14 +5,17 @@
 
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, readFileSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { mkdir, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { Readable, Transform, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-import { slug } from 'github-slugger';
+import type { RootContent, TableRow } from 'mdast';
+
+import { headingsByNode, parseMarkdown, textOf } from '../../../../scripts/lib/markdown.ts';
+import { readText, toPosix } from '../../../../scripts/lib/workspace.ts';
 
 /** One of a golden dataset's files, as its Files table in docs/methods/datasets.md gives it. */
 export interface GoldenFile {
@@ -38,51 +41,73 @@ export const datasetsFile = path.resolve(
 	'datasets.md',
 );
 
-// A row of a Files table: the file's name, linked to its URL, then its size and its SHA-256.
-const fileRow =
-	/^\|\s*\[`(?<name>[^`]+)`\]\((?<url>[^\)\s]+)\)[^\|]*\|\s*(?<bytes>[\d,]+)\s*\|\s*`(?<sha256>[\da-f]{64})`\s*\|\s*$/v;
+// A file's size, as a Files table writes it, and its SHA-256.
+const writtenBytes = /^[\d,]+$/v;
+const sha256Digits = /^[\da-f]{64}$/v;
 
-// The bold label that starts each part of a golden dataset's section.
-const partLabel = /^\*\*(?<label>[^*]+)\.\*\*/v;
+// The label of the part of a golden dataset's section that a block starts, such as `Files` for `**Files.**`, if it starts one.
+function partLabelOf(block: RootContent): string | undefined {
+	const [first] = block.type === 'paragraph' ? block.children : [];
+	return first?.type === 'strong'
+		? /^(?<label>.+)\.$/v.exec(textOf(first))?.groups?.label
+		: undefined;
+}
 
-// The file a row of a Files table gives, if the line is one.
-function fileIn(line: string): GoldenFile | undefined {
-	const row: Readonly<Record<string, string | undefined>> | undefined =
-		fileRow.exec(line)?.groups;
-	if (row === undefined) {
+// The file a row of a Files table gives: its name, a code span linked to its URL, then its size, then its SHA-256, a code span. The table's header row, whose first cell isn't a link, gives none.
+function fileIn(row: TableRow): GoldenFile | undefined {
+	const [named, size, hash] = row.children.map((cell) => cell.children.at(0));
+	if (named?.type !== 'link') {
 		return undefined;
 	}
-	const { name, url, bytes, sha256 } = row;
+	const [name] = named.children;
 	assert.ok(
-		name !== undefined && url !== undefined && bytes !== undefined && sha256 !== undefined,
+		name?.type === 'inlineCode' &&
+			size?.type === 'text' &&
+			writtenBytes.test(size.value) &&
+			hash?.type === 'inlineCode' &&
+			sha256Digits.test(hash.value),
+		`A Files table's row for ${named.url} gives the file's name, its size and its SHA-256.`,
 	);
-	return { name, url, bytes: Number(bytes.replaceAll(',', '')), sha256 };
+	return {
+		name: name.value,
+		url: named.url,
+		bytes: Number(size.value.replaceAll(',', '')),
+		sha256: hash.value,
+	};
 }
 
 /**
 Reads the golden datasets' page: each golden dataset's files, by its identifier, the id GitHub
 gives its `##` heading, from the rows of the tables in its Files part.
-@param page - The page's text.
+@param page - The page's text, without a byte-order mark.
 @returns Each golden dataset's files, in the order its tables list them.
+@throws An {@link AssertionError} when a row of a Files table doesn't give a file's name, linked to its URL, its size and its SHA-256.
 */
 export function goldenFilesIn(page: string): ReadonlyMap<string, readonly GoldenFile[]> {
+	const tree = parseMarkdown(page, 'docs/methods/datasets.md');
+	const headings = headingsByNode(tree);
 	const datasets = new Map<string, GoldenFile[]>();
 	let files: GoldenFile[] | undefined;
 	let isInFiles = false;
-	for (const line of page.split('\n')) {
-		if (line.startsWith('## ')) {
+	for (const block of tree.children) {
+		if (block.type === 'heading' && block.depth === 2) {
+			const heading = headings.get(block);
+			assert.ok(heading !== undefined);
 			files = [];
-			datasets.set(slug(line.slice(3).trim()), files);
+			datasets.set(heading.id, files);
 			isInFiles = false;
 			continue;
 		}
-		const label = partLabel.exec(line)?.groups?.label;
+		const label = partLabelOf(block);
 		if (label !== undefined) {
 			isInFiles = label === 'Files';
 		}
-		const file = isInFiles ? fileIn(line) : undefined;
-		if (file !== undefined) {
-			files?.push(file);
+		const rows = isInFiles && block.type === 'table' ? block.children : [];
+		for (const row of rows) {
+			const file = fileIn(row);
+			if (file !== undefined) {
+				files?.push(file);
+			}
 		}
 	}
 	return datasets;
@@ -99,7 +124,7 @@ Finds one of a golden dataset's files in docs/methods/datasets.md.
 export function goldenFileOf(
 	dataset: string,
 	name: string,
-	page = readFileSync(datasetsFile, 'utf8'),
+	page = readText(datasetsFile),
 ): GoldenFile {
 	const files = goldenFilesIn(page).get(dataset);
 	if (files === undefined) {
@@ -181,7 +206,7 @@ async function fetched(file: GoldenFile, folder: string): Promise<Response> {
 		return await fetch(file.url);
 	} catch (error) {
 		throw new Error(
-			`Fetching ${file.url} failed, so ${file.name} isn't in ${folder}. Save it there by hand, or try again later.`,
+			`Fetching ${file.url} failed, so ${file.name} isn't in ${toPosix(folder)}. Save it there by hand, or try again later.`,
 			{ cause: error },
 		);
 	}
@@ -221,7 +246,7 @@ async function download(file: GoldenFile, folder: string, destination: string): 
 	if (!response.ok || response.body === null) {
 		await response.body?.cancel();
 		throw new Error(
-			`${file.url} answered HTTP ${String(response.status)}, so ${file.name} isn't in ${folder}. Some sources refuse some networks, such as a VPN's, or a request repeated soon after another. Try again later or from another network, or save the file there by hand.`,
+			`${file.url} answered HTTP ${String(response.status)}, so ${file.name} isn't in ${toPosix(folder)}. Some sources refuse some networks, such as a VPN's, or a request repeated soon after another. Try again later or from another network, or save the file there by hand.`,
 		);
 	}
 	await mkdir(folder, { recursive: true });
@@ -259,7 +284,7 @@ export async function goldenFile(
 	const measured = await measure(cached);
 	if (isDifferent(file, measured)) {
 		throw new Error(
-			`${cached} isn't the file the golden dataset holds. ${sizesAndHashes(file, measured)} A golden dataset's files never change, so check where it came from, then remove it to fetch it again.`,
+			`${toPosix(cached)} isn't the file the golden dataset holds. ${sizesAndHashes(file, measured)} A golden dataset's files never change, so check where it came from, then remove it to fetch it again.`,
 		);
 	}
 	return cached;
