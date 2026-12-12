@@ -129,13 +129,37 @@ export interface SchulzeRules {
 	readonly parameters: SchulzeParameters;
 }
 
+/** Ranked Pairs' parameters under its spec version 1, those of a ranked ballot, neither of which it fixes. */
+export interface RankedPairsParameters {
+	/** How many options a ballot ranks. */
+	readonly marked: CountValue;
+	/** Whether a ballot may rank options equally, in a group. */
+	readonly equalRankings: boolean;
+}
+
+/** Ranked Pairs' spec version 1 (docs/methods/specs/ranked-pairs/1.md). */
+export interface RankedPairsRules {
+	/** The voting method's identifier. */
+	readonly method: 'ranked-pairs';
+	/** The spec version the poll is counted under. */
+	readonly specVersion: 1;
+	/** The poll's parameters. */
+	readonly parameters: RankedPairsParameters;
+}
+
 /**
 A poll's rules, which its count follows: its voting method, by the identifier its method spec's
 folder gives it, its spec version and its parameters, for each spec version the engine counts. They
 freeze with the poll's options when it leaves Draft.
 */
 export type Rules =
-	PluralityRules | ApprovalRules | ScoreRules | InstantRunoffRules | BordaRules | SchulzeRules;
+	| PluralityRules
+	| ApprovalRules
+	| ScoreRules
+	| InstantRunoffRules
+	| BordaRules
+	| SchulzeRules
+	| RankedPairsRules;
 
 /** The ballot type each voting method counts, by the voting method's identifier, as its catalogue entry names it. */
 export interface BallotTypes {
@@ -151,6 +175,8 @@ export interface BallotTypes {
 	readonly borda: RankedBallot;
 	/** Schulze counts ranked ballots. */
 	readonly schulze: RankedBallot;
+	/** Ranked Pairs counts ranked ballots. */
+	readonly 'ranked-pairs': RankedBallot;
 }
 
 /**

@@ -29,6 +29,8 @@ export type {
 	InstantRunoffRules,
 	PluralityRules,
 	RangeValue,
+	RankedPairsParameters,
+	RankedPairsRules,
 	Rules,
 	SchulzeParameters,
 	SchulzeRules,

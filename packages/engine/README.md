@@ -14,6 +14,7 @@ The tally engine: it counts a poll's ballots under its voting method and explain
 | Instant-runoff | [1](../../docs/methods/specs/instant-runoff/1.md) | [`methods/instant-runoff/1.ts`](src/methods/instant-runoff/1.ts) |
 | Borda count    | [1](../../docs/methods/specs/borda/1.md)          | [`methods/borda/1.ts`](src/methods/borda/1.ts)                   |
 | Schulze        | [1](../../docs/methods/specs/schulze/1.md)        | [`methods/schulze/1.ts`](src/methods/schulze/1.ts)               |
+| Ranked Pairs   | [1](../../docs/methods/specs/ranked-pairs/1.md)   | [`methods/ranked-pairs/1.ts`](src/methods/ranked-pairs/1.ts)     |
 
 The other voting methods of phase 3 of the [roadmap](../../docs/roadmap.md#phase-3-tally-engine) arrive as their counts are built. Before counting, each groups the ballots that mean the same, so that it handles each group once.
 
