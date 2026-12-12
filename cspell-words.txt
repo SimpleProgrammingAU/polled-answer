@@ -5,6 +5,7 @@ adrs
 affinely
 Allombert
 Andreas
+appnote
 Arkadii
 Aziz
 backticks
@@ -69,6 +70,7 @@ Peltola
 Piotr
 Pollak
 polledanswer
+preflib
 Procaccia
 Pukelsheim
 quicknet

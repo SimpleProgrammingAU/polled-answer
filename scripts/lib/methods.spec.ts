@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { Reference, ReferencesFile } from '../../packages/api/src/method-files.ts';
 import {
 	ballotTypesViolations,
+	goldenDatasetsNamedIn,
 	methodsViolations,
 	type BaseFiles,
 	type MethodsFiles,
@@ -2032,5 +2033,32 @@ describe('methodsViolations', () => {
 				});
 			});
 		});
+	});
+});
+
+describe('goldenDatasetsNamedIn', () => {
+	const root = path.resolve(import.meta.dirname, '..', '..');
+	const pageFile = 'docs/methods/specs/schulze/1.md';
+
+	it('names each golden dataset a normative section links, and none that an explanatory one does', () => {
+		const text = [
+			'# Schulze, version 1',
+			'',
+			'## Golden datasets',
+			'',
+			'The [Debian election](../../datasets.md#debian-project-leader-election-2006) and [Glasgow][govan] check it.',
+			'',
+			'[govan]: ../../datasets.md#glasgow-city-council-election-govan-2007',
+			'',
+			'## Where its rules come from',
+			'',
+			'_This section is explanatory._',
+			'',
+			'[Burlington](../../datasets.md#burlington-mayoral-election-2009) and [the references](../../references.md#tideman-1987) are cited.',
+		].join('\n');
+		expect([...goldenDatasetsNamedIn(root, pageFile, text)]).toStrictEqual([
+			'debian-project-leader-election-2006',
+			'glasgow-city-council-election-govan-2007',
+		]);
 	});
 });

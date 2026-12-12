@@ -45,6 +45,11 @@ describe('determinism rules', () => {
 		expect(await flaggedLines('packages/engine/src/fixture.spec.ts')).toEqual(bannedLines);
 	});
 
+	it("leave the engine's golden tests alone", async () => {
+		expect(await flaggedLines('packages/engine/golden/lib/fixture.ts')).toEqual([]);
+		expect(await flaggedLines('packages/engine/golden/fixture.spec.ts')).toEqual([]);
+	});
+
 	it('leave other packages alone', async () => {
 		expect(await flaggedLines('packages/api/src/fixture.ts')).toEqual([]);
 	});

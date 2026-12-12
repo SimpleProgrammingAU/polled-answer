@@ -212,6 +212,17 @@ There's no fix, because swapping a word can need the sentence reworded, and the 
 
 To flag another word, add it to the list. It must be an _Avoid_ term in `GLOSSARY.md`, or lint fails on the glossary, as it does when an edit to the glossary drops a listed word.
 
+## Golden tests
+
+A golden test counts a golden dataset under a spec version that names it, and checks the result that spec version records ([glossary](GLOSSARY.md), [golden datasets](docs/methods/datasets.md)). They're in [`packages/engine/golden/`](packages/engine/golden/), a file for each golden dataset, and [`golden-tests.ts`](packages/engine/golden/lib/golden-tests.ts) lists what each one counts. `pnpm check` checks that list against the spec versions' pages, so that no spec version the engine counts names a golden dataset that isn't counted.
+
+Neither `pnpm check` nor CI runs the golden tests themselves, since their files run to hundreds of megabytes and none is committed. `pnpm test:golden` runs them all, and Vitest's filter picks some, such as `pnpm test:golden -t NT` for the Northern Territory's Senate count. The largest Senate state takes minutes. A pull request runs them before it goes ready whenever it changes how the engine counts (`packages/engine/src`) or the golden tests, and so does each roadmap phase's release task ([issue tracker](docs/agents/issue-tracker.md#checks)).
+
+- **Where the files are kept:** in `polled-answer/golden-datasets` in your cache folder, `$XDG_CACHE_HOME` or `~/.cache`, a folder for each golden dataset. `POLLED_ANSWER_GOLDEN_DATASETS` names another folder.
+- **Fetching:** a file that isn't there is fetched from the URL its golden dataset's Files table gives, about 175 MB in all, and kept only once its size and SHA-256 are the ones the table gives. Each run checks every file again before reading it.
+- **A file that fails its check** fails its golden test, and is left where it is. A golden dataset's files never change, so find out where it came from before removing it.
+- **A source that refuses:** some sources refuse some networks, such as a VPN's, or a request repeated soon after another, as the AEC's results site does. The test then fails, naming the file and the folder to save it in. Download it from another network, or in a browser, and save it there. It's checked like any other.
+
 ## Changelogs
 
 Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](packages/api/CHANGELOG.md) does. A package at 0.0.0 has never been released, so the check doesn't require one. Its first PR with code starts one all the same, with an `## Unreleased` section, and review checks that. A changelog is `# Changelog`, an introduction, then an `## Unreleased` section when changes are waiting for the next package release, then a section for each version, newest first:
