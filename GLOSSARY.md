@@ -155,6 +155,10 @@ _Avoid_: Locked-in defeat, affirmed defeat
 How strong a defeat is, which Schulze and Ranked Pairs each measure in their own way, such as by its margin under Ranked Pairs. Under Schulze, one option's strength over another is that of its strongest path of defeats to it, a path being as strong as its weakest defeat.
 _Avoid_: Beatpath
 
+**Potential winner**:
+Under Schulze, an option whose strength over each other option is at least as strong as that option's strength over it. When there are two or more, they're tied for first.
+_Avoid_: Schulze winner
+
 **Engine version**:
 The version of the tally engine that counted a result, which the result records. What an engine version counts never changes: a fix is a new engine version, and a recount counts under it.
 _Avoid_: Engine release, engine build
