@@ -22,6 +22,9 @@ export const determinismRules: ReadonlySet<string> = new Set([
 
 /**
 Bans the ways code in the engine, the verifier and the schemas package could reach the clock, randomness or the locale.
+The engine's golden tests are outside it: they use `node:crypto` to check each file they fetch
+against its SHA-256 and to draw the worked examples' lot order, before they call `count`
+(CONTRIBUTING.md, "Golden tests").
 Floating point can't be linted for: the engine's README says how vote quantities are typed instead
 (ADR 0003). It must come after the shared rules, because flat config replaces a rule's options
 rather than merging them.
@@ -29,6 +32,7 @@ rather than merging them.
 export const determinism: Linter.Config = {
 	name: 'polled-answer/determinism',
 	files: [codeIn('packages/engine'), codeIn('packages/schemas'), codeIn('packages/verifier')],
+	ignores: [codeIn('packages/engine/golden')],
 	rules: {
 		'no-restricted-globals': [
 			'error',

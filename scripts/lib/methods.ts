@@ -1279,6 +1279,26 @@ function fragmentsLinkedIn(
 	return fragmentsIn(root, pageFile, urls, target);
 }
 
+/**
+Finds the golden datasets that a spec version's page names, by linking `datasets.md#<id>` from its normative sections, as `check:methods` finds them (docs/methods/README.md, "What never changes"). The golden tests check that each spec version the engine counts has one for each.
+@param root - The repository's root, an absolute path, which the page's links resolve against.
+@param pageFile - The page's path from the repository's root, such as `docs/methods/specs/schulze/1.md`.
+@param page - The page's text.
+@returns Each golden dataset's identifier, decoded.
+@throws An {@link AssertionError} when the Markdown parser fails.
+@example
+```ts
+const named = goldenDatasetsNamedIn(process.cwd(), 'docs/methods/specs/borda/1.md', '## Golden datasets\n\nThe [Debian Project Leader election, 2006](../../datasets.md#debian-project-leader-election-2006) checks a count.\n'); // new Set(['debian-project-leader-election-2006'])
+```
+*/
+export function goldenDatasetsNamedIn(
+	root: string,
+	pageFile: string,
+	page: string,
+): ReadonlySet<string> {
+	return fragmentsLinkedIn(root, pageFile, page, datasetsFile, 'normative');
+}
+
 /** The fragments a merged spec version's page names in a file, such as the golden datasets it names in docs/methods/datasets.md. */
 interface FragmentNaming {
 	/** The page's path from the repository's root. */

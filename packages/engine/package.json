@@ -13,7 +13,8 @@
 	},
 	"scripts": {
 		"check": "node ../../scripts/check-types.ts",
-		"test": "vitest run --coverage"
+		"test": "vitest run --coverage",
+		"test:golden": "vitest run --config vitest.golden.config.ts"
 	},
 	"dependencies": {
 		"@polledanswer/schemas": "workspace:*"
