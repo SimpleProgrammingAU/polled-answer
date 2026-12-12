@@ -14,6 +14,7 @@ KAN-10 "Polled Answer", with no label. Every ticket sits under KAN-10, or is a S
 
 - **Before every push:** `pnpm check` ([README](../../README.md#getting-set-up)).
 - **A new checkout or worktree:** `pnpm install --frozen-lockfile`, then `pnpm run prepare` once, which installs the git hooks (see [Commit hook](#commit-hook)). pnpm runs `prepare` only on an install that changes something.
+- **Golden tests:** a pull request that changes how the engine counts (`packages/engine/src`) or the golden tests runs `pnpm test:golden` before it goes ready, and its `## Checks` says so, with each test's time. Its first run on a workstation fetches the golden datasets' files, about 175 MB, and the AEC refuses requests through some networks, such as a VPN ([CONTRIBUTING](../../CONTRIBUTING.md#golden-tests)).
 - **Bitbucket Pipelines doesn't run** for this repo, because of an account problem (2026-10-18). Instead, run the script of `bitbucket-pipelines.yml` in the `node:26` image, on a fresh clone of the pull request's branch, at each review hold and before the pull request goes ready. Its result goes in the hold's report and the pull request's `## Checks`.
 
 ## Phases
@@ -24,6 +25,8 @@ Each phase ends with a Task named `Phase N: Release the phase's packages`. It's 
 
 - **With a release PR,** when a package's changelog has an `## Unreleased` section. The task follows the workflow, and its [release PR](../../CONTRIBUTING.md#the-release-pr) adds to two steps. When it asks the maintainer to merge, the agent also asks for the [Windows check](../../CONTRIBUTING.md#the-windows-check) on the PR's branch, up to date with `main`, unless the check is on hold. Closing the task, it [tags](../../CONTRIBUTING.md#tagging-a-package-release) the merge commit for each package the PR released, and pushes the tags.
 - **With nothing to release,** when no package's changelog has an `## Unreleased` section. A phase's release task then has no pull request, so it skips the workflow's steps. Whoever works it assigns it to themselves, moves it to In Progress, confirms that no changelog has an `## Unreleased` section, and asks the maintainer for the [Windows check](../../CONTRIBUTING.md#the-windows-check) on `main`, unless the check is on hold. Once the check passes, or at once while it's on hold, they comment and move the task to In Review, then Done. Whatever the check finds is fixed in a ticket and pull request of its own, then checked again.
+
+Either way, the release task runs `pnpm test:golden` on `main` before the release, as [Checks](#checks) says, and its pull request's `## Checks`, or its comment when it has none, says so.
 
 ## Deploying
 
