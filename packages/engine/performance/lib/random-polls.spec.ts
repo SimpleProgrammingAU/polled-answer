@@ -1,23 +1,21 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
+// The random polls that measure how fast the engine counts in a browser: one under each spec version, valid, the same every time, and hard to group.
+
 import { describe, expect, it } from 'vitest';
 
-import { checkBallot, count, type CountInput, type Rules } from '../../src/count.ts';
+import { checkBallot, count, type CountInput } from '../../src/count.ts';
 import { specVersions } from '../../src/spec-versions.ts';
 import { randomPolls, type PollSize } from './random-polls.ts';
 
-function keyOf(rules: Rules): string {
-	return `${rules.method}/${String(rules.specVersion)}`;
-}
-
-// The random poll under a voting method's spec version 1.
-function pollOf(size: PollSize, method: Rules['method']): CountInput {
-	const poll = randomPolls(size).find(({ rules }) => rules.method === method);
-	if (poll === undefined) {
-		throw new Error(`There's no random poll under ${method}.`);
+// The random poll under a spec version, by its key.
+function pollOf(size: PollSize, key: string): CountInput {
+	const found = randomPolls(size).find((random) => random.key === key);
+	if (found === undefined) {
+		throw new Error(`There's no random poll under ${key}.`);
 	}
-	return poll;
+	return found.poll;
 }
 
 // How many options a ballot marks, whatever its ballot type.
@@ -29,14 +27,17 @@ function markedBy(ballot: unknown): number {
 }
 
 describe('randomPolls', () => {
-	it('makes a poll under each spec version the engine counts, in its order', () => {
-		const keys = [...randomPolls({ ballots: 1, options: 1 })].map(({ rules }) => keyOf(rules));
-		expect(keys).toStrictEqual(Object.keys(specVersions));
+	it('makes a poll under each spec version the engine counts, in its order, under its key', () => {
+		const polls = [...randomPolls({ ballots: 1, options: 1 })];
+		expect(polls.map(({ key }) => key)).toStrictEqual(Object.keys(specVersions));
+		for (const { key, poll } of polls) {
+			expect(`${poll.rules.method}/${String(poll.rules.specVersion)}`).toBe(key);
+		}
 	});
 
 	it('gives each poll the ballots and options asked for, with its options as its lot order', () => {
 		const polls = randomPolls({ ballots: 7, options: 3 });
-		for (const poll of polls) {
+		for (const { poll } of polls) {
 			expect(poll.ballots).toHaveLength(7);
 			expect(poll.options).toStrictEqual(['option-1', 'option-2', 'option-3']);
 			expect(poll.lotOrder).toStrictEqual(poll.options);
@@ -45,16 +46,17 @@ describe('randomPolls', () => {
 
 	it('makes only valid ballots', () => {
 		const polls = randomPolls({ ballots: 300, options: 6 });
-		for (const { rules, options, ballots } of polls) {
+		for (const { key, poll } of polls) {
+			const { rules, options, ballots } = poll;
 			const problems = ballots.flatMap((ballot) => checkBallot({ rules, options, ballot }));
-			expect(problems, keyOf(rules)).toStrictEqual([]);
+			expect(problems, key).toStrictEqual([]);
 		}
 	});
 
 	it('makes polls the engine counts', () => {
 		const polls = randomPolls({ ballots: 200, options: 8 });
-		for (const poll of polls) {
-			expect(count(poll).result.elected.length, keyOf(poll.rules)).toBeGreaterThan(0);
+		for (const { key, poll } of polls) {
+			expect(count(poll).result.elected.length, key).toBeGreaterThan(0);
 		}
 	});
 
@@ -65,24 +67,24 @@ describe('randomPolls', () => {
 
 	it('marks from one option to all of them', () => {
 		const polls = randomPolls({ ballots: 500, options: 4 });
-		for (const { rules, ballots } of polls) {
-			const counts = new Set(ballots.map((ballot) => markedBy(ballot)));
-			const expected = rules.method === 'plurality' ? [1] : [1, 2, 3, 4];
+		for (const { key, poll } of polls) {
+			const marked = new Set(poll.ballots.map((ballot) => markedBy(ballot)));
+			const expected = key === 'plurality/1' ? [1] : [1, 2, 3, 4];
 			expect(
-				[...counts].toSorted((a, b) => a - b),
-				keyOf(rules),
+				[...marked].toSorted((a, b) => a - b),
+				key,
 			).toStrictEqual(expected);
 		}
 	});
 
 	it('makes almost every ballot different, so grouping saves a count almost nothing', () => {
-		const { ballots } = pollOf({ ballots: 1000, options: 30 }, 'instant-runoff');
-		const keys = new Set(ballots.map((ballot) => JSON.stringify(ballot)));
-		expect(keys.size).toBeGreaterThan(990);
+		const { ballots } = pollOf({ ballots: 1000, options: 30 }, 'instant-runoff/1');
+		const different = new Set(ballots.map((ballot) => JSON.stringify(ballot)));
+		expect(different.size).toBeGreaterThan(990);
 	});
 
 	it('scores on a scale of 0 to 5', () => {
-		const { ballots } = pollOf({ ballots: 500, options: 3 }, 'score');
+		const { ballots } = pollOf({ ballots: 500, options: 3 }, 'score/1');
 		const scores = new Set(
 			ballots.flatMap((ballot) => Object.values(ballot as Record<string, number>)),
 		);

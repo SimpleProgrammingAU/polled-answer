@@ -10,8 +10,8 @@ import { randomPolls, type PollSize } from '../lib/random-polls.ts';
 export type Message =
 	| {
 			readonly kind: 'counted';
-			/** The poll's spec version, such as `plurality/1`. */
-			readonly specVersion: string;
+			/** The poll's spec version's key in the engine's table of them, such as `plurality/1`. */
+			readonly key: string;
 			/** How long each count took, in milliseconds. */
 			readonly times: readonly number[];
 			/** The options its count elected. */
@@ -28,7 +28,7 @@ function post(message: Message): void {
 }
 
 globalThis.addEventListener('message', (event: MessageEvent<PollSize>) => {
-	for (const poll of randomPolls(event.data)) {
+	for (const { key, poll } of randomPolls(event.data)) {
 		const times: number[] = [];
 		let elected: readonly string[] = [];
 		for (let run = 0; run < runs; run += 1) {
@@ -36,8 +36,7 @@ globalThis.addEventListener('message', (event: MessageEvent<PollSize>) => {
 			({ elected } = count(poll).result);
 			times.push(performance.now() - started);
 		}
-		const specVersion = `${poll.rules.method}/${String(poll.rules.specVersion)}`;
-		post({ kind: 'counted', specVersion, times, elected });
+		post({ kind: 'counted', key, times, elected });
 	}
 	post({ kind: 'done' });
 });

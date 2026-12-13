@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Random polls, one under each spec version the engine counts, for measuring how fast it counts in a browser (CONTRIBUTING.md, "Performance targets"). Each ballot marks a random number of the poll's options, from one to all of them, in a random order, so almost no two ballots are the same and grouping identical ballots saves a count almost nothing: they're harder to count than a real poll's. The random numbers start from the same value for every poll and every run, so every measurement counts the same ballots, and polls of the same ballot type have the same ballots. That value isn't a poll's seed, which a lot order is drawn from: a random poll's lot order is its options, in order.
+// Random polls, one under each spec version the engine counts, for measuring how fast it counts in a browser (CONTRIBUTING.md, "Performance targets"). It keeps to the engine's rules on the clock, randomness and the locale (packages/engine/README.md, "Rules"), as the scripts and the page that time the counts needn't. Each ballot marks a random number of the poll's options, from one to all of them, in a random order, so almost no two ballots are the same and grouping identical ballots saves a count almost nothing: they're harder to count than a real poll's. The random numbers start from the same value for every poll and every run, so every measurement counts the same ballots, and polls of the same ballot type have the same ballots. That value isn't a poll's seed, which a lot order is drawn from: a random poll's lot order is its options, in order.
 
 import type { OptionIdentifier } from '@polledanswer/schemas/trace/1';
 
@@ -28,10 +28,10 @@ export interface PollSize {
 type Draw = (below: number) => number;
 
 // Where every poll's random numbers start.
-const start = 0x4b_41_4e_30;
+const generatorStart = 0x4b_41_4e_30;
 
-// Makes the draws for one poll: Mulberry32, a 32-bit generator small enough to write here, since the
-// engine's rules leave randomness out of it and Math.random can't be started from a known value.
+// Makes the draws for one poll: Mulberry32, a 32-bit generator small enough to write here. The
+// engine's rules ban Math.random, which couldn't be started from a known value anyway.
 function drawsFrom(value: number): Draw {
 	let state = value;
 	return (below) => {
@@ -90,7 +90,7 @@ function maker<R extends Rules>(
 	ballot: (draw: Draw, options: number) => BallotOf<R>,
 ): PollMaker {
 	return ({ ballots, options }) => {
-		const draw = drawsFrom(start);
+		const draw = drawsFrom(generatorStart);
 		const identifiers = Array.from({ length: options }, (_, index) => optionAt(index));
 		return {
 			rules,
@@ -138,6 +138,14 @@ const makers = {
 	),
 } satisfies Readonly<Record<keyof SpecVersions, PollMaker>>;
 
+/** A random poll, under one spec version the engine counts. */
+export interface RandomPoll {
+	/** The spec version's key in the engine's table of them, such as `plurality/1`. */
+	readonly key: string;
+	/** The poll, as `count` takes it. */
+	readonly poll: CountInput;
+}
+
 /**
 Makes a random poll under each spec version the engine counts, one at a time, so that only the one
 being counted is held. Its options are `option-1`, `option-2` and so on, and its lot order is the
@@ -145,22 +153,22 @@ same. Approval, Score and the ranked ballots mark every option a ballot may (`ma
 Score's scale is 0 to 5, no ranked ballot ranks two options equally, and Australian Senate STV fills
 six seats.
 @param size - How many ballots and options each poll has.
-@returns Each spec version's random poll, as `count` takes it, in the order the engine lists them.
+@returns Each spec version's random poll, with its key, in the order the engine lists them.
 @throws A {@link RangeError} when the number of ballots or options isn't a safe integer of at least 1.
 */
-export function* randomPolls(size: PollSize): Generator<CountInput, void, undefined> {
+export function* randomPolls(size: PollSize): Generator<RandomPoll, void, undefined> {
 	const { ballots, options } = size;
-	if (!isCount(ballots) || !isCount(options)) {
+	if (!isSize(ballots) || !isSize(options)) {
 		throw new RangeError(
 			`A random poll has at least one ballot and one option, each a safe integer, not ${String(ballots)} ballots and ${String(options)} options.`,
 		);
 	}
-	for (const make of Object.values(makers)) {
-		yield make(size);
+	for (const [key, make] of Object.entries(makers)) {
+		yield { key, poll: make(size) };
 	}
 }
 
 // Whether a number of ballots or options is one a random poll can have.
-function isCount(value: number): boolean {
+function isSize(value: number): boolean {
 	return Number.isSafeInteger(value) && value >= 1;
 }
