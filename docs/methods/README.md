@@ -14,6 +14,7 @@ docs/methods/
 │   ├── <n>.md               the tie-break framework, versioned
 │   └── <n>.json             its machine-readable parts, once a version needs any
 ├── criteria.md              each voting criterion, defined once
+├── cross-checks.md          the independent implementations each spec version is cross-checked against
 ├── datasets.md              the golden datasets, and where each comes from
 ├── references.json          every work the method specs cite, each once
 ├── references.md            the same works in APA 7 style, written from references.json
