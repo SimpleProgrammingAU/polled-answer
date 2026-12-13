@@ -80,6 +80,7 @@ const { result } = count({
 });
 const counted = performance.now();
 print(`Count: ${seconds(counted - counting)}`);
-print(`Total: ${seconds(counted - started)}`);
+// The two parts, without the time spent finding the different ballots for the poll's line.
+print(`Total: ${seconds(read - started + (counted - counting))}`);
 print(`Peak memory: ${gigabytes(process.resourceUsage().maxRSS * 1024)} resident`);
 print(`Elected: ${result.elected.join(', ')}`);
