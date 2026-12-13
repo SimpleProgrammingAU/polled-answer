@@ -163,7 +163,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
     - cross-checks against independent implementations;
     - a trace that holds a total beyond JavaScript's safe integer range, as Score's can.
 
-**Exit:** 1a–1c pass their golden and property tests and produce traces. The engine counts the largest Senate state dataset in **under 5 minutes** on the production server, and runs in the browser on polls of up to **100,000 ballots**. These targets can be revised.
+**Exit:** 1a–1c pass their golden and property tests and produce traces. The engine counts the largest Senate state dataset in **under 5 minutes** on the production server, and runs in the browser on polls of up to **100,000 ballots**. These targets can be revised. [CONTRIBUTING](../CONTRIBUTING.md#performance-targets) says how each is measured.
 
 ---
 

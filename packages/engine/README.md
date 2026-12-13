@@ -32,7 +32,7 @@ A poll counted under Australian Senate STV whose voters mark Senate ballot paper
 
 ## Rules
 
-These hold for every file in the package, tests included, but the golden tests in `golden/` ([CONTRIBUTING](../../CONTRIBUTING.md#golden-tests)). Those use `node:crypto`, to check each of a golden dataset's files against its SHA-256 and to draw the worked examples' lot order, which they then pass to `count`.
+These hold for every file in the package, tests included, but the golden tests in `golden/` ([CONTRIBUTING](../../CONTRIBUTING.md#golden-tests)) and the performance measurements in `performance/` ([CONTRIBUTING](../../CONTRIBUTING.md#performance-targets)). The golden tests use `node:crypto`, to check each of a golden dataset's files against its SHA-256 and to draw the worked examples' lot order, which they then pass to `count`. The performance measurements time each count with the clock, and count random polls.
 
 - **No runtime dependencies but the schemas.** `pnpm check:dependencies` fails if `package.json` gains `dependencies`, `peerDependencies`, `optionalDependencies` or `bundleDependencies` other than [`@polledanswer/schemas`](../schemas/README.md), which holds the trace's schema and has no dependencies of its own. It must come from the workspace, with a `workspace:` specifier, never from a registry, where anyone could publish a package of that name ([ADR 0015](../../docs/adr/0015-trace-and-record-schemas-are-hand-written-json-in-a-package-with-no-dependencies.md)). So the engine brings in no one else's code. Development dependencies are fine.
 - **No clock, randomness or locale.** Lint ([`eslint/determinism.ts`](../../eslint/determinism.ts)) rejects:

@@ -223,6 +223,43 @@ Neither `pnpm check` nor CI runs the golden tests themselves, since their files 
 - **A file that fails its check** fails its golden test, and is left where it is. A golden dataset's files never change, so find out where it came from before removing it.
 - **A source that refuses:** some sources refuse some networks, such as a VPN's, or a request repeated soon after another, as the AEC's results site does. The test then fails, naming the file and the folder to save it in. Download it from another network, or in a browser, and save it there. It's checked like any other.
 
+## Performance targets
+
+[Phase 3](docs/roadmap.md#phase-3-tally-engine) ends when the engine meets two targets, which can be revised: it counts the largest Senate state in under 5 minutes on the production server, and it runs in a browser on polls of up to 100,000 ballots. What measures them is in [`packages/engine/performance/`](packages/engine/performance/), which is outside the engine's [rules](packages/engine/README.md#rules) on the clock and randomness, as the golden tests are: it times each count, and the browser's polls are random. A measurement's results go in the pull request or ticket it was made for, with the commit and the machine, rather than here, where they'd go stale.
+
+### The largest Senate state
+
+<!-- The AEC's file names. -->
+<!-- cspell:ignore formalpreferences -->
+
+New South Wales, the largest state in the [Senate's golden dataset](docs/methods/datasets.md#australian-senate-election-2025), counts in under 5 minutes, timed from the state's zip to the result: reading its formal preferences and converting each ballot paper, then counting the ballots. Checking the count against the AEC's is the golden test's job, so it isn't timed.
+
+`pnpm performance:senate <zip>` times it, given a state's formal preferences zip, such as `~/.cache/polled-answer/golden-datasets/australian-senate-election-2025/aec-senate-formalpreferences-31496-NSW.zip`, which `pnpm test:golden -t NSW` fetches ([Golden tests](#golden-tests)). It prints the machine, the poll, each part's time and the total, the peak memory, and the options elected, which should be those that `au-stv-senate`'s spec version gives the state ([Golden datasets](docs/methods/specs/au-stv-senate/1.md#golden-datasets)). New South Wales peaks at about 2 GB.
+
+On a server without a checkout, such as the production server, it runs in Docker from a copy of the engine's files, with no install: it reaches only Node's built-in modules and the engine's own files, and Node strips their types.
+
+1. From the repository's root, archive the files it reaches:
+
+    ```sh
+    git archive --output=engine.tar HEAD packages/engine/package.json packages/engine/src packages/engine/golden/lib packages/engine/performance
+    ```
+
+2. Copy `engine.tar` and the state's zip to a new folder on the server, and in it run `tar -xf engine.tar`.
+3. Check with `free -m` that the server has 3 GB to spare, then, in the folder, count the state in `node:26-alpine`. The memory limit keeps the count from pushing the server's services into swap: past it, Docker stops the count instead.
+
+    ```sh
+    docker run --rm --memory 3g --memory-swap 3g -v "$PWD:/work:ro" -w /work node:26-alpine \
+      node --max-old-space-size=2560 packages/engine/performance/senate.ts aec-senate-formalpreferences-31496-NSW.zip
+    ```
+
+4. Remove the folder, and the `node:26-alpine` image if the run pulled it.
+
+### A browser
+
+Each voting method the engine counts counts a poll of 100,000 random ballots with 30 options in under 10 seconds, the slowest of three counts, in current Chromium and Firefox, and on a phone. Each ballot marks a random number of options in a random order, so almost no two are the same, and grouping identical ballots saves a count almost nothing: they're harder to count than a real poll's ballots. The random numbers start from the same value every time, so every measurement counts the same ballots ([`random-polls.ts`](packages/engine/performance/lib/random-polls.ts)).
+
+`pnpm performance:browser` builds the page that measures it and serves it, on your machine and to its network. Open the address it prints, `http://localhost:4173/`, or from a phone on the same network, the network address. The page's worker counts each poll, and the page shows each count's time and whether the target is met. `?ballots=` and `?options=` change the polls' size, such as `?ballots=1000&options=5`. The server prints each line of results the page shows, so a phone's reach the terminal. A firewall or a VPN on your machine can keep a phone from reaching it.
+
 ## Changelogs
 
 Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](packages/api/CHANGELOG.md) does. A package at 0.0.0 has never been released, so the check doesn't require one. Its first PR with code starts one all the same, with an `## Unreleased` section, and review checks that. A changelog is `# Changelog`, an introduction, then an `## Unreleased` section when changes are waiting for the next package release, then a section for each version, newest first:
