@@ -6,20 +6,11 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import {
-	count,
-	type BordaRules,
-	type CopelandRules,
-	type CountInput,
-	type RankedBallot,
-	type RankedPairsRules,
-	type SchulzeRules,
-} from '../src/count.ts';
-import { polls } from './lib/polls.ts';
+import { count, type CountInput, type RankedBallot } from '../src/count.ts';
+import { polls, type OpenRankedRules } from './lib/polls.ts';
 
-// The voting methods that count ranked ballots and whose spec versions 1 fix neither of a ranked
-// ballot's parameters, and polls under each.
-type OpenRankedRules = BordaRules | SchulzeRules | RankedPairsRules | CopelandRules;
+// Polls under each voting method that counts ranked ballots and whose spec version 1 fixes neither
+// of a ranked ballot's parameters.
 const rankedPolls: Readonly<
 	Record<OpenRankedRules['method'], fc.Arbitrary<CountInput<OpenRankedRules>>>
 > = {

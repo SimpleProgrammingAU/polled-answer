@@ -4,14 +4,17 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { checkBallot, count, type CountInput } from '../../src/count.ts';
-import { polls, readBound, sincerePolls, type RankedRules, type SincerePoll } from './polls.ts';
+import { checkBallot, count } from '../../src/count.ts';
+import {
+	pollsBySpecVersion,
+	readBound,
+	sincerePolls,
+	type SincerePoll,
+	type SincereRules,
+} from './polls.ts';
 
 describe('polls', () => {
-	const generators: readonly (readonly [string, fc.Arbitrary<CountInput>])[] =
-		Object.entries(polls);
-
-	it.each(generators)(
+	it.each(pollsBySpecVersion)(
 		'under %s, make only ballots that checkBallot accepts, in polls that count accepts',
 		(_, generator) => {
 			fc.assert(
@@ -29,7 +32,7 @@ describe('polls', () => {
 });
 
 describe('sincerePolls', () => {
-	const generators: readonly (readonly [string, fc.Arbitrary<SincerePoll<RankedRules>>])[] =
+	const generators: readonly (readonly [string, fc.Arbitrary<SincerePoll<SincereRules>>])[] =
 		Object.entries(sincerePolls);
 
 	it.each(generators)(

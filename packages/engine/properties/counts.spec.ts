@@ -9,8 +9,8 @@ import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 
 import { groupBallots, singleChoiceKey } from '../src/ballots.ts';
-import { count, type CountInput } from '../src/count.ts';
-import { anyOrderOf, polls } from './lib/polls.ts';
+import { count } from '../src/count.ts';
+import { anyOrderOf, pollsBySpecVersion } from './lib/polls.ts';
 
 // Whether the engine groups the ballots that mean the same, as it does, or puts each ballot in a
 // group of its own, as grouping's properties switch it to.
@@ -29,16 +29,13 @@ vi.mock(import('../src/ballots.ts'), async (importOriginal) => {
 	return { ...original, groupBallots: grouped };
 });
 
-// Polls under each spec version the engine counts, by the spec version's key.
-const generators: readonly (readonly [string, fc.Arbitrary<CountInput>])[] = Object.entries(polls);
-
 describe('ballot order', () => {
 	const ajv = new Ajv2020({ strict: true, allErrors: true });
 	const validTrace = ajv.compile(traceSchema);
 
 	// Counts a poll, which must give a valid trace, then counts its ballots in another order, which
 	// must give the same count, trace and all, written the same way, with its totals in one order.
-	it.each(generators)(
+	it.each(pollsBySpecVersion)(
 		'never changes a count under %s, whatever its parameters',
 		(_, generator) => {
 			const reordered = generator.chain((input) =>
@@ -77,7 +74,7 @@ describe('grouping identical ballots', () => {
 	// the same count, trace and all, written the same way. Ballots that mean the same are often
 	// written differently, as an Approval ballot's order or a group ranked equally can be, so it also
 	// checks that which of them stands for its group makes no difference.
-	it.each(generators)(
+	it.each(pollsBySpecVersion)(
 		'never changes a count under %s, whatever its parameters',
 		(_, generator) => {
 			fc.assert(

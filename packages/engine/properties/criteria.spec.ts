@@ -3,16 +3,21 @@
 
 // Each voting criterion that a counted spec version's voting method passes, as its catalogue entry lists them, checked in polls whose voters cast sincere ballots (docs/methods/criteria.md, "Voting criteria"). What each criterion asks is worked out here from the voters' preferences, not from the engine's counts.
 
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { OptionIdentifier } from '@polledanswer/schemas/trace/1';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
+import { readText } from '../../../scripts/lib/workspace.ts';
 import { count } from '../src/count.ts';
 import { specVersions } from '../src/spec-versions.ts';
-import { sincerePolls, type Preferences, type RankedRules, type SincerePoll } from './lib/polls.ts';
+import {
+	sincerePolls,
+	type Preferences,
+	type SincerePoll,
+	type SincereRules,
+} from './lib/polls.ts';
 
 const specs = path.resolve(import.meta.dirname, '../../../docs/methods/specs');
 
@@ -27,7 +32,7 @@ interface CatalogueEntry {
 const passed = Object.keys(specVersions).flatMap((key) => {
 	const [method = ''] = key.split('/', 1);
 	const file = path.join(specs, method, 'method.json');
-	const entry = JSON.parse(readFileSync(file, 'utf8')) as CatalogueEntry;
+	const entry = JSON.parse(readText(file)) as CatalogueEntry;
 	return entry.criteria
 		.filter(({ passes }) => passes)
 		.map(({ criterion }) => [key, criterion] as const);
@@ -63,7 +68,7 @@ const criteria = new Map<string, Criterion>([
 ]);
 
 // The polls whose voters cast sincere ballots, by spec version.
-const sincere = new Map<string, fc.Arbitrary<SincerePoll<RankedRules>>>(
+const sincere = new Map<string, fc.Arbitrary<SincerePoll<SincereRules>>>(
 	Object.entries(sincerePolls),
 );
 
@@ -95,16 +100,18 @@ describe('the voting criteria', () => {
 	});
 });
 
-// How many voters prefer one option to another.
+// How many voters prefer one option to another: its head-to-head count over the other, from the
+// voters' preferences, in a bigint as the engine's rules ask of a vote quantity
+// (packages/engine/README.md, "Rules").
 function votersPreferring(
 	preferences: Preferences,
 	option: OptionIdentifier,
 	other: OptionIdentifier,
-): number {
-	let voters = 0;
+): bigint {
+	let voters = 0n;
 	for (const order of preferences) {
 		if (order.indexOf(option) < order.indexOf(other)) {
-			voters += 1;
+			voters += 1n;
 		}
 	}
 	return voters;
@@ -163,21 +170,22 @@ function mutuallyPreferred(
 	// order, which is the same however a voter orders them.
 	const votersFor = new Map<
 		string,
-		{ readonly set: ReadonlySet<OptionIdentifier>; voters: number }
+		{ readonly set: ReadonlySet<OptionIdentifier>; voters: bigint }
 	>();
 	for (const order of preferences) {
 		for (let size = 1; size < order.length; size += 1) {
 			const top = new Set(order.slice(0, size));
 			const key = JSON.stringify(options.filter((option) => top.has(option)));
-			const backers = votersFor.get(key) ?? { set: top, voters: 0 };
-			backers.voters += 1;
+			const backers = votersFor.get(key) ?? { set: top, voters: 0n };
+			backers.voters += 1n;
 			votersFor.set(key, backers);
 		}
 	}
 	// More than half the voters have each of these sets at the top of their order.
+	const allVoters = BigInt(preferences.length);
 	const sets = votersFor
 		.values()
-		.filter(({ voters }) => voters * 2 > preferences.length)
+		.filter(({ voters }) => voters * 2n > allVoters)
 		.map(({ set }) => set)
 		.toArray();
 	return sets.length === 0
