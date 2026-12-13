@@ -63,7 +63,7 @@ export interface AlaskaPoll {
 Reads Alaska's poll from its file's lines, converting each row's rankings with {@link alaskaBallot}.
 @param lines - The file's lines, its header first.
 @returns How many rows it has, how many are informal, and the ballots that count.
-@throws A {@link RangeError} when the header lacks one of {@link alaskaRankColumns}.
+@throws A {@link RangeError} when the header lacks one of {@link alaskaRankColumns}, or a row is too short to hold them.
 */
 export async function alaskaPoll(lines: AsyncIterable<string>): Promise<AlaskaPoll> {
 	const ballots: RankedBallot[] = [];
@@ -82,7 +82,10 @@ export async function alaskaPoll(lines: AsyncIterable<string>): Promise<AlaskaPo
 			continue;
 		}
 		rows += 1;
-		const ballot = alaskaBallot(rankColumns.map((column) => fields[column] ?? ''));
+		if (fields.length <= Math.max(...rankColumns)) {
+			throw new RangeError(`Row ${String(rows)} of Alaska's file has every rank column.`);
+		}
+		const ballot = alaskaBallot(rankColumns.map((column) => String(fields[column])));
 		if (ballot === undefined) {
 			informal += 1;
 		} else {

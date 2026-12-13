@@ -84,6 +84,17 @@ describe('alaskaPoll', () => {
 		});
 	});
 
+	it('refuses a row too short to hold every rank column', async () => {
+		const lines = [
+			'ballotID,rank1,rank2,rank3,rank4',
+			`1,"${peltola}",skipped,skipped,skipped`,
+			'2,skipped',
+		];
+		await expect(alaskaPoll(linesOf(lines))).rejects.toThrow(
+			"Row 2 of Alaska's file has every rank column.",
+		);
+	});
+
 	it('refuses a header without every rank column', async () => {
 		await expect(alaskaPoll(linesOf(['ballotID,rank1,rank2,rank3']))).rejects.toThrow(
 			"Alaska's file has the columns rank1, rank2, rank3, rank4.",
