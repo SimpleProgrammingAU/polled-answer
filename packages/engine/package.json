@@ -14,7 +14,8 @@
 	"scripts": {
 		"check": "node ../../scripts/check-types.ts",
 		"test": "vitest run --coverage",
-		"test:golden": "vitest run --config vitest.golden.config.ts"
+		"test:golden": "vitest run --config vitest.golden.config.ts",
+		"performance:senate": "node --max-old-space-size=4096 performance/senate.ts"
 	},
 	"dependencies": {
 		"@polledanswer/schemas": "workspace:*"
