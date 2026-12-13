@@ -21,6 +21,7 @@ CBOR
 Cobley
 commonmark
 Conitzer
+Containerfile
 COSE
 D'Hondt
 dhondt
@@ -34,6 +35,7 @@ Felsenthal
 Govan
 Haris
 Hemaspaandra
+Holliday
 homomorphic
 ianvs
 initialiser
