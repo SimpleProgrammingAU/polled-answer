@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// fast-check's generators of polls for the engine's property tests: a poll under each spec version the engine counts, with its parameters drawn from their whole range and its ballots made valid as ballot types version 1 defines them (docs/methods/ballot-types/1.md), and polls whose voters cast sincere ballots from their preferences, as the voting criteria take them (docs/methods/criteria.md, "Voting criteria").
+// fast-check's generators of polls for the engine's property tests (CONTRIBUTING.md, "Property tests"): a poll under each spec version the engine counts, with its parameters drawn from their whole range and its ballots made valid as ballot types version 1 defines them (docs/methods/ballot-types/1.md), and polls whose voters cast sincere ballots from their preferences, as the voting criteria take them (docs/methods/criteria.md, "Voting criteria").
 
 import type { OptionIdentifier } from '@polledanswer/schemas/trace/1';
 import fc from 'fast-check';
