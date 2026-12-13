@@ -3,12 +3,16 @@
 
 // The golden test of the Burlington mayoral election, 2009 (docs/methods/datasets.md): its ballots, converted as its Conversion says, counted under each spec version that names it, against what that spec version's Golden datasets section records.
 
-import { readFileSync } from 'node:fs';
-
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { readText } from '../../../scripts/lib/workspace.ts';
 import type { CountValue, RankedBallot } from '../src/count.ts';
-import { burlingtonBallot } from './lib/burlington.ts';
+import {
+	burlingtonBallot,
+	burlingtonContinuing,
+	burlingtonPoll,
+	type BurlingtonPoll,
+} from './lib/burlington.ts';
 import {
 	countGolden,
 	defeatsIn,
@@ -25,20 +29,13 @@ import {
 } from './lib/counts.ts';
 import { goldenFile } from './lib/files.ts';
 import { goldenTests, type SpecVersionKey } from './lib/golden-tests.ts';
-import { readPreflib, type PreflibFile, type PreflibRanking } from './lib/preflib.ts';
+import type { PreflibRanking } from './lib/preflib.ts';
 
 const golden = goldenTests['burlington-mayoral-election-2009'];
 const { dataset, specVersions } = golden;
 const [ballotsFile] = golden.files;
 
 const marked: CountValue = { min: 1, max: 'all' };
-
-// The options the official count still had continuing in each of its rounds, from the golden dataset's Expected result.
-const continuing = [
-	new Set(['Kurt Wright', 'Bob Kiss', 'Andy Montroll', 'Dan Smith', 'Write-In', 'James Simpson']),
-	new Set(['Kurt Wright', 'Bob Kiss', 'Andy Montroll']),
-	new Set(['Kurt Wright', 'Bob Kiss']),
-];
 
 // The six grouped rankings, in the file's order, and what each converts to, as the golden dataset's Conversion's table gives it.
 const grouped: readonly (readonly [PreflibRanking, RankedBallot | undefined])[] = [
@@ -113,32 +110,16 @@ const bordaScores = [
 ] as const;
 
 // The poll, once its file is read.
-const poll = {
-	file: { alternatives: [], lines: [] } as PreflibFile,
-	options: [] as readonly string[],
-	ballots: [] as RankedBallot[],
+const poll: BurlingtonPoll = {
+	file: { alternatives: [], lines: [] },
+	options: [],
+	ballots: [],
 	informal: 0,
 };
 
-async function readPoll(): Promise<typeof poll> {
-	const file = readPreflib(readFileSync(await goldenFile(dataset, ballotsFile), 'utf8'));
-	const ballots: RankedBallot[] = [];
-	let informal = 0;
-	for (const { count, ranking } of file.lines) {
-		const ballot = burlingtonBallot(ranking, continuing);
-		for (let each = 0; each < count; each += 1) {
-			if (ballot === undefined) {
-				informal += 1;
-			} else {
-				ballots.push(ballot);
-			}
-		}
-	}
-	return { file, options: file.alternatives, ballots, informal };
-}
-
 beforeAll(async () => {
-	Object.assign(poll, await readPoll());
+	const file = await goldenFile(dataset, ballotsFile);
+	Object.assign(poll, burlingtonPoll(readText(file)));
 });
 
 const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
@@ -213,7 +194,7 @@ describe(dataset, () => {
 		expect(poll.informal).toBe(4);
 		const groupedInFile = poll.file.lines
 			.filter(({ ranking }) => ranking.some((entry) => typeof entry !== 'string'))
-			.map(({ ranking }) => [ranking, burlingtonBallot(ranking, continuing)]);
+			.map(({ ranking }) => [ranking, burlingtonBallot(ranking, burlingtonContinuing)]);
 		expect(groupedInFile).toStrictEqual(grouped);
 	});
 

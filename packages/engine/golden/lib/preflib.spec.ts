@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { readPreflib } from './preflib.ts';
+import { preflibBallots, readPreflib } from './preflib.ts';
 
 const header = [
 	'# FILE NAME: 00005-00000002.toi',
@@ -39,5 +39,16 @@ describe('readPreflib', () => {
 		expect(() => readPreflib([...header, 'ballots follow'].join('\n'))).toThrow(
 			'A PrefLib line is neither a comment nor a ranking: ballots follow',
 		);
+	});
+});
+
+describe('preflibBallots', () => {
+	it("gives each line's ranking once for each ballot it stands for, in the file's order", () => {
+		const file = readPreflib([...header, '2: 2', '1: {1,3},2'].join('\n'));
+		expect(preflibBallots(file)).toStrictEqual([
+			['Andy Montroll'],
+			['Andy Montroll'],
+			[['Bob Kiss', 'Write-In'], 'Andy Montroll'],
+		]);
 	});
 });

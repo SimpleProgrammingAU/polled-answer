@@ -3,10 +3,9 @@
 
 // The golden test of the Glasgow City Council election, Govan, 2007 (docs/methods/datasets.md): its ballots, as PrefLib's file gives them, counted as an election of one under each spec version that names it, against what that spec version's Golden datasets section records. Its three leading options go round in a cycle, so it's the one golden poll that reaches a tie-break point, under Copeland, which the worked examples' seed breaks.
 
-import { readFileSync } from 'node:fs';
-
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { readText } from '../../../scripts/lib/workspace.ts';
 import type { CountValue, RankedBallot } from '../src/count.ts';
 import {
 	countGolden,
@@ -22,7 +21,7 @@ import {
 import { goldenFile } from './lib/files.ts';
 import { goldenTests, type SpecVersionKey } from './lib/golden-tests.ts';
 import { lotOf, workedExamplesSeed } from './lib/lot-order.ts';
-import { readPreflib, type PreflibFile } from './lib/preflib.ts';
+import { preflibBallots, readPreflib, type PreflibFile } from './lib/preflib.ts';
 
 const golden = goldenTests['glasgow-city-council-election-govan-2007'];
 const { dataset, specVersions } = golden;
@@ -144,14 +143,8 @@ const poll = {
 };
 
 async function readPoll(): Promise<typeof poll> {
-	const file = readPreflib(readFileSync(await goldenFile(dataset, ballotsFile), 'utf8'));
-	const ballots: RankedBallot[] = [];
-	for (const { count, ranking } of file.lines) {
-		for (let each = 0; each < count; each += 1) {
-			ballots.push(ranking);
-		}
-	}
-	return { file, options: file.alternatives, ballots };
+	const file = readPreflib(readText(await goldenFile(dataset, ballotsFile)));
+	return { file, options: file.alternatives, ballots: preflibBallots(file) };
 }
 
 beforeAll(async () => {
