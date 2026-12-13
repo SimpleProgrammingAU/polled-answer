@@ -50,9 +50,18 @@ describe('determinism rules', () => {
 		expect(await flaggedLines('packages/engine/golden/fixture.spec.ts')).toEqual([]);
 	});
 
-	it("leave the engine's performance measurements alone", async () => {
-		expect(await flaggedLines('packages/engine/performance/fixture.ts')).toEqual([]);
-		expect(await flaggedLines('packages/engine/performance/lib/fixture.spec.ts')).toEqual([]);
+	it('leave the script and the page that time the engine alone', async () => {
+		expect(await flaggedLines('packages/engine/performance/senate.ts')).toEqual([]);
+		expect(await flaggedLines('packages/engine/performance/browser/fixture.ts')).toEqual([]);
+	});
+
+	it('reject the random polls those count, and their specs', async () => {
+		expect(await flaggedLines('packages/engine/performance/lib/fixture.ts')).toEqual(
+			bannedLines,
+		);
+		expect(await flaggedLines('packages/engine/performance/lib/fixture.spec.ts')).toEqual(
+			bannedLines,
+		);
 	});
 
 	it('leave other packages alone', async () => {
