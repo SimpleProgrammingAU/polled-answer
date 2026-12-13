@@ -1,0 +1,27 @@
+# Copyright 2026 Sam Janda
+# SPDX-License-Identifier: Apache-2.0
+
+# ConcreteSTV, which the cross-checks compare the engine's Australian Senate STV counts with
+# (docs/methods/cross-checks.md), built from its commit 98aa16d, since it has no releases. It
+# commits no Cargo.lock, so Cargo.lock here, made once by `cargo generate-lockfile` at that commit,
+# pins every crate it builds with. The base images are pinned by their indexes' digests.
+FROM docker.io/library/rust:1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS build
+
+RUN apt-get update \
+	&& apt-get install --yes --no-install-recommends git pkg-config libssl-dev \
+	&& rm -rf /var/lib/apt/lists/*
+RUN git init --quiet /concrete-stv \
+	&& git -C /concrete-stv fetch --quiet --depth 1 https://github.com/AndrewConway/ConcreteSTV.git 98aa16d63a25832e8e2df0e641c548dd0266b2c5 \
+	&& git -C /concrete-stv checkout --quiet FETCH_HEAD
+COPY Cargo.lock /concrete-stv/
+RUN cd /concrete-stv && cargo build --release --locked --package main-app --bin concrete_stv
+
+FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+
+RUN apt-get update \
+	&& apt-get install --yes --no-install-recommends libssl3t64 ca-certificates \
+	&& rm -rf /var/lib/apt/lists/*
+COPY --from=build /concrete-stv/target/release/concrete_stv /usr/local/bin/
+COPY count.sh /cross-check/
+USER nobody
+ENTRYPOINT ["sh", "/cross-check/count.sh"]
