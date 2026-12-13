@@ -7,10 +7,12 @@ import path from 'node:path';
 
 import { defineConfig, type Plugin } from 'vite';
 
-import { printableLine } from './lib/printable-lines.ts';
+import { isFromPage, printableLine } from './lib/printable-lines.ts';
 
 // Prints each line of measurements the page posts to `/measurements`, made safe to print first,
-// since anyone on the network can post one.
+// since anyone on the network can post one. It refuses a line another page posts from a browser on
+// the machine or the network, which could pass for a phone's. Vite's own check of the Host header
+// comes after this, so it can't.
 function printMeasurements(): Plugin {
 	return {
 		name: 'print-measurements',
@@ -18,6 +20,11 @@ function printMeasurements(): Plugin {
 			server.middlewares.use('/measurements', (request, response) => {
 				if (request.method !== 'POST') {
 					response.statusCode = 405;
+					response.end();
+					return;
+				}
+				if (!isFromPage(request.headers.origin, request.headers.host)) {
+					response.statusCode = 403;
 					response.end();
 					return;
 				}
