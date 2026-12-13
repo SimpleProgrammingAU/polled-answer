@@ -179,6 +179,10 @@ _Avoid_: Test fixture, reference data, real-world dataset
 A test that counts a golden dataset under a spec version that names it, and checks the result that spec version records.
 _Avoid_: Golden-file test, snapshot test
 
+**Cross-check**:
+A test that counts the same polls with the engine and with an independent implementation of their voting method, and compares what the two give. Each difference is fixed, or explained by a difference in their rules.
+_Avoid_: Differential test, oracle test, reference implementation
+
 ## Ballots
 
 **Ballot**:
