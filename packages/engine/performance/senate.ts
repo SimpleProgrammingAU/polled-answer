@@ -15,6 +15,10 @@ import { linesIn } from '../golden/lib/csv.ts';
 import { readSenateBallots } from '../golden/lib/senate.ts';
 import { zipEntry } from '../golden/lib/zip.ts';
 import { count } from '../src/count.ts';
+import { senateZip } from './lib/senate-zips.ts';
+
+// Phase 3's target: the largest state counts in under 5 minutes.
+const target = 5 * 60 * 1000;
 
 function print(line: string): void {
 	process.stdout.write(`${line}\n`);
@@ -34,18 +38,11 @@ if (argument === undefined) {
 		"Give the path of a state's formal preferences zip, such as aec-senate-formalpreferences-31496-NSW.zip.",
 	);
 }
-// pnpm runs the script in the engine's folder, and gives the folder it was run from as INIT_CWD.
+// pnpm runs the script in the engine's folder, and gives the folder it was started in as INIT_CWD,
+// so a relative path is from there. The root's `performance:senate` starts pnpm again at the root,
+// so through it, a relative path is from the root.
 const zip = path.resolve(process.env.INIT_CWD ?? process.cwd(), argument);
-// A state's or territory's formal preferences zip, as the AEC names it.
-const zipName = /^aec-senate-formalpreferences-31496-(?<state>[A-Z]+)\.zip$/v;
-const state = zipName.exec(path.basename(zip))?.groups?.state;
-if (state === undefined) {
-	throw new Error(
-		`${path.basename(zip)} isn't named as the AEC names a formal preferences zip, such as aec-senate-formalpreferences-31496-NSW.zip.`,
-	);
-}
-// The territories fill two seats, and each state six.
-const seats = state === 'ACT' || state === 'NT' ? 2 : 6;
+const { state, seats, csv } = senateZip(path.basename(zip));
 
 const [cpu] = cpus();
 print(
@@ -57,7 +54,7 @@ if (limit > 0 && limit < totalmem()) {
 }
 
 const started = performance.now();
-const entry = await zipEntry(zip, `aec-senate-formalpreferences-31496-${state}.csv`);
+const entry = await zipEntry(zip, csv);
 const { layout, ballots } = await readSenateBallots(linesIn(entry));
 const read = performance.now();
 // Identical ballots share one array (readSenateBallots), so this counts the different ballots.
@@ -81,6 +78,8 @@ const { result } = count({
 const counted = performance.now();
 print(`Count: ${seconds(counted - counting)}`);
 // The two parts, without the time spent finding the different ballots for the poll's line.
-print(`Total: ${seconds(read - started + (counted - counting))}`);
+const total = read - started + (counted - counting);
+print(`Total: ${seconds(total)}`);
+print(`Under 5 minutes: ${total < target ? 'yes' : 'no'}`);
 print(`Peak memory: ${gigabytes(process.resourceUsage().maxRSS * 1024)} resident`);
 print(`Elected: ${result.elected.join(', ')}`);
