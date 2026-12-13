@@ -1,9 +1,18 @@
 {
-	// Type-checks sources, tests, the golden tests and the Vitest configs. There is no build.
+	// Type-checks sources, tests, the golden tests, the performance measurements and the Vitest
+	// configs, but for the browser page's, which performance/browser/tsconfig.json checks with the
+	// DOM's types. There is no build.
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
 		// For package.json, whose version the result records, and for the schemas the tests import.
 		"resolveJsonModule": true
 	},
-	"include": ["src/**/*.ts", "golden/**/*.ts", "vitest.config.ts", "vitest.golden.config.ts"]
+	"include": [
+		"src/**/*.ts",
+		"golden/**/*.ts",
+		"performance/**/*.ts",
+		"vitest.config.ts",
+		"vitest.golden.config.ts"
+	],
+	"exclude": ["performance/browser"]
 }
