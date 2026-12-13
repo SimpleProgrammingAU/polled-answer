@@ -12,10 +12,11 @@
 		"node": ">=26 <27"
 	},
 	"scripts": {
-		"check": "node ../../scripts/check-types.ts",
+		"check": "node ../../scripts/check-types.ts performance/browser/tsconfig.json",
 		"test": "vitest run --coverage",
 		"test:golden": "vitest run --config vitest.golden.config.ts",
-		"performance:senate": "node --max-old-space-size=4096 performance/senate.ts"
+		"performance:senate": "node --max-old-space-size=4096 performance/senate.ts",
+		"performance:browser": "vite build --config performance/vite.config.ts && vite preview --config performance/vite.config.ts"
 	},
 	"dependencies": {
 		"@polledanswer/schemas": "workspace:*"
@@ -26,6 +27,7 @@
 		"ajv": "^8.20.0",
 		"fast-check": "^4.10.2",
 		"typescript-7": "npm:typescript@^7.0.2",
+		"vite": "^8.3.4",
 		"vitest": "^4.1.11"
 	}
 }
