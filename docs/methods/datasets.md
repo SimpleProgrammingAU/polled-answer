@@ -198,7 +198,7 @@ A poll for these ballots has `marked` of `{ "min": 1, "max": "all" }` and `equal
 <!-- The AEC's file and column names, and a candidate's name. -->
 <!-- cspell:ignore formalpreferences GivenNm CHIVERS -->
 
-Australia's federal election of 3 May 2025 filled 40 Senate seats, six for each state and two for each territory, by STV under the Senate's rules. Each state's and territory's ballots, with the AEC's official distribution of preferences, test `au-stv-senate`. New South Wales, the largest, with 4,986,832 ballots, sets phase 3's performance target, and the Northern Territory, the smallest, with 106,807 ballots and 24 counts, is the first that phase 3's golden tests count.
+Australia's federal election of 3 May 2025 filled 40 Senate seats, six for each state and two for each territory, by STV under the Senate's rules. Each state's and territory's ballots, with the AEC's official distribution of preferences, test `au-stv-senate`. New South Wales, the largest, with 4,986,832 ballots, sets phase 3's [performance target](../../CONTRIBUTING.md#the-largest-senate-state), and the Northern Territory, the smallest, with 106,807 ballots and 24 counts, is the first that phase 3's golden tests count.
 
 **Source.** The AEC's Tally Room, whose [Senate downloads](https://results.aec.gov.au/31496/Website/SenateDownloadsMenu-31496-Csv.htm) for the election, event 31496, say "These results are final."
 

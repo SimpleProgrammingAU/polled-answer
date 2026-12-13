@@ -26,7 +26,9 @@
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"test": "pnpm -r test && vitest run --coverage --project tooling && vitest run --project examples",
-		"test:golden": "pnpm --filter @polledanswer/engine test:golden"
+		"test:golden": "pnpm --filter @polledanswer/engine test:golden",
+		"performance:senate": "pnpm --filter @polledanswer/engine performance:senate",
+		"performance:browser": "pnpm --filter @polledanswer/engine performance:browser"
 	},
 	"devDependencies": {
 		"@cspell/dict-en-au": "^1.1.31",

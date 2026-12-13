@@ -1,0 +1,11 @@
+{
+	// Type-checks the page and worker that measure the engine in a browser, and what they import, as
+	// the engine's sources are checked (tsconfig.src.json), with the DOM's types too. Node's types
+	// clash with the DOM's, so the engine's tsconfig.json leaves these files out, and its `check`
+	// script runs this one as well.
+	"extends": "../../tsconfig.src.json",
+	"compilerOptions": {
+		"lib": ["es2024", "dom"]
+	},
+	"include": ["*.ts"]
+}

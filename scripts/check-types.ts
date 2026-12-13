@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Type-checks the directory it runs in, a package or the repository's tooling from its root, with each of its tsconfigs (`tsconfigsIn` in scripts/lib/workspace.ts). Each package's `check` script runs it, and so does the root's `check:types`. It checks with every tsconfig even after one fails, so one run shows every error.
+// Type-checks the directory it runs in, a package or the repository's tooling from its root, with each of its tsconfigs (`tsconfigsIn` in scripts/lib/workspace.ts), then with each tsconfig its arguments name, such as the engine's for its browser page, which needs the DOM's types. Each package's `check` script runs it, and so does the root's `check:types`. It checks with every tsconfig even after one fails, so one run shows every error.
 
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -24,7 +24,8 @@ if (typeof bin?.tsc !== 'string') {
 }
 const tsc = path.join(path.dirname(manifest), bin.tsc);
 
-for (const tsconfig of tsconfigsIn(process.cwd())) {
+const tsconfigs = [...tsconfigsIn(process.cwd()), ...process.argv.slice(2)];
+for (const tsconfig of tsconfigs) {
 	const { status, error } = spawnSync(process.execPath, [tsc, '-p', tsconfig], {
 		stdio: 'inherit',
 	});
