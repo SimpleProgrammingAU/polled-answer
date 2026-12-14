@@ -6,15 +6,17 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
 	test: {
 		environment: 'node',
-		// The property tests run here, and so do the golden tests' own tooling, offline, and the
-		// performance measurements' random polls. The golden tests themselves run in
-		// `pnpm test:golden` (vitest.golden.config.ts), and the measurements in
-		// `pnpm performance:senate` and `pnpm performance:browser`.
+		// The property tests run here, and so do the golden tests' own tooling, offline, the
+		// performance measurements' random polls and the cross-checks' tooling. The golden tests
+		// themselves run in `pnpm test:golden` (vitest.golden.config.ts), the measurements in
+		// `pnpm performance:senate` and `pnpm performance:browser`, and the cross-checks in
+		// `pnpm test:cross-checks` (vitest.cross-checks.config.ts).
 		include: [
 			'src/**/*.spec.ts',
 			'properties/**/*.spec.ts',
 			'golden/lib/**/*.spec.ts',
 			'performance/lib/**/*.spec.ts',
+			'cross-checks/lib/**/*.spec.ts',
 		],
 		expect: { requireAssertions: true },
 		coverage: {
@@ -24,6 +26,7 @@ export default defineConfig({
 				'properties/lib/**/*.ts',
 				'golden/lib/**/*.ts',
 				'performance/lib/**/*.ts',
+				'cross-checks/lib/**/*.ts',
 			],
 			exclude: ['**/*.spec.ts'],
 			thresholds: { 100: true },

@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { burlingtonBallot } from './burlington.ts';
+import { burlingtonBallot, burlingtonContinuing, burlingtonPoll } from './burlington.ts';
 
 const continuing = [
 	new Set(['Bob Kiss', 'Andy Montroll', 'James Simpson', 'Dan Smith', 'Kurt Wright', 'Write-In']),
@@ -62,5 +62,37 @@ describe('burlingtonBallot', () => {
 			'Bob Kiss',
 			'Kurt Wright',
 		]);
+	});
+});
+
+describe('burlingtonPoll', () => {
+	it('converts each ranking by the rounds of the official count, counting each ballot that ends before an option as informal', () => {
+		const text = [
+			'# ALTERNATIVE NAME 1: Bob Kiss',
+			'# ALTERNATIVE NAME 2: Andy Montroll',
+			'# ALTERNATIVE NAME 3: Write-In',
+			'# ALTERNATIVE NAME 4: Kurt Wright',
+			'2: 1,2',
+			'3: {4,3},2',
+			'1: 2,{1,3}',
+		].join('\n');
+		const poll = burlingtonPoll(text);
+		expect(poll.options).toStrictEqual([
+			'Bob Kiss',
+			'Andy Montroll',
+			'Write-In',
+			'Kurt Wright',
+		]);
+		expect(poll.file.lines.length).toBe(3);
+		expect(poll.ballots).toStrictEqual([
+			['Bob Kiss', 'Andy Montroll'],
+			['Bob Kiss', 'Andy Montroll'],
+			['Andy Montroll', 'Bob Kiss'],
+		]);
+		expect(poll.informal).toBe(3);
+	});
+
+	it('takes the options continuing in each round from the Expected result', () => {
+		expect(burlingtonContinuing.map((options) => options.size)).toStrictEqual([6, 3, 2]);
 	});
 });

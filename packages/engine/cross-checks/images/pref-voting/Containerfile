@@ -1,0 +1,17 @@
+# Copyright 2026 Sam Janda
+# SPDX-License-Identifier: Apache-2.0
+
+# pref_voting 1.18.2, which the cross-checks compare the engine's single-winner counts with
+# (docs/methods/cross-checks.md). It needs Python 3.10 to 3.13, for numba. The base image is pinned
+# by its index's digest, and every package by its version, so that each build installs the same.
+FROM docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+
+COPY requirements.txt /cross-check/
+RUN pip install --no-cache-dir --no-deps --root-user-action=ignore --disable-pip-version-check \
+		-r /cross-check/requirements.txt \
+	&& pip check
+
+COPY count.py /cross-check/
+# It runs as the image's own user, root, since pref_voting takes a lock in its own folder when it's
+# imported. The cross-checks give it no network and no folder of the host's.
+ENTRYPOINT ["python", "/cross-check/count.py"]

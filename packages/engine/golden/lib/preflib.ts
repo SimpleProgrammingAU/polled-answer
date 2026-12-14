@@ -5,6 +5,8 @@
 
 import assert from 'node:assert/strict';
 
+import type { RankedBallot } from '../../src/count.ts';
+
 /** A ranking in a PrefLib file: each entry an alternative's name, or a group of them ranked equally. */
 export type PreflibRanking = readonly (string | readonly string[])[];
 
@@ -78,4 +80,21 @@ export function readPreflib(text: string): PreflibFile {
 		lines.push({ count: Number(ranked.count), ranking });
 	}
 	return { alternatives, lines };
+}
+
+/**
+Gives each ballot a PrefLib file's rankings stand for, as Glasgow's Conversion reads them: each line
+`n: ranking` gives `n` ballots, ranking the alternatives it names in order, a group ranking its
+alternatives equally.
+@param file - The file, as {@link readPreflib} reads it.
+@returns A ballot for each that a line stands for, in the file's order.
+*/
+export function preflibBallots(file: PreflibFile): RankedBallot[] {
+	const ballots: RankedBallot[] = [];
+	for (const { count, ranking } of file.lines) {
+		for (let each = 0; each < count; each += 1) {
+			ballots.push(ranking);
+		}
+	}
+	return ballots;
 }

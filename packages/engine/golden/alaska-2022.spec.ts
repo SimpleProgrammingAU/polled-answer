@@ -7,8 +7,8 @@ import { createReadStream } from 'node:fs';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import type { CountValue, RankedBallot } from '../src/count.ts';
-import { alaskaBallot, alaskaRankColumns } from './lib/alaska.ts';
+import type { CountValue } from '../src/count.ts';
+import { alaskaPoll, alaskaOptions as options, type AlaskaPoll } from './lib/alaska.ts';
 import {
 	countGolden,
 	defeatsIn,
@@ -23,7 +23,7 @@ import {
 	type Beat,
 	type RoundsRow,
 } from './lib/counts.ts';
-import { csvFields, linesIn } from './lib/csv.ts';
+import { linesIn } from './lib/csv.ts';
 import { goldenFile } from './lib/files.ts';
 import { goldenTests, type SpecVersionKey } from './lib/golden-tests.ts';
 
@@ -32,9 +32,6 @@ const { dataset, specVersions } = golden;
 const [ballotsFile] = golden.files;
 
 const marked: CountValue = { min: 1, max: 'all' };
-
-// The candidates, as the file writes them, which the Conversion makes the options.
-const options = ['Begich, Nick', 'Palin, Sarah', 'Peltola, Mary S.'];
 
 // Instant-runoff's spec version 1, "Golden datasets", "Alaska special general election, 2022".
 const rounds: readonly RoundsRow[] = [
@@ -66,33 +63,11 @@ const bordaScores = [
 ] as const;
 
 // The poll, once its file is read.
-const poll = { rows: 0, informal: 0, ballots: [] as RankedBallot[] };
-
-async function readPoll(): Promise<typeof poll> {
-	const file = await goldenFile(dataset, ballotsFile);
-	const lines = linesIn(createReadStream(file));
-	const read: typeof poll = { rows: 0, informal: 0, ballots: [] };
-	let rankColumns: number[] | undefined;
-	for await (const line of lines) {
-		const fields = csvFields(line);
-		if (rankColumns === undefined) {
-			rankColumns = alaskaRankColumns.map((column) => fields.indexOf(column));
-			expect(rankColumns).not.toContain(-1);
-			continue;
-		}
-		read.rows += 1;
-		const ballot = alaskaBallot(rankColumns.map((column) => fields[column] ?? ''));
-		if (ballot === undefined) {
-			read.informal += 1;
-		} else {
-			read.ballots.push(ballot);
-		}
-	}
-	return read;
-}
+const poll: AlaskaPoll = { rows: 0, informal: 0, ballots: [] };
 
 beforeAll(async () => {
-	Object.assign(poll, await readPoll());
+	const lines = linesIn(createReadStream(await goldenFile(dataset, ballotsFile)));
+	Object.assign(poll, await alaskaPoll(lines));
 });
 
 const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {

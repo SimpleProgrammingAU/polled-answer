@@ -4,9 +4,11 @@
 // Alaska's conversion's five rules (docs/methods/datasets.md, "Alaska special general election,
 // 2022"), on the cases its file holds.
 
+import { Readable } from 'node:stream';
+
 import { describe, expect, it } from 'vitest';
 
-import { alaskaBallot } from './alaska.ts';
+import { alaskaBallot, alaskaPoll } from './alaska.ts';
 
 const begich = 'Begich, Nick';
 const palin = 'Palin, Sarah';
@@ -59,5 +61,43 @@ describe('alaskaBallot', () => {
 		],
 	])('%s', (_rule, ranks, ballot) => {
 		expect(alaskaBallot(ranks)).toStrictEqual(ballot);
+	});
+});
+
+// Lines as a file's reading gives them, one at a time.
+function linesOf(lines: readonly string[]): AsyncIterable<string> {
+	return Readable.from(lines);
+}
+
+describe('alaskaPoll', () => {
+	it('converts each row by its rank columns, wherever the header puts them, and counts those that are informal', async () => {
+		const lines = [
+			'ballotID,rank2,rank1,rank3,rank4',
+			`1,"${palin}","${peltola}",skipped,skipped`,
+			'2,skipped,overvote,skipped,skipped',
+			`3,skipped,"${begich}",skipped,"${palin}"`,
+		];
+		await expect(alaskaPoll(linesOf(lines))).resolves.toStrictEqual({
+			rows: 3,
+			informal: 1,
+			ballots: [[peltola, palin], [begich]],
+		});
+	});
+
+	it('refuses a row too short to hold every rank column', async () => {
+		const lines = [
+			'ballotID,rank1,rank2,rank3,rank4',
+			`1,"${peltola}",skipped,skipped,skipped`,
+			'2,skipped',
+		];
+		await expect(alaskaPoll(linesOf(lines))).rejects.toThrow(
+			"Row 2 of Alaska's file has every rank column.",
+		);
+	});
+
+	it('refuses a header without every rank column', async () => {
+		await expect(alaskaPoll(linesOf(['ballotID,rank1,rank2,rank3']))).rejects.toThrow(
+			"Alaska's file has the columns rank1, rank2, rank3, rank4.",
+		);
 	});
 });

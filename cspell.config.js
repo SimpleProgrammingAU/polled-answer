@@ -115,6 +115,8 @@ const config = {
 		/\.initializer\b/g,
 		// A skill's name.
 		/\bdomain-modeling\b/g,
+		// ConcreteSTV's name, whose possessive cspell splits at its capitals in code.
+		/\bConcreteSTV's/g,
 	],
 	/* cspell:enable */
 	overrides: [

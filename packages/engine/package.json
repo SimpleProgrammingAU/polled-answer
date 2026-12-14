@@ -15,6 +15,7 @@
 		"check": "node ../../scripts/check-types.ts performance/browser/tsconfig.json",
 		"test": "vitest run --coverage",
 		"test:golden": "vitest run --config vitest.golden.config.ts",
+		"test:cross-checks": "vitest run --config vitest.cross-checks.config.ts",
 		"performance:senate": "node --max-old-space-size=4096 performance/senate.ts",
 		"performance:browser": "vite build --config performance/vite.config.ts && vite preview --config performance/vite.config.ts"
 	},

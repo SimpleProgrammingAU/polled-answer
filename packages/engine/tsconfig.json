@@ -11,9 +11,11 @@
 		"src/**/*.ts",
 		"properties/**/*.ts",
 		"golden/**/*.ts",
+		"cross-checks/**/*.ts",
 		"performance/**/*.ts",
 		"vitest.config.ts",
-		"vitest.golden.config.ts"
+		"vitest.golden.config.ts",
+		"vitest.cross-checks.config.ts"
 	],
 	"exclude": ["performance/browser"]
 }
