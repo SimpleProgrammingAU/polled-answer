@@ -169,7 +169,7 @@ describe('readConcreteStvTranscripts', () => {
 					elected: ['b'],
 					excluded: [],
 					votesLostToRounding: '-1',
-					papers: new Map([
+					ballots: new Map([
 						['c', '1'],
 						['b', '5'],
 						['a', '0'],
@@ -384,6 +384,10 @@ describe('concreteStvComparison', () => {
 			'The quota: the engine gives 1, ConcreteSTV 2.',
 			"Round 1, a's votes: the engine gives 1, ConcreteSTV 0.",
 		]);
+		const empty = rawTranscript(1, [], []);
+		expect(
+			concreteStvComparison(input, count(input), transcriptOf(input, empty)).differences,
+		).toStrictEqual(['The rounds compared: the engine gives 1, ConcreteSTV 0.']);
 	});
 
 	it('compares up to a tie of three or more in the order of election that an earlier round settles some of, and their election in any order', () => {
@@ -402,10 +406,15 @@ describe('concreteStvComparison', () => {
 			]),
 			lotOrder: ['1', '__proto__', 'carol', 'bob', 'constructor', 'alice'],
 		};
+		const firstPreferences: RawCount = {
+			reason: 'FirstPreferenceCount',
+			elected: [2],
+			votes: [1, 0, 5, 0, 0, 1],
+		};
 		const line = rawTranscript(
 			2,
 			[
-				{ reason: 'FirstPreferenceCount', elected: [2], votes: [1, 0, 5, 0, 0, 1] },
+				firstPreferences,
 				{
 					reason: { ExcessDistribution: 2 },
 					created: '3/5',
@@ -424,6 +433,13 @@ describe('concreteStvComparison', () => {
 				differences: [],
 			},
 		);
+		const short = rawTranscript(2, [firstPreferences], [2]);
+		expect(
+			concreteStvComparison(input, count(input), transcriptOf(input, short)),
+		).toStrictEqual({
+			check: 'weaker',
+			differences: ['The rounds compared: the engine gives 2, ConcreteSTV 1.'],
+		});
 	});
 
 	it("reports a poll ConcreteSTV couldn't count", () => {

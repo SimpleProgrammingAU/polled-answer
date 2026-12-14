@@ -10,10 +10,11 @@ import type {
 } from '@polledanswer/schemas/trace/1';
 
 import { eventsOf } from '../../golden/lib/counts.ts';
-import { senateRounds } from '../../golden/lib/senate.ts';
+import { senateRounds, type SenateRound } from '../../golden/lib/senate.ts';
 import type { AustralianSenateStvRules, Count, CountInput } from '../../src/count.ts';
 import type { ConcreteStvCount, ConcreteStvTranscript } from './concrete-stv.ts';
-import type { PrefVotingKey, PrefVotingResult } from './pref-voting.ts';
+import type { PrefVotingKey } from './implementations.ts';
+import type { PrefVotingResult } from './pref-voting.ts';
 
 /**
 How fully a poll was compared: `full` when every number and the result were, `weaker` when the
@@ -201,7 +202,7 @@ function setDifferences(
 	const isSame = ours.length === theirs.length && ours.every((option) => theirs.includes(option));
 	return isSame
 		? []
-		: [`${what}: the engine gives ${listOf(ours)}, pref_voting ${listOf(theirs)}.`];
+		: [`${what}: the engine gives ${quoted(ours)}, pref_voting ${quoted(theirs)}.`];
 }
 
 // The difference when the option a count elects isn't one that pref_voting gives.
@@ -212,12 +213,12 @@ function memberDifferences(
 	return elected !== undefined && theirs.includes(elected)
 		? []
 		: [
-				`The engine elects ${String(elected)}, which isn't one of pref_voting's ${listOf(theirs)}.`,
+				`The engine elects ${String(elected)}, which isn't one of pref_voting's ${quoted(theirs)}.`,
 			];
 }
 
 // A list of options, each quoted as JSON writes it.
-function listOf(options: readonly OptionIdentifier[]): string {
+function quoted(options: readonly OptionIdentifier[]): string {
 	return `[${options.map((option) => JSON.stringify(option)).join(', ')}]`;
 }
 
@@ -230,7 +231,7 @@ are excluded, and the order of election. ConcreteSTV gives an exclusion of an op
 a count of its own, which the spec version doesn't make a round, so such a count is taken as part of
 the one before it.
 
-Two kinds of poll are compared less fully:
+Two kinds of poll are compared less fully, but ConcreteSTV must still give each round compared:
 - A poll with fewer options than seats, which no Senate election has, is compared only in its quota
   and its first round: ConcreteSTV elects every continuing option only when they're as many as the
   unfilled seats, as subsection 273(18) has it, where the spec version elects them whenever they're
@@ -255,90 +256,120 @@ export function concreteStvComparison(
 	const tie = eventsOf(counted, 'TieBroken').find((event) => isSettledInPart(event));
 	const lastRound = isShort ? 1 : (tie?.round ?? Infinity);
 	const { quota, rounds } = senateRounds(counted.trace);
-	const counts = roundsOf(transcript.counts);
-	const differences: string[] = [];
-	const differ = (where: string, ours: unknown, theirs: unknown): void => {
-		if (String(ours) !== String(theirs)) {
-			differences.push(
-				`${where}: the engine gives ${String(ours)}, ConcreteSTV ${String(theirs)}.`,
-			);
-		}
-	};
-	differ('The quota', quota, transcript.quota);
 	const roundsCompared = rounds.filter(({ round }) => round <= lastRound);
+	const theirRounds = concreteStvRounds(transcript.counts);
+	const differences = differenceOf('The quota', quota, transcript.quota);
 	for (const [at, round] of roundsCompared.entries()) {
-		const count = counts[at];
-		if (count === undefined) {
+		const theirs = theirRounds[at];
+		if (theirs === undefined) {
 			break;
 		}
 		const where = `Round ${String(round.round)}`;
-		differences.push(...roundDifferences(where, round, count, counts[at - 1]));
+		differences.push(...roundDifferences(where, round, theirs, theirRounds[at - 1]));
 		if (isShort) {
 			continue;
 		}
 		const isTied = round.round === tie?.round;
 		const order = (options: readonly OptionIdentifier[]): string =>
-			listOf(isTied ? options.toSorted(byCodeUnits) : options);
-		differ(`${where}, the options elected`, order(round.elected), order(count.elected));
+			quoted(isTied ? options.toSorted(byCodeUnits) : options);
+		differences.push(
+			...differenceOf(
+				`${where}, the options elected`,
+				order(round.elected),
+				order(theirs.elected),
+			),
+		);
 	}
-	if (isShort) {
-		return compared('none', differences);
-	}
-	if (tie !== undefined) {
-		return compared('weaker', differences);
+	if (isShort || tie !== undefined) {
+		const given = Math.min(theirRounds.length, roundsCompared.length);
+		differences.push(...differenceOf('The rounds compared', roundsCompared.length, given));
+		return compared(isShort ? 'none' : 'weaker', differences);
 	}
 	const excluded = eventsOf(counted, 'OptionExcluded').map(({ option }) => option);
 	const theirExclusions = transcript.counts.flatMap((count) => count.excluded);
-	differ('The number of rounds', rounds.length, counts.length);
-	differ('The options excluded', listOf(excluded), listOf(theirExclusions));
-	differ('The order of election', listOf(counted.result.elected), listOf(transcript.elected));
-	return compared('full', differences);
+	return compared('full', [
+		...differences,
+		...differenceOf('The number of rounds', rounds.length, theirRounds.length),
+		...differenceOf('The options excluded', quoted(excluded), quoted(theirExclusions)),
+		...differenceOf(
+			'The order of election',
+			quoted(counted.result.elected),
+			quoted(transcript.elected),
+		),
+	]);
+}
+
+// The difference between what the engine gives and what ConcreteSTV does, if there's one.
+function differenceOf(what: string, ours: unknown, theirs: unknown): string[] {
+	return String(ours) === String(theirs)
+		? []
+		: [`${what}: the engine gives ${String(ours)}, ConcreteSTV ${String(theirs)}.`];
 }
 
 // The differences in a round between the engine's count and ConcreteSTV's: each option's votes, the
 // exhausted votes, the votes lost to rounding, and from the second round its transfer.
 function roundDifferences(
 	where: string,
-	round: ReturnType<typeof senateRounds>['rounds'][number],
-	count: ConcreteStvCount,
+	round: SenateRound,
+	theirs: ConcreteStvCount,
 	previous: ConcreteStvCount | undefined,
 ): string[] {
-	const differences: string[] = [];
-	const differ = (what: string, ours: unknown, theirs: unknown): void => {
-		if (String(ours) !== String(theirs)) {
-			differences.push(
-				`${where}, ${what}: the engine gives ${String(ours)}, ConcreteSTV ${String(theirs)}.`,
-			);
-		}
-	};
 	const { totals, transfer } = round;
-	for (const [option, votes] of count.votes) {
+	const differences = [...theirs.votes].flatMap(([option, votes]) => {
 		const ours =
 			totals !== undefined && Object.hasOwn(totals.totals, option)
 				? totals.totals[option]
 				: '0';
-		differ(`${option}'s votes`, ours, votes);
-	}
-	differ('the exhausted votes', totals?.exhaustedVotes, count.exhaustedVotes);
-	differ('the votes lost to rounding', totals?.votesLostToRounding, count.votesLostToRounding);
+		return differenceOf(`${where}, ${option}'s votes`, ours, votes);
+	});
+	differences.push(
+		...differenceOf(
+			`${where}, the exhausted votes`,
+			totals?.exhaustedVotes,
+			theirs.exhaustedVotes,
+		),
+		...differenceOf(
+			`${where}, the votes lost to rounding`,
+			totals?.votesLostToRounding,
+			theirs.votesLostToRounding,
+		),
+	);
 	if (previous === undefined) {
 		return differences;
 	}
 	if (transfer === undefined) {
 		return [
 			...differences,
-			`${where}: the engine transfers no ballots, ConcreteSTV transfers ${String(count.from)}'s.`,
+			`${where}: the engine transfers no ballots, ConcreteSTV transfers ${String(theirs.from)}'s.`,
 		];
 	}
-	differ('the option whose ballots are transferred', transfer.from, count.from);
-	differ('the transfer value', transfer.transferValue, count.transferValue);
-	// Every count gives each candidate's ballots, as readConcreteStvTranscripts checks.
-	for (const [option, papers] of count.papers) {
-		const theirs = BigInt(papers) - BigInt(String(previous.papers.get(option)));
-		differ(`the ballots ${option} gains`, papersGained(transfer, option), theirs);
+	differences.push(
+		...differenceOf(
+			`${where}, the option whose ballots are transferred`,
+			transfer.from,
+			theirs.from,
+		),
+		...differenceOf(
+			`${where}, the transfer value`,
+			transfer.transferValue,
+			theirs.transferValue,
+		),
+	);
+	// Every count gives each option's ballots, as readConcreteStvTranscripts checks.
+	for (const [option, ballots] of theirs.ballots) {
+		const gained = BigInt(ballots) - BigInt(String(previous.ballots.get(option)));
+		differences.push(
+			...differenceOf(
+				`${where}, the ballots ${option} gains`,
+				ballotsGained(transfer, option),
+				gained,
+			),
+		);
 	}
-	const theirExhausted = BigInt(count.exhaustedPapers) - BigInt(previous.exhaustedPapers);
-	differ('the exhausted ballots', transfer.exhausted, theirExhausted);
+	const exhausted = BigInt(theirs.exhaustedBallots) - BigInt(previous.exhaustedBallots);
+	differences.push(
+		...differenceOf(`${where}, the exhausted ballots`, transfer.exhausted, exhausted),
+	);
 	return differences;
 }
 
@@ -360,7 +391,7 @@ function byCodeUnits(first: string, second: string): number {
 // ConcreteSTV's counts as the spec version's rounds: each exclusion of an option with no ballots,
 // which ConcreteSTV gives a count of its own, joined to the count before it, whose votes it leaves
 // as they were.
-function roundsOf(counts: readonly ConcreteStvCount[]): ConcreteStvCount[] {
+function concreteStvRounds(counts: readonly ConcreteStvCount[]): ConcreteStvCount[] {
 	const rounds: ConcreteStvCount[] = [];
 	for (const count of counts) {
 		const previous = rounds.at(-1);
@@ -382,7 +413,7 @@ function roundsOf(counts: readonly ConcreteStvCount[]): ConcreteStvCount[] {
 }
 
 // The ballots an option gains in a round's transfer, or loses when they're transferred from it.
-function papersGained(transfer: BallotsTransferred, option: OptionIdentifier): bigint {
+function ballotsGained(transfer: BallotsTransferred, option: OptionIdentifier): bigint {
 	if (option !== transfer.from) {
 		const received = new Map(Object.entries(transfer.received));
 		return BigInt(received.get(option) ?? '0');

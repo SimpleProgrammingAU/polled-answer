@@ -16,20 +16,7 @@ import type {
 	ScoredBallot,
 	SingleChoiceBallot,
 } from '../../src/count.ts';
-import type { SpecVersions } from '../../src/spec-versions.ts';
-
-/** A spec version the engine counts, as `<voting method>/<number>`. */
-export type SpecVersionKey = keyof SpecVersions;
-
-/** The spec versions cross-checked against ConcreteSTV. */
-export type ConcreteStvKey = 'au-stv-senate/1';
-
-/**
-The spec versions cross-checked against pref_voting: every other one the engine counts, so that a
-spec version it starts counting doesn't type-check until it's cross-checked against one or the
-other.
-*/
-export type PrefVotingKey = Exclude<SpecVersionKey, ConcreteStvKey>;
+import { isRecord, isWholeNumber } from './json.ts';
 
 /** The rules of a spec version cross-checked against pref_voting. */
 export type PrefVotingRules = Exclude<Rules, AustralianSenateStvRules>;
@@ -212,16 +199,11 @@ function byOption(
 	if (
 		!Array.isArray(list) ||
 		list.length !== options.length ||
-		list.some((each) => !(typeof each === 'string' && /^-?\d+$/v.test(each)))
+		list.some((each) => !(typeof each === 'string' && isWholeNumber(each)))
 	) {
 		throw new RangeError(
 			"A pref_voting result gives a decimal string for each of the poll's options.",
 		);
 	}
 	return new Map(options.map((option, place) => [option, list[place] as string]));
-}
-
-// Whether a value parsed from JSON is an object, rather than an array, a string or another value.
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

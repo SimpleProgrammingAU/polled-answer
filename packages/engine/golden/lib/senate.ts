@@ -245,12 +245,17 @@ const noTransferValue = fifteenPlaces('0/1');
 const exhaustedPosition = 1001;
 const roundingPosition = 1002;
 
-// What one round of a Senate count's trace holds.
-interface Round {
+/** What one round of a Senate count's trace holds. */
+export interface SenateRound {
+	/** Its number, from 1. */
 	readonly round: number;
+	/** The ballots it transfers, which every round but the first does. */
 	transfer?: BallotsTransferred;
+	/** Each option's votes, the exhausted votes and the votes lost to rounding, once it's done. */
 	totals?: TotalsComputed;
+	/** The options elected after it, before the next round starts. */
 	readonly elected: OptionIdentifier[];
+	/** The options excluded after it, before the next round starts. */
 	readonly excluded: OptionIdentifier[];
 }
 
@@ -262,12 +267,12 @@ totals, and the options elected and excluded before the next round starts.
 */
 export function senateRounds(trace: Trace): {
 	readonly quota: string;
-	readonly rounds: readonly Round[];
+	readonly rounds: readonly SenateRound[];
 } {
 	const quotas = trace.events.flatMap((event) =>
 		event.type === 'QuotaComputed' ? [event.quota] : [],
 	);
-	const rounds: Round[] = [];
+	const rounds: SenateRound[] = [];
 	for (const event of trace.events) {
 		if (event.type === 'RoundStarted') {
 			rounds.push({ round: event.round, elected: [], excluded: [] });
@@ -279,7 +284,7 @@ export function senateRounds(trace: Trace): {
 }
 
 // Adds an event to the round it's in, if it's one that a round holds.
-function addTo(round: Round | undefined, event: TraceEvent): void {
+function addTo(round: SenateRound | undefined, event: TraceEvent): void {
 	switch (event.type) {
 		case 'BallotsTransferred': {
 			assert.ok(round !== undefined);

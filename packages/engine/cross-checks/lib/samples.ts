@@ -7,9 +7,10 @@ import assert from 'node:assert/strict';
 
 import fc from 'fast-check';
 
+import type { SpecVersionKey } from '../../golden/lib/golden-tests.ts';
 import { pollsBySpecVersion, sincerePolls } from '../../properties/lib/polls.ts';
 import type { CountInput } from '../../src/count.ts';
-import type { SpecVersionKey } from './pref-voting.ts';
+import { isWholeNumber } from './json.ts';
 
 /** The environment variable that gives a run's seed, to repeat a run. */
 export const seedVariable = 'POLLED_ANSWER_CROSS_CHECK_SEED';
@@ -27,19 +28,19 @@ const sincerePollsOf = new Map(
 );
 
 /**
-Gives a run's seed: the one {@link seedVariable} gives, or else a new one.
+Gives a run's seed: the one {@link seedVariable} gives, or else a new one, from 0 to 2³¹ − 1.
 @param environment - The environment variables.
-@param draw - Draws a new seed, a safe integer.
+@param random - Draws a number from 0 up to 1, as `Math.random` does, for a new seed.
 @returns The seed.
 @throws A {@link RangeError} when the variable gives something other than a safe integer.
 */
-export function crossCheckSeed(environment: NodeJS.ProcessEnv, draw: () => number): number {
+export function crossCheckSeed(environment: NodeJS.ProcessEnv, random: () => number): number {
 	const given = environment[seedVariable];
 	if (given === undefined || given === '') {
-		return draw();
+		return Math.floor(random() * 2 ** 31);
 	}
 	const seed = Number(given);
-	if (!/^-?\d+$/v.test(given) || !Number.isSafeInteger(seed)) {
+	if (!isWholeNumber(given) || !Number.isSafeInteger(seed)) {
 		throw new RangeError(`${seedVariable} is a whole number, not ${given}.`);
 	}
 	return seed;

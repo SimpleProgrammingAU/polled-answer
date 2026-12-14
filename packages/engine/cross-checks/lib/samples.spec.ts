@@ -10,7 +10,9 @@ import { crossCheckSeed, generatedPolls, pollsOfEachKind, seedVariable } from '.
 
 describe('crossCheckSeed', () => {
 	it.each([{}, { [seedVariable]: '' }])('draws a seed when %j gives none', (environment) => {
-		expect(crossCheckSeed(environment, () => 17)).toBe(17);
+		expect(crossCheckSeed(environment, () => 0.5)).toBe(2 ** 30);
+		expect(crossCheckSeed(environment, () => 0)).toBe(0);
+		expect(crossCheckSeed(environment, () => 1 - 2 ** -53)).toBe(2 ** 31 - 1);
 	});
 
 	it.each([

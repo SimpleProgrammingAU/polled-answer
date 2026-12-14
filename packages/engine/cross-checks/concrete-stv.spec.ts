@@ -10,59 +10,57 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { linesIn } from '../golden/lib/csv.ts';
 import { goldenFile } from '../golden/lib/files.ts';
+import { goldenTests } from '../golden/lib/golden-tests.ts';
 import { lotOrderOf, workedExamplesSeed } from '../golden/lib/lot-order.ts';
 import { readSenateBallots } from '../golden/lib/senate.ts';
 import { zipEntry } from '../golden/lib/zip.ts';
+import { senateZip } from '../performance/lib/senate-zips.ts';
 import { count, type AustralianSenateStvRules, type CountInput } from '../src/count.ts';
-import { concreteStvComparison, type Check } from './lib/comparisons.ts';
+import { concreteStvComparison } from './lib/comparisons.ts';
 import { concreteStvPoll, readConcreteStvTranscripts } from './lib/concrete-stv.ts';
 import { containerRunner, runImage } from './lib/containers.ts';
-import { crossCheckSeed, generatedPolls, seedVariable } from './lib/samples.ts';
+import {
+	checksOf,
+	compareEach,
+	failuresMessage,
+	shownFailures,
+	summaryOf,
+	type Checks,
+	type Failure,
+} from './lib/runs.ts';
+import { crossCheckSeed, generatedPolls } from './lib/samples.ts';
 
-const seed = crossCheckSeed(process.env, () => Math.floor(Math.random() * 2 ** 31));
+const seed = crossCheckSeed(process.env, Math.random);
+
+const dataset = 'australian-senate-election-2025';
 
 // How fully the polls were compared, for the summary.
-const checks: Record<Check, number> = { full: 0, weaker: 0, none: 0 };
+const checks = new Map<string, Checks>();
 
-// Each state's and territory's seats, in the 2025 Senate golden dataset, the smallest polls first.
-const states = [
-	['NT', 2],
-	['ACT', 2],
-	['TAS', 6],
-	['SA', 6],
-	['WA', 6],
-	['QLD', 6],
-	['VIC', 6],
-	['NSW', 6],
-] as const;
+// Each state's and territory's formal preferences zip in the golden dataset, with its state and its
+// seats: the golden dataset's files, which list the largest first, reversed, so that a failure
+// shows soonest.
+const states = goldenTests[dataset].files
+	.filter((file) => file.startsWith('aec-senate-formalpreferences-'))
+	.map((file) => ({ file, ...senateZip(file) }))
+	.toReversed();
 
 // Counts polls with the engine and with ConcreteSTV, compares each, adds up how fully each was
 // compared, and gives each poll that differs, with its differences.
-function crossCheck(
-	inputs: readonly CountInput<AustralianSenateStvRules>[],
-): { readonly poll: CountInput; readonly differences: readonly string[] }[] {
+function crossCheck(inputs: readonly CountInput<AustralianSenateStvRules>[]): Failure[] {
 	const polls = inputs.map((input) => concreteStvPoll(input));
 	const lines = polls.map(({ stv }) => `${stv}\n`).join('');
-	const transcripts = readConcreteStvTranscripts(
-		runImage('concrete-stv', lines, containerRunner()),
-		polls,
+	const output = runImage('concrete-stv', lines, containerRunner());
+	return compareEach(
+		inputs,
+		readConcreteStvTranscripts(output, polls),
+		(input, transcript) => concreteStvComparison(input, count(input), transcript),
+		checksOf(checks, 'au-stv-senate/1'),
 	);
-	return inputs.flatMap((input, at) => {
-		const { check, differences } = concreteStvComparison(
-			input,
-			count(input),
-			transcripts[at] ?? '',
-		);
-		checks[check] += 1;
-		return differences.length > 0 ? [{ poll: input, differences }] : [];
-	});
 }
 
 afterAll(() => {
-	const { full, weaker, none } = checks;
-	process.stdout.write(
-		`\nConcreteSTV cross-checks, seed ${String(seed)} (${seedVariable}):\nau-stv-senate/1: ${String(full)} compared fully, ${String(weaker)} weaker, ${String(none)} not compared\n`,
-	);
+	process.stdout.write(summaryOf('ConcreteSTV', seed, checks));
 });
 
 describe('ConcreteSTV', () => {
@@ -72,23 +70,13 @@ describe('ConcreteSTV', () => {
 			seed,
 		) as CountInput<AustralianSenateStvRules>[];
 		const failures = crossCheck(inputs);
-		expect(
-			failures
-				.slice(0, 5)
-				.map(({ poll, differences }) => ({ poll: JSON.stringify(poll), differences })),
-			`${String(failures.length)} of ${String(inputs.length)} polls differ`,
-		).toStrictEqual([]);
+		expect(shownFailures(failures), failuresMessage(failures, inputs.length)).toStrictEqual([]);
 	});
 
-	it.each(states)(
+	it.each(states.map((state) => [state.state, state] as const))(
 		'counts the 2025 Senate golden poll of %s as the engine does',
-		async (state, seats) => {
-			const dataset = 'australian-senate-election-2025';
-			const zip = await goldenFile(
-				dataset,
-				`aec-senate-formalpreferences-31496-${state}.zip`,
-			);
-			const entry = await zipEntry(zip, `aec-senate-formalpreferences-31496-${state}.csv`);
+		async (_state, { file, seats, csv }) => {
+			const entry = await zipEntry(await goldenFile(dataset, file), csv);
 			const { layout, ballots } = await readSenateBallots(linesIn(entry));
 			const input: CountInput<AustralianSenateStvRules> = {
 				rules: {

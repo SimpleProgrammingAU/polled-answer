@@ -3,7 +3,6 @@
 
 // The cross-checks against pref_voting (docs/methods/cross-checks.md): each spec version cross-checked against it, counted by the engine and by pref_voting on the golden datasets that name it and on generated polls, compared as lib/comparisons.ts says. It draws its seed at random, unless POLLED_ANSWER_CROSS_CHECK_SEED gives one, so it's outside the engine's rules, as the golden tests are.
 
-import assert from 'node:assert/strict';
 import { createReadStream } from 'node:fs';
 
 import { afterAll, describe, expect, it } from 'vitest';
@@ -18,23 +17,28 @@ import { goldenTests } from '../golden/lib/golden-tests.ts';
 import { lotOrderOf, workedExamplesSeed } from '../golden/lib/lot-order.ts';
 import { preflibBallots, readPreflib } from '../golden/lib/preflib.ts';
 import { count, type CountInput, type RankedBallot } from '../src/count.ts';
-import { prefVotingComparisons, type Check } from './lib/comparisons.ts';
+import { prefVotingComparisons } from './lib/comparisons.ts';
 import { containerRunner, runImage } from './lib/containers.ts';
+import { isPrefVotingKey, type PrefVotingKey } from './lib/implementations.ts';
+import { prefVotingPoll, readPrefVotingResults, type PrefVotingRules } from './lib/pref-voting.ts';
 import {
-	prefVotingPoll,
-	readPrefVotingResults,
-	type PrefVotingKey,
-	type PrefVotingRules,
-} from './lib/pref-voting.ts';
-import { crossCheckSeed, generatedPolls, seedVariable } from './lib/samples.ts';
+	checksOf,
+	compareEach,
+	failuresMessage,
+	shownFailures,
+	summaryOf,
+	type Checks,
+	type Failure,
+} from './lib/runs.ts';
+import { crossCheckSeed, generatedPolls } from './lib/samples.ts';
 
-const seed = crossCheckSeed(process.env, () => Math.floor(Math.random() * 2 ** 31));
+const seed = crossCheckSeed(process.env, Math.random);
 
 // Each spec version cross-checked against pref_voting.
 const keys = Object.keys(prefVotingComparisons) as PrefVotingKey[];
 
 // How fully each spec version's polls were compared, for the summary.
-const checks = new Map<string, Record<Check, number>>();
+const checks = new Map<string, Checks>();
 
 // A poll's ballots and options, as a golden dataset's golden test reads them.
 interface GoldenPoll {
@@ -43,30 +47,31 @@ interface GoldenPoll {
 	readonly canRankEqually: boolean;
 }
 
+// The one file a single-seat golden dataset's golden test reads, fetched if it isn't kept yet.
+async function onlyFile(dataset: keyof typeof goldenTests): Promise<string> {
+	const [file] = goldenTests[dataset].files;
+	return goldenFile(dataset, file);
+}
+
 // The single-seat golden datasets, each read as its golden test reads it.
 const goldenPolls = {
 	'burlington-mayoral-election-2009': async (): Promise<GoldenPoll> => {
-		const file = await goldenFile('burlington-mayoral-election-2009', '00005-00000002.toi');
+		const file = await onlyFile('burlington-mayoral-election-2009');
 		return { ...burlingtonPoll(readText(file)), canRankEqually: false };
 	},
 	'alaska-special-general-election-2022': async (): Promise<GoldenPoll> => {
-		const file = await goldenFile(
-			'alaska-special-general-election-2022',
-			'Alaska_20220816_USHouse_Special.csv',
-		);
+		const file = await onlyFile('alaska-special-general-election-2022');
 		const { ballots } = await alaskaPoll(linesIn(createReadStream(file)));
 		return { options: alaskaOptions, ballots, canRankEqually: false };
 	},
 	'glasgow-city-council-election-govan-2007': async (): Promise<GoldenPoll> => {
-		const file = await goldenFile(
-			'glasgow-city-council-election-govan-2007',
-			'00008-00000009.soi',
+		const read = readPreflib(
+			readText(await onlyFile('glasgow-city-council-election-govan-2007')),
 		);
-		const read = readPreflib(readText(file));
 		return { options: read.alternatives, ballots: preflibBallots(read), canRankEqually: false };
 	},
 	'debian-project-leader-election-2006': async (): Promise<GoldenPoll> => {
-		const file = await goldenFile('debian-project-leader-election-2006', 'vote_002_tally.txt');
+		const file = await onlyFile('debian-project-leader-election-2006');
 		return { ...readDebianTally(readText(file)), canRankEqually: true };
 	},
 } as const;
@@ -86,33 +91,23 @@ function goldenRules(key: string, canRankEqually: boolean): PrefVotingRules {
 
 // Counts polls with the engine and with pref_voting, compares each, adds up how fully each was
 // compared, and gives each poll that differs, with its differences.
-function crossCheck(
-	key: PrefVotingKey,
-	inputs: readonly CountInput<PrefVotingRules>[],
-): { readonly poll: CountInput; readonly differences: readonly string[] }[] {
+function crossCheck(key: PrefVotingKey, inputs: readonly CountInput<PrefVotingRules>[]): Failure[] {
 	const polls = JSON.stringify(inputs.map((input) => prefVotingPoll(input)));
-	const output = runImage('pref-voting', polls, containerRunner());
-	const results = readPrefVotingResults(output, inputs);
-	const ofKey = checks.get(key) ?? { full: 0, weaker: 0, none: 0 };
-	checks.set(key, ofKey);
+	const results = readPrefVotingResults(
+		runImage('pref-voting', polls, containerRunner()),
+		inputs,
+	);
 	const compare = prefVotingComparisons[key];
-	return inputs.flatMap((input, at) => {
-		const result = results[at];
-		assert.ok(result !== undefined);
-		const { check, differences } = compare(count(input), result);
-		ofKey[check] += 1;
-		return differences.length > 0 ? [{ poll: input, differences }] : [];
-	});
+	return compareEach(
+		inputs,
+		results,
+		(input, result) => compare(count(input), result),
+		checksOf(checks, key),
+	);
 }
 
 afterAll(() => {
-	const lines = [...checks].map(
-		([key, { full, weaker, none }]) =>
-			`${key}: ${String(full)} compared fully, ${String(weaker)} weaker, ${String(none)} not compared`,
-	);
-	process.stdout.write(
-		`\npref_voting cross-checks, seed ${String(seed)} (${seedVariable}):\n${lines.join('\n')}\n`,
-	);
+	process.stdout.write(summaryOf('pref_voting', seed, checks));
 });
 
 describe('pref_voting', () => {
@@ -121,9 +116,7 @@ describe('pref_voting', () => {
 		async (dataset) => {
 			const { options, ballots, canRankEqually } = await goldenPolls[dataset]();
 			const lotOrder = lotOrderOf(workedExamplesSeed, options);
-			const keys = goldenTests[dataset].specVersions.filter(
-				(key): key is PrefVotingKey => key !== 'au-stv-senate/1',
-			);
+			const keys = goldenTests[dataset].specVersions.filter((each) => isPrefVotingKey(each));
 			for (const key of keys) {
 				const rules = goldenRules(key, canRankEqually);
 				const failures = crossCheck(key, [{ rules, options, ballots, lotOrder }]);
@@ -140,12 +133,9 @@ describe('pref_voting', () => {
 		(key) => {
 			const inputs = generatedPolls(key, seed) as CountInput<PrefVotingRules>[];
 			const failures = crossCheck(key, inputs);
-			expect(
-				failures
-					.slice(0, 5)
-					.map(({ poll, differences }) => ({ poll: JSON.stringify(poll), differences })),
-				`${String(failures.length)} of ${String(inputs.length)} polls differ`,
-			).toStrictEqual([]);
+			expect(shownFailures(failures), failuresMessage(failures, inputs.length)).toStrictEqual(
+				[],
+			);
 		},
 	);
 });

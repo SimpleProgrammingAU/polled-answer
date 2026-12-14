@@ -20,7 +20,7 @@ function methodName(method: string): string {
 
 // The headings of a page's section: each `###` from its `##` heading to the next.
 function sectionHeadings(page: string, section: string): string[] {
-	const lines = page.split('\n');
+	const lines = page.split(/\r?\n/v);
 	const start = lines.indexOf(`## ${section}`);
 	const rest = lines.slice(start + 1);
 	const end = rest.findIndex((line) => line.startsWith('## '));

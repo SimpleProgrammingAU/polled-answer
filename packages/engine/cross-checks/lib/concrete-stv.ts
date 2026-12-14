@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import type { OptionIdentifier } from '@polledanswer/schemas/trace/1';
 
 import type { AustralianSenateStvRules, CountInput } from '../../src/count.ts';
+import { isRecord, isWholeNumber } from './json.ts';
 
 /** A poll as ConcreteSTV counts it: its .stv file, on one line, and its candidates, in the file's order. */
 export interface ConcreteStvPoll {
@@ -69,12 +70,12 @@ export interface ConcreteStvCount {
 	readonly transferValue: string | undefined;
 	/** Each option's votes once the count is done. */
 	readonly votes: ReadonlyMap<OptionIdentifier, string>;
-	/** Each option's ballots once the count is done. */
-	readonly papers: ReadonlyMap<OptionIdentifier, string>;
+	/** Each option's ballots once the count is done, which ConcreteSTV calls its papers. */
+	readonly ballots: ReadonlyMap<OptionIdentifier, string>;
 	/** The exhausted votes once the count is done. */
 	readonly exhaustedVotes: string;
 	/** The exhausted ballots once the count is done. */
-	readonly exhaustedPapers: string;
+	readonly exhaustedBallots: string;
 	/** The votes lost to rounding once the count is done. */
 	readonly votesLostToRounding: string;
 	/** The options it elects, in their order of election. */
@@ -105,7 +106,7 @@ export function readConcreteStvTranscripts(
 	text: string,
 	polls: readonly ConcreteStvPoll[],
 ): (ConcreteStvTranscript | string)[] {
-	const lines = text.split('\n');
+	const lines = text.split(/\r?\n/v);
 	if (lines.at(-1) === '') {
 		lines.pop();
 	}
@@ -142,7 +143,7 @@ function transcriptOf(
 	// though only from a later count, so the options excluded are those it lists that no count
 	// so far has elected.
 	const electedSoFar = new Set<OptionIdentifier>();
-	const counts = listOf(field(transcript, 'counts')).map((count): ConcreteStvCount => {
+	const counts = arrayOf(field(transcript, 'counts')).map((count): ConcreteStvCount => {
 		const reason = field(count, 'reason');
 		const status = field(count, 'status');
 		const tallies = field(status, 'tallies');
@@ -154,20 +155,22 @@ function transcriptOf(
 			created === null ? field(count, 'portion') : created,
 			'transfer_value',
 		);
-		const elected = listOf(field(count, 'elected')).map((each) => optionAt(field(each, 'who')));
+		const elected = arrayOf(field(count, 'elected')).map((each) =>
+			optionAt(field(each, 'who')),
+		);
 		for (const option of elected) {
 			electedSoFar.add(option);
 		}
-		const notContinuing = listOf(field(count, 'not_continuing')).map((index) =>
+		const notContinuing = arrayOf(field(count, 'not_continuing')).map((index) =>
 			optionAt(index),
 		);
 		return {
 			from: reason === 'FirstPreferenceCount' ? undefined : optionAt(fromOf(reason)),
 			transferValue: transferValue === null ? undefined : fractionOf(transferValue),
 			votes: perOption(field(tallies, 'candidate'), candidates),
-			papers: perOption(field(papers, 'candidate'), candidates),
+			ballots: perOption(field(papers, 'candidate'), candidates),
 			exhaustedVotes: decimalOf(field(tallies, 'exhausted')),
-			exhaustedPapers: decimalOf(field(papers, 'exhausted')),
+			exhaustedBallots: decimalOf(field(papers, 'exhausted')),
 			votesLostToRounding: decimalOf(field(tallies, 'rounding')),
 			elected,
 			excluded: notContinuing.filter((option) => !electedSoFar.has(option)),
@@ -176,15 +179,16 @@ function transcriptOf(
 	return {
 		quota: decimalOf(field(field(transcript, 'quota'), 'quota')),
 		counts,
-		elected: listOf(field(transcript, 'elected')).map((index) => optionAt(index)),
+		elected: arrayOf(field(transcript, 'elected')).map((index) => optionAt(index)),
 	};
 }
 
-// The candidate whose ballots a count's reason transfers: an excess's, or the first of an elimination's.
+// The candidate whose ballots a count's reason transfers: the one whose surplus it transfers, which
+// ConcreteSTV calls an excess, or else the first it excludes.
 function fromOf(reason: unknown): unknown {
 	return isRecord(reason) && Object.hasOwn(reason, 'ExcessDistribution')
 		? reason.ExcessDistribution
-		: listOf(field(reason, 'Elimination'))[0];
+		: arrayOf(field(reason, 'Elimination'))[0];
 }
 
 // A field of an object in a transcript, or a failure when there's no such object.
@@ -196,7 +200,7 @@ function field(value: unknown, name: string): unknown {
 }
 
 // An array in a transcript.
-function listOf(value: unknown): readonly unknown[] {
+function arrayOf(value: unknown): readonly unknown[] {
 	if (!Array.isArray(value)) {
 		throw new RangeError("A ConcreteSTV transcript has a list where it's read.");
 	}
@@ -207,7 +211,7 @@ function listOf(value: unknown): readonly unknown[] {
 function decimalOf(value: unknown): string {
 	const written =
 		typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : value;
-	if (typeof written !== 'string' || !/^-?\d+$/v.test(written)) {
+	if (typeof written !== 'string' || !isWholeNumber(written)) {
 		throw new RangeError(
 			`A ConcreteSTV transcript has ${String(value)} where a whole number is read.`,
 		);
@@ -230,14 +234,9 @@ function perOption(
 	value: unknown,
 	candidates: readonly OptionIdentifier[],
 ): ReadonlyMap<OptionIdentifier, string> {
-	const each = listOf(value);
+	const each = arrayOf(value);
 	if (each.length !== candidates.length) {
 		throw new RangeError('A ConcreteSTV transcript gives a number for each candidate.');
 	}
 	return new Map(candidates.map((option, index) => [option, decimalOf(each[index])]));
-}
-
-// Whether a value parsed from JSON is an object, rather than an array or another value.
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
