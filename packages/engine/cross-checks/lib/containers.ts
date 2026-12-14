@@ -70,11 +70,18 @@ export function runArguments(image: string): string[] {
 }
 
 /**
-How long a program may run before it's stopped, in milliseconds: 20 minutes, ten times the longest
-run, ConcreteSTV's of New South Wales's Senate poll, and less than a cross-check's own timeout. A
-program run synchronously blocks that timeout, so a run that never ends would never fail without it.
+How long a container may run before it's stopped, in milliseconds: 20 minutes, more than seven times
+the longest run, ConcreteSTV's of New South Wales's Senate poll. A program run synchronously blocks
+a cross-check's own timeout, so a run that never ends would never fail without it.
 */
 export const runTimeout = 20 * 60 * 1000;
+
+/**
+How long an image's build may take before it's stopped, in milliseconds: an hour, for a first build
+on a slower machine, which fetches about 1 GB and builds ConcreteSTV, more than 18 times the
+slowest build seen, of 3 minutes 21 seconds.
+*/
+export const buildTimeout = 60 * 60 * 1000;
 
 /**
 Runs a program to its end, giving it its input on stdin.
@@ -112,8 +119,8 @@ export function runProgram(
 	return { status: exited.status ?? undefined, stdout: exited.stdout, stderr: exited.stderr };
 }
 
-/** Runs the program that builds and runs containers, with these arguments and this input. */
-export type Runner = (parameters: readonly string[], input?: string) => Exited;
+/** Runs the program that builds and runs containers, with these arguments and this input, for at most this many milliseconds. */
+export type Runner = (parameters: readonly string[], input: string, timeout: number) => Exited;
 
 /**
 Runs a program that builds and runs containers.
@@ -121,11 +128,12 @@ Runs a program that builds and runs containers.
 @returns A runner of it.
 */
 export function containerRunner(program = containerEngine()): Runner {
-	return (parameters, input) => runProgram(program, parameters, input);
+	return (parameters, input, timeout) => runProgram(program, parameters, input, timeout);
 }
 
 /**
-Builds an image, or finds it already built, and runs it once.
+Builds an image, or finds it already built, and runs it once. The build may take
+{@link buildTimeout}, and the run {@link runTimeout}.
 @param image - The image's folder's name in `images`.
 @param input - What the image's program reads on stdin.
 @param run - Runs the program that builds and runs containers, such as {@link containerRunner}'s.
@@ -133,11 +141,11 @@ Builds an image, or finds it already built, and runs it once.
 @throws An {@link Error} when the build or the run fails, with what it wrote to stderr.
 */
 export function runImage(image: string, input: string, run: Runner): string {
-	const built = run(buildArguments(image));
+	const built = run(buildArguments(image), '', buildTimeout);
 	if (built.status !== 0) {
 		throw new Error(`Building the image ${image} failed:\n${built.stderr}`);
 	}
-	const ran = run(runArguments(image), input);
+	const ran = run(runArguments(image), input, runTimeout);
 	if (ran.status !== 0) {
 		throw new Error(`Running the image ${image} failed:\n${ran.stderr}`);
 	}

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	buildArguments,
+	buildTimeout,
 	containerEngine,
 	containerRunner,
 	imageName,
@@ -93,7 +94,7 @@ describe('runProgram', () => {
 		expect(() => runProgram(process.execPath, parameters, '', 200)).toThrow(
 			`${process.execPath} -e setTimeout(() => {}, 60_000) ran for more than 200 ms.`,
 		);
-		expect(runTimeout).toBe(1_200_000);
+		expect(runTimeout).toBe(20 * 60 * 1000);
 	});
 
 	it("throws when the program can't be started", () => {
@@ -105,7 +106,14 @@ describe('containerRunner', () => {
 	it('runs the program it names, with the arguments and input it is given', () => {
 		const run = containerRunner(process.execPath);
 		const echo = 'process.stdin.on("data", (data) => process.stdout.write(data));';
-		expect(run(['-e', echo], 'built').stdout).toBe('built');
+		expect(run(['-e', echo], 'built', runTimeout).stdout).toBe('built');
+	});
+
+	it('stops the program at the timeout it is given', () => {
+		const run = containerRunner(process.execPath);
+		expect(() => run(['-e', 'setTimeout(() => {}, 60_000)'], '', 200)).toThrow(
+			/ran for more than 200 ms\./v,
+		);
 	});
 
 	it("runs DOCKER's program, or docker's", () => {
@@ -125,17 +133,18 @@ function failingRun(status: number | undefined): Runner {
 }
 
 describe('runImage', () => {
-	it('builds the image, then runs it with the input, and gives back its output', () => {
-		const calls: (readonly [readonly string[], string | undefined])[] = [];
-		const output = runImage('pref-voting', 'polls', (parameters, input) => {
-			calls.push([parameters, input]);
-			return exited(0, parameters[0] === 'run' ? `counted ${String(input)}` : '');
+	it('builds the image within an hour, then runs it with the input within 20 minutes, and gives back its output', () => {
+		const calls: (readonly [readonly string[], string, number])[] = [];
+		const output = runImage('pref-voting', 'polls', (parameters, input, timeout) => {
+			calls.push([parameters, input, timeout]);
+			return exited(0, parameters[0] === 'run' ? `counted ${input}` : '');
 		});
 		expect(output).toBe('counted polls');
 		expect(calls).toStrictEqual([
-			[buildArguments('pref-voting'), undefined],
-			[runArguments('pref-voting'), 'polls'],
+			[buildArguments('pref-voting'), '', buildTimeout],
+			[runArguments('pref-voting'), 'polls', runTimeout],
 		]);
+		expect(buildTimeout).toBe(60 * 60 * 1000);
 	});
 
 	it('fails with what the build wrote when the build fails', () => {

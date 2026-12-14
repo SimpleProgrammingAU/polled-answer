@@ -4,8 +4,10 @@
 // The cross-checks (CONTRIBUTING.md, "Cross-checks"), which `pnpm test:cross-checks` runs and `pnpm
 // check` doesn't: each counts polls with the engine and with an independent implementation, in a
 // container that Docker or Podman builds the first time. A Senate golden poll takes as much memory
-// as its golden test, so each file runs in a process of its own with a 4 GB heap, and a test has 30
-// minutes, for a first build on a slower machine.
+// as its golden test, so each file runs in a process of its own with a 4 GB heap. A test has 90
+// minutes, enough for an image's build and a container's run at their longest, an hour and 20
+// minutes (lib/containers.ts). Those stop a build or a run that takes longer, since Vitest's own
+// timeout can't while a container runs.
 
 import { defineConfig } from 'vitest/config';
 
@@ -18,7 +20,7 @@ export default defineConfig({
 		expect: { requireAssertions: true },
 		pool: 'forks',
 		execArgv: ['--max-old-space-size=4096'],
-		testTimeout: 30 * minutes,
-		hookTimeout: 30 * minutes,
+		testTimeout: 90 * minutes,
+		hookTimeout: 90 * minutes,
 	},
 });
