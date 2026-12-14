@@ -3,12 +3,15 @@
 
 # Counts polls with pref_voting, for the cross-checks (docs/methods/cross-checks.md). It
 # reads the polls as JSON on stdin and writes each one's result as JSON on stdout, in the same
-# order. Options are numbered from 0, in each poll's order. It decides nothing itself: the
+# order. Options are numbered from 0, in each poll's order. It decides only what the page says:
+# which of pref_voting's functions each spec version is counted with, and with what settings. The
 # cross-checks' TypeScript writes each ballot as pref_voting should read it, and compares what this
 # gives with the engine's count.
 
 import json
+import math
 import sys
+from collections import Counter
 
 from pref_voting.c1_methods import copeland
 from pref_voting.grade_methods import approval, score_voting
@@ -73,6 +76,34 @@ def schulze_strength(counted):
     return strength
 
 
+# The most orders of its equally strong defeats that ranked_pairs_with_test tries. With more, it gives
+# no winners.
+MOST_ORDERS = 3000
+
+
+def orders_to_try(counted):
+    """How many orders of its equally strong defeats ranked_pairs_with_test tries, counted with
+    Python's exact integers. pref_voting 1.18.2 multiplies the same factorials with numpy's 64-bit
+    integers, which overflow: groups of 5 and 20 defeats, 2.9 x 10^20 orders, multiply to a number
+    below 0, so the poll passes its test for more than 3,000 and it tries every order, for hours."""
+    candidates = counted.candidates
+    strengths = Counter(
+        counted.margin(winner, loser)
+        for winner in candidates
+        for loser in candidates
+        if winner != loser and (counted.majority_prefers(winner, loser) or counted.is_tied(winner, loser))
+    )
+    return math.prod(math.factorial(defeats) for defeats in strengths.values())
+
+
+def ranked_pairs(counted):
+    """ranked_pairs_with_test's winners, or None when it has more than MOST_ORDERS orders to try, as
+    it means to give. It looks for a Condorcet winner first, and tries no orders when there is one."""
+    if counted.condorcet_winner() is None and orders_to_try(counted) > MOST_ORDERS:
+        return None
+    return ranked_pairs_with_test(counted)
+
+
 def count(poll):
     method = poll["method"]
     if method == "plurality":
@@ -111,7 +142,7 @@ def count(poll):
         }
     if method == "ranked-pairs":
         counted = profile(poll, extended=True)
-        return {"winners": ranked_pairs_with_test(counted), "headToHead": head_to_head(counted)}
+        return {"winners": ranked_pairs(counted), "headToHead": head_to_head(counted)}
     if method == "copeland":
         counted = profile(poll, extended=True)
         scores = counted.copeland_scores()
