@@ -59,30 +59,55 @@ export function buildArguments(image: string): string[] {
 }
 
 /**
-The arguments that run an image once, with stdin open, no network, and nothing kept afterwards.
+The arguments that run an image once, with stdin open, no network, and nothing kept afterwards. Its
+program runs under an init process, which passes on the signal that stops a run that takes too
+long, since a shell that's the container's first process ignores it.
 @param image - The image's folder's name in `images`.
 @returns The arguments, after the program's name.
 */
 export function runArguments(image: string): string[] {
-	return ['run', '--rm', '--interactive', '--network=none', imageName(image)];
+	return ['run', '--rm', '--interactive', '--init', '--network=none', imageName(image)];
 }
+
+/**
+How long a program may run before it's stopped, in milliseconds: 20 minutes, ten times the longest
+run, ConcreteSTV's of New South Wales's Senate poll, and less than a cross-check's own timeout. A
+program run synchronously blocks that timeout, so a run that never ends would never fail without it.
+*/
+export const runTimeout = 20 * 60 * 1000;
 
 /**
 Runs a program to its end, giving it its input on stdin.
 @param program - The program's name or path.
 @param parameters - Its arguments.
 @param input - What it reads on stdin.
+@param timeout - How long it may run before it's stopped, in milliseconds.
 @returns Its exit code, stdout and stderr.
-@throws An {@link Error} when the program can't be started, such as when there's no such program.
+@throws An {@link Error} when the program can't be started, such as when there's no such program,
+or it runs for longer than `timeout`.
 */
-export function runProgram(program: string, parameters: readonly string[], input = ''): Exited {
+export function runProgram(
+	program: string,
+	parameters: readonly string[],
+	input = '',
+	timeout = runTimeout,
+): Exited {
 	const exited = spawnSync(program, parameters, {
 		input,
 		encoding: 'utf8',
 		maxBuffer: 2 ** 30,
+		timeout,
 	});
 	if (exited.error !== undefined) {
-		throw exited.error;
+		const isTooLong = 'code' in exited.error && exited.error.code === 'ETIMEDOUT';
+		throw isTooLong
+			? new Error(
+					`${program} ${parameters.join(' ')} ran for more than ${String(timeout)} ms.`,
+					{
+						cause: exited.error,
+					},
+				)
+			: exited.error;
 	}
 	return { status: exited.status ?? undefined, stdout: exited.stdout, stderr: exited.stderr };
 }

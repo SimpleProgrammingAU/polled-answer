@@ -16,6 +16,7 @@ import {
 	runArguments,
 	runImage,
 	runProgram,
+	runTimeout,
 	type Exited,
 	type Runner,
 } from './containers.ts';
@@ -45,11 +46,12 @@ describe('the arguments', () => {
 		expect(imageName('pref-voting')).toBe('polled-answer-cross-checks/pref-voting');
 	});
 
-	it('run an image once, with stdin and no network', () => {
+	it('run an image once, with stdin, an init process and no network', () => {
 		expect(runArguments('concrete-stv')).toStrictEqual([
 			'run',
 			'--rm',
 			'--interactive',
+			'--init',
 			'--network=none',
 			'polled-answer-cross-checks/concrete-stv',
 		]);
@@ -84,6 +86,14 @@ describe('runProgram', () => {
 			'process.kill(process.pid, "SIGKILL")',
 		]);
 		expect(stopped.status).toBeUndefined();
+	});
+
+	it('stops a program that runs for too long, and throws', () => {
+		const parameters = ['-e', 'setTimeout(() => {}, 60_000)'];
+		expect(() => runProgram(process.execPath, parameters, '', 200)).toThrow(
+			`${process.execPath} -e setTimeout(() => {}, 60_000) ran for more than 200 ms.`,
+		);
+		expect(runTimeout).toBe(1_200_000);
 	});
 
 	it("throws when the program can't be started", () => {
