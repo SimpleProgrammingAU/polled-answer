@@ -132,6 +132,7 @@ So a voting method's identifier and spec version alone say how a poll counts. Th
 - [`criteria.md`](criteria.md): each voting criterion that a catalogue entry names, defined once. Not versioned, since a voting criterion never changes a count.
 - [`references.json`](references.json) and [`references.md`](references.md): every work that a method spec or catalogue entry cites, as the next section says. Not versioned.
 - [`datasets.md`](datasets.md): each golden dataset, where it comes from, its terms of use, how its ballots are converted and its expected result. Not versioned, though what each golden dataset holds never changes, as the page says. The datasets themselves stay outside `docs/`.
+- [`cross-checks.md`](cross-checks.md): the independent implementation that each counted spec version is cross-checked against, what's compared, and each difference in their rules that the comparison allows for. Not versioned, since it follows the spec versions the engine counts. The cross-checks themselves are in the engine.
 - `templates/`: the [family-page](templates/family-page.md) and [spec-version](templates/spec-version.md) templates.
 
 ### References

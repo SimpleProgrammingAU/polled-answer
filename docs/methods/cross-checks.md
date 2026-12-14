@@ -1,7 +1,7 @@
 # Cross-checks
 
-<!-- The implementations' names, functions and files. -->
-<!-- cspell:ignore numba numpy -->
+<!-- The implementations' names, functions and files, and pref_voting's author. -->
+<!-- cspell:ignore numba numpy Holliday -->
 
 A [cross-check](../../GLOSSARY.md) counts the same polls with the engine and with an independent implementation of their voting method, and compares what the two give. Each spec version the engine counts is cross-checked against one, as this page lists. Where their rules differ, the comparison allows for the difference, and this page says how. Every other difference is a mistake, in the engine or in the implementation, and is fixed or written down here. [CONTRIBUTING](../../CONTRIBUTING.md#cross-checks) says how to run them.
 
@@ -19,7 +19,7 @@ Each run prints how many polls got each check under each spec version. The numbe
 
 [pref_voting](https://github.com/voting-tools/pref_voting), by Eric Pacuit and Wes Holliday, is a Python library of voting methods, under the MIT licence, which lets anyone use it. The cross-checks use version 1.18.2, from PyPI, in Python 3.13, since its numba needs Python 3.10 to 3.13. Every package it needs is pinned to the version a `pip freeze` gave once it was installed, in [`requirements.txt`](../../packages/engine/cross-checks/images/pref-voting/requirements.txt).
 
-It has no command line, so a short driver, [`count.py`](../../packages/engine/cross-checks/images/pref-voting/count.py), reads the polls as JSON and writes each one's result, by calling the functions each spec version's section names. The driver decides nothing: [`pref-voting.ts`](../../packages/engine/cross-checks/lib/pref-voting.ts) writes each ballot as pref_voting reads it, and [`comparisons.ts`](../../packages/engine/cross-checks/lib/comparisons.ts) compares what the driver gives with the engine's count.
+It has no command line, so a short driver, [`count.py`](../../packages/engine/cross-checks/images/pref-voting/count.py), reads the polls as JSON and writes each one's result, by calling the functions each spec version's section names. It decides only what this page says: which of pref_voting's functions each spec version is counted with, and with what settings, such as Schulze's strength of a defeat. [`pref-voting.ts`](../../packages/engine/cross-checks/lib/pref-voting.ts) writes each ballot as pref_voting reads it, and [`comparisons.ts`](../../packages/engine/cross-checks/lib/comparisons.ts) compares what the driver gives with the engine's count.
 
 - A ranked ballot is a `ProfileWithTies` ranking, each group of options it ranks equally sharing a place. Every spec version that counts ranked ballots, but instant-runoff, ranks an option a ballot ranks above each it leaves unranked. So their profiles call `use_extended_strict_preference()`, which makes pref_voting count them that way.
 - A single-choice ballot is a ranking of its one option.
@@ -27,9 +27,9 @@ It has no command line, so a short driver, [`count.py`](../../packages/engine/cr
 
 ### ConcreteSTV
 
-[ConcreteSTV](https://github.com/AndrewConway/ConcreteSTV), by Andrew Conway, counts STV under the rules of Australian elections. Its rules for the Senate include those that reproduce the AEC's counts from 2013 to 2022, mistakes and all, and `FederalPost2021`, its author's reading of the Commonwealth Electoral Act for a count by computer since the Act's amendment in 2021. It's under the GNU Affero General Public License, version 3 or later, which its README gives and its `agpl-3.0.txt` holds. The cross-checks run it unmodified, as a separate program, in a container that's built on the machine that runs them and isn't published. Nothing of it is linked into, copied into or distributed with Polled Answer: the image's [`Containerfile`](../../packages/engine/cross-checks/images/concrete-stv/Containerfile) fetches its source when it builds. So the licence asks nothing of Polled Answer.
+[ConcreteSTV](https://github.com/AndrewConway/ConcreteSTV), by Andrew Conway, counts STV under the rules of Australian elections. Its rules for the Senate include those that reproduce the AEC's counts from 2013 to 2022, mistakes and all, and `FederalPost2021`, its author's reading of the Commonwealth Electoral Act for a count by computer since the Act's amendment in 2021. It's under the GNU Affero General Public License, version 3 or later, which its README gives and its `agpl-3.0.txt` holds. The cross-checks run it unmodified, as a separate program, in a container that's built on the machine that runs them and isn't published. None of its code is linked into or distributed with Polled Answer: the image's [`Containerfile`](../../packages/engine/cross-checks/images/concrete-stv/Containerfile) fetches its source when it builds. So the licence asks nothing of Polled Answer.
 
-It has no releases, so the cross-checks build its commit `98aa16d`, of 17 October 2026, with Rust 1.100. It commits no `Cargo.lock`, so the image's [`Cargo.lock`](../../packages/engine/cross-checks/images/concrete-stv/Cargo.lock), made once by `cargo generate-lockfile` at that commit, pins every crate it builds with.
+It has no releases, so the cross-checks build its commit `98aa16d`, of 17 October 2026, with Rust 1.100. It commits no `Cargo.lock`, so the image's [`Cargo.lock`](../../packages/engine/cross-checks/images/concrete-stv/Cargo.lock), made once by `cargo generate-lockfile` at that commit, pins every crate it builds with. The lockfile lists those crates' versions and hashes, and holds none of ConcreteSTV's code. The Debian packages its build and its program need come from [snapshot.debian.org](https://snapshot.debian.org/) as Debian's archive was at a fixed time, so every build installs the same versions.
 
 [`count.sh`](../../packages/engine/cross-checks/images/concrete-stv/count.sh) counts each poll with its program `concrete_stv`, under its rules `FederalPost2021`, and writes each one's transcript. [`concrete-stv.ts`](../../packages/engine/cross-checks/lib/concrete-stv.ts) writes each poll as a `.stv` file, with every ballot marked below the line, and reads each transcript.
 
@@ -48,7 +48,7 @@ pref_voting's `approval` counts a `GradeProfile` in which each ballot grades eac
 pref_voting's `score_voting` counts a `GradeProfile` of the ballots' scores, adding up each option's. The cross-check compares each option's total with that sum, and the options tied for first with the options `score_voting` elects.
 
 - **An unscored option.** The spec version counts an option a ballot leaves unscored as the scale's `min`, while `score_voting` adds nothing for it, which is the same only when `min` is 0. Its `ungraded_score` doesn't help: it scores only an option that no ballot grades. So each ballot is written with a score for every option, the scale's `min` for each it leaves unscored.
-- **Large totals.** pref_voting adds up the grades with numpy, whose 64-bit integers hold every total a generated poll reaches: at most 45 ballots, each giving a score no larger than 2⁵³ − 1.
+- **Large totals.** pref_voting adds up the grades with numpy, whose 64-bit integers hold every total a generated poll reaches: at most 40 ballots, each giving a score no larger than 2⁵³ − 1.
 
 ### Instant-runoff, spec version 1
 
@@ -73,6 +73,7 @@ pref_voting's `ranked_pairs_with_test` counts the ballots by margins, as the spe
 
 - **Equally strong defeats.** The spec version orders equally strong defeats by the lot order, as Zavist and Tideman do with their tie-breaking ranking. `ranked_pairs_with_test` instead gives every option that some order of them would elect, so when the engine breaks a tie among equally strong defeats, the check is weaker. Without one, the options it gives are those tied for first: it takes two options whose head-to-head counts are equal as two equally weak defeats, one each way, after every other, but in some order of them each option tied for first beats every other.
 - **Too many orders.** `ranked_pairs_with_test` tries every order of each group of equally strong defeats, and declines to count a poll with more than 3,000 orders to try. Then the head-to-head counts are compared, and the result isn't. Small polls decline most, since their head-to-head counts are equal most often.
+- **Too many orders to count.** Version 1.18.2 counts the orders to try by multiplying factorials with numpy's 64-bit integers, which overflow. A poll whose defeats fall into groups of 5 and 20 has 2.9 × 10²⁰ orders, but the product comes out below 0, so `ranked_pairs_with_test` sets out to try them all, which would never finish. So the driver counts the orders first, with Python's exact integers, and gives no result for a poll with more than 3,000, as `ranked_pairs_with_test` means to.
 
 ### Copeland, spec version 1
 

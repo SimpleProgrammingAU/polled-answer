@@ -35,7 +35,6 @@ Felsenthal
 Govan
 Haris
 Hemaspaandra
-Holliday
 homomorphic
 ianvs
 initialiser
