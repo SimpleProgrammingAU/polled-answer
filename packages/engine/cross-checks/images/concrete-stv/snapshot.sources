@@ -1,0 +1,17 @@
+# Copyright 2026 Sam Janda
+# SPDX-License-Identifier: Apache-2.0
+
+# Debian's archive as it was at 00:00 UTC on 23 November 2026, the snapshot the base images were
+# built from, as their own sources name it. Each stage installs its packages from it, so every build
+# installs the same versions.
+Types: deb
+URIs: http://snapshot.debian.org/archive/debian/20261123T000000Z
+Suites: trixie trixie-updates
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
+
+Types: deb
+URIs: http://snapshot.debian.org/archive/debian-security/20261123T000000Z
+Suites: trixie-security
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
