@@ -25,25 +25,58 @@ export interface Commit {
 	read(file: string): Buffer | undefined;
 }
 
-/** The main branch's history, as far as this branch holds it. */
+/** A commit on the main branch. */
+export interface MainCommit extends Commit {
+	/** Whether this branch holds it, as a branch doesn't when it was merged after the branch left. */
+	readonly isHeld: boolean;
+}
+
+/** The main branch's history. */
 export interface MainHistory {
 	/** Where this branch left the main branch: the newest commit that both hold. */
 	readonly base: Commit;
 	/** Whether the repository is a shallow clone, whose history stops short of its first commit. */
 	readonly isShallow: boolean;
 	/**
-	Lists the commits on the main branch that changed a file and that this branch holds. Each is the pull request's merge that brought the change, not a commit of the branch it merged, since it follows only each merge's first parent. A branch can hold another's commits without its merge, as one stacked on it does, and then that merge isn't listed.
+	Lists the commits on the main branch that changed a file. Each is the pull request's merge that brought the change, not a commit of the branch it merged, since it follows only each merge's first parent. A branch can hold another's commits without holding its merge, as one stacked on it does.
 	@param file - The file's path from the repository's root, such as `packages/schemas/package.json`.
 	@returns The commits, the oldest first, or none when the file was never there.
 	@throws An {@link Error} with what Git says when it can't read the history.
 	*/
-	changesTo(file: string): Commit[];
+	changesTo(file: string): MainCommit[];
+}
+
+// What tells Git where a repository is, whatever folder it runs in.
+const repoVariables = new Set([
+	'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+	'GIT_COMMON_DIR',
+	'GIT_DIR',
+	'GIT_INDEX_FILE',
+	'GIT_NAMESPACE',
+	'GIT_OBJECT_DIRECTORY',
+	'GIT_PREFIX',
+	'GIT_WORK_TREE',
+]);
+
+/**
+Gives the environment to run Git in, so that it uses the repository in the folder it runs in. Git sets variables that name another, such as `GIT_DIR`, for some of the hooks and commands it runs, and they'd come before the folder.
+@returns This process's environment, without those variables.
+@example
+```ts
+const { GIT_DIR } = gitEnvironment(); // undefined
+```
+*/
+export function gitEnvironment(): NodeJS.ProcessEnv {
+	return Object.fromEntries(
+		Object.entries(process.env).filter(([name]) => !repoVariables.has(name)),
+	);
 }
 
 // Runs Git in the repository, and gives what it printed. It throws what Git says when it fails.
 function runGit(root: string, ...parameters: string[]): Buffer {
 	return execFileSync('git', parameters, {
 		cwd: root,
+		env: gitEnvironment(),
 		maxBuffer: 64 * 1024 * 1024,
 		stdio: ['ignore', 'pipe', 'pipe'],
 	});
@@ -120,9 +153,8 @@ export function mainHistory(root: string): MainHistory | string {
 		changesTo: (file) => {
 			const held = new Set(hashesIn(root, 'HEAD'));
 			return hashesIn(root, '--first-parent', main, '--', file)
-				.filter((hash) => held.has(hash))
 				.toReversed()
-				.map((hash) => commitAt(root, hash));
+				.map((hash) => ({ ...commitAt(root, hash), isHeld: held.has(hash) }));
 		},
 	};
 }

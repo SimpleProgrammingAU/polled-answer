@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { mainHistory, type Commit, type MainHistory } from './git.ts';
+import { mainHistory, type Commit, type MainCommit, type MainHistory } from './git.ts';
 import { isReleased, releaseVersion } from './versions.ts';
 import { manifestVersion, withoutByteOrderMark } from './workspace.ts';
 
@@ -22,7 +22,7 @@ const rule = 'docs/versioning.md, "Schema versions"';
 // released it.
 interface Release {
 	readonly version: string;
-	readonly commit: Commit;
+	readonly commit: MainCommit;
 }
 
 // The schemas package's version at a commit, or nothing (`''`) when it has none, or isn't there.
@@ -63,25 +63,39 @@ function publishedIn(releases: readonly Release[]): Map<string, Release> {
 	return published;
 }
 
+// Whether two files are the same: the same bytes, or both missing. Bytes, not text, since a schema
+// version's file is its own source (ADR 0015), which others may copy or hash.
+function isSame(a: Buffer | undefined, b: Buffer | undefined): boolean {
+	return a === undefined || b === undefined ? a === b : a.equals(b);
+}
+
 // What's wrong with a published schema version's file now: that it's gone, or that it isn't byte for
-// byte the one its release published. Bytes, not text, since the file is its own source (ADR 0015),
-// which others may copy or hash.
-function unchangedViolations(root: string, file: string, { version, commit }: Release): string[] {
+// byte the one its release published. A branch that left the main branch before the release can hold
+// an earlier draft of the file, or not have it yet, which merging the main branch in puts right. So
+// there, only a change that the branch makes to the file itself is wrong.
+function unchangedViolations(
+	root: string,
+	base: Commit,
+	file: string,
+	{ version, commit }: Release,
+): string[] {
 	const full = path.join(root, file);
-	if (!existsSync(full)) {
-		return [
-			`${file} is gone, though @polledanswer/schemas ${version} published it. No schema version is ever removed, because verifiers keep supporting every one (${rule}).`,
-		];
+	const now = existsSync(full) ? readFileSync(full) : undefined;
+	if (isSame(now, commit.read(file)) || (!commit.isHeld && isSame(now, base.read(file)))) {
+		return [];
 	}
-	return commit.read(file)?.equals(readFileSync(full)) === true
-		? []
-		: [
-				`${file} isn't byte for byte the file that @polledanswer/schemas ${version} published. A published schema version never changes: put it back, and make the change in a new version beside it (${rule}).`,
-			];
+	const first = commit.isHeld
+		? ''
+		: ' This branch left the main branch before that release, so merge the main branch in first.';
+	return [
+		now === undefined
+			? `${file} is gone, though @polledanswer/schemas ${version} published it. No schema version is ever removed, because verifiers keep supporting every one (${rule}).${first}`
+			: `${file} isn't byte for byte the file that @polledanswer/schemas ${version} published. A published schema version never changes: put it back, and make the change in a new version beside it (${rule}).${first}`,
+	];
 }
 
 /**
-Checks that each published schema version's file is still there, byte for byte (docs/versioning.md, "Schema versions"). The first package release that holds a schema version publishes it, so each file is compared with the one in that release. It goes by the releases on the main branch that this branch holds. A schema version that none of them holds isn't published yet, and can still change.
+Checks that each published schema version's file is still there, byte for byte (docs/versioning.md, "Schema versions"). The first package release that holds a schema version publishes it, so each file is compared with the one in that release. It goes by every release on the main branch. When this branch left the main branch before a release, only a file that the branch has changed itself is compared. A schema version that no release holds isn't published yet, and can still change.
 @param root - The repository's root.
 @returns A message for each published file that has changed or gone, or one saying why there's nothing to compare with, or none.
 @throws An {@link Error} with what Git says when it can't read a release.
@@ -103,5 +117,7 @@ export function publishedSchemaViolations(root: string): string[] {
 		];
 	}
 	const published = publishedIn(releasesIn(history));
-	return [...published].flatMap(([file, release]) => unchangedViolations(root, file, release));
+	return [...published].flatMap(([file, release]) =>
+		unchangedViolations(root, history.base, file, release),
+	);
 }

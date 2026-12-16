@@ -10,6 +10,8 @@ import path from 'node:path';
 
 import { onTestFinished } from 'vitest';
 
+import { gitEnvironment } from './git.ts';
+
 /** Files to write, each one's text by its path from the repository's root, or nothing for one to delete. */
 type Files = Readonly<Record<string, string | undefined>>;
 
@@ -74,6 +76,7 @@ export function temporaryRepo(): TemporaryRepo {
 		const printed = execFileSync('git', [...settings, ...parameters], {
 			cwd: root,
 			encoding: 'utf8',
+			env: gitEnvironment(),
 			stdio: ['ignore', 'pipe', 'pipe'],
 		});
 		return printed.trim();

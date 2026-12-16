@@ -42,6 +42,17 @@ function released(): TemporaryRepo {
 	return repo;
 }
 
+// The same repository on a branch that left the main branch before the release, so its trace schema
+// v1 is the draft before the released one.
+function behind(): TemporaryRepo {
+	const repo = unreleased();
+	repo.git('branch', 'a-branch');
+	repo.merge({ [trace1]: '{ "a": 2 }\n', [trace2]: '{ "b": 1 }\n' });
+	repo.merge({ [manifestFile]: manifest('0.1.0') });
+	repo.git('switch', '--quiet', 'a-branch');
+	return repo;
+}
+
 describe('publishedSchemaViolations', () => {
 	it('lets a schema version change until a package release publishes it', () => {
 		const repo = unreleased();
@@ -130,7 +141,7 @@ describe('publishedSchemaViolations', () => {
 		expect(publishedSchemaViolations(repo.root)).toEqual([]);
 		repo.write({ [trace1]: '{ "a": 1 }\n' });
 		expect(publishedSchemaViolations(repo.root)).toEqual([changed(trace1)]);
-		// A branch stacked on the release branch doesn't hold its merge, so nothing there is published.
+		// A branch stacked on the release branch holds the file as it was released, but not the release.
 		repo.write({ [trace1]: '{ "a": 2 }\n' });
 		repo.git('switch', '--quiet', 'a-stacked-branch');
 		expect(publishedSchemaViolations(repo.root)).toEqual([]);
@@ -150,6 +161,39 @@ describe('publishedSchemaViolations', () => {
 		repo.git('switch', '--quiet', 'a-stacked-branch');
 		repo.write({ [trace1]: '{ "a": 2 }\n', [trace2]: '{ "b": 2 }\n' });
 		expect(publishedSchemaViolations(repo.root)).toEqual([changed(trace1)]);
+	});
+
+	describe('on a branch that left the main branch before the release', () => {
+		const mergeFirst =
+			' This branch left the main branch before that release, so merge the main branch in first.';
+
+		it('finds nothing wrong when the branch is only behind', () => {
+			const repo = behind();
+			expect(publishedSchemaViolations(repo.root)).toEqual([]);
+			repo.commit({ 'README.md': 'Another change.\n' });
+			expect(publishedSchemaViolations(repo.root)).toEqual([]);
+		});
+
+		it('rejects a change that the branch makes to a schema version published since', () => {
+			const repo = behind();
+			repo.commit({ [trace1]: '{ "a": 3 }\n', [trace2]: '{ "b": 2 }\n' });
+			expect(publishedSchemaViolations(repo.root)).toEqual([
+				`${changed(trace1)}${mergeFirst}`,
+				`${changed(trace2)}${mergeFirst}`,
+			]);
+		});
+
+		it('rejects a schema version published since that the branch removes', () => {
+			const repo = behind();
+			repo.commit({ [trace1]: undefined });
+			expect(publishedSchemaViolations(repo.root)).toEqual([`${gone(trace1)}${mergeFirst}`]);
+		});
+
+		it('lets the branch make the same change as the release', () => {
+			const repo = behind();
+			repo.commit({ [trace1]: '{ "a": 2 }\n' });
+			expect(publishedSchemaViolations(repo.root)).toEqual([]);
+		});
 	});
 
 	it('finds nothing published by a package.json with no version', () => {

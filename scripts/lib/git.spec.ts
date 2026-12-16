@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { mainHistory, type MainHistory } from './git.ts';
 import { temporaryRepo } from './temporary-repo.ts';
@@ -111,7 +111,7 @@ describe('changesTo', () => {
 		]);
 	});
 
-	it('leaves out a merge that the branch does not hold, though it holds what was merged', () => {
+	it('says which merges the branch holds, since it can hold what was merged without the merge', () => {
 		const repo = temporaryRepo();
 		const first = repo.commit({ 'a.md': 'One.' });
 		repo.git('switch', '--quiet', '--create', 'a-parent');
@@ -120,13 +120,19 @@ describe('changesTo', () => {
 		repo.git('switch', '--quiet', 'main');
 		repo.git('merge', '--quiet', '--no-ff', '--message', 'Merge', 'a-parent');
 		const merged = repo.git('rev-parse', 'HEAD');
-		const hashes = (): string[] => {
-			const changes = historyOf(repo.root).changesTo('a.md');
-			return changes.map(({ hash }) => hash);
+		const changes = (): (string | boolean)[][] => {
+			const commits = historyOf(repo.root).changesTo('a.md');
+			return commits.map(({ hash, isHeld }) => [hash, isHeld]);
 		};
-		expect(hashes()).toEqual([first, merged]);
+		expect(changes()).toEqual([
+			[first, true],
+			[merged, true],
+		]);
 		repo.git('switch', '--quiet', 'a-stacked-branch');
-		expect(hashes()).toEqual([first]);
+		expect(changes()).toEqual([
+			[first, true],
+			[merged, false],
+		]);
 	});
 
 	it('gives none for a file that was never there', () => {
@@ -145,5 +151,23 @@ describe('isShallow', () => {
 		repo.git('clone', '--quiet', '--depth', '1', pathToFileURL(repo.root).href, clone);
 		expect(historyOf(clone).isShallow).toBe(true);
 		expect(historyOf(repo.root).isShallow).toBe(false);
+	});
+});
+
+describe('gitEnvironment', () => {
+	it('has Git use the repository in the folder it runs in, whatever the variables a hook gets name', () => {
+		const other = temporaryRepo();
+		const first = other.commit({ 'a.md': 'One.' });
+		onTestFinished(() => {
+			vi.unstubAllEnvs();
+		});
+		vi.stubEnv('GIT_DIR', path.join(other.root, '.git'));
+		vi.stubEnv('GIT_WORK_TREE', other.root);
+		vi.stubEnv('GIT_INDEX_FILE', path.join(other.root, '.git', 'index'));
+		const repo = temporaryRepo();
+		const second = repo.commit({ 'b.md': 'Two.' });
+		expect(historyOf(repo.root).base.hash).toBe(second);
+		expect(historyOf(repo.root).base.list('.')).toEqual(['b.md']);
+		expect(other.git('rev-list', '--all')).toBe(first);
 	});
 });
