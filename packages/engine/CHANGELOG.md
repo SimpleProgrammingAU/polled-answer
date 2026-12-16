@@ -2,7 +2,7 @@
 
 Changes to the tally engine, by its `version`. A result records the engine version that counted it, and what an engine version counts never changes ([versioning](../../docs/versioning.md#engine-versions)).
 
-## Unreleased
+## 0.1.0
 
 - `count`, the engine's entry point: it takes a poll's rules, options, ballots and lot order, and gives its result and its trace, in trace schema v1. It checks every ballot first, and throws an `InvalidBallotError` on the first that's invalid.
 - `checkBallot`, which checks a ballot against a poll's rules under a spec version the engine counts, as ballot types version 1 defines the ballot type it counts, and gives every rule the ballot breaks. Single-choice, multi-choice, scored and ranked ballots are checked now, and graded ballots will be once a spec version that counts them is.
