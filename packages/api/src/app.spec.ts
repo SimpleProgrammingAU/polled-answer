@@ -3,7 +3,6 @@
 
 // Contract tests: the committed openapi.json must match the routes, be valid OpenAPI 3.1, describe everything it shows and leave responses open. Each route's own spec checks its real responses against it, through test-app.ts, as these tests do.
 
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { Validator } from '@seriousme/openapi-schema-validator';
@@ -12,6 +11,7 @@ import Fastify from 'fastify';
 import { Type } from 'typebox';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { readText } from '../../../scripts/lib/workspace.ts';
 import { buildApp } from './app.ts';
 import { escapeToken } from './json-pointer.ts';
 import { dialect } from './schema-rules.ts';
@@ -50,7 +50,7 @@ interface Document {
 }
 
 const document = JSON.parse(
-	await readFile(path.resolve(import.meta.dirname, '..', 'openapi.json'), 'utf8'),
+	readText(path.resolve(import.meta.dirname, '..', 'openapi.json')),
 ) as Document;
 
 /** An Ajv2020 that checks bodies against a document, as a client would, for the request bodies test-app.ts doesn't check. It checks no formats, since none of those bodies has one. */

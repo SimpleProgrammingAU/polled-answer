@@ -7,11 +7,11 @@
 // cspell:ignore formalpreferences Steph Larissa Slade Tyron Marielle Jacqui Mansell SHELDON BRAGG AYRES FARUQI Mehreen STACEY CICCONE Raffaele PATERSON HODGINS ANANDA RAJAH SCARR MULHOLLAND WHITEAKER BROCKMAN GHOSH Varun STEELE Jordon WHITTEN GROGAN RUSTON HANSON CHANDLER McKIM DOWLING LAMBIE COLBECK POCOCK GALLAGHER McCARTHY Malarndirri Jacinta Nampijinpa LUYKEN HEWES WYLD STAGGARD LUCKMAN
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 import type { TieBroken } from '@polledanswer/schemas/trace/1';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { readText } from '../../../scripts/lib/workspace.ts';
 import { countGolden, eventsOf } from './lib/counts.ts';
 import { csvFields, linesIn, type ByteCount } from './lib/csv.ts';
 import { goldenFile } from './lib/files.ts';
@@ -225,7 +225,7 @@ beforeAll(async () => {
 		const lines = await Array.fromAsync(linesIn(entry));
 		distributions.set(state, readDistribution(lines));
 	}
-	const informal = readFileSync(await goldenFile(dataset, informalFile), 'utf8');
+	const informal = readText(await goldenFile(dataset, informalFile));
 	// Its first line names the event, and its second the columns.
 	const [, header, ...rows] = informal.split(/\r?\n/v).filter((line) => line !== '');
 	expect(header).toBe(
