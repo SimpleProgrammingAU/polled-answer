@@ -43,12 +43,13 @@ export interface TemporaryRepo {
 }
 
 // What each command needs, whatever the user's own Git config says: someone to commit as, no
-// signing, and no hooks.
+// signing, no hooks, and files kept byte for byte, which Git for Windows changes by default.
 const settings = [
 	'user.name=Alice',
 	'user.email=alice@example.invalid',
 	'commit.gpgSign=false',
 	'core.hooksPath=no-hooks',
+	'core.autoCRLF=false',
 ].flatMap((setting) => ['-c', setting]);
 
 /**

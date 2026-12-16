@@ -139,6 +139,21 @@ export function workspacePackages(root: string): string[] {
 }
 
 /**
+Reads the version in a package.json's text, such as one from Git's history.
+@param manifest - The package.json's text, without a byte-order mark, as {@link readText} reads it.
+@returns Its `version`, or nothing (`''`) when it has none.
+@throws A {@link SyntaxError} when the text isn't JSON.
+@example
+```ts
+manifestVersion('{ "version": "0.1.0" }'); // '0.1.0'
+```
+*/
+export function manifestVersion(manifest: string): string {
+	const { version } = JSON.parse(manifest) as { readonly version?: unknown };
+	return typeof version === 'string' ? version : '';
+}
+
+/**
 Reads a package's version from its package.json.
 @param directory - Where the package's package.json is, such as `packages/api`.
 @returns Its `version`, or nothing (`''`) when it has none.
@@ -148,9 +163,7 @@ packageVersion('.'); // '0.0.0'
 ```
 */
 export function packageVersion(directory: string): string {
-	const manifest = readText(path.join(directory, 'package.json'));
-	const { version } = JSON.parse(manifest) as { readonly version?: unknown };
-	return typeof version === 'string' ? version : '';
+	return manifestVersion(readText(path.join(directory, 'package.json')));
 }
 
 /**
