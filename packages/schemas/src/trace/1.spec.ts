@@ -491,6 +491,12 @@ describe('numbers', () => {
 				order: places('lotOrder', 'bob', 'alice'),
 			},
 		],
+		['totals for no option', { type: 'TotalsComputed', totals: {} }],
+		[
+			'head-to-head counts for no option',
+			{ type: 'HeadToHeadCountsComputed', headToHeadCounts: {} },
+		],
+		['strengths for no option', { type: 'StrengthsComputed', strengths: {} }],
 	])('rejects %s, which no count gives', (_, event) => {
 		const value = anyTrace(event, declared('alice'));
 		expect(errorsIn(value)).not.toEqual([]);
@@ -499,7 +505,14 @@ describe('numbers', () => {
 	it.each([
 		['the quota', { type: 'QuotaComputed', quota: '-1' }],
 		['a margin', { type: 'DefeatKept', winner: 'alice', loser: 'bob', margin: '-1' }],
-		['exhausted votes', { type: 'TotalsComputed', totals: {}, exhaustedVotes: '-1' }],
+		[
+			'exhausted votes',
+			{ type: 'TotalsComputed', totals: { alice: '1' }, exhaustedVotes: '-1' },
+		],
+		[
+			'the votes lost to rounding so far',
+			{ type: 'TotalsComputed', totals: { alice: '1' }, votesLostToRounding: '-1' },
+		],
 		[
 			"a transfer's ballots",
 			{ type: 'BallotsTransferred', from: 'alice', received: { bob: '-1' }, exhausted: '0' },

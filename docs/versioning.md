@@ -66,8 +66,8 @@ A result records the engine version that counted it, and anyone in its audience 
 
 Every trace and record names the version of its schema, and verifiers read them long after they're written ([API conventions](api-conventions.md#trace-and-record-versions)). So:
 
-- A schema version is published by the first package release of `@polledanswer/schemas` that holds it ([ADR 0015](adr/0015-trace-and-record-schemas-are-hand-written-json-in-a-package-with-no-dependencies.md)). Until then, it can still change.
-- A published schema version never changes. A change of any size is a new version, numbered on from the last ([ADR 0016](adr/0016-a-trace-or-record-names-its-schemas-id-in-its-schema-field.md)).
+- A schema version is published by the first package release of `@polledanswer/schemas` that holds it ([ADR 0015](adr/0015-trace-and-record-schemas-are-hand-written-json-in-a-package-with-no-dependencies.md)), once its [release PR](../CONTRIBUTING.md#the-release-pr) merges. Until then, it can still change.
+- A published schema version never changes. A change of any size is a new version, numbered on from the last ([ADR 0016](adr/0016-a-trace-or-record-names-its-schemas-id-in-its-schema-field.md)). `pnpm check:schemas`, which `pnpm check` runs, fails when a published version's JSON file is gone, or isn't byte for byte the one that was released. On a branch that left `main` before the release, it fails only when the branch itself changed the file. The doc comments on its types can still be corrected.
 - No schema version is ever removed, because verifiers keep supporting every one.
 - Adding a schema version is a minor package release of `@polledanswer/schemas`, since it adds to the package's API.
 

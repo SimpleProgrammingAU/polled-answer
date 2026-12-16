@@ -1,7 +1,7 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://polledanswer.com/schemas/trace/1",
-	"description": "A trace: the step-by-step account of how a count reached its result. Every number that the count works out from the ballots, such as a total, is a decimal string, with no leading zeros and no `+`, a `-` before a negative number, and `0` for zero. A fraction, such as a transfer value, is one string: its numerator and denominator in lowest terms, each written that way and joined by `/`, as in `3/8`, with any `-` on the numerator. Round numbers and numbers of options stay JSON integers. Options are named by their identifiers, which the poll gives them. A field that a voting method has no use for is left out. Its patterns are ECMA-262 regular expressions, as JSON Schema says, so `$` matches only at the end of a string, never before a line break at its end.",
+	"description": "A trace: the step-by-step account of how a count reached its result. Every number that the count works out from the ballots, such as a total, is a decimal string, with no leading zeros and no `+`, a `-` before a negative number, and `0` for zero. A fraction, such as a transfer value, is one string: its numerator and denominator in lowest terms, each written that way and joined by `/`, as in `3/8`, with any `-` on the numerator. Only a round's number, `round`, and how many options a tie-break was choosing, `choosing`, are JSON integers. Options are named by their identifiers, which the poll gives them. A field that isn't required is left out where a voting method has no use for it, and is always there where it has one, even at `0`. The trace doesn't hold the poll's rules, options, ballots or lot order, which a verifier also needs to repeat the count. This schema's patterns are ECMA-262 regular expressions, as JSON Schema says, so `$` matches only at the end of a string, never before a line break at its end.",
 	"type": "object",
 	"required": ["schema", "events"],
 	"properties": {
@@ -38,7 +38,7 @@
 			]
 		},
 		"RoundStarted": {
-			"description": "A round starts, in a count that goes in rounds: instant-runoff or Australian Senate STV. The round's events follow it, up to the next `RoundStarted` or the `ResultDeclared`.",
+			"description": "A round starts, in a count that goes in rounds, such as instant-runoff or Australian Senate STV. The round's events follow it, up to the next `RoundStarted` or the `ResultDeclared`.",
 			"type": "object",
 			"required": ["type", "round"],
 			"properties": {
@@ -48,7 +48,7 @@
 					"const": "RoundStarted"
 				},
 				"round": {
-					"description": "The round's number: 1 for the first round, and one more than the last round's after that.",
+					"description": "The round's number: 1 for the first round, and one more than the previous round's after that.",
 					"type": "integer",
 					"minimum": 1
 				}
@@ -84,8 +84,9 @@
 					"const": "TotalsComputed"
 				},
 				"totals": {
-					"description": "Each option's total, by its identifier, as a decimal string, which is negative where the voting method's totals can be, as Score's, Borda's and Copeland's can. Under a voting method that doesn't count in rounds, it holds every option. Under instant-runoff, it holds the continuing options. Under Australian Senate STV, it holds the votes of each continuing or elected option, and of each excluded option until the round that transfers its last ballot. An option excluded with no ballots is in no later `TotalsComputed`.",
+					"description": "Each option's total, by its identifier, as a decimal string, which can be negative under Score, Borda and Copeland. Under a voting method that doesn't count in rounds, it holds every option. Under instant-runoff, it holds the continuing options. Under Australian Senate STV, it holds the votes of each continuing or elected option, and of each excluded option that still has ballots to transfer at the end of the round. An option excluded with no ballots is in no later `TotalsComputed`.",
 					"type": "object",
+					"minProperties": 1,
 					"propertyNames": { "type": "string", "minLength": 1 },
 					"patternProperties": {
 						"^": {
@@ -96,19 +97,19 @@
 					"additionalProperties": false
 				},
 				"exhaustedBallots": {
-					"description": "Under instant-runoff only: how many of the poll's ballots are exhausted by the end of the round, as a decimal string.",
+					"description": "Under instant-runoff: how many of the poll's ballots are exhausted by the end of the round, as a decimal string.",
 					"type": "string",
 					"pattern": "^(?:0|[1-9][0-9]*)$"
 				},
 				"exhaustedVotes": {
-					"description": "Under Australian Senate STV only: the exhausted votes by the end of the round, as a decimal string.",
+					"description": "Under Australian Senate STV: the exhausted votes by the end of the round, as a decimal string.",
 					"type": "string",
 					"pattern": "^(?:0|[1-9][0-9]*)$"
 				},
 				"votesLostToRounding": {
-					"description": "Under Australian Senate STV only: the votes lost to rounding by the end of the round, as a decimal string, which can be negative.",
+					"description": "Under Australian Senate STV: the votes lost to rounding in all the rounds so far, as a decimal string. One round can bring them down, but never below 0.",
 					"type": "string",
-					"pattern": "^(?:0|-?[1-9][0-9]*)$"
+					"pattern": "^(?:0|[1-9][0-9]*)$"
 				}
 			},
 			"additionalProperties": false
@@ -126,6 +127,7 @@
 				"headToHeadCounts": {
 					"description": "Each option's head-to-head counts, by its identifier: for each other option, by that option's identifier, how many ballots rank the first option above the second, as a decimal string. Every ordered pair of two different options is there.",
 					"type": "object",
+					"minProperties": 1,
 					"propertyNames": { "type": "string", "minLength": 1 },
 					"patternProperties": {
 						"^": {
@@ -158,6 +160,7 @@
 				"strengths": {
 					"description": "Each option's strengths, by its identifier: for each other option, by that option's identifier, the first option's strength over the second, or `null` when the first has no path of defeats to the second, so that its strength over it is nothing. Every ordered pair of two different options is there.",
 					"type": "object",
+					"minProperties": 1,
 					"propertyNames": { "type": "string", "minLength": 1 },
 					"patternProperties": {
 						"^": {
@@ -195,7 +198,7 @@
 			"additionalProperties": false
 		},
 		"DefeatKept": {
-			"description": "Under Ranked Pairs, a defeat that the count keeps. After `HeadToHeadCountsComputed`, the count writes a `DefeatKept` or a `DefeatSetAside` for each defeat, in the order it takes them, from the largest margin to the smallest. Of the defeats with one margin, those set aside because each closes a cycle with the defeats kept before them come first, then the rest. When the tie-break point for equally strong defeats orders the rest, its `TieBroken` comes before them, and they're in the order it gives them. Wherever the spec version leaves the order open, defeats go by their winners' identifiers, then their losers', each compared by its UTF-8 bytes, byte by byte, with an identifier that's the start of a longer one first.",
+			"description": "Under Ranked Pairs, a defeat that the count keeps. After `HeadToHeadCountsComputed`, the count writes a `DefeatKept` or a `DefeatSetAside` for each defeat, in the order it takes them, from the largest margin to the smallest. Of the defeats with one margin, those that close a cycle with the kept defeats of larger margins come first, all set aside, then the rest. When the tie-break point for equally strong defeats orders the rest, its `TieBroken` comes before them, and they're in the order it gives them, whether each is kept or set aside. Wherever the spec version leaves the order open, defeats go by their winners' identifiers, then their losers', each compared by its UTF-8 bytes, byte by byte, with an identifier that's the start of a longer one first.",
 			"type": "object",
 			"required": ["type", "winner", "loser", "margin"],
 			"properties": {
@@ -266,7 +269,7 @@
 					"minLength": 1
 				},
 				"transferValue": {
-					"description": "Under Australian Senate STV only: the transfer value the ballots are transferred at, as a fraction, such as `3/8`, or `1/1` for a whole vote. It's more than 0 and no more than 1.",
+					"description": "Under Australian Senate STV: the transfer value the ballots are transferred at, as a fraction, such as `3/8`, or `1/1` for a whole vote. It's more than 0 and no more than 1.",
 					"type": "string",
 					"pattern": "^[1-9][0-9]*/[1-9][0-9]*$"
 				},
@@ -291,7 +294,7 @@
 			"additionalProperties": false
 		},
 		"OptionElected": {
-			"description": "An option elected to a seat. Under a voting method that fills one seat without rounds, it's the event before `ResultDeclared`. Under instant-runoff, it ends the round that elects it. Under Australian Senate STV, options are elected after the `TotalsComputed` of the round that elects them, or after an exclusion, and those elected together are in their order of election. An option that fills several seats is elected once for each.",
+			"description": "An option elected to a seat. Under a voting method that fills one seat without rounds, it's the event before `ResultDeclared`. Under instant-runoff, it ends the round that elects it. Under Australian Senate STV, the options that reach the quota in a round are elected after its `TotalsComputed` and before any `OptionExcluded` in the round, and those elected to the last seats without the quota come after any `OptionExcluded` in the round. Options elected together are in their order of election. An option that fills several seats is elected once for each.",
 			"type": "object",
 			"required": ["type", "option"],
 			"properties": {
@@ -309,7 +312,7 @@
 			"additionalProperties": false
 		},
 		"OptionExcluded": {
-			"description": "An option excluded from the count, which instant-runoff's spec version calls eliminating it. Under instant-runoff, it ends the round that excludes it. Under Australian Senate STV, it follows the `TotalsComputed` of the round after which the count excludes it, or an earlier exclusion whose option had no ballots, and so took no round.",
+			"description": "An option excluded from the count, which instant-runoff's spec version calls eliminating it. Under instant-runoff, it ends the round that excludes it. Under Australian Senate STV, it comes after its round's `TotalsComputed` and the `OptionElected` of each option that reached the quota in that round. An option with no ballots takes no round to exclude, so another `OptionExcluded`, or the `OptionElected` events that end the count, can follow its exclusion in the same round.",
 			"type": "object",
 			"required": ["type", "option"],
 			"properties": {
@@ -342,12 +345,12 @@
 					"pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
 				},
 				"round": {
-					"description": "Under instant-runoff and Australian Senate STV only: where the tie happened, the round whose totals are tied.",
+					"description": "Under instant-runoff and Australian Senate STV: where the tie happened, the round whose totals are tied.",
 					"type": "integer",
 					"minimum": 1
 				},
 				"margin": {
-					"description": "Under Ranked Pairs' tie-break point for equally strong defeats only: where the tie happened, the defeats' margin, as a decimal string. It's at least 1.",
+					"description": "Under Ranked Pairs' tie-break point for equally strong defeats: where the tie happened, the defeats' margin, as a decimal string. It's at least 1.",
 					"type": "string",
 					"pattern": "^[1-9][0-9]*$"
 				},
@@ -357,7 +360,7 @@
 					"minimum": 1
 				},
 				"order": {
-					"description": "The tied options, each once, in the order the tie-break put them in, best first, each with what settled its place.",
+					"description": "The tied options, each once, in the order the tie-break put them in, best first, so that one it chose to exclude is last. Each has what settled its place.",
 					"type": "array",
 					"minItems": 2,
 					"items": { "$ref": "#/$defs/TieBreakPlace" }

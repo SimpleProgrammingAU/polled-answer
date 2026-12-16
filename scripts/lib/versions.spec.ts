@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { compareVersions, exactVersion, releaseVersion } from './versions.ts';
+import { compareVersions, exactVersion, isReleased, releaseVersion } from './versions.ts';
 
 describe('exactVersion', () => {
 	it.each([
@@ -40,6 +40,13 @@ describe('releaseVersion', () => {
 
 	it.each(['1.2', 'latest', '1.2.3.4', 'v1.2.3', '01.2.3', ''])('rejects %j', (text) => {
 		expect(releaseVersion(text)).toBeUndefined();
+	});
+});
+
+describe('isReleased', () => {
+	it('tells a package that has been released from one at 0.0.0', () => {
+		expect(isReleased([0, 0, 1])).toBe(true);
+		expect(isReleased([0, 0, 0])).toBe(false);
 	});
 });
 
