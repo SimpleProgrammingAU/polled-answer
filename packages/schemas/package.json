@@ -1,6 +1,6 @@
 {
 	"name": "@polledanswer/schemas",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "The schemas of the traces and records that verifiers read, each a JSON Schema file with TypeScript types for it.",
 	"private": true,
 	"license": "Apache-2.0",
