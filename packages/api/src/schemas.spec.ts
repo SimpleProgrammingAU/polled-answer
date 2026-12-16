@@ -25,7 +25,7 @@ const trace: Trace = {
 			totals: { alice: '9007199254740993', bob: '-3' },
 			exhaustedBallots: '1',
 			exhaustedVotes: '2',
-			votesLostToRounding: '-1',
+			votesLostToRounding: '1',
 		},
 		{
 			type: 'HeadToHeadCountsComputed',

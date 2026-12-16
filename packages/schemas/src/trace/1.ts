@@ -49,7 +49,7 @@ export type TraceEvent =
 	| TieBroken
 	| ResultDeclared;
 
-/** A round starts, in a count that goes in rounds: instant-runoff or Australian Senate STV. */
+/** A round starts, in a count that goes in rounds, such as instant-runoff or Australian Senate STV. */
 export interface RoundStarted {
 	/** The event's name. */
 	readonly type: 'RoundStarted';
@@ -71,11 +71,11 @@ export interface TotalsComputed {
 	readonly type: 'TotalsComputed';
 	/** Each option's total, or its votes under Australian Senate STV. */
 	readonly totals: ByOption<IntegerString>;
-	/** Under instant-runoff only: how many ballots are exhausted by the end of the round. */
+	/** Under instant-runoff: how many ballots are exhausted by the end of the round. */
 	readonly exhaustedBallots?: IntegerString;
-	/** Under Australian Senate STV only: the exhausted votes by the end of the round. */
+	/** Under Australian Senate STV: the exhausted votes by the end of the round. */
 	readonly exhaustedVotes?: IntegerString;
-	/** Under Australian Senate STV only: the votes lost to rounding by the end of the round. */
+	/** Under Australian Senate STV: the votes lost to rounding in all the rounds so far. */
 	readonly votesLostToRounding?: IntegerString;
 }
 
@@ -131,7 +131,7 @@ export interface BallotsTransferred {
 	readonly type: 'BallotsTransferred';
 	/** The elected or excluded option whose ballots are transferred. */
 	readonly from: OptionIdentifier;
-	/** Under Australian Senate STV only: the transfer value the ballots are transferred at. */
+	/** Under Australian Senate STV: the transfer value the ballots are transferred at. */
 	readonly transferValue?: FractionString;
 	/** How many of the ballots each continuing option receives, `0` included. */
 	readonly received: ByOption<IntegerString>;
@@ -161,9 +161,9 @@ export interface TieBroken {
 	readonly type: 'TieBroken';
 	/** The tie-break point's identifier, as its spec version declares it. */
 	readonly tieBreakPoint: string;
-	/** Under instant-runoff and Australian Senate STV only: the round whose totals are tied. */
+	/** Under instant-runoff and Australian Senate STV: the round whose totals are tied. */
 	readonly round?: number;
-	/** Under Ranked Pairs' tie-break point for equally strong defeats only: the defeats' margin. */
+	/** Under Ranked Pairs' tie-break point for equally strong defeats: the defeats' margin. */
 	readonly margin?: IntegerString;
 	/** How many of the tied options the count was choosing, from 1 to all of them. */
 	readonly choosing: number;
