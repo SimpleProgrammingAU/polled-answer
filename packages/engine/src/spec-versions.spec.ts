@@ -1,11 +1,11 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { readText } from '../../../scripts/lib/workspace.ts';
 import type { Rules } from './rules.ts';
 import { specVersionOf, specVersions } from './spec-versions.ts';
 
@@ -13,7 +13,7 @@ const specs = path.resolve(import.meta.dirname, '../../../docs/methods/specs');
 
 // A file of a method spec (docs/methods/README.md, "What each file holds"), as JSON.
 function specFile(method: string, file: string): unknown {
-	return JSON.parse(readFileSync(path.join(specs, method, file), 'utf8'));
+	return JSON.parse(readText(path.join(specs, method, file)));
 }
 
 describe('specVersions', () => {

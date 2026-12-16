@@ -3,10 +3,9 @@
 
 // The golden test of the Debian Project Leader election, 2006 (docs/methods/datasets.md): its tally sheet's ballots, which rank options equally and leave options unranked, counted under each spec version that names it, against what that spec version's Golden datasets section records.
 
-import { readFileSync } from 'node:fs';
-
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { readText } from '../../../scripts/lib/workspace.ts';
 import type { CountValue, RankedBallot } from '../src/count.ts';
 import {
 	countGolden,
@@ -91,7 +90,7 @@ const poll: DebianTally = { options: [], ballots: [] };
 
 beforeAll(async () => {
 	const file = await goldenFile(dataset, ballotsFile);
-	Object.assign(poll, readDebianTally(readFileSync(file, 'utf8')));
+	Object.assign(poll, readDebianTally(readText(file)));
 });
 
 // How many options a ballot marks, those ranked equally included.
