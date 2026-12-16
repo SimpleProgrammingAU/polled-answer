@@ -20,6 +20,6 @@ A schema version is published by the first package release that holds it. Until 
 ## Rules
 
 - **No runtime dependencies.** The engine and the verifier may depend on this package, so it depends on nothing: `pnpm check:dependencies` fails if `package.json` gains `dependencies`, `peerDependencies`, `optionalDependencies` or `bundleDependencies`. Development dependencies are fine.
-- **A published schema version never changes.** A change of any size is a new version, with types of its own, beside the old one, which stays, because verifiers keep supporting every version ([versioning](../../docs/versioning.md#schema-versions)).
+- **A published schema version never changes.** A change of any size is a new version, with types of its own, beside the old one, which stays, because verifiers keep supporting every version ([versioning](../../docs/versioning.md#schema-versions)). `pnpm check:schemas` fails if a published version's JSON file changes by a byte, or goes.
 - **What every schema keeps to.** Each schema is JSON Schema 2020-12, kept to the keywords that ADR 0009 allows. It describes every definition, and every property that isn't a `$ref` to one, and closes every object with `additionalProperties: false` ([API conventions](../../docs/api-conventions.md#trace-and-record-versions)).
 - **No clock, randomness or locale, and runs anywhere,** as the [engine's rules](../engine/README.md#rules) say, since the engine and the verifier run its code.

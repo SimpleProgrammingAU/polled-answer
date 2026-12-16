@@ -1,7 +1,8 @@
 image: node:26
 
-# pnpm check:methods compares docs/methods/ with where the branch left main, so it needs main's
-# history, not Bitbucket's shallow clone.
+# pnpm check:methods compares docs/methods/ with where the branch left main, and pnpm check:schemas
+# compares the published schemas with the release that published them, so both need main's history,
+# not Bitbucket's shallow clone.
 clone:
   depth: full
 

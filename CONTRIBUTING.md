@@ -316,6 +316,8 @@ One release PR releases each package it bumps, and changes nothing but these:
 
 Unless the [Windows check](#the-windows-check) is on hold, the maintainer runs it on the release PR's branch before it merges. The branch must be up to date with `main` for that, so the merge commit holds only what was checked, and if `main` moves before the merge, it's updated and checked again. The maintainer merges it.
 
+A package release of `@polledanswer/schemas` [publishes](docs/versioning.md#schema-versions) each schema version it's the first to hold, and nothing in that version's JSON file can change afterwards, not even a description. So before the release PR is raised, review the whole file, not only what changed last, against the code that writes what it describes and the docs that code follows. Fix what the review finds first, in a PR of its own.
+
 Prereleases, such as `1.1.0-rc.1`, aren't used yet. How a release PR handles one is worked out when one is first needed.
 
 The API's 0.1.0 came before release PRs, so the PR that set them up released it, at the end of phase 1, with no version to bump.
