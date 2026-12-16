@@ -102,9 +102,69 @@ describe('publishedSchemaViolations', () => {
 		repo.merge({ [manifestFile]: manifest('0.2.0', 'Every schema.') });
 		repo.write({ [trace1]: '{ "a": 2 }\n', [trace2]: '{ "b": 3 }\n' });
 		expect(publishedSchemaViolations(repo.root)).toEqual([
-			changed(trace1, '0.2.0'),
+			changed(trace1, '0.1.0'),
 			changed(trace2, '0.2.0'),
 		]);
+	});
+
+	it('goes by the release that published a schema version, whatever a later one holds', () => {
+		const repo = released();
+		repo.merge({ [trace1]: '{ "a": 2 }\n' });
+		repo.merge({ [manifestFile]: manifest('0.2.0') });
+		expect(publishedSchemaViolations(repo.root)).toEqual([changed(trace1, '0.1.0')]);
+		repo.write({ [trace1]: '{ "a": 1 }\n' });
+		expect(publishedSchemaViolations(repo.root)).toEqual([]);
+	});
+
+	it('goes by the merge that released a version, not the commit that bumped it', () => {
+		const repo = unreleased();
+		repo.git('switch', '--quiet', '--create', 'a-release');
+		repo.commit({ [manifestFile]: manifest('0.1.0') });
+		repo.git('switch', '--quiet', 'main');
+		repo.merge({ [trace1]: '{ "a": 2 }\n' });
+		repo.git('switch', '--quiet', 'a-release');
+		repo.git('merge', '--quiet', '--message', 'Update', 'main');
+		repo.git('switch', '--quiet', '--create', 'a-stacked-branch');
+		repo.git('switch', '--quiet', 'main');
+		repo.git('merge', '--quiet', '--no-ff', '--message', 'Release', 'a-release');
+		expect(publishedSchemaViolations(repo.root)).toEqual([]);
+		repo.write({ [trace1]: '{ "a": 1 }\n' });
+		expect(publishedSchemaViolations(repo.root)).toEqual([changed(trace1)]);
+		// A branch stacked on the release branch doesn't hold its merge, so nothing there is published.
+		repo.write({ [trace1]: '{ "a": 2 }\n' });
+		repo.git('switch', '--quiet', 'a-stacked-branch');
+		expect(publishedSchemaViolations(repo.root)).toEqual([]);
+	});
+
+	it('lets a branch change what its merged parent added after the release', () => {
+		const repo = unreleased();
+		repo.git('switch', '--quiet', '--create', 'a-parent');
+		repo.commit({ [trace2]: '{ "b": 1 }\n' });
+		repo.git('switch', '--quiet', 'main');
+		repo.merge({ [manifestFile]: manifest('0.1.0') });
+		repo.git('switch', '--quiet', 'a-parent');
+		repo.git('merge', '--quiet', '--message', 'Update', 'main');
+		repo.git('switch', '--quiet', '--create', 'a-stacked-branch');
+		repo.git('switch', '--quiet', 'main');
+		repo.git('merge', '--quiet', '--no-ff', '--message', 'Merge', 'a-parent');
+		repo.git('switch', '--quiet', 'a-stacked-branch');
+		repo.write({ [trace1]: '{ "a": 2 }\n', [trace2]: '{ "b": 2 }\n' });
+		expect(publishedSchemaViolations(repo.root)).toEqual([changed(trace1)]);
+	});
+
+	it('finds nothing published by a package.json with no version', () => {
+		const repo = unreleased();
+		repo.merge({ [manifestFile]: '{}\n' });
+		repo.write({ [trace1]: '{ "a": 2 }\n' });
+		expect(publishedSchemaViolations(repo.root)).toEqual([]);
+	});
+
+	it('starts again after the package was away', () => {
+		const repo = unreleased();
+		repo.merge({ [manifestFile]: undefined });
+		repo.merge({ [manifestFile]: manifest('0.1.0') });
+		repo.write({ [trace1]: '{ "a": 2 }\n' });
+		expect(publishedSchemaViolations(repo.root)).toEqual([changed(trace1)]);
 	});
 
 	it('checks every format, and only the schema files', () => {
@@ -134,7 +194,7 @@ describe('publishedSchemaViolations', () => {
 		const repo = released();
 		repo.git('branch', '--move', 'trunk');
 		expect(publishedSchemaViolations(repo.root)).toEqual([
-			"Nothing checks that a published schema version in packages/schemas hasn't changed, since the package release that published it can't be read: there's no origin/main or main. Fetch origin/main, or create main.",
+			"Nothing checks that a published schema version in packages/schemas hasn't changed, since the package releases that published them can't be read: there's no origin/main or main. Fetch origin/main, or create main.",
 		]);
 	});
 
@@ -143,7 +203,7 @@ describe('publishedSchemaViolations', () => {
 		const clone = path.join(repo.root, 'clone');
 		repo.git('clone', '--quiet', '--depth', '1', pathToFileURL(repo.root).href, clone);
 		expect(publishedSchemaViolations(clone)).toEqual([
-			"Nothing checks that a published schema version in packages/schemas hasn't changed, since the package release that published it can't be read: this is a shallow clone, whose history may stop after it. Fetch the whole history, with git fetch --unshallow.",
+			"Nothing checks that a published schema version in packages/schemas hasn't changed, since the package releases that published them can't be read: this is a shallow clone, whose history may stop after them. Fetch the whole history, with git fetch --unshallow.",
 		]);
 	});
 });

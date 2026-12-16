@@ -9,6 +9,7 @@ import { parseMarkdown, writtenText } from './markdown.ts';
 import {
 	compareVersions,
 	exactVersion,
+	isReleased,
 	releaseVersion,
 	unreleased,
 	type Version,
@@ -25,9 +26,6 @@ interface Section {
 	/** Whether the section lists a change: a list item with something in it. */
 	readonly hasChanges: boolean;
 }
-
-// A package that has never been released, whose changelog the check doesn't require.
-const neverReleased: Version = [0, 0, 0];
 
 // Whether a node holds a change: a list item with something in it.
 function hasChange(node: Nodes): boolean {
@@ -150,9 +148,9 @@ export function changelogViolations(
 					`${directory}/package.json's version, ${JSON.stringify(version)}, isn't written X.Y.Z.`,
 				]
 			: [];
-	const isReleased = release !== undefined && compareVersions(release, neverReleased) > 0;
+	const wasReleased = release !== undefined && isReleased(release);
 	if (changelog === undefined) {
-		if (isReleased) {
+		if (wasReleased) {
 			violations.push(
 				`${file} is missing, and the package is at ${version}. Add one with a section for that version.`,
 			);
@@ -196,7 +194,7 @@ export function changelogViolations(
 			);
 		}
 	}
-	if (isReleased && sections.every((section) => section.text !== release.join('.'))) {
+	if (wasReleased && sections.every((section) => section.text !== release.join('.'))) {
 		violations.push(`${file} has no section for ${release.join('.')}, the package's version.`);
 	}
 	return violations;

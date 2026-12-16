@@ -8,19 +8,19 @@ import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
 
-import { branchBase, commitsChanging, isShallow, type Commit } from './git.ts';
+import { mainHistory, type MainHistory } from './git.ts';
 import { temporaryRepo } from './temporary-repo.ts';
 
-// Where the branch left the main branch, which the test expects to be found.
-function baseOf(root: string): Commit {
-	const base = branchBase(root);
-	if (typeof base === 'string') {
-		throw new TypeError(base);
+// The main branch's history, which the test expects to be readable.
+function historyOf(root: string): MainHistory {
+	const history = mainHistory(root);
+	if (typeof history === 'string') {
+		throw new TypeError(history);
 	}
-	return base;
+	return history;
 }
 
-describe('branchBase', () => {
+describe('mainHistory', () => {
 	it('finds where the branch left main, whatever either has gained since', () => {
 		const repo = temporaryRepo();
 		const left = repo.commit({ 'a.md': 'One.' });
@@ -29,7 +29,7 @@ describe('branchBase', () => {
 		repo.git('switch', '--quiet', 'main');
 		repo.commit({ 'b.md': 'Three.' });
 		repo.git('switch', '--quiet', 'a-branch');
-		expect(baseOf(repo.root).hash).toBe(left);
+		expect(historyOf(repo.root).base.hash).toBe(left);
 	});
 
 	it('goes by origin/main before main, which can be behind', () => {
@@ -38,7 +38,7 @@ describe('branchBase', () => {
 		repo.git('switch', '--quiet', '--create', 'a-branch');
 		const fetched = repo.commit({ 'a.md': 'Two.' });
 		repo.git('update-ref', 'refs/remotes/origin/main', fetched);
-		expect(baseOf(repo.root).hash).toBe(fetched);
+		expect(historyOf(repo.root).base.hash).toBe(fetched);
 	});
 
 	it('says what to do outside a repository', () => {
@@ -46,14 +46,14 @@ describe('branchBase', () => {
 		onTestFinished(() => {
 			rmSync(directory, { recursive: true });
 		});
-		expect(branchBase(directory)).toMatch(/^Git can't read the repository here\./v);
+		expect(mainHistory(directory)).toMatch(/^Git can't read the repository here\./v);
 	});
 
 	it('says what to do with no main branch', () => {
 		const repo = temporaryRepo();
 		repo.commit({ 'a.md': 'One.' });
 		repo.git('branch', '--move', 'trunk');
-		expect(branchBase(repo.root)).toMatch(/^there's no origin\/main or main\./v);
+		expect(mainHistory(repo.root)).toMatch(/^there's no origin\/main or main\./v);
 	});
 
 	it('says what to do when the branch shares no history with main', () => {
@@ -61,7 +61,7 @@ describe('branchBase', () => {
 		repo.commit({ 'a.md': 'One.' });
 		repo.git('switch', '--quiet', '--orphan', 'a-branch');
 		repo.commit({ 'a.md': 'Two.' });
-		expect(branchBase(repo.root)).toMatch(/^HEAD and main share no history here/v);
+		expect(mainHistory(repo.root)).toMatch(/^HEAD and main share no history here/v);
 	});
 });
 
@@ -70,7 +70,7 @@ describe('a commit', () => {
 		const repo = temporaryRepo();
 		repo.commit({ 'docs/b/é.md': 'One.', 'docs/a.md': 'Two.', 'c.md': 'Three.' });
 		repo.write({ 'docs/a.md': undefined, 'docs/d.md': 'Four.' });
-		const base = baseOf(repo.root);
+		const base = historyOf(repo.root).base;
 		expect(base.list('docs')).toEqual(['docs/a.md', 'docs/b/é.md']);
 		expect(base.list('packages')).toEqual([]);
 	});
@@ -80,32 +80,59 @@ describe('a commit', () => {
 		const text = `${String.fromCodePoint(0xfe_ff)}One. \r\n\n`;
 		repo.commit({ 'a.md': text });
 		repo.write({ 'a.md': 'Two.' });
-		const base = baseOf(repo.root);
+		const base = historyOf(repo.root).base;
 		expect(base.read('a.md')).toEqual(Buffer.from(text));
 		expect(base.read('b.md')).toBeUndefined();
 	});
+
+	it('throws for a file that is there and that Git can’t read, rather than taking it for missing', () => {
+		const repo = temporaryRepo();
+		repo.commit({ 'a.md': 'One.' });
+		const blob = repo.git('rev-parse', 'HEAD:a.md');
+		rmSync(path.join(repo.root, '.git', 'objects', blob.slice(0, 2), blob.slice(2)));
+		const { base } = historyOf(repo.root);
+		expect(() => base.read('a.md')).toThrow(/a\.md/v);
+	});
 });
 
-describe('commitsChanging', () => {
-	it('gives each merge that changed the file, the newest first', () => {
+describe('changesTo', () => {
+	it('gives each merge that changed the file, the oldest first', () => {
 		const repo = temporaryRepo();
 		const first = repo.commit({ 'a.md': 'One.' });
 		const second = repo.merge({ 'a.md': 'Two.' });
 		repo.merge({ 'b.md': 'Three.' });
 		const third = repo.merge({ 'a.md': 'Four.' });
-		const commits = commitsChanging(repo.root, baseOf(repo.root), 'a.md');
-		expect(commits.map(({ hash }) => hash)).toEqual([third, second, first]);
-		expect(commits.map((commit) => commit.read('a.md')?.toString())).toEqual([
-			'Four.',
-			'Two.',
+		const changes = historyOf(repo.root).changesTo('a.md');
+		expect(changes.map(({ hash }) => hash)).toEqual([first, second, third]);
+		expect(changes.map((commit) => commit.read('a.md')?.toString())).toEqual([
 			'One.',
+			'Two.',
+			'Four.',
 		]);
+	});
+
+	it('leaves out a merge that the branch does not hold, though it holds what was merged', () => {
+		const repo = temporaryRepo();
+		const first = repo.commit({ 'a.md': 'One.' });
+		repo.git('switch', '--quiet', '--create', 'a-parent');
+		repo.commit({ 'a.md': 'Two.' });
+		repo.git('switch', '--quiet', '--create', 'a-stacked-branch');
+		repo.git('switch', '--quiet', 'main');
+		repo.git('merge', '--quiet', '--no-ff', '--message', 'Merge', 'a-parent');
+		const merged = repo.git('rev-parse', 'HEAD');
+		const hashes = (): string[] => {
+			const changes = historyOf(repo.root).changesTo('a.md');
+			return changes.map(({ hash }) => hash);
+		};
+		expect(hashes()).toEqual([first, merged]);
+		repo.git('switch', '--quiet', 'a-stacked-branch');
+		expect(hashes()).toEqual([first]);
 	});
 
 	it('gives none for a file that was never there', () => {
 		const repo = temporaryRepo();
 		repo.commit({ 'a.md': 'One.' });
-		expect(commitsChanging(repo.root, baseOf(repo.root), 'b.md')).toEqual([]);
+		expect(historyOf(repo.root).changesTo('b.md')).toEqual([]);
 	});
 });
 
@@ -116,7 +143,7 @@ describe('isShallow', () => {
 		repo.commit({ 'a.md': 'Two.' });
 		const clone = path.join(repo.root, 'clone');
 		repo.git('clone', '--quiet', '--depth', '1', pathToFileURL(repo.root).href, clone);
-		expect(isShallow(clone)).toBe(true);
-		expect(isShallow(repo.root)).toBe(false);
+		expect(historyOf(clone).isShallow).toBe(true);
+		expect(historyOf(repo.root).isShallow).toBe(false);
 	});
 });

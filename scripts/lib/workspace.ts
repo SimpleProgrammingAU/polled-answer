@@ -157,6 +157,7 @@ export function manifestVersion(manifest: string): string {
 Reads a package's version from its package.json.
 @param directory - Where the package's package.json is, such as `packages/api`.
 @returns Its `version`, or nothing (`''`) when it has none.
+@throws A {@link SyntaxError} when the package.json isn't JSON.
 @example
 ```ts
 packageVersion('.'); // '0.0.0'

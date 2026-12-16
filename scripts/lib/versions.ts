@@ -49,6 +49,23 @@ export function releaseVersion(text: string): Version | undefined {
 	return parse(text, release);
 }
 
+// The version of a package that has never been released (docs/versioning.md, "Version numbers").
+const neverReleased: Version = [0, 0, 0];
+
+/**
+Says whether a package at a version has ever been released, which one at 0.0.0 hasn't
+(docs/versioning.md, "Version numbers").
+@param version - The package's version.
+@returns Whether it's newer than 0.0.0.
+@example
+```ts
+const isOut = isReleased([0, 1, 0]); // true
+```
+*/
+export function isReleased(version: Version): boolean {
+	return compareVersions(version, neverReleased) > 0;
+}
+
 /**
 Compares two versions.
 @param a - One version.

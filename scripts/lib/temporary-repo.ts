@@ -21,6 +21,7 @@ export interface TemporaryRepo {
 	Runs Git in it.
 	@param parameters - What to run, such as `switch` and `main`.
 	@returns What it printed, without the spaces and line breaks around it.
+	@throws An {@link Error} with what Git says when it fails.
 	*/
 	git(...parameters: string[]): string;
 	/**
@@ -32,12 +33,14 @@ export interface TemporaryRepo {
 	Commits files on the branch that's checked out.
 	@param files - The files to write or delete first.
 	@returns The commit's hash.
+	@throws An {@link Error} with what Git says when it can't commit them.
 	*/
 	commit(files: Files): string;
 	/**
 	Merges a change to the branch that's checked out, as a pull request does: a commit on a branch of its own, then a merge commit.
 	@param files - The files that the change writes or deletes.
 	@returns The merge commit's hash.
+	@throws An {@link Error} with what Git says when it can't merge them.
 	*/
 	merge(files: Files): string;
 }
@@ -55,6 +58,7 @@ const settings = [
 /**
 Makes a temporary Git repository with no commits yet, and removes it when the test that makes it finishes.
 @returns The repository.
+@throws An {@link Error} with what Git says when it can't make one.
 @example
 ```ts no-run
 const repo = temporaryRepo();

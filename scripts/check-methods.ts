@@ -6,7 +6,7 @@
 import { globSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import { branchBase } from './lib/git.ts';
+import { mainHistory } from './lib/git.ts';
 import { methodsViolations, type BaseFiles } from './lib/methods.ts';
 import { readText, toPosix, withoutByteOrderMark } from './lib/workspace.ts';
 
@@ -15,12 +15,14 @@ const root = path.resolve(import.meta.dirname, '..');
 /**
 Reads docs/ where this branch left the main branch.
 @returns The files there, or why they can't be read, as a sentence that says what to do.
+@throws An {@link Error} with what Git says when it finds the commit and can't read it.
 */
 function baseFiles(): BaseFiles | string {
-	const base = branchBase(root);
-	if (typeof base === 'string') {
-		return base;
+	const history = mainHistory(root);
+	if (typeof history === 'string') {
+		return history;
 	}
+	const { base } = history;
 	return {
 		files: base.list('docs'),
 		read: (file) => {
