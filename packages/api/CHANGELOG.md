@@ -8,6 +8,7 @@ Changes to the API, by `info.version`. Before 1.0.0, a breaking change can land 
 - `POST /v1/compare`, which counts the same ballots under each of several rules, with one lot order, and answers with each result. Every voting method must count the same ballot type. A count whose rules one of the ballots breaks has an `error` in place of its `result`, the one `POST /v1/tally` would answer with, and the rest are still answered.
 - A request's body is at most 512 KB. In the sandbox, a poll has at most 50 options, each with an identifier of at most 100 characters, and 10,000 ballots, and a comparison has at most 10 sets of rules.
 - In a minute, each address may make 120 requests to the routes under `/v1`, use 10 seconds of counting and be sent 20 MB of answers. Past that, it gets a `rate_limited`, whose `Retry-After` says when to try again.
+- A page on any site may call the routes under `/v1` from a browser, without credentials.
 - `TRUSTED_PROXIES`, a new setting, names the proxies whose `X-Forwarded-For` gives a request's address.
 - `unavailable`, a new error code with the status 503 and a `Retry-After`, for a count the API is too busy for, or had to stop. The API goes on answering everything else while it counts.
 - A request that takes more than 30 seconds to arrive is a 408.

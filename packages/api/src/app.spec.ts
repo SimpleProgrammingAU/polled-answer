@@ -18,7 +18,7 @@ import { escapeToken } from './json-pointer.ts';
 import { addressLimits, countingLimits } from './limits.ts';
 import { dialect } from './schema-rules.ts';
 import { checked, testApp } from './test-app.ts';
-import { largestComparison } from './test-sandbox.ts';
+import { largestComparison, lotOrder, options, polls } from './test-sandbox.ts';
 
 interface Document {
 	readonly jsonSchemaDialect?: string;
@@ -454,6 +454,62 @@ describe('the limits on each address', () => {
 			expect([first.statusCode, second.statusCode]).toStrictEqual([200, 429]);
 		}
 	}, 30_000);
+});
+
+describe('a page on another site', () => {
+	const origin = 'https://school.example';
+
+	it('is told, when its browser asks, that it may call any route under /v1, for a day', async () => {
+		const response = await app.inject({
+			method: 'OPTIONS',
+			url: '/v1/tally',
+			headers: {
+				origin,
+				'access-control-request-method': 'POST',
+				'access-control-request-headers': 'content-type',
+			},
+		});
+		expect(response.statusCode).toBe(204);
+		expect(response.headers).toMatchObject({
+			'access-control-allow-origin': '*',
+			'access-control-allow-methods': 'GET, HEAD, POST',
+			'access-control-allow-headers': 'Content-Type',
+			'access-control-max-age': '86400',
+		});
+		expect(response.headers).not.toHaveProperty('access-control-allow-credentials');
+	});
+
+	it('can read every kind of answer, with when to try again', async () => {
+		const limited = await buildApp({}, { limits: { ...addressLimits, requests: 4 } });
+		onTestFinished(() => limited.close());
+		const { rules, ballots } = polls['plurality/1'];
+		const payload = { rules, options, ballots, lotOrder };
+		const requests = [
+			{ method: 'GET', url: '/v1/methods' },
+			{ method: 'POST', url: '/v1/tally', payload },
+			{ method: 'POST', url: '/v1/tally', payload: {} },
+			{ method: 'POST', url: '/v1/tally', payload: 'x'.repeat(600_000) },
+			{ method: 'GET', url: '/v1/methods' },
+		] as const;
+		const statuses = [];
+		for (const request of requests) {
+			const response = await limited.inject({
+				...request,
+				headers: { origin, 'content-type': 'application/json' },
+			});
+			statuses.push(response.statusCode);
+			expect(response.headers).toMatchObject({
+				'access-control-allow-origin': '*',
+				'access-control-expose-headers': 'Retry-After',
+			});
+		}
+		expect(statuses).toStrictEqual([200, 200, 400, 413, 429]);
+	});
+
+	it('is told nothing of /health, which is outside the API', async () => {
+		const response = await app.inject({ url: '/health', headers: { origin } });
+		expect(response.headers).not.toHaveProperty('access-control-allow-origin');
+	});
 });
 
 function probeDocument(): Document {

@@ -1,6 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
+import cors, { type FastifyCorsOptions } from '@fastify/cors';
 import swagger from '@fastify/swagger';
 import type {
 	FastifyPluginCallbackTypebox,
@@ -40,6 +41,19 @@ function withDialect<Document extends { readonly openapi?: string }>(document: D
 
 // The API's routes, which buildApp registers under /v1. A new route is a module of its own, listed here, with a spec that injects through test-app.ts.
 const routes: readonly FastifyPluginCallbackTypebox<SandboxOptions>[] = [methods, tally, compare];
+
+// Lets a page on any site call the API from a browser (docs/api-conventions.md, "Calling from a browser"), without the browser's cookies or any other credentials, which the API doesn't use. Phase 5's polls will have callers to protect, and decide for themselves.
+const crossOrigin = {
+	origin: '*',
+	methods: ['GET', 'HEAD', 'POST'],
+	allowedHeaders: ['Content-Type'],
+	// The one header a page can't otherwise read that the API's answers use.
+	exposedHeaders: ['Retry-After'],
+	// How long a browser may go without asking again, in seconds: a day, though some stop at two hours.
+	maxAge: 86_400,
+	// Otherwise the plugin refuses an OPTIONS request that isn't a browser's in a body of its own.
+	strictPreflight: false,
+} as const satisfies FastifyCorsOptions;
 
 /** Fastify's options that callers may set. The rest decide how requests are validated, limited and answered with errors, and how the app closes, which the conventions fix. */
 export type AppOptions = Omit<
@@ -125,6 +139,8 @@ export async function buildApp(
 	// The API's own routes share a context, so that its limits on each address leave out /health, which monitoring asks for, and a route that doesn't exist, which costs nothing.
 	await app.register(
 		async (api) => {
+			// Before the limits, so that a page can read that it's reached one.
+			await api.register(cors, crossOrigin);
 			await api.register(addressLimiter, { budgets });
 			for (const route of routes) {
 				await api.register(route, { counter });

@@ -94,6 +94,10 @@ Every request has limits, so that none can cost the server more than a known amo
     - Behind a proxy, every request comes from the proxy's address, so `TRUSTED_PROXIES` names the proxies whose `X-Forwarded-For` the API believes ([`packages/api/README.md`](../packages/api/README.md#settings)).
 - A count that's waiting is dropped when its connection closes. When the API stops, running counts finish and waiting ones are an `unavailable`.
 
+## Calling from a browser
+
+A page on any site may call the routes under `/v1` from a browser, and read every answer, errors and `Retry-After` included. Each response has `Access-Control-Allow-Origin: *`, so a browser sends no cookies or other credentials with such a request. These routes know no caller and keep nothing, so another site could learn or change nothing through a visitor's browser, and what it asks for counts against the visitor's address. The polls of phase 5 will have callers to protect, and decide this again for themselves. `/health` isn't for pages, and an unknown route's 404 can't be read by one.
+
 ## Pagination
 
 - A list answers with `{ "items": [...], "nextCursor": "..." }`.
