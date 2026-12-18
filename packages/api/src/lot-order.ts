@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// A poll's lot order, drawn from its seed as tie-break framework version 1 says (docs/methods/tie-breaks/1.md, "The lot order"). The engine has no randomness of its own and doesn't hash, so whoever calls it draws the lot order and passes it in.
+// A poll's lot order, drawn from its seed as tie-break framework version 1 says (docs/methods/tie-breaks/1.md, "The lot order"). The engine has no randomness of its own and doesn't hash, so whoever calls it draws the lot order and passes it in. The engine's golden tests draw theirs the same way, in packages/engine/golden/lib/lot-order.ts, which the engine's rules keep out of its sources, so the two can't share one copy.
 
 import { createHash, randomBytes } from 'node:crypto';
 

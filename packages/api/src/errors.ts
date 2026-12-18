@@ -67,6 +67,9 @@ export type ErrorDetail = Static<typeof ErrorDetail>;
 /** The most `details` an error body holds. A route that finds more sends the first this many, so that a small request can't get a very large answer. */
 export const maxDetails = 20;
 
+// What `details` holds, up to its limit.
+const detailsDescription = `Where the request is wrong. Only on \`invalid_request\`: the first place it fails its schema, or each mistake a route finds in it, such as every rule a ballot breaks, up to ${String(maxDetails)}.`;
+
 const ErrorContent = Type.Object(
 	{
 		/** Which error it is, for the client to branch on: one of {@link ErrorCode}'s, for now. */
@@ -81,8 +84,7 @@ const ErrorContent = Type.Object(
 		details: Type.Optional(
 			Type.Array(ErrorDetail, {
 				maxItems: maxDetails,
-				description:
-					'Where the request is wrong. Only on `invalid_request`: the first place it fails its schema, or each mistake a route finds in it, such as every rule a ballot breaks, up to 20.',
+				description: detailsDescription,
 			}),
 		),
 	},
@@ -251,7 +253,7 @@ function codeFor(status: number): ErrorCode {
 	return code ?? 'invalid_request';
 }
 
-const schemaFailure = 'The request does not match its schema.';
+const schemaFailureMessage = 'The request does not match its schema.';
 
 /** A response for a thrown error. */
 interface ErrorResponse {
@@ -303,7 +305,7 @@ function toErrorResponse(error: unknown): ErrorResponse {
 	if (isValidationFailure(error)) {
 		return withCode(
 			'invalid_request',
-			schemaFailure,
+			schemaFailureMessage,
 			withoutAlternatives(error.validation).map((failure) =>
 				detail(error.validationContext, failure),
 			),
@@ -335,7 +337,7 @@ What the log records of an error thrown while handling a request: the error itse
 function logFields(error: unknown): LogFields {
 	return isValidationFailure(error)
 		? {
-				reason: schemaFailure,
+				reason: schemaFailureMessage,
 				schemaPaths: error.validation.map(
 					({ schemaPath }) => `${error.validationContext ?? 'request'}${schemaPath}`,
 				),

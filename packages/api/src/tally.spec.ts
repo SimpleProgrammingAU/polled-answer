@@ -3,6 +3,7 @@
 
 // POST /v1/tally, through the API as buildApp builds it. testApp checks every response against openapi.json.
 
+import path from 'node:path';
 import { Writable } from 'node:stream';
 
 import { count, countedSpecVersions, type CountInput } from '@polledanswer/engine';
@@ -11,7 +12,9 @@ import fc from 'fast-check';
 import type { InjectOptions } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 
+import { readText } from '../../../scripts/lib/workspace.ts';
 import { maxDetails } from './errors.ts';
+import { BooleanValue, CountValue, LabelsValue, RangeValue, SizeValue } from './method-files.ts';
 import { testApp } from './test-app.ts';
 
 // An error for the engine's count to throw, as a bug in it would, in place of counting.
@@ -137,7 +140,120 @@ function counted(input: CountInput): unknown {
 	return count(input);
 }
 
+/** A JSON file in docs/methods/, by its path there. */
+function methodFile(...segments: string[]): unknown {
+	const methods = path.resolve(import.meta.dirname, '../../../docs/methods');
+	return JSON.parse(readText(path.join(methods, ...segments)));
+}
+
+/** A parameter, as a method spec's files define one. */
+interface DefinedParameter {
+	readonly id: string;
+	readonly kind: string;
+}
+
+// The parameters each spec version the engine counts takes, each with its kind, from its method spec's files: its ballot type's that it doesn't fix, and those it adds (docs/methods/README.md, "A spec version").
+function parametersTaken(): ReadonlyMap<string, string> {
+	const ballotTypes = methodFile('ballot-types', '1.json') as {
+		readonly parameters: readonly DefinedParameter[];
+		readonly ballotTypes: readonly {
+			readonly id: string;
+			readonly parameters: readonly string[];
+		}[];
+	};
+	const kinds = new Map(ballotTypes.parameters.map(({ id, kind }) => [id, kind]));
+	const taken = new Map<string, string>();
+	for (const { method, specVersion } of countedSpecVersions) {
+		const entry = methodFile('specs', method, 'method.json') as { readonly ballotType: string };
+		const version = methodFile('specs', method, `${String(specVersion)}.json`) as {
+			readonly parameters: readonly DefinedParameter[];
+			readonly fixedParameters?: Readonly<Record<string, unknown>>;
+		};
+		const ballotType = ballotTypes.ballotTypes.find(({ id }) => id === entry.ballotType);
+		const fixed = new Set(Object.keys(version.fixedParameters ?? {}));
+		if (ballotType !== undefined) {
+			for (const id of ballotType.parameters) {
+				if (!fixed.has(id)) {
+					taken.set(id, kinds.get(id) ?? 'none');
+				}
+			}
+		}
+		for (const { id, kind } of version.parameters) {
+			taken.set(id, kind);
+		}
+	}
+	return taken;
+}
+
+// Each kind's schema, from the parameter format.
+const kindSchemas: Readonly<Record<string, object>> = {
+	boolean: BooleanValue,
+	count: CountValue,
+	range: RangeValue,
+	labels: LabelsValue,
+	size: SizeValue,
+};
+
+// A schema as the OpenAPI document writes it, without its description, which a parameter gives its own. @fastify/swagger writes a `const` as an `enum` of one value.
+function asDocumented(schema: unknown): unknown {
+	if (Array.isArray(schema)) {
+		return schema.map((item) => asDocumented(item));
+	}
+	if (typeof schema !== 'object' || schema === null) {
+		return schema;
+	}
+	const entries = Object.entries(schema).map(([key, value]): [string, unknown] =>
+		key === 'const' ? ['enum', [value]] : [key, asDocumented(value)],
+	);
+	return Object.fromEntries(entries);
+}
+
+function undescribed(schema: object): unknown {
+	const { description: _, ...rest } = schema as { readonly description?: unknown };
+	return asDocumented(structuredClone(rest));
+}
+
 describe('POST /v1/tally', () => {
+	it('takes the parameters of each spec version the engine counts, each in its kind, and no others', () => {
+		const document = methodFile('..', '..', 'packages', 'api', 'openapi.json') as {
+			readonly paths: {
+				readonly '/v1/tally': {
+					readonly post: {
+						readonly requestBody: {
+							readonly content: {
+								readonly 'application/json': {
+									readonly schema: {
+										readonly properties: {
+											readonly rules: {
+												readonly properties: {
+													readonly parameters: {
+														readonly properties: Readonly<
+															Record<string, object>
+														>;
+													};
+												};
+											};
+										};
+									};
+								};
+							};
+						};
+					};
+				};
+			};
+		};
+		const { properties } =
+			document.paths['/v1/tally'].post.requestBody.content['application/json'].schema
+				.properties.rules.properties.parameters;
+		const taken = parametersTaken();
+		expect(new Set(Object.keys(properties))).toStrictEqual(new Set(taken.keys()));
+		for (const [id, kind] of taken) {
+			expect(undescribed(properties[id] ?? {}), id).toStrictEqual(
+				undescribed(kindSchemas[kind] ?? {}),
+			);
+		}
+	});
+
 	it('has a poll here for each spec version the engine counts', () => {
 		const counts = countedSpecVersions.map(
 			({ method, specVersion }) => `${method}/${String(specVersion)}`,
@@ -307,17 +423,22 @@ describe('POST /v1/tally', () => {
 			'must be string,array,object',
 		],
 		[
-			'a score that is not an integer',
-			{
-				rules: {
-					method: 'score',
-					specVersion: 1,
-					parameters: polls['score/1']?.parameters,
-				},
-				ballots: [{ alice: 2.5 }],
-			},
+			'a score that is not an integer, as the engine says',
+			{ rules: scoreRules, ballots: [{ alice: 2.5 }] },
 			'/body/ballots/0/alice',
-			'must be integer',
+			'"alice"\'s score, 2.5, isn\'t an integer.',
+		],
+		[
+			'a score that is a string, as the engine says',
+			{ rules: scoreRules, ballots: [{ alice: '5' }] },
+			'/body/ballots/0/alice',
+			'"alice"\'s score is a string, not a number.',
+		],
+		[
+			'a score in the form of no ballot type',
+			{ rules: scoreRules, ballots: [{ alice: [5] }] },
+			'/body/ballots/0/alice',
+			'must be number,string',
 		],
 		[
 			'a field the request does not take',
@@ -359,6 +480,23 @@ describe('POST /v1/tally', () => {
 						message: '"erin" isn\'t one of the poll\'s options.',
 					},
 					{ path: '/body/ballots/1', message: 'It selects 2 options, not 1.' },
+				],
+			},
+		});
+	});
+
+	it('reports the first invalid ballot, as the engine finds it, whatever a later ballot holds', async () => {
+		await using api = await testApp();
+		const response = await api.inject(
+			tallying({ rules: scoreRules, ballots: [{ erin: 1 }, { alice: 2.5 }] }),
+		);
+		expect(response.json()).toMatchObject({
+			error: {
+				details: [
+					{
+						path: '/body/ballots/0/erin',
+						message: '"erin" isn\'t one of the poll\'s options.',
+					},
 				],
 			},
 		});

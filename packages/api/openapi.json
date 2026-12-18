@@ -616,7 +616,7 @@
 		"/v1/tally": {
 			"post": {
 				"summary": "Count ballots in the sandbox",
-				"description": "Counts the ballots under the rules given, as if they were a poll's, and answers with the result and the trace that explains it, in trace schema v1. Nothing is stored. The same request, with the same lot order, always gets the same answer. A request that can't be counted, such as one with an invalid ballot or a parameter its spec version doesn't take, is an `invalid_request` whose `details` say where: for an invalid ballot, each rule it breaks, and for anything else, the first mistake found.",
+				"description": "Counts the ballots under the rules given, as if they were a poll's, and answers with the result and the trace that explains it, in trace schema v1. Nothing is stored. The same request, with the same lot order, always gets the same answer. A request that can't be counted, such as one with an invalid ballot or a parameter its spec version doesn't take, is an `invalid_request` whose `details` say where: for an invalid ballot, each rule it breaks, and for anything else, the first mistake found. A ballot whose shape the schema refuses, such as a number, is reported before the engine checks the ballots in order.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -743,11 +743,9 @@
 												}
 											},
 											"additionalProperties": {
-												"type": "integer",
-												"minimum": -9007199254740991,
-												"maximum": 9007199254740991
+												"type": ["number", "string"]
 											},
-											"description": "A ballot, in its voting method's ballot type (docs/methods/ballot-types/1.md): for single choice, an option's identifier; for multi-choice, an array of them; for ranked, an array of them, most preferred first, in which a group of options ranked equally is an array of two or more; and for scored, an object of scores, by option."
+											"description": "A ballot, in its voting method's ballot type (docs/methods/ballot-types/1.md): for single choice, an option's identifier; for multi-choice, an array of them; for ranked, an array of them, most preferred first, in which a group of options ranked equally is an array of two or more; and for scored, an object of scores, by option. The schema checks only this much, and the engine the rest."
 										},
 										"description": "The ballots, each valid under the rules, in any order. None at all is counted too, and the lot order decides."
 									},

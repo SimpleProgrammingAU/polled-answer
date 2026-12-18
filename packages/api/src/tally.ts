@@ -21,7 +21,7 @@ import { drawLotOrder } from './lot-order.ts';
 import { BooleanValue, CountValue, RangeValue, SizeValue } from './method-files.ts';
 
 // The voting methods the engine counts some spec version of, each once.
-const methods = [...new Set(countedSpecVersions.map(({ method }) => method))];
+const countedMethods = [...new Set(countedSpecVersions.map(({ method }) => method))];
 
 /**
 A parameter, with a description of what it means, in place of its kind's.
@@ -69,7 +69,7 @@ const Parameters = Type.Object(
 const Rules = Type.Object(
 	{
 		/** The voting method's identifier. */
-		method: Type.Enum(methods, {
+		method: Type.Enum(countedMethods, {
 			description:
 				"The voting method's identifier, such as `instant-runoff`: one the engine counts.",
 		}),
@@ -89,20 +89,14 @@ const Rules = Type.Object(
 	},
 );
 
-// A ballot, checked here only for its outer shape, so that the engine, which checks the rest, gives its clearer messages. A list of types fails once, where the value stands.
+// A ballot, checked here only for its shape and what an array's entries are, so that the engine, which checks the rest ballot by ballot, gives its clearer messages. A scored ballot's values are any number or string, so the engine judges each score, and a grade once a spec version counts graded ballots. A list of types fails once, where the value stands.
 const Ballot = Type.Unsafe<unknown>({
 	type: ['string', 'array', 'object'],
 	items: { type: ['string', 'array'], items: { type: 'string' } },
-	patternProperties: {
-		'^': {
-			type: 'integer',
-			minimum: Number.MIN_SAFE_INTEGER,
-			maximum: Number.MAX_SAFE_INTEGER,
-		},
-	},
+	patternProperties: { '^': { type: ['number', 'string'] } },
 	additionalProperties: false,
 	description:
-		"A ballot, in its voting method's ballot type (docs/methods/ballot-types/1.md): for single choice, an option's identifier; for multi-choice, an array of them; for ranked, an array of them, most preferred first, in which a group of options ranked equally is an array of two or more; and for scored, an object of scores, by option.",
+		"A ballot, in its voting method's ballot type (docs/methods/ballot-types/1.md): for single choice, an option's identifier; for multi-choice, an array of them; for ranked, an array of them, most preferred first, in which a group of options ranked equally is an array of two or more; and for scored, an object of scores, by option. The schema checks only this much, and the engine the rest.",
 });
 
 // A lot order, as a request gives one.
@@ -197,7 +191,7 @@ export const tally: FastifyPluginCallbackTypebox = (app, _options, done) => {
 			schema: {
 				summary: 'Count ballots in the sandbox',
 				description:
-					"Counts the ballots under the rules given, as if they were a poll's, and answers with the result and the trace that explains it, in trace schema v1. Nothing is stored. The same request, with the same lot order, always gets the same answer. A request that can't be counted, such as one with an invalid ballot or a parameter its spec version doesn't take, is an `invalid_request` whose `details` say where: for an invalid ballot, each rule it breaks, and for anything else, the first mistake found.",
+					"Counts the ballots under the rules given, as if they were a poll's, and answers with the result and the trace that explains it, in trace schema v1. Nothing is stored. The same request, with the same lot order, always gets the same answer. A request that can't be counted, such as one with an invalid ballot or a parameter its spec version doesn't take, is an `invalid_request` whose `details` say where: for an invalid ballot, each rule it breaks, and for anything else, the first mistake found. A ballot whose shape the schema refuses, such as a number, is reported before the engine checks the ballots in order.",
 				body: TallyRequest,
 				response: { 200: TallyResponse },
 			},
