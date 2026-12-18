@@ -4,17 +4,12 @@
 // The sandbox's `POST /compare`, which counts one set of ballots under each of several rules, so that a difference between the results comes from the rules: the ballots are the same, every voting method counts their ballot type, and every count breaks its ties with the same lot order. Nothing is stored. It gives each result without its trace, which can be far larger: `POST /tally` gives one, for the same rules, ballots and lot order.
 
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
-import {
-	count,
-	countedSpecVersions,
-	InvalidBallotError,
-	type BallotTypeId,
-	type CountInput,
-} from '@polledanswer/engine';
+import { countedSpecVersions, type BallotTypeId } from '@polledanswer/engine';
 import type { Result } from '@polledanswer/schemas/trace/1';
 import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json' };
 import { Type } from 'typebox';
 
+import { refusedWith, type SandboxOptions } from './counter.ts';
 import { ApiError, errorContentOf, type ErrorBody, type ErrorDetail } from './errors.ts';
 import { sandboxLimits } from './limits.ts';
 import { drawLotOrder } from './lot-order.ts';
@@ -23,7 +18,6 @@ import {
 	limitsNote,
 	LotOrder,
 	Options,
-	refusalOf,
 	rulesReference,
 	type Rules,
 } from './sandbox.ts';
@@ -139,41 +133,10 @@ function checkBallotTypes(rules: readonly Rules[]): void {
 	}
 }
 
-/** What every count of a comparison shares: all of the engine's input but the rules. */
-interface SharedInput {
-	readonly options: readonly string[];
-	readonly ballots: readonly unknown[];
-	readonly lotOrder: readonly string[];
-}
-
-/**
-Counts the ballots under one of the request's rules.
-@param rules - The voting method, spec version and parameters to count under.
-@param rulesAt - Where the request's body holds them, such as `/rules/1`.
-@param shared - The options, ballots and lot order, which every count shares.
-@returns The count's result, or, when a ballot is invalid under the rules, the error that `POST /tally` would answer with.
-@throws An {@link ApiError}, an `invalid_request`, when the mistake is in the rules, the options or the lot order, whatever the ballots are.
-@throws An {@link Error} of any other kind, as the engine throws it, which only a bug does.
-*/
-function countUnder(rules: Rules, rulesAt: string, shared: SharedInput) {
-	const { method, specVersion } = rules;
-	try {
-		// The schema checks the request's shape, and the engine everything else, such as whether the spec version takes each parameter.
-		const { result } = count({ rules, ...shared } as CountInput);
-		return { method, specVersion, result };
-	} catch (error) {
-		const refusal = refusalOf(error, rulesAt);
-		if (error instanceof InvalidBallotError) {
-			return { method, specVersion, error: errorContentOf(refusal) };
-		}
-		throw refusal;
-	}
-}
-
 /**
 `POST /compare`, to be registered under `/v1`.
 @param app - The app, or the context within it, to add the route to. It must hold the sandbox's shared schemas, `ErrorBody`, and trace schema v1, which the answer refers to.
-@param _options - Unused: the plugin takes no options.
+@param options - What counts for it.
 @param done - Called once the route is added.
 @example
 ```ts
@@ -184,10 +147,10 @@ app.addSchema(traceSchema);
 app.addSchema({ $id: 'Rules', type: 'object' });
 app.addSchema({ $id: 'Ballot', type: ['string', 'array', 'object'] });
 app.addSchema({ $id: 'ErrorBody', type: 'object', properties: { error: { type: 'object' } } });
-await app.register(compare, { prefix: '/v1' });
+await app.register(compare, { prefix: '/v1', counter: () => Promise.reject(new Error('Nothing counts here.')) });
 ```
 */
-export const compare: FastifyPluginCallbackTypebox = (app, _options, done) => {
+export const compare: FastifyPluginCallbackTypebox<SandboxOptions> = (app, { counter }, done) => {
 	app.post(
 		'/compare',
 		{
@@ -198,14 +161,20 @@ export const compare: FastifyPluginCallbackTypebox = (app, _options, done) => {
 				response: { 200: CompareResponse },
 			},
 		},
-		(request) => {
+		async (request, reply) => {
 			const { rules, options, ballots } = request.body;
 			checkBallotTypes(rules);
 			const lotOrder = request.body.lotOrder ?? drawLotOrder(options);
-			const shared = { options, ballots, lotOrder };
-			const counts = rules.map((each, index) =>
-				countUnder(each, `/rules/${String(index)}`, shared),
+			const counted = await counter(
+				'countEach',
+				{ rules, options, ballots, lotOrder },
+				reply,
 			);
+			const counts = counted.map(({ method, specVersion, outcome }) => {
+				return 'value' in outcome
+					? { method, specVersion, result: outcome.value }
+					: { method, specVersion, error: errorContentOf(refusedWith(outcome.refusal)) };
+			});
 			return { counts, lotOrder };
 		},
 	);

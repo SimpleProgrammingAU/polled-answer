@@ -1,7 +1,9 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// What a request may hold (docs/api-conventions.md, "Limits"; ADR 0018). The numbers are the same in every deployment, since the OpenAPI document gives them, so none of them is a setting.
+// What a request may hold, and what counting it may use (docs/api-conventions.md, "Limits"; ADR 0018). The numbers are the same in every deployment, since the OpenAPI document gives them, so none of them is a setting.
+
+import type { PoolLimits } from './worker-pool.ts';
 
 /**
 The limits on every request, as Fastify's options name them.
@@ -28,3 +30,18 @@ export const sandboxLimits = {
 	/** Sets of rules in one comparison, each of which is a whole count. */
 	rules: 10,
 } as const;
+
+/**
+What the sandbox's counts may use. The largest request it accepts takes a few seconds, so only a busy server, or a mistake in the limits above, reaches the time or the memory.
+@enum
+*/
+export const countingLimits = {
+	/** Workers, and so counts at once. Two leave the rest of a small server for everything else it runs. */
+	workers: 2,
+	/** Counts waiting for a worker. When it's full, the next is a 503. */
+	queue: 20,
+	/** How long a count may run, in milliseconds, a whole comparison being one. */
+	milliseconds: 10_000,
+	/** How large a worker's heap may grow, in megabytes. */
+	megabytes: 256,
+} as const satisfies PoolLimits;

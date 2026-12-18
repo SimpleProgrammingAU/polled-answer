@@ -1,12 +1,11 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// What the sandbox's routes share: the schemas of what they count, and how the engine's refusal of a count is answered. `POST /tally` counts ballots under one poll's rules (tally.ts), and `POST /compare` the same ballots under each of several (compare.ts). Each takes what the engine's `count` does, so a path in the engine's input is a path in the request's body, but for the rules, which `POST /compare` lists.
+// What the sandbox's routes share: the schemas of what they count. `POST /tally` counts ballots under one poll's rules (tally.ts), and `POST /compare` the same ballots under each of several (compare.ts). Each takes what the engine's `count` does, so a path in the engine's input is a path in the request's body, but for the rules, which `POST /compare` lists.
 
-import { countedSpecVersions, InvalidBallotError, InvalidInputError } from '@polledanswer/engine';
+import { countedSpecVersions } from '@polledanswer/engine';
 import { Type, type Static, type TSchema } from 'typebox';
 
-import { ApiError, type ErrorDetail } from './errors.ts';
 import { requestLimits, sandboxLimits } from './limits.ts';
 import { BooleanValue, CountValue, RangeValue, SizeValue } from './method-files.ts';
 
@@ -128,37 +127,3 @@ export const LotOrder = Type.Array(Type.String(identifierLength), {
 	description:
 		'Every option, once, in the order that breaks the ties the rules leave, as tie-break framework version 1 says. Left out, one is drawn at random, and the answer gives it.',
 });
-
-// Where the engine's input holds the rules.
-const engineRules = '/rules';
-
-/**
-Turns the engine's refusal of a count into an `invalid_request`, saying where in the request the mistake is: each rule an invalid ballot breaks, or the one mistake in anything else. Any other error is the engine's own, and is thrown again, to be answered as `internal`.
-@param error - What the count threw.
-@param rulesAt - Where the request's body holds the rules it was counted under, such as `/rules/1` in a list of them. By default, where the engine's input does.
-@returns The refusal, to answer with or to throw.
-@throws An {@link Error} of any other kind, which is `error` itself, thrown again.
-@example
-```ts
-import { InvalidInputError } from '@polledanswer/engine';
-const refused = new InvalidInputError({ path: '/rules/specVersion', message: 'The engine counts no spec version 2 of borda.' });
-const { details } = refusalOf(refused, '/rules/1'); // [{ path: '/body/rules/1/specVersion', message: 'The engine counts no spec version 2 of borda.' }]
-```
-*/
-export function refusalOf(error: unknown, rulesAt = engineRules): ApiError {
-	if (error instanceof InvalidBallotError) {
-		const details: ErrorDetail[] = [];
-		for (const { path, message } of error.problems) {
-			details.push({ path: `/body${error.path}${path}`, message });
-		}
-		return new ApiError('invalid_request', 'A ballot is invalid.', { details });
-	}
-	if (error instanceof InvalidInputError) {
-		const path = error.path.startsWith(engineRules)
-			? `${rulesAt}${error.path.slice(engineRules.length)}`
-			: error.path;
-		const details = [{ path: `/body${path}`, message: error.message }];
-		return new ApiError('invalid_request', "The request can't be counted.", { details });
-	}
-	throw error;
-}

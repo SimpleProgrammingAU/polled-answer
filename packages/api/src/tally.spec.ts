@@ -4,10 +4,9 @@
 // POST /v1/tally, through the API as buildApp builds it. testApp checks every response against openapi.json.
 
 import { count, countedSpecVersions, type CountInput } from '@polledanswer/engine';
-import type * as Engine from '@polledanswer/engine';
 import fc from 'fast-check';
 import type { InjectOptions } from 'fastify';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { maxDetails } from './errors.ts';
 import { requestLimits, sandboxLimits } from './limits.ts';
@@ -22,22 +21,6 @@ import {
 	options,
 	polls,
 } from './test-sandbox.ts';
-
-// An error for the engine's count to throw, as a bug in it would, in place of counting.
-const bug = vi.hoisted((): { error: Error | undefined } => ({ error: undefined }));
-
-vi.mock('@polledanswer/engine', async (importOriginal) => {
-	const engine = await importOriginal<typeof Engine>();
-	return {
-		...engine,
-		count: (input: Parameters<typeof engine.count>[0]) => {
-			if (bug.error !== undefined) {
-				throw bug.error;
-			}
-			return engine.count(input);
-		},
-	};
-});
 
 const { rules: plurality } = polls['plurality/1'];
 const { rules: scoreRules } = polls['score/1'];
@@ -364,22 +347,18 @@ describe('POST /v1/tally', () => {
 	);
 
 	it('counts a poll as large as its limits allow, each name of as many characters as one may have', async () => {
-		// Characters beyond U+FFFF, which take two UTF-16 code units each and count once.
-		const longest = named(sandboxLimits.options).map((name) =>
-			name.padStart(sandboxLimits.identifierLength - 1, '-').concat('\u{1F5F3}'),
-		);
+		// Each ends with a character beyond U+FFFF, which takes two UTF-16 code units and counts once.
+		const padding = '-'.repeat(sandboxLimits.identifierLength - 3);
+		const names = named(sandboxLimits.options);
+		const longest = names.map((name) => `${padding}${name.padStart(2, '-')}\u{1F5F3}`);
 		const { rules } = polls['schulze/1'];
-		const ballots = Array.from({ length: sandboxLimits.ballots }, (_, index) => [
-			longest[index % longest.length],
-		]);
+		const ballots = Array.from({ length: sandboxLimits.ballots }, () => 'bob');
 		await using api = await testApp();
 		const everyOption = await api.inject(
 			tallying({ rules, options: longest, ballots: [longest], lotOrder: longest }),
 		);
 		expect(everyOption.json()).toMatchObject({ result: { elected: [longest[0]] } });
-		const everyBallot = await api.inject(
-			tallying({ rules: plurality, options, ballots: ballots.map(() => 'bob') }),
-		);
+		const everyBallot = await api.inject(tallying({ ballots }));
 		expect(everyBallot.json()).toMatchObject({ result: { elected: ['bob'] } });
 	});
 
@@ -490,18 +469,17 @@ describe('POST /v1/tally', () => {
 
 	it("answers an error of the engine's own, which only a bug throws, as internal, and logs it in full", async () => {
 		const logs = collecting();
-		await using api = await testApp({ logger: { level: 'info', stream: logs.stream } });
-		bug.error = new RangeError('A count needs at least one option to elect.');
-		try {
-			const response = await api.inject(tallying({}));
-			expect(response.statusCode).toBe(500);
-			expect(response.json()).toStrictEqual({
-				error: { code: 'internal', message: 'Something went wrong.' },
-			});
-		} finally {
-			bug.error = undefined;
-		}
+		await using api = await testApp(
+			{ logger: { level: 'info', stream: logs.stream } },
+			{ countWorker: new URL('test-bug-worker.ts', import.meta.url) },
+		);
+		const response = await api.inject(tallying({}));
+		expect(response.statusCode).toBe(500);
+		expect(response.json()).toStrictEqual({
+			error: { code: 'internal', message: 'Something went wrong.' },
+		});
 		expect(logs.text()).toContain('"msg":"request failed"');
 		expect(logs.text()).toContain('A count needs at least one option to elect.');
+		expect(logs.text()).toContain('test-bug-worker.ts');
 	});
 });

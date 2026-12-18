@@ -11,9 +11,10 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 
 import manifest from '../package.json' with { type: 'json' };
 import { compare } from './compare.ts';
+import { counterWith, type CountingTasks, type SandboxOptions } from './counter.ts';
 import { errorHandlers, errorOptions } from './errors.ts';
 import { jsonBodies } from './json-body.ts';
-import { requestLimits } from './limits.ts';
+import { countingLimits, requestLimits } from './limits.ts';
 import { methods } from './methods.ts';
 import { Ballot, Rules } from './sandbox.ts';
 import {
@@ -24,6 +25,7 @@ import {
 	schemaRules,
 } from './schema-rules.ts';
 import { tally } from './tally.ts';
+import { WorkerPool } from './worker-pool.ts';
 
 /**
 Declares the document's dialect after its OpenAPI version. `@fastify/swagger` drops `jsonSchemaDialect` from its `openapi` option.
@@ -36,7 +38,7 @@ function withDialect<Document extends { readonly openapi?: string }>(document: D
 }
 
 // The API's routes, which buildApp registers under /v1. A new route is a module of its own, listed here, with a spec that injects through test-app.ts.
-const routes: readonly FastifyPluginCallbackTypebox[] = [methods, tally, compare];
+const routes: readonly FastifyPluginCallbackTypebox<SandboxOptions>[] = [methods, tally, compare];
 
 /** Fastify's options that callers may set. The rest decide how requests are validated, limited and answered with errors, and how the app closes, which the conventions fix. */
 export type AppOptions = Omit<
@@ -47,19 +49,29 @@ export type AppOptions = Omit<
 	| keyof typeof requestLimits
 >;
 
+/** What specs change about the API, and nothing else does. */
+export interface SpecOptions {
+	/** The module each of the sandbox's workers runs, such as one that fails as a bug in the engine would. By default, the one that counts. */
+	readonly countWorker?: URL;
+}
+
 /**
 Builds the API, ready to `listen` or `inject` into, with each of its routes registered under `/v1`.
 
 The app holds every route to the schema rules (docs/api-conventions.md): `ready`, which `listen` and `inject` call, rejects when one is broken, naming what broke it.
 @param options - Fastify's options, such as its logger.
-@returns The app, with its plugins loaded.
+@param specOptions - What a spec changes.
+@returns The app, with its plugins loaded. Closing it lets the sandbox's running counts finish, and refuses those still waiting.
 @example
 ```ts no-run
 const app = await buildApp({ logger: true });
 await app.listen({ port: 3000 });
 ```
 */
-export async function buildApp(options: AppOptions = {}) {
+export async function buildApp(
+	options: AppOptions = {},
+	{ countWorker = new URL('count-worker.ts', import.meta.url) }: SpecOptions = {},
+) {
 	const app = Fastify({
 		...options,
 		...errorOptions,
@@ -98,9 +110,14 @@ export async function buildApp(options: AppOptions = {}) {
 	app.addSchema(Ballot);
 	app.addSchema(traceSchema);
 
+	// No worker starts until there's something to count.
+	const pool = new WorkerPool<CountingTasks>(countWorker, countingLimits);
+	app.addHook('preClose', () => pool.close());
+	const counter = counterWith(pool);
+
 	app.get('/health', { schema: { hide: true } }, () => ({ status: 'ok' }));
 	for (const route of routes) {
-		await app.register(route, { prefix: contractPath });
+		await app.register(route, { prefix: contractPath, counter });
 	}
 
 	return app;

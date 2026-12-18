@@ -8,6 +8,8 @@ import { Writable } from 'node:stream';
 import { countedSpecVersions, type CountedSpecVersion } from '@polledanswer/engine';
 import fc from 'fast-check';
 
+import { requestLimits, sandboxLimits } from './limits.ts';
+
 /** The options of every poll here. */
 export const options: readonly string[] = ['alice', 'bob', 'carol'];
 
@@ -120,6 +122,39 @@ named(3); // ['0', '1', '2']
 */
 export function named(size: number): string[] {
 	return Array.from({ length: size }, (_, index) => index.toString(36));
+}
+
+/**
+The largest request that `POST /v1/compare` takes, under the voting method that counts it the slowest, for what must hold while it's counted: as many sets of rules and options as there may be, and a body filled with ballots that each rank every option, no two in the same order.
+@returns The request's body, as JSON.
+@example
+```ts
+const { length } = largestComparison(); // 524288
+```
+*/
+export function largestComparison(): string {
+	const names = named(sandboxLimits.options);
+	const { rules } = polls['schulze/1'];
+	const ballots: string[][] = [];
+	const body = {
+		rules: Array.from({ length: sandboxLimits.rules }, () => rules),
+		options: names,
+		ballots,
+		lotOrder: names,
+	};
+	const random = fc.sample(fc.shuffledSubarray(names, { minLength: names.length }), {
+		numRuns: Math.floor(requestLimits.bodyLimit / JSON.stringify(names).length),
+		seed: 519,
+	});
+	let { length } = JSON.stringify(body);
+	for (const ballot of random) {
+		length += JSON.stringify(ballot).length + 1;
+		if (length > requestLimits.bodyLimit) {
+			break;
+		}
+		ballots.push(ballot);
+	}
+	return JSON.stringify(body).padEnd(requestLimits.bodyLimit);
 }
 
 const anyValue = fc.jsonValue({ maxDepth: 3 });

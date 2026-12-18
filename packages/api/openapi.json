@@ -31,7 +31,8 @@
 									"conflict",
 									"idempotency_key_reused",
 									"rate_limited",
-									"internal"
+									"internal",
+									"unavailable"
 								]
 							},
 							"message": {
@@ -715,7 +716,7 @@
 						}
 					},
 					"4XX": {
-						"description": "The request was rejected.",
+						"description": "The request was rejected. On a 429, `Retry-After` says in how many seconds to try again.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -725,7 +726,7 @@
 						}
 					},
 					"5XX": {
-						"description": "Something went wrong in the API.",
+						"description": "Something went wrong in the API. On a 503, it was too busy to answer, and `Retry-After` says in how many seconds to try again.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -813,7 +814,7 @@
 						}
 					},
 					"4XX": {
-						"description": "The request was rejected.",
+						"description": "The request was rejected. On a 429, `Retry-After` says in how many seconds to try again.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -823,7 +824,7 @@
 						}
 					},
 					"5XX": {
-						"description": "Something went wrong in the API.",
+						"description": "Something went wrong in the API. On a 503, it was too busy to answer, and `Retry-After` says in how many seconds to try again.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -963,7 +964,7 @@
 						}
 					},
 					"4XX": {
-						"description": "The request was rejected.",
+						"description": "The request was rejected. On a 429, `Retry-After` says in how many seconds to try again.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -973,7 +974,7 @@
 						}
 					},
 					"5XX": {
-						"description": "Something went wrong in the API.",
+						"description": "Something went wrong in the API. On a 503, it was too busy to answer, and `Retry-After` says in how many seconds to try again.",
 						"content": {
 							"application/json": {
 								"schema": {

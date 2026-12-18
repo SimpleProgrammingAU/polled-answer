@@ -1,16 +1,16 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// What the sandbox's routes share: the rules they take, checked against the method specs, and how the engine's refusals are answered. Each route's own spec tests it through the API.
+// What the sandbox's routes share: the rules they take, checked against the method specs. Each route's own spec tests it through the API.
 
 import path from 'node:path';
 
-import { countedSpecVersions, InvalidBallotError, InvalidInputError } from '@polledanswer/engine';
+import { countedSpecVersions } from '@polledanswer/engine';
 import { describe, expect, it } from 'vitest';
 
 import { readText } from '../../../scripts/lib/workspace.ts';
 import { BooleanValue, CountValue, LabelsValue, RangeValue, SizeValue } from './method-files.ts';
-import { refusalOf, Rules } from './sandbox.ts';
+import { Rules } from './sandbox.ts';
 
 /** A JSON file in docs/methods/, by its path there. */
 function methodFile(...segments: string[]): unknown {
@@ -82,47 +82,5 @@ describe('Rules', () => {
 				undescribed(kindSchemas[kind] ?? {}),
 			);
 		}
-	});
-});
-
-describe('refusalOf', () => {
-	const ballot = new InvalidBallotError({
-		index: 2,
-		problems: [
-			{ rule: 'repeat', path: '/1', message: 'Repeated.' },
-			{ rule: 'marked', path: '', message: 'Too many.' },
-		],
-	});
-
-	it('gives each rule an invalid ballot breaks, where it breaks it, wherever the rules are', () => {
-		for (const refusal of [refusalOf(ballot), refusalOf(ballot, '/rules/1')]) {
-			expect(refusal).toMatchObject({
-				code: 'invalid_request',
-				message: 'A ballot is invalid.',
-				details: [
-					{ path: '/body/ballots/2/1', message: 'Repeated.' },
-					{ path: '/body/ballots/2', message: 'Too many.' },
-				],
-			});
-		}
-	});
-
-	it.each([
-		['/rules/parameters/marked', undefined, '/body/rules/parameters/marked'],
-		['/rules/parameters/marked', '/rules/3', '/body/rules/3/parameters/marked'],
-		['/options/1', '/rules/3', '/body/options/1'],
-		['/lotOrder', '/rules/3', '/body/lotOrder'],
-	])('gives a mistake at %s, with the rules at %s, as %s', (at, rulesAt, place) => {
-		const refusal = refusalOf(new InvalidInputError({ path: at, message: 'Wrong.' }), rulesAt);
-		expect(refusal).toMatchObject({
-			code: 'invalid_request',
-			message: "The request can't be counted.",
-			details: [{ path: place, message: 'Wrong.' }],
-		});
-	});
-
-	it("throws any other error again, as a bug's", () => {
-		const bug = new RangeError('A count needs at least one option to elect.');
-		expect(() => refusalOf(bug)).toThrow(bug);
 	});
 });

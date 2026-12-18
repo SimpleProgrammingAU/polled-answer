@@ -3,19 +3,22 @@
 
 // Contract tests: the committed openapi.json must match the routes, be valid OpenAPI 3.1, describe everything it shows and leave responses open. Each route's own spec checks its real responses against it, through test-app.ts, as these tests do.
 
+import { subscribe, unsubscribe } from 'node:diagnostics_channel';
 import path from 'node:path';
 
 import { Validator } from '@seriousme/openapi-schema-validator';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import Fastify from 'fastify';
 import { Type } from 'typebox';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, onTestFinished } from 'vitest';
 
 import { readText } from '../../../scripts/lib/workspace.ts';
 import { buildApp } from './app.ts';
 import { escapeToken } from './json-pointer.ts';
+import { countingLimits } from './limits.ts';
 import { dialect } from './schema-rules.ts';
 import { checked, testApp } from './test-app.ts';
+import { largestComparison } from './test-sandbox.ts';
 
 interface Document {
 	readonly jsonSchemaDialect?: string;
@@ -343,6 +346,70 @@ describe('GET /health', () => {
 		const response = await app.inject({ method: 'GET', url: '/health?ts=1' });
 		expect(response.statusCode).toBe(200);
 	});
+});
+
+/**
+Serves the API on a real connection, and sends it the largest comparison it takes, some number of times at once.
+@param times - How many to send.
+@returns The app, its address, and each answer's status, once a route is handling each comparison.
+*/
+async function serveComparing(times: number) {
+	const served = await buildApp();
+	const address = await served.listen({ host: '127.0.0.1', port: 0 });
+	// Fastify says so on this channel as a route's handler starts, which asks for the count at once.
+	const started = Promise.withResolvers<undefined>();
+	let handling = 0;
+	const onStart = (): void => {
+		handling += 1;
+		if (handling === times) {
+			started.resolve(undefined);
+		}
+	};
+	const channel = 'tracing:fastify.request.handler:start';
+	subscribe(channel, onStart);
+	onTestFinished(async () => {
+		unsubscribe(channel, onStart);
+		await served.close();
+	});
+	const body = largestComparison();
+	const statuses = Array.from({ length: times }, async () => {
+		const { status } = await fetch(`${address}/v1/compare`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body,
+		});
+		return status;
+	});
+	await started.promise;
+	return { served, address, statuses };
+}
+
+describe('counting', () => {
+	it('leaves /health answering, over and over, while the largest comparison is counted', async () => {
+		const { address, statuses } = await serveComparing(1);
+		const counting = { isOver: false };
+		const counted = (async () => {
+			const answers = await Promise.all(statuses);
+			counting.isOver = true;
+			return answers;
+		})();
+		let answered = 0;
+		while (!counting.isOver) {
+			const { status } = await fetch(`${address}/health`);
+			expect(status).toBe(200);
+			answered += 1;
+		}
+		await expect(counted).resolves.toStrictEqual([200]);
+		// Had the count held the API up, /health would have answered once it ended.
+		expect(answered).toBeGreaterThan(10);
+	}, 30_000);
+
+	it('finishes as the app closes, if it has started, and is refused if it still waits', async () => {
+		const { served, statuses } = await serveComparing(countingLimits.workers + 1);
+		await served.close();
+		const answers = await Promise.all(statuses);
+		expect(answers.toSorted((a, b) => a - b)).toStrictEqual([200, 200, 503]);
+	}, 30_000);
 });
 
 function probeDocument(): Document {
