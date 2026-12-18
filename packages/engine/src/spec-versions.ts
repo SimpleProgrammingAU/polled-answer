@@ -13,6 +13,7 @@ import { rankedPairs1 } from './methods/ranked-pairs/1.ts';
 import { schulze1 } from './methods/schulze/1.ts';
 import { score1 } from './methods/score/1.ts';
 import type { Rules } from './rules.ts';
+import type { BallotTypeId } from './validity.ts';
 
 /**
 Each spec version that the engine counts, keyed by its voting method's identifier and its number,
@@ -36,26 +37,32 @@ export const specVersions: SpecVersions = {
 	'au-stv-senate/1': australianSenateStv1,
 };
 
-/** A spec version that the engine counts, named as a poll's rules name it. */
+/** A spec version that the engine counts, named as a poll's rules name it, and what its ballots are. */
 export interface CountedSpecVersion {
 	/** Its voting method's identifier, such as `plurality`. */
 	readonly method: Rules['method'];
 	/** Its number, from 1. */
 	readonly specVersion: Rules['specVersion'];
+	/** The ballot type its voting method counts, which is the same for each of the voting method's spec versions. */
+	readonly ballotType: BallotTypeId;
 }
 
 /**
-Each spec version that the engine counts, named as a poll's rules name it, such as
-`{ method: 'plurality', specVersion: 1 }`, in the order of the table that counts look up. It's made
-from that table, so it names every spec version a count counts, and no other.
+Each spec version that the engine counts, named as a poll's rules name it, with the ballot type it
+counts, such as `{ method: 'plurality', specVersion: 1, ballotType: 'single-choice' }`, in the order
+of the table that counts look up. It's made from that table, so it names every spec version a count
+counts, and no other. Two voting methods can count the same ballots only when their ballot types are
+the same, which the ballots can't show: `['alice', 'bob']` is a multi-choice ballot and a ranked one,
+and means something different as each.
 */
 export const countedSpecVersions: readonly CountedSpecVersion[] = Object.freeze(
-	Object.keys(specVersions).map((key) => {
+	Object.entries(specVersions).map(([key, { ballotType }]) => {
 		// Each key is the voting method's identifier and the spec version's number, as SpecVersions' type makes it.
 		const [method = '', number = ''] = key.split('/', 2);
 		return Object.freeze({
 			method: method as Rules['method'],
 			specVersion: Number(number) as Rules['specVersion'],
+			ballotType,
 		});
 	}),
 );
