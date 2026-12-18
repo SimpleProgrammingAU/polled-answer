@@ -18,7 +18,7 @@ The tally engine: it counts a poll's ballots under its voting method and explain
 | Copeland              | [1](../../docs/methods/specs/copeland/1.md)       | [`methods/copeland/1.ts`](src/methods/copeland/1.ts)             |
 | Australian Senate STV | [1](../../docs/methods/specs/au-stv-senate/1.md)  | [`methods/au-stv-senate/1.ts`](src/methods/au-stv-senate/1.ts)   |
 
-`countedSpecVersions` lists them as a poll's rules name them, such as `{ method: 'plurality', specVersion: 1 }`, so that whoever calls `count`, such as the API, can tell what it counts without counting. It's made from the same table, so it can't leave one out.
+`countedSpecVersions` lists them as a poll's rules name them, each with the ballot type it counts, such as `{ method: 'plurality', specVersion: 1, ballotType: 'single-choice' }`, so that whoever calls `count`, such as the API, can tell what it counts, and which voting methods count the same ballots, without counting. It's made from the same table, so it can't leave one out.
 
 These are every voting method in 1a to 1c of phase 3's build order in the [roadmap](../../docs/roadmap.md#phase-3-tally-engine). Those of 1d, which it specifies later, arrive as their counts are built. Before counting, each groups the ballots that mean the same, so that it handles each group once.
 

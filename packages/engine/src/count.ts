@@ -48,7 +48,7 @@ export {
 	type SenateBallotPaperMarks,
 	type SenateBallotPaperReading,
 } from './methods/au-stv-senate/1-papers.ts';
-export type { BallotProblem, ValidityRule } from './validity.ts';
+export type { BallotProblem, BallotTypeId, ValidityRule } from './validity.ts';
 export { countedSpecVersions, type CountedSpecVersion } from './spec-versions.ts';
 export { InvalidInputError, type InvalidInputOptions } from './invalid-input.ts';
 

@@ -53,6 +53,14 @@ describe('countedSpecVersions', () => {
 		},
 	);
 
+	it.each(countedSpecVersions)(
+		"gives $method's spec version $specVersion the ballot type its catalogue entry does",
+		({ method, ballotType }) => {
+			const entry = specFile(method, 'method.json') as { readonly ballotType: string };
+			expect(ballotType).toBe(entry.ballotType);
+		},
+	);
+
 	it("can't be changed by whoever imports it", () => {
 		expect(Object.isFrozen(countedSpecVersions)).toBe(true);
 		expect(countedSpecVersions.every((counted) => Object.isFrozen(counted))).toBe(true);
