@@ -8,6 +8,8 @@ Ballot types version 1 lets an option's identifier be any string that isn't empt
 
 Every request body is I-JSON ([RFC 7493](https://www.rfc-editor.org/rfc/rfc7493)). A body that repeats a member name in an object, or holds a string with a lone surrogate, is an `invalid_request` whose `details` point at it. `JSON.parse` keeps only the last of an object's members that share a name, so a scored ballot that names an option twice, which ballot types version 1 calls invalid, would be accepted as one that names it once. Every record is canonicalised with RFC 8785 (ADR 0006), which takes I-JSON. And a lone surrogate has no UTF-8 form, so no lot can be drawn for an option named with one (tie-break framework version 1).
 
+ADR 0018 amends this for the sandbox, which takes an identifier of up to 100 characters, whatever they are.
+
 ## Considered Options
 
 - **Refusing `__proto__`, `constructor` and `prototype` when a poll is created**: rejected. It would be a rule of the API's own on top of ballot types version 1, which another implementation wouldn't know, and only Fastify's parser needed it: the engine and trace schema v1 already handle these identifiers.

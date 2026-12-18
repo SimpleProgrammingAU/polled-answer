@@ -1,0 +1,30 @@
+// Copyright 2026 Sam Janda
+// SPDX-License-Identifier: Apache-2.0
+
+// What a request may hold (docs/api-conventions.md, "Limits"; ADR 0018). The numbers are the same in every deployment, since the OpenAPI document gives them, so none of them is a setting.
+
+/**
+The limits on every request, as Fastify's options name them.
+@enum
+*/
+export const requestLimits = {
+	/** The most bytes a request's body holds: 512 KB. A larger one is a 413. */
+	bodyLimit: 512 * 1024,
+	/** How long a request has to arrive, in milliseconds, headers and body, before it's a 408. Fastify sets no limit of its own, which would let slow requests hold connections open where no proxy stands in front. */
+	requestTimeout: 30_000,
+} as const;
+
+/**
+The most a request to the sandbox holds. Each bounds what a count costs, or how large its answer is, and from 1.0.0 lowering one breaks the API's clients.
+@enum
+*/
+export const sandboxLimits = {
+	/** Options in a poll, and so entries in a ballot. The time a count takes and the size of its trace grow with the square of them, or faster. */
+	options: 50,
+	/** Characters in an option's identifier, each a Unicode code point. A trace, and an error's message, repeat the identifier. */
+	identifierLength: 100,
+	/** Ballots in a poll. */
+	ballots: 10_000,
+	/** Sets of rules in one comparison, each of which is a whole count. */
+	rules: 10,
+} as const;

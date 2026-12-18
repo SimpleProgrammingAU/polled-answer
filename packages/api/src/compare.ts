@@ -16,9 +16,11 @@ import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json'
 import { Type } from 'typebox';
 
 import { ApiError, errorContentOf, type ErrorBody, type ErrorDetail } from './errors.ts';
+import { sandboxLimits } from './limits.ts';
 import { drawLotOrder } from './lot-order.ts';
 import {
 	ballotReference,
+	limitsNote,
 	LotOrder,
 	Options,
 	refusalOf,
@@ -37,6 +39,7 @@ const CompareRequest = Type.Object(
 		/** The rules to count under, one count for each. */
 		rules: Type.Array(rulesReference, {
 			minItems: 1,
+			maxItems: sandboxLimits.rules,
 			description:
 				'The rules to count under, one count for each, in the order the answer gives them. Every voting method must count the same ballot type. One may appear more than once, such as with other parameters.',
 		}),
@@ -44,6 +47,7 @@ const CompareRequest = Type.Object(
 		options: Options,
 		/** The ballots to count. */
 		ballots: Type.Array(ballotReference, {
+			maxItems: sandboxLimits.ballots,
 			description:
 				'The ballots, in any order, which every count counts. Rules under which one is invalid get an error in place of a result. None at all is counted too, and the lot order decides.',
 		}),
@@ -189,8 +193,7 @@ export const compare: FastifyPluginCallbackTypebox = (app, _options, done) => {
 		{
 			schema: {
 				summary: 'Compare voting methods in the sandbox',
-				description:
-					"Counts the same ballots under each of the rules given, as if they were a poll's, and answers with each result, side by side. Nothing is stored. Every count uses the same lot order, so a difference between two results comes from their rules, never from chance. Each result is the one `POST /v1/tally` gives for the same rules, ballots and lot order, which also gives the trace that explains it. Every voting method must count the same ballot type, such as ranked ballots. When a ballot is invalid under some of the rules, such as one that ranks options equally under `instant-runoff`, those counts have an `error` in place of a `result`, and the rest are still answered: the status is 200 even when every count has an error. Any other mistake is an `invalid_request` for the whole request, such as a parameter that a spec version doesn't take, or a ballot in the shape of no ballot type, such as a number.",
+				description: `Counts the same ballots under each of the rules given, as if they were a poll's, and answers with each result, side by side. Nothing is stored. Every count uses the same lot order, so a difference between two results comes from their rules, never from chance. Each result is the one \`POST /v1/tally\` gives for the same rules, ballots and lot order, which also gives the trace that explains it. Every voting method must count the same ballot type, such as ranked ballots. When a ballot is invalid under some of the rules, such as one that ranks options equally under \`instant-runoff\`, those counts have an \`error\` in place of a \`result\`, and the rest are still answered: the status is 200 even when every count has an error. Any other mistake is an \`invalid_request\` for the whole request, such as a parameter that a spec version doesn't take, or a ballot in the shape of no ballot type, such as a number. ${limitsNote}`,
 				body: CompareRequest,
 				response: { 200: CompareResponse },
 			},

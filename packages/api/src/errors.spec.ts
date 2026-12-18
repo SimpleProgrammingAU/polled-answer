@@ -321,6 +321,38 @@ describe('an error thrown by a route', () => {
 		},
 	);
 
+	it("is answered, as a schema failure on a member's name, with one detail, at the object that holds it", async () => {
+		const failure = failing(
+			{
+				keyword: 'maxLength',
+				instancePath: '/ballots/0',
+				schemaPath: 'Ballot/propertyNames/maxLength',
+				params: { limit: 100 },
+				message: 'must NOT have more than 100 characters',
+			},
+			{
+				keyword: 'propertyNames',
+				instancePath: '/ballots/0',
+				schemaPath: 'Ballot/propertyNames',
+				params: { propertyName: 'alice' },
+				message: 'property name must be valid',
+			},
+		);
+		await expect(answer(failure)).resolves.toMatchObject({
+			body: {
+				error: {
+					details: [
+						{
+							path: '/body/ballots/0',
+							message:
+								'has a member whose name must NOT have more than 100 characters',
+						},
+					],
+				},
+			},
+		});
+	});
+
 	it('names the request when a schema failure has no context', async () => {
 		const failure = Object.assign(new Error('invalid'), {
 			validation: [{ keyword: 'type', instancePath: '', schemaPath: '#/type', params: {} }],

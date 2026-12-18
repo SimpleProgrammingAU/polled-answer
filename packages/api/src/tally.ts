@@ -8,8 +8,16 @@ import { count, type Count, type CountInput } from '@polledanswer/engine';
 import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json' };
 import { Type } from 'typebox';
 
+import { sandboxLimits } from './limits.ts';
 import { drawLotOrder } from './lot-order.ts';
-import { ballotReference, LotOrder, Options, refusalOf, rulesReference } from './sandbox.ts';
+import {
+	ballotReference,
+	limitsNote,
+	LotOrder,
+	Options,
+	refusalOf,
+	rulesReference,
+} from './sandbox.ts';
 
 /** What `POST /tally` takes: what the engine's `count` takes, with the lot order optional. */
 const TallyRequest = Type.Object(
@@ -20,6 +28,7 @@ const TallyRequest = Type.Object(
 		options: Options,
 		/** The ballots to count. */
 		ballots: Type.Array(ballotReference, {
+			maxItems: sandboxLimits.ballots,
 			description:
 				'The ballots, each valid under the rules, in any order. None at all is counted too, and the lot order decides.',
 		}),
@@ -67,8 +76,7 @@ export const tally: FastifyPluginCallbackTypebox = (app, _options, done) => {
 		{
 			schema: {
 				summary: 'Count ballots in the sandbox',
-				description:
-					"Counts the ballots under the rules given, as if they were a poll's, and answers with the result and the trace that explains it, in trace schema v1. Nothing is stored. The same request, with the same lot order, always gets the same answer. A request that can't be counted, such as one with an invalid ballot or a parameter its spec version doesn't take, is an `invalid_request` whose `details` say where: for an invalid ballot, each rule it breaks, and for anything else, the first mistake found. A ballot whose shape the schema refuses, such as a number, is reported before the engine checks the ballots in order.",
+				description: `Counts the ballots under the rules given, as if they were a poll's, and answers with the result and the trace that explains it, in trace schema v1. Nothing is stored. The same request, with the same lot order, always gets the same answer. A request that can't be counted, such as one with an invalid ballot or a parameter its spec version doesn't take, is an \`invalid_request\` whose \`details\` say where: for an invalid ballot, each rule it breaks, and for anything else, the first mistake found. A ballot whose shape the schema refuses, such as a number, is reported before the engine checks the ballots in order. ${limitsNote}`,
 				body: TallyRequest,
 				response: { 200: TallyResponse },
 			},

@@ -109,6 +109,19 @@ export const polls: Readonly<
 	},
 };
 
+/**
+Names for a poll's options, each different and as short as it can be, for a poll of a given size.
+@param size - How many options the poll has.
+@returns The names: each place in the list, counting from 0, in base 36.
+@example
+```ts
+named(3); // ['0', '1', '2']
+```
+*/
+export function named(size: number): string[] {
+	return Array.from({ length: size }, (_, index) => index.toString(36));
+}
+
 const anyValue = fc.jsonValue({ maxDepth: 3 });
 const anyIdentifiers = fc.array(fc.oneof(fc.constantFrom(...options), fc.string()), {
 	maxLength: 4,

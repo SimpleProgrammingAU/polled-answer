@@ -72,6 +72,22 @@ When Node, Fastify or a Fastify plugin rejects a request before a route handles 
 
 [`packages/api/src/errors.ts`](../packages/api/src/errors.ts) answers every error the API sends, whichever way it reaches the client: thrown while a route handles a request, rejected by Fastify before routing, a route that doesn't exist, or a request too malformed to parse. Each takes its status, or its code when the status is Node's, Fastify's or a plugin's, from the table above. It logs each one: as an error when it's answered with a 5xx status, and as info otherwise. A rejection's log line holds nothing from the request's body, which can hold ballots. A request that fails its schema is logged by where in the schema it failed, such as `body#/properties/ballots/type`, or `body Ballot/type` when that's in a shared schema, never by where in the request, which can be an option's identifier. An `ApiError` is logged by its message, which quotes nothing from the request, without its `details`. An `error` inside a 200 isn't logged, since the request was answered. A 5xx is logged in full, since only a bug gets there, and fixing it needs the detail. Its spec tests each way against a bare Fastify. Node answers a few requests itself before the API sees them, such as one with no `Host` header (400) or an `Expect` header it doesn't know (417), with an empty body and no log line.
 
+## Limits
+
+Every request has limits, so that none can cost the server more than a known amount ([ADR 0018](adr/0018-the-sandboxs-limits-are-part-of-the-apis-contract.md)). They're the same in every deployment, and [`packages/api/src/limits.ts`](../packages/api/src/limits.ts) sets them.
+
+| What a request holds                                                                    | At most |
+| --------------------------------------------------------------------------------------- | ------- |
+| Its body, on any route                                                                  | 512 KB  |
+| Options, in the sandbox, and entries in a lot order, a ballot or a group ranked equally | 50      |
+| Characters in an option's identifier, in the sandbox, each a Unicode code point         | 100     |
+| Ballots, in the sandbox                                                                 | 10,000  |
+| Sets of rules, in `POST /v1/compare`                                                    | 10      |
+
+- A body that's too large is a 413, and anything else over a limit is an `invalid_request` that says where. The OpenAPI document gives each limit in its schemas, but the body's, which the routes' descriptions give.
+- From 1.0.0, raising a limit is an additive change, and lowering one is a breaking change.
+- A request has 30 seconds to arrive, headers and body, or it's a 408.
+
 ## Pagination
 
 - A list answers with `{ "items": [...], "nextCursor": "..." }`.

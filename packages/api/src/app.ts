@@ -13,6 +13,7 @@ import manifest from '../package.json' with { type: 'json' };
 import { compare } from './compare.ts';
 import { errorHandlers, errorOptions } from './errors.ts';
 import { jsonBodies } from './json-body.ts';
+import { requestLimits } from './limits.ts';
 import { methods } from './methods.ts';
 import { Ballot, Rules } from './sandbox.ts';
 import {
@@ -37,10 +38,13 @@ function withDialect<Document extends { readonly openapi?: string }>(document: D
 // The API's routes, which buildApp registers under /v1. A new route is a module of its own, listed here, with a spec that injects through test-app.ts.
 const routes: readonly FastifyPluginCallbackTypebox[] = [methods, tally, compare];
 
-/** Fastify's options that callers may set. The rest decide how requests are validated, errors answered and the app closed, which the conventions fix. */
+/** Fastify's options that callers may set. The rest decide how requests are validated, limited and answered with errors, and how the app closes, which the conventions fix. */
 export type AppOptions = Omit<
 	FastifyServerOptions,
-	'ajv' | keyof ReturnType<typeof schemaRuleOptions> | keyof typeof errorOptions
+	| 'ajv'
+	| keyof ReturnType<typeof schemaRuleOptions>
+	| keyof typeof errorOptions
+	| keyof typeof requestLimits
 >;
 
 /**
@@ -59,6 +63,7 @@ export async function buildApp(options: AppOptions = {}) {
 	const app = Fastify({
 		...options,
 		...errorOptions,
+		...requestLimits,
 		...schemaRuleOptions(),
 	}).withTypeProvider<TypeBoxTypeProvider>();
 

@@ -215,19 +215,32 @@ function isValidationFailure(error: unknown): error is ValidationFailure {
 }
 
 /**
-Leaves out the failures of a value's alternatives, where a schema lets it be one of several things, as `anyOf` and `oneOf` do. Ajv reports each alternative's failure before the union's own, and they contradict each other, so the value fails once, where it stands.
+Leaves out what Ajv reports beside the one failure a person needs. Where a schema lets a value be one of several things, as `anyOf` and `oneOf` do, Ajv reports each alternative's failure before the union's own, and they contradict each other, so the value fails once, where it stands. Where a schema limits an object's member names, as `propertyNames` does, Ajv reports what's wrong with the name, then that a name is wrong, which adds nothing.
 @param failures - What Ajv reported, in its order.
-@returns The failures, without those inside a union that failed.
+@returns The failures, without those inside a union that failed, or of `propertyNames` itself.
 */
-function withoutAlternatives(
+function withoutRepeats(
 	failures: readonly FastifySchemaValidationError[],
 ): readonly FastifySchemaValidationError[] {
 	const unions = failures
 		.filter(({ keyword }) => keyword === 'anyOf' || keyword === 'oneOf')
 		.map(({ schemaPath }) => `${schemaPath}/`);
-	return failures.filter(({ schemaPath }) =>
-		unions.every((union) => !schemaPath.startsWith(union)),
+	return failures.filter(
+		({ keyword, schemaPath }) =>
+			keyword !== 'propertyNames' && unions.every((union) => !schemaPath.startsWith(union)),
 	);
+}
+
+// Where in a schema a failure of one of an object's member names is, rather than of a value.
+const inPropertyNames = /\/propertyNames\/[^\/]+$/v;
+
+/**
+What was wrong where a request failed its schema, for a person to read. Ajv reports a member's name that a schema refuses at the object holding it, in the words it uses for a value, so this says that it's a name.
+@param failure - What Ajv reported.
+@returns Ajv's message, such as `must be >= 1`, or `has a member whose name must NOT have more than 100 characters`.
+*/
+function messageOf({ message = 'is invalid', schemaPath }: FastifySchemaValidationError): string {
+	return inPropertyNames.test(schemaPath) ? `has a member whose name ${message}` : message;
 }
 
 function detail(context: string | undefined, failure: FastifySchemaValidationError): ErrorDetail {
@@ -237,7 +250,7 @@ function detail(context: string | undefined, failure: FastifySchemaValidationErr
 		typeof property === 'string'
 			? `${failure.instancePath}/${escapeToken(property)}`
 			: failure.instancePath;
-	return { path: `/${context ?? 'request'}${pointer}`, message: failure.message ?? 'is invalid' };
+	return { path: `/${context ?? 'request'}${pointer}`, message: messageOf(failure) };
 }
 
 /**
@@ -319,7 +332,7 @@ function toErrorResponse(error: unknown): ErrorResponse {
 		return withCode(
 			'invalid_request',
 			schemaFailureMessage,
-			withoutAlternatives(error.validation).map((failure) =>
+			withoutRepeats(error.validation).map((failure) =>
 				detail(error.validationContext, failure),
 			),
 		);

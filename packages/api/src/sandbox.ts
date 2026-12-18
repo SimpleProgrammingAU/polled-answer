@@ -7,6 +7,7 @@ import { countedSpecVersions, InvalidBallotError, InvalidInputError } from '@pol
 import { Type, type Static, type TSchema } from 'typebox';
 
 import { ApiError, type ErrorDetail } from './errors.ts';
+import { requestLimits, sandboxLimits } from './limits.ts';
 import { BooleanValue, CountValue, RangeValue, SizeValue } from './method-files.ts';
 
 // The voting methods the engine counts some spec version of, each once.
@@ -82,12 +83,24 @@ export const Rules = Type.Object(
 /** A value {@link Rules} accepts. */
 export type Rules = Static<typeof Rules>;
 
-/** A ballot, checked only for its shape and what an array's entries are, so that the engine, which checks the rest ballot by ballot, gives its clearer messages. A scored ballot's values are any number or string, so the engine judges each score, and a grade once a spec version counts graded ballots. A list of types fails once, where the value stands. A shared schema, which a route refers to with {@link ballotReference}. */
+// The longest an option's identifier is, wherever a request holds one.
+const identifierLength = { maxLength: sandboxLimits.identifierLength };
+
+/** A ballot, checked only for its shape, its size and what an array's entries are, so that the engine, which checks the rest ballot by ballot, gives its clearer messages. A scored ballot's values are any number or string, so the engine judges each score, and a grade once a spec version counts graded ballots. A list of types fails once, where the value stands. A shared schema, which a route refers to with {@link ballotReference}. */
 export const Ballot = Type.Unsafe<unknown>({
 	$id: 'Ballot',
 	type: ['string', 'array', 'object'],
-	items: { type: ['string', 'array'], items: { type: 'string' } },
-	patternProperties: { '^': { type: ['number', 'string'] } },
+	...identifierLength,
+	maxItems: sandboxLimits.options,
+	items: {
+		type: ['string', 'array'],
+		...identifierLength,
+		maxItems: sandboxLimits.options,
+		items: { type: 'string', ...identifierLength },
+	},
+	maxProperties: sandboxLimits.options,
+	propertyNames: { type: 'string', ...identifierLength },
+	patternProperties: { '^': { type: ['number', 'string'], ...identifierLength } },
 	additionalProperties: false,
 	description:
 		"A ballot, in its voting method's ballot type (docs/methods/ballot-types/1.md): for single choice, an option's identifier; for multi-choice, an array of them; for ranked, an array of them, most preferred first, in which a group of options ranked equally is an array of two or more; and for scored, an object of scores, by option. The schema checks only this much, and the engine the rest.",
@@ -99,14 +112,19 @@ export const rulesReference = Type.Unsafe<Rules>(Type.Ref('Rules'));
 /** A reference to the shared {@link Ballot}. */
 export const ballotReference = Type.Unsafe<unknown>(Type.Ref('Ballot'));
 
+/** What each route's description ends with, since a body's size is the one limit its schema can't give. */
+export const limitsNote = `The body is at most ${String(requestLimits.bodyLimit / 1024)} KB, and the schema gives the most of everything in it.`;
+
 /** The options to elect from, as a request gives them. */
-export const Options = Type.Array(Type.String(), {
+export const Options = Type.Array(Type.String(identifierLength), {
+	maxItems: sandboxLimits.options,
 	description:
 		"The options, each named by its identifier, a string that isn't empty, once, in the order a trace lists totals in.",
 });
 
 /** A lot order, as a request gives one. */
-export const LotOrder = Type.Array(Type.String(), {
+export const LotOrder = Type.Array(Type.String(identifierLength), {
+	maxItems: sandboxLimits.options,
 	description:
 		'Every option, once, in the order that breaks the ties the rules leave, as tie-break framework version 1 says. Left out, one is drawn at random, and the answer gives it.',
 });

@@ -10,6 +10,7 @@ import type { InjectOptions } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 
 import { maxDetails, type ErrorBody } from './errors.ts';
+import { sandboxLimits } from './limits.ts';
 import { testApp } from './test-app.ts';
 import {
 	anyBody,
@@ -304,6 +305,22 @@ describe('POST /v1/compare', () => {
 
 	it.each([
 		['no rules', { rules: [] }, '/body/rules', 'must NOT have fewer than 1 items'],
+		[
+			'more rules than a comparison may have',
+			{ rules: Array.from({ length: sandboxLimits.rules + 1 }, () => schulze) },
+			'/body/rules',
+			'must NOT have more than 10 items',
+		],
+		[
+			// Before the sandbox had limits, this ran Node out of memory (KAN-519).
+			'thousands of rules and a very long name',
+			{
+				rules: Array.from({ length: 2000 }, () => borda),
+				ballots: [['x'.repeat(200_000)]],
+			},
+			'/body/rules',
+			'must NOT have more than 10 items',
+		],
 		[
 			'a voting method the engine does not count',
 			{ rules: [schulze, { ...schulze, method: 'sortition' }] },
