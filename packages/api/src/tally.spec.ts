@@ -135,6 +135,16 @@ function tallying(body: Readonly<Record<string, unknown>>): InjectOptions {
 	};
 }
 
+/** A request to count one scored ballot, written as JSON text, for one that JSON.stringify wouldn't write, among alice and bob. */
+function scoring(ballot: string): InjectOptions {
+	return {
+		method: 'POST',
+		url: '/v1/tally',
+		headers: { 'content-type': 'application/json' },
+		payload: `{"rules":${JSON.stringify(scoreRules)},"options":["alice","bob"],"ballots":[${ballot}],"lotOrder":["bob","alice"]}`,
+	};
+}
+
 /** What the engine gives for a count, which holds only what JSON can write. */
 function counted(input: CountInput): unknown {
 	return count(input);
@@ -500,6 +510,25 @@ describe('POST /v1/tally', () => {
 				],
 			},
 		});
+	});
+
+	it('refuses a scored ballot whose JSON repeats an option, and counts it without the repeat', async () => {
+		await using api = await testApp();
+		const repeated = await api.inject(scoring('{"alice":1,"bob":2,"alice":5}'));
+		expect(repeated.statusCode).toBe(400);
+		expect(repeated.json()).toMatchObject({
+			error: {
+				details: [
+					{
+						path: '/body/ballots/0/alice',
+						message: 'Its object already has a member of this name.',
+					},
+				],
+			},
+		});
+		const once = await api.inject(scoring('{"alice":1,"bob":2}'));
+		expect(once.statusCode).toBe(200);
+		expect(once.json()).toMatchObject({ result: { elected: ['bob'] } });
 	});
 
 	it(`gives no more than ${String(maxDetails)} of the rules a ballot breaks`, async () => {
