@@ -14,9 +14,6 @@ import { escapeToken } from './json-pointer.ts';
 // What starts a byte-order mark, which Fastify's parser skips, as RFC 8259 lets a parser do.
 const byteOrderMark = '\u{FEFF}';
 
-// Each token of a JSON text that a scan reads: a string, with its quotes, or a structural character. Numbers, `true`, `false` and `null` are left out, since a scan has no use for them, and so is `:`, since a member's name is the string that follows `{` or `,` in an object.
-const tokens = /"(?:[^"\\]|\\.)*"|[\[\]\{\},]/gv;
-
 /** Where a JSON text breaks I-JSON, as a JSON Pointer into it, and which rule it breaks. */
 interface Breach {
 	readonly path: string;
@@ -129,13 +126,42 @@ class Scan {
 }
 
 /**
+Finds where a string in a JSON text, which `JSON.parse` has accepted, closes: at the first quote after its opening one that no backslash escapes.
+@param text - The JSON text.
+@param opening - The index of the string's opening quote.
+@returns The index of its closing quote.
+*/
+function closingQuote(text: string, opening: number): number {
+	// Each quote or backslash, one at a time, since a pattern for a whole string backtracks once for each of its characters, which overflows V8's stack on a string of millions.
+	const quoteOrEscape = /["\\]/gv;
+	quoteOrEscape.lastIndex = opening + 1;
+	for (;;) {
+		const found = quoteOrEscape.exec(text);
+		assert.ok(found, 'Every string closes, once JSON.parse has accepted the text.');
+		if (found[0] === '"') {
+			return found.index;
+		}
+		// Past the backslash and the character it escapes.
+		quoteOrEscape.lastIndex = found.index + 2;
+	}
+}
+
+/**
 Finds the first place where a JSON text, which `JSON.parse` has accepted, breaks I-JSON (RFC 7493): a member name its object already has, or a string with a lone surrogate, which no UTF-8 can encode. `JSON.parse` keeps only the last member of a repeated name, and keeps a lone surrogate, so neither shows in what it gives.
 @param text - The JSON text.
 @returns Where it breaks I-JSON, and how, or nothing when it doesn't.
 */
 function breachOf(text: string): Breach | undefined {
 	const scan = new Scan();
-	for (const [token] of text.matchAll(tokens)) {
+	// Each token a scan reads starts at one of these: a string, read with its quotes to its closing one, or a structural character. Numbers, `true`, `false` and `null` are left out, since a scan has no use for them, and so is `:`, since a member's name is the string that follows `{` or `,` in an object.
+	const tokenStart = /[\[\]\{\},"]/gv;
+	for (let found = tokenStart.exec(text); found !== null; found = tokenStart.exec(text)) {
+		let [token] = found;
+		if (token === '"') {
+			const closing = closingQuote(text, found.index);
+			token = text.slice(found.index, closing + 1);
+			tokenStart.lastIndex = closing + 1;
+		}
 		const breach = scan.read(token);
 		if (breach !== undefined) {
 			return breach;

@@ -88,6 +88,7 @@ describe('a JSON body', () => {
 		['an object and the object in it', '{"alice":{"alice":1}}'],
 		['strings that hold structure', String.raw`{"x":"{\"a\":1,\"a\":2}","y":"],[{,"}`],
 		['an escaped quote ending a name', String.raw`{"a\"":1,"a":2}`],
+		['an escaped backslash ending a name', String.raw`{"a\\":1,"a":2}`],
 		['a surrogate pair, escaped', String.raw`{"\ud83d\ude00":"\ud83d\ude00"}`],
 	])('takes member names that differ, in %s', async (_, payload) => {
 		await expect(post(payload)).resolves.toMatchObject({ status: 200 });
@@ -146,6 +147,31 @@ describe('a JSON body', () => {
 			});
 		},
 	);
+
+	it.each([
+		['a string of 20 million characters', 'a'],
+		['a string of 10 million escapes', String.raw`\n`],
+	])('holding %s is read, not too long to scan', async (_, unit) => {
+		const long = unit.repeat(20_000_000 / unit.length);
+		const app = Fastify({ ...errorOptions, bodyLimit: 64 * 1024 * 1024 });
+		await app.register(errorHandlers);
+		await app.register(jsonBodies);
+		app.post('/length', (request) => ({ length: JSON.stringify(request.body).length }));
+		await using _app = app;
+		const response = await app.inject({
+			method: 'POST',
+			url: '/length',
+			headers: { 'content-type': 'application/json' },
+			payload: `{"x":"${long}","x":1}`,
+		});
+		expect(response.json()).toMatchObject({
+			error: {
+				details: [
+					{ path: '/body/x', message: 'Its object already has a member of this name.' },
+				],
+			},
+		});
+	});
 
 	it.each([
 		['empty', '', "Body cannot be empty when content-type is set to 'application/json'"],
