@@ -15,7 +15,7 @@ import { afterAll, describe, expect, it, onTestFinished } from 'vitest';
 import { readText } from '../../../scripts/lib/workspace.ts';
 import { buildApp } from './app.ts';
 import { escapeToken } from './json-pointer.ts';
-import { countingLimits } from './limits.ts';
+import { addressLimits, countingLimits } from './limits.ts';
 import { dialect } from './schema-rules.ts';
 import { checked, testApp } from './test-app.ts';
 import { largestComparison } from './test-sandbox.ts';
@@ -409,6 +409,50 @@ describe('counting', () => {
 		await served.close();
 		const answers = await Promise.all(statuses);
 		expect(answers.toSorted((a, b) => a - b)).toStrictEqual([200, 200, 503]);
+	}, 30_000);
+});
+
+describe('the limits on each address', () => {
+	it('hold for every route under /v1 together, each address by itself, and never for /health', async () => {
+		const limited = await buildApp();
+		onTestFinished(() => limited.close());
+		const ask = async (url: string, remoteAddress: string) => {
+			const { statusCode } = await limited.inject({ url, remoteAddress });
+			return statusCode;
+		};
+		const statuses = [];
+		for (let request = 0; request < addressLimits.requests; request += 1) {
+			statuses.push(await ask('/v1/methods', '192.0.2.1'));
+		}
+		expect(new Set(statuses)).toStrictEqual(new Set([200]));
+		const refused = await limited.inject({
+			method: 'POST',
+			url: '/v1/tally',
+			remoteAddress: '192.0.2.1',
+			payload: {},
+		});
+		expect(refused.statusCode).toBe(429);
+		expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+		expect(refused.json()).toStrictEqual({
+			error: {
+				code: 'rate_limited',
+				message: 'An address may make 120 requests a minute.',
+			},
+		});
+		await expect(ask('/health', '192.0.2.1')).resolves.toBe(200);
+		await expect(ask('/v1/methods', '192.0.2.2')).resolves.toBe(200);
+	});
+
+	it('include the time its counts take and the answers it is sent', async () => {
+		const payload = JSON.parse(largestComparison()) as Readonly<Record<string, unknown>>;
+		for (const limit of [{ counting: 1 }, { answers: 1 }]) {
+			const limits = { ...addressLimits, ...limit };
+			await using api = await testApp({}, { limits });
+			const count = { method: 'POST', url: '/v1/compare', payload } as const;
+			const first = await api.inject(count);
+			const second = await api.inject(count);
+			expect([first.statusCode, second.statusCode]).toStrictEqual([200, 429]);
+		}
 	}, 30_000);
 });
 

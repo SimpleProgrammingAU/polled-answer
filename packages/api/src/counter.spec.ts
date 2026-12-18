@@ -8,19 +8,26 @@ import { connect, type AddressInfo } from 'node:net';
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 
+import { AddressBudgets, type AddressLimits } from './address-budgets.ts';
 import { counterWith, refusedWith } from './counter.ts';
-import { errorHandlers, errorOptions } from './errors.ts';
+import { errorHandlers, errorOptions, type ErrorBody } from './errors.ts';
 import { collecting, options, polls } from './test-sandbox.ts';
 import { PoolError, type PoolFailure, type Turn } from './worker-pool.ts';
 
 const input = { rules: polls['plurality/1'].rules, options, ballots: [], lotOrder: options };
 
+const unlimited = { requests: Infinity, counting: Infinity, answers: Infinity };
+
 /** Builds the app, whose pool does what `run` says. */
-async function countingWith(run: (turn: Turn | undefined) => Promise<never>) {
+async function countingWith(
+	run: (turn: Turn | undefined) => Promise<never>,
+	limits: AddressLimits = unlimited,
+) {
 	const logs = collecting();
 	const app = Fastify({ ...errorOptions, logger: { level: 'info', stream: logs.stream } });
 	await app.register(errorHandlers);
-	const counter = counterWith({ run: (_name, _input, turn) => run(turn) });
+	const budgets = new AddressBudgets(limits);
+	const counter = counterWith({ run: (_name, _input, turn) => run(turn) }, budgets);
 	app.post('/count', (_request, reply) =>
 		counter('countOnce', input as Parameters<typeof counter<'countOnce'>>[1], reply),
 	);
@@ -50,6 +57,26 @@ describe('counterWith', () => {
 			expect(counting.logText()).toContain(`"msg":"${logged}"`);
 		},
 	);
+
+	it('charges the time each count runs to its address, and starts no more once it is used up', async () => {
+		const started: string[] = [];
+		await using counting = await countingWith(
+			(turn) => {
+				turn?.onStart?.();
+				started.push('count');
+				turn?.onEnd?.(600);
+				return Promise.reject(new PoolError('time'));
+			},
+			{ ...unlimited, counting: 1000 },
+		);
+		const codes = [];
+		for (let count = 0; count < 3; count += 1) {
+			const response = await counting.app.inject({ method: 'POST', url: '/count' });
+			codes.push(response.json<ErrorBody>().error.code);
+		}
+		expect(codes).toStrictEqual(['unavailable', 'unavailable', 'rate_limited']);
+		expect(started).toHaveLength(2);
+	});
 
 	it('gives up a count once the connection it would be answered on closes, and not before', async () => {
 		const turns: Turn[] = [];

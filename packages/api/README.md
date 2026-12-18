@@ -8,6 +8,15 @@ Polled Answer's HTTP API, served at `api.polledanswer.com`. Every route follows 
 - [`limits.ts`](src/limits.ts) holds every limit on a request ([API conventions](../../docs/api-conventions.md#limits)).
 - [`CHANGELOG.md`](CHANGELOG.md) lists each version's changes.
 
+## Settings
+
+Each is an environment variable, read as the API starts. A value it can't use stops it starting.
+
+| Setting           | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`            | The port to listen on, 3000 by default.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `TRUSTED_PROXIES` | The proxies in front of the API, as IP addresses or CIDR ranges separated by commas, such as `172.18.0.0/16`. None by default. The API [limits each address](../../docs/api-conventions.md#limits), and believes only these proxies when they say, in `X-Forwarded-For`, which address a request came from. Without it, everyone who comes through a proxy shares the proxy's limits. Name only proxies that add the address they were asked from to the header, as nginx does with `$proxy_add_x_forwarded_for`. |
+
 ## Adding a route
 
 1. Write it as a plugin in a module of its own in `src`, as [`methods.ts`](src/methods.ts) is, with its path given without `/v1`.

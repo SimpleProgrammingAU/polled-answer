@@ -10,11 +10,12 @@ import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json'
 import Fastify, { type FastifyServerOptions } from 'fastify';
 
 import manifest from '../package.json' with { type: 'json' };
+import { AddressBudgets, addressLimiter, type AddressLimits } from './address-budgets.ts';
 import { compare } from './compare.ts';
 import { counterWith, type CountingTasks, type SandboxOptions } from './counter.ts';
 import { errorHandlers, errorOptions } from './errors.ts';
 import { jsonBodies } from './json-body.ts';
-import { countingLimits, requestLimits } from './limits.ts';
+import { addressLimits, countingLimits, requestLimits } from './limits.ts';
 import { methods } from './methods.ts';
 import { Ballot, Rules } from './sandbox.ts';
 import {
@@ -53,6 +54,8 @@ export type AppOptions = Omit<
 export interface SpecOptions {
 	/** The module each of the sandbox's workers runs, such as one that fails as a bug in the engine would. By default, the one that counts. */
 	readonly countWorker?: URL;
+	/** What one address may use in a minute, such as without limit. By default, what `limits.ts` gives. */
+	readonly limits?: AddressLimits;
 }
 
 /**
@@ -70,7 +73,10 @@ await app.listen({ port: 3000 });
 */
 export async function buildApp(
 	options: AppOptions = {},
-	{ countWorker = new URL('count-worker.ts', import.meta.url) }: SpecOptions = {},
+	{
+		countWorker = new URL('count-worker.ts', import.meta.url),
+		limits = addressLimits,
+	}: SpecOptions = {},
 ) {
 	const app = Fastify({
 		...options,
@@ -87,8 +93,7 @@ export async function buildApp(
 			info: {
 				title: 'Polled Answer API',
 				version: manifest.version,
-				description:
-					'Polls whose results their audience can recompute and verify. See docs/api-conventions.md.',
+				description: `Polls whose results their audience can recompute and verify. See docs/api-conventions.md. In a minute, an address may make ${String(limits.requests)} requests, use ${String(limits.counting / 1000)} seconds of counting and be sent ${String(limits.answers / 1024 / 1024)} MB of answers. Past that, it gets a 429 whose \`Retry-After\` says in how many seconds to try again.`,
 				license: { name: 'Apache-2.0', identifier: 'Apache-2.0' },
 			},
 			servers: [{ url: 'https://api.polledanswer.com' }],
@@ -113,12 +118,20 @@ export async function buildApp(
 	// No worker starts until there's something to count.
 	const pool = new WorkerPool<CountingTasks>(countWorker, countingLimits);
 	app.addHook('preClose', () => pool.close());
-	const counter = counterWith(pool);
+	const budgets = new AddressBudgets(limits);
+	const counter = counterWith(pool, budgets);
 
 	app.get('/health', { schema: { hide: true } }, () => ({ status: 'ok' }));
-	for (const route of routes) {
-		await app.register(route, { prefix: contractPath, counter });
-	}
+	// The API's own routes share a context, so that its limits on each address leave out /health, which monitoring asks for, and a route that doesn't exist, which costs nothing.
+	await app.register(
+		async (api) => {
+			await api.register(addressLimiter, { budgets });
+			for (const route of routes) {
+				await api.register(route, { counter });
+			}
+		},
+		{ prefix: contractPath },
+	);
 
 	return app;
 }

@@ -294,8 +294,15 @@ function checking(app: FastifyInstance, checker: Checker): TestApp {
 // The committed document, which clients get, with the checker for it built once.
 const committed = checkerFor(openapi);
 
+// No limits on each address, since every request a spec makes comes from the same one, and a property's spec makes hundreds.
+const limits = {
+	requests: Infinity,
+	counting: Infinity,
+	answers: Infinity,
+};
+
 /**
-Builds the API, as `buildApp` does, for a route's spec, with every response it gives checked against the committed `openapi.json`: errors too, and errors from routes it doesn't have against `ErrorBody`.
+Builds the API, as `buildApp` does but without its limits on each address, for a route's spec, with every response it gives checked against the committed `openapi.json`: errors too, and errors from routes it doesn't have against `ErrorBody`.
 @param options - Fastify's options, as `buildApp` takes them, such as a logger whose lines a spec reads.
 @param specOptions - What the spec changes about the API, as `buildApp` takes it.
 @returns The API, which `inject` takes requests to. Disposing it closes it.
@@ -309,7 +316,7 @@ export async function testApp(
 	options: AppOptions = {},
 	specOptions: SpecOptions = {},
 ): Promise<TestApp> {
-	return checking(await buildApp(options, specOptions), committed);
+	return checking(await buildApp(options, { limits, ...specOptions }), committed);
 }
 
 /**

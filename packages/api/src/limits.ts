@@ -1,8 +1,9 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// What a request may hold, and what counting it may use (docs/api-conventions.md, "Limits"; ADR 0018). The numbers are the same in every deployment, since the OpenAPI document gives them, so none of them is a setting.
+// What a request may hold, what counting it may use, and what one address may ask for in a minute (docs/api-conventions.md, "Limits"; ADR 0018). The numbers are the same in every deployment, since the OpenAPI document gives them, so none of them is a setting.
 
+import type { AddressLimits } from './address-budgets.ts';
 import type { PoolLimits } from './worker-pool.ts';
 
 /**
@@ -45,3 +46,16 @@ export const countingLimits = {
 	/** How large a worker's heap may grow, in megabytes. */
 	megabytes: 256,
 } as const satisfies PoolLimits;
+
+/**
+What one address may use in a minute. They suit a class of 30 behind one address, each making 4 requests, none of them costly, while one caller who makes the largest requests gets at most a twelfth of the workers' time.
+@enum
+*/
+export const addressLimits = {
+	/** Requests to any route under `/v1`, refused ones included. */
+	requests: 120,
+	/** Time spent counting, in milliseconds. */
+	counting: 10_000,
+	/** Bytes of answers: 20 MB, which is about 3 megabits a second. A trace is quick to count, and slow to send. */
+	answers: 20 * 1024 * 1024,
+} as const satisfies AddressLimits;

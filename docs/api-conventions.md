@@ -89,6 +89,9 @@ Every request has limits, so that none can cost the server more than a known amo
 - From 1.0.0, raising a limit is an additive change, and lowering one is a breaking change.
 - A request has 30 seconds to arrive, headers and body, or it's a 408.
 - The sandbox counts in two worker threads, so that the API goes on answering everyone else, and 20 more counts can wait. A count that finds the queue full is an `unavailable`, and so is one stopped after 10 seconds or for needing more than 256 MB. The largest request allowed takes about 2 seconds on a development workstation (an i5-9600KF, measured on 2026-12-19) and fits in a heap of 24 MB.
+- In a minute, each address may make 120 requests to the routes under `/v1`, use 10 seconds of counting and be sent 20 MB of answers. Past any of them, its requests are a `rate_limited` until the minute that began with its first request ends, which `Retry-After` gives in seconds. A refused request counts, and so does the time of a count that's stopped. `/health` has no such limit.
+    - An address is an IPv4 address, or the /64 that an IPv6 address is in. It's not the caller, whom the API knows by their key or sign-in: a whole class can share one address.
+    - Behind a proxy, every request comes from the proxy's address, so `TRUSTED_PROXIES` names the proxies whose `X-Forwarded-For` the API believes ([`packages/api/README.md`](../packages/api/README.md#settings)).
 - A count that's waiting is dropped when its connection closes. When the API stops, running counts finish and waiting ones are an `unavailable`.
 
 ## Pagination
