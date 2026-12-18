@@ -83,6 +83,71 @@ describe('a JSON body', () => {
 	});
 
 	it.each([
+		['the same object', '{"alice":1,"bob":2}'],
+		['different objects', '[{"alice":1},{"alice":2}]'],
+		['an object and the object in it', '{"alice":{"alice":1}}'],
+		['strings that hold structure', String.raw`{"x":"{\"a\":1,\"a\":2}","y":"],[{,"}`],
+		['an escaped quote ending a name', String.raw`{"a\"":1,"a":2}`],
+		['a surrogate pair, escaped', String.raw`{"\ud83d\ude00":"\ud83d\ude00"}`],
+	])('takes member names that differ, in %s', async (_, payload) => {
+		await expect(post(payload)).resolves.toMatchObject({ status: 200 });
+	});
+
+	it.each([
+		['in an object', '{"alice":1,"alice":5}', '/alice'],
+		['in a ballot', '{"ballots":[{"alice":1},{"bob":1,"carol":2,"bob":2}]}', '/ballots/1/bob'],
+		['written with an escape', String.raw`{"a":1,"\u0061":2}`, '/a'],
+		['that a JSON Pointer escapes', '{"a/b~":1,"a/b~":2}', '/a~1b~0'],
+		['named __proto__', '{"__proto__":1,"__proto__":2}', '/__proto__'],
+		['after a nested object', '{"a":{"b":1,"c":[1,2]},"a":2}', '/a'],
+	])(
+		'is an invalid_request when it repeats a member name %s, pointing at it',
+		async (_, payload, at) => {
+			await expect(post(payload)).resolves.toEqual({
+				status: 400,
+				body: {
+					error: {
+						code: 'invalid_request',
+						message: "The request body isn't I-JSON (RFC 7493).",
+						details: [
+							{
+								path: `/body${at}`,
+								message: 'Its object already has a member of this name.',
+							},
+						],
+					},
+				},
+			});
+		},
+	);
+
+	it.each([
+		['an option', String.raw`{"options":["alice","\ud800"]}`, '/options/1', 'It holds'],
+		['the whole body', String.raw`"\udfff"`, '', 'It holds'],
+		['a high surrogate after a pair', String.raw`["\ud83d\ude00\ud83d"]`, '/0', 'It holds'],
+		['a member name', String.raw`{"alice":1,"\udc00":2}`, '/\u{DC00}', 'Its name holds'],
+	])(
+		'is an invalid_request when a string, %s, holds a lone surrogate, pointing at it',
+		async (_, payload, at, holds) => {
+			await expect(post(payload)).resolves.toEqual({
+				status: 400,
+				body: {
+					error: {
+						code: 'invalid_request',
+						message: "The request body isn't I-JSON (RFC 7493).",
+						details: [
+							{
+								path: `/body${at}`,
+								message: `${holds} a lone surrogate, which no UTF-8 can encode.`,
+							},
+						],
+					},
+				},
+			});
+		},
+	);
+
+	it.each([
 		['empty', '', "Body cannot be empty when content-type is set to 'application/json'"],
 		[
 			'not JSON',

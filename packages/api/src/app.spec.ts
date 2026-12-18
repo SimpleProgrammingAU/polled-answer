@@ -472,6 +472,31 @@ describe('a request that fails its schema', () => {
 	});
 });
 
+// json-body.spec.ts tests the API's JSON parser. This checks that buildApp installs it.
+describe('a JSON body that repeats a member name', () => {
+	it('is an invalid_request pointing at it, not one that keeps the last', async () => {
+		const response = await checkedProbe.inject({
+			method: 'POST',
+			url: '/echo',
+			headers: { 'content-type': 'application/json' },
+			payload: '{"count":5,"name":"A","tags":[],"note":null,"count":6}',
+		});
+		expect(response.statusCode).toBe(400);
+		expect(response.json()).toEqual({
+			error: {
+				code: 'invalid_request',
+				message: "The request body isn't I-JSON (RFC 7493).",
+				details: [
+					{
+						path: '/body/count',
+						message: 'Its object already has a member of this name.',
+					},
+				],
+			},
+		});
+	});
+});
+
 // errors.spec.ts tests how each error is answered. These check that buildApp installs its module: the handlers, and the options Fastify takes when an app is created, which arrive together, so one of them shows they all did. Each answer is also serialised by the error response the route's schema gained.
 describe('an error', () => {
 	it('from an unknown route is a not_found in the common body', async () => {

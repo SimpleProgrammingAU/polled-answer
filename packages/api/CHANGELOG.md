@@ -5,6 +5,7 @@ Changes to the API, by `info.version`. Before 1.0.0, a breaking change can land 
 ## Unreleased
 
 - A JSON body keeps a member named `__proto__`, or a `constructor` holding `prototype`, as a member like any other, for the route's schema to check, where Fastify's parser refused the body.
+- A JSON body that repeats a member name in an object, or holds a string with a lone surrogate, is an `invalid_request` whose `details` point at it, since request bodies are I-JSON (RFC 7493).
 
 ## 0.1.0
 
