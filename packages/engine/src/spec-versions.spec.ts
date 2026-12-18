@@ -6,6 +6,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { readText } from '../../../scripts/lib/workspace.ts';
+import { InvalidInputError } from './invalid-input.ts';
 import type { Rules } from './rules.ts';
 import { countedSpecVersions, specVersionOf, specVersions } from './spec-versions.ts';
 
@@ -65,16 +66,20 @@ describe('specVersionOf', () => {
 	});
 
 	it.each([
-		['a voting method named __proto__', '__proto__', 1],
-		['a voting method named toString', 'toString', 1],
-		['a voting method named constructor', 'constructor', 1],
-		['a spec version given as a string', 'plurality', '1'],
-		['a spec version the engine does not count', 'plurality', 2],
-		['a voting method given as a symbol', Symbol('plurality'), 1],
-		['a spec version given as a bigint', 'plurality', 1n],
-		['no spec version', 'plurality', undefined],
-	])('finds none for %s', (_, method, specVersion) => {
+		['a voting method named __proto__', '__proto__', 1, 'method'],
+		['a voting method named toString', 'toString', 1, 'method'],
+		['a voting method named constructor', 'constructor', 1, 'method'],
+		['a spec version given as a string', 'plurality', '1', 'specVersion'],
+		['a spec version the engine does not count', 'plurality', 2, 'specVersion'],
+		['a voting method given as a symbol', Symbol('plurality'), 1, 'method'],
+		['a voting method given as a symbol, with no spec version', Symbol('x'), 1n, 'method'],
+		['a spec version given as a bigint', 'plurality', 1n, 'specVersion'],
+		['no spec version', 'plurality', undefined, 'specVersion'],
+	])('finds none for %s, which is refused at it', (_, method, specVersion, at) => {
 		const rules = { method, specVersion, parameters: {} } as unknown as Rules;
-		expect(() => specVersionOf(rules)).toThrow(RangeError);
+		expect(() => specVersionOf(rules)).toThrow(InvalidInputError);
+		expect(() => specVersionOf(rules)).toThrow(
+			expect.objectContaining({ path: `/rules/${at}` }),
+		);
 	});
 });

@@ -1,6 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
+import { InvalidInputError } from './invalid-input.ts';
 import type { SpecVersion } from './method-count.ts';
 import { approval1 } from './methods/approval/1.ts';
 import { australianSenateStv1 } from './methods/au-stv-senate/1.ts';
@@ -62,11 +63,14 @@ export const countedSpecVersions: readonly CountedSpecVersion[] = Object.freeze(
 // The same, as a Map, so that a voting method named `__proto__` or `toString` finds nothing.
 const byKey = new Map<string, SpecVersion<Rules>>(Object.entries(specVersions));
 
+// The voting methods that the engine counts some spec version of.
+const methods = new Set<string>(countedSpecVersions.map(({ method }) => method));
+
 /**
 Finds the spec version that a poll's rules name, among those the engine counts.
 @param rules - What the poll is counted under: its voting method, spec version and parameters.
 @returns Its entry: the ballot type its voting method counts, the parameters it fixes, and its count.
-@throws A {@link RangeError} when the engine counts no such spec version, including when the spec version is given as a string, such as `'1'`, or when the voting method isn't named by a string or the spec version by a number.
+@throws An {@link InvalidInputError} when the engine counts no such spec version, including when the spec version is given as a string, such as `'1'`, or when the voting method isn't named by a string or the spec version by a number. Its path is `/rules/method` when the engine counts no spec version of the voting method, and `/rules/specVersion` otherwise.
 @example
 ```ts
 const { ballotType } = specVersionOf({ method: 'approval', specVersion: 1, parameters: { marked: { min: 1, max: 'all' } } }); // 'multi-choice'
@@ -75,20 +79,21 @@ const { ballotType } = specVersionOf({ method: 'approval', specVersion: 1, param
 export function specVersionOf(rules: Rules): SpecVersion<Rules> {
 	const { method, specVersion } = rules;
 	// A caller in JavaScript, or with JSON, could pass anything, and not every value can be written.
-	if (
-		typeof method !== 'string' ||
-		(typeof specVersion !== 'number' && typeof specVersion !== 'string')
-	) {
-		throw new RangeError(
-			"A poll's rules name their voting method with a string, and their spec version with a number.",
-		);
+	const message =
+		"A poll's rules name their voting method with a string, and their spec version with a number.";
+	if (typeof method !== 'string') {
+		throw new InvalidInputError({ path: '/rules/method', message });
+	}
+	if (typeof specVersion !== 'number' && typeof specVersion !== 'string') {
+		throw new InvalidInputError({ path: '/rules/specVersion', message });
 	}
 	// JSON, so that a spec version given as a string, such as `'1'`, names none.
 	const found = byKey.get(`${method}/${JSON.stringify(specVersion)}`);
 	if (found === undefined) {
-		throw new RangeError(
-			`The engine counts no spec version ${JSON.stringify(specVersion)} of ${method}.`,
-		);
+		throw new InvalidInputError({
+			path: methods.has(method) ? '/rules/specVersion' : '/rules/method',
+			message: `The engine counts no spec version ${JSON.stringify(specVersion)} of ${method}.`,
+		});
 	}
 	return found;
 }
