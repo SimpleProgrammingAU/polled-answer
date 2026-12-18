@@ -54,7 +54,8 @@
 										}
 									}
 								},
-								"description": "Where the request failed its schema. Only on `invalid_request`, and for now only the first failure found."
+								"maxItems": 20,
+								"description": "Where the request is wrong. Only on `invalid_request`: the first place it fails its schema, or each mistake a route finds in it, such as every rule a ballot breaks, up to 20."
 							}
 						},
 						"description": "What went wrong."
