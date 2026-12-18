@@ -4,7 +4,7 @@ Changes to the API, by `info.version`. Before 1.0.0, a breaking change can land 
 
 ## Unreleased
 
-- `POST /v1/tally`, the sandbox: it counts the ballots a request gives it, under the rules it gives, and answers with the result, its trace in trace schema v1, and the lot order it used, which it draws when the request gives none. A request it can't count is an `invalid_request` whose `details` say where.
+- `POST /v1/tally`, which counts the ballots a request gives it, under the rules it gives, keeping nothing, and answers with the result, its trace in trace schema v1, and the lot order it used, which it draws when the request gives none. A request it can't count is an `invalid_request` whose `details` say where.
 - `POST /v1/compare`, which counts the same ballots under each of several rules, with one lot order, and answers with each result. Every voting method must count the same ballot type. A count whose rules one of the ballots breaks has an `error` in place of its `result`, the one `POST /v1/tally` would answer with, and the rest are still answered.
 - `error.details` holds at most 20 entries, and a route may give one for each mistake it finds, such as every rule a ballot breaks. A value that could be one of several things, such as a `count`'s `min`, fails once where it stands, rather than once for each thing it isn't.
 - The log line of a rejected request holds nothing from its body: a schema failure is logged by where in the schema it failed, and an error's `details` aren't logged.

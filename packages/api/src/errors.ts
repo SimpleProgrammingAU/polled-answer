@@ -21,7 +21,7 @@ import { Type, type Static } from 'typebox';
 
 import { escapeToken } from './json-pointer.ts';
 
-/** The error codes the API sends. Clients treat any other code by its HTTP status. */
+/** The error codes the API sends. Clients treat any other code by its HTTP status or, inside a 200, as a failure of the one thing it's given for. */
 export const ErrorCode = Type.Enum([
 	'invalid_request',
 	'unauthenticated',
@@ -75,7 +75,7 @@ const ErrorContent = Type.Object(
 		/** Which error it is, for the client to branch on: one of {@link ErrorCode}'s, for now. */
 		code: Type.String({
 			description:
-				"Stable and machine-readable, in snake_case. Clients branch on this, never on `message`, and treat a code they don't know by its HTTP status.",
+				"Stable and machine-readable, in snake_case. Clients branch on this, never on `message`, and treat a code they don't know by its HTTP status or, inside a 200, as a failure of the one thing it's given for.",
 			examples: ErrorCode.enum,
 		}),
 		/** What went wrong, for a person to read. */
@@ -140,7 +140,7 @@ export interface ApiErrorOptions extends ErrorOptions {
 /**
 A failure to report to the client, such as an unknown cursor.
 
-Its code decides its status, so the two always agree with the conventions. Anything thrown that isn't an `ApiError` is a bug, and the client only learns that something went wrong. Its message is logged, so it never quotes the request: what was wrong with it goes in `details`, which aren't.
+Thrown, its code decides its status, so the two always agree with the conventions. Anything thrown that isn't an `ApiError` is a bug, and the client only learns that something went wrong. Its message is logged, so it never quotes the request: what was wrong with it goes in `details`, which aren't. A route that answers for several things at once sends one for each that failed inside a 200 instead, with {@link errorContentOf}, which sets no status and logs nothing.
 @example
 ```ts no-run
 throw new ApiError('invalid_request', 'No such cursor.');
@@ -151,12 +151,12 @@ export class ApiError extends Error {
 	readonly #details: readonly ErrorDetail[] | undefined;
 	/** Always `ApiError`, so that logs name the class. */
 	override readonly name = 'ApiError';
-	/** The `error.code` the client receives, which also sets the HTTP status. */
+	/** The `error.code` the client receives, which also sets the HTTP status when the error is thrown. */
 	readonly code: ErrorCode;
 
 	/**
 	Creates the error, for a route handler to throw.
-	@param code - The `error.code`, which also sets the HTTP status.
+	@param code - The `error.code`, which also sets the HTTP status when the error is thrown.
 	@param message - The `error.message`. The client reads it, and the logs record it, so it names nothing internal and quotes nothing from the request.
 	@param options - A `cause`, for the logs, and the `details` of an `invalid_request`, for the client alone.
 	*/

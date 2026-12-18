@@ -3,6 +3,7 @@
 
 // POST /v1/compare, through the API as buildApp builds it. testApp checks every response against openapi.json.
 
+import { countedSpecVersions } from '@polledanswer/engine';
 import type * as Engine from '@polledanswer/engine';
 import fc from 'fast-check';
 import type { InjectOptions } from 'fastify';
@@ -94,6 +95,13 @@ function electedBy({ counts }: Comparison): unknown {
 }
 
 describe('POST /v1/compare', () => {
+	it('is tested here with rules under every voting method the engine counts ranked ballots for', () => {
+		const counting = countedSpecVersions.filter(({ ballotType }) => ballotType === 'ranked');
+		expect(new Set(ranked.map(({ method }) => method))).toStrictEqual(
+			new Set(counting.map(({ method }) => method)),
+		);
+	});
+
 	it.each([
 		['ballots that every one of them counts', rankings],
 		['a ballot that some of them can not count', [...rankings, [['alice', 'bob'], 'carol']]],
@@ -177,6 +185,29 @@ describe('POST /v1/compare', () => {
 		const response = await api.inject(comparing({ rules }));
 		const { counts } = response.json<Comparison>();
 		expect(counts.map(({ result }) => result?.elected.length)).toStrictEqual(seats);
+	});
+
+	it('counts options named __proto__ and constructor, and gives them in results and errors', async () => {
+		const named = ['__proto__', 'constructor', 'alice'];
+		const ballots = [['__proto__', 'alice'], ['__proto__'], ['constructor']];
+		const everyOption = { marked: { min: 'all', max: 'all' }, equalRankings: false };
+		await using api = await testApp();
+		const response = await api.inject(
+			comparing({
+				rules: [instantRunoff, schulze, { ...borda, parameters: everyOption }],
+				options: named,
+				ballots,
+				lotOrder: named.toReversed(),
+			}),
+		);
+		expect(response.json()).toMatchObject({
+			counts: [
+				{ method: 'instant-runoff', result: { elected: ['__proto__'] } },
+				{ method: 'schulze', result: { elected: ['__proto__'] } },
+				{ method: 'borda', error: { details: [{ path: '/body/ballots/0' }] } },
+			],
+			lotOrder: ['alice', 'constructor', '__proto__'],
+		});
 	});
 
 	it('gives the error of each count whose rules a ballot breaks, at the first ballot that breaks them', async () => {
@@ -358,6 +389,23 @@ describe('POST /v1/compare', () => {
 		expect(logs.text()).toContain('request rejected');
 		expect(logs.text()).not.toContain('in-secret');
 	});
+
+	it.each([
+		[
+			'its rules',
+			{ rules: [{ ...schulze, method: 'sortition' }] },
+			'Rules/properties/method/enum',
+		],
+		['a ballot', { ballots: [5] }, 'Ballot/type'],
+	])(
+		'logs where in the schema a request fails within %s, which is a shared schema',
+		async (_, change, place) => {
+			const logs = collecting();
+			await using api = await testApp({ logger: { level: 'info', stream: logs.stream } });
+			await api.inject(comparing(change));
+			expect(logs.text()).toContain(`"schemaPaths":["body ${place}"]`);
+		},
+	);
 
 	it("answers an error of the engine's own in one count, which only a bug throws, as internal, and logs it in full", async () => {
 		const logs = collecting();

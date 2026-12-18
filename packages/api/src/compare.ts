@@ -57,25 +57,38 @@ const CompareRequest = Type.Object(
 const resultReference = Type.Unsafe<Result>(Type.Ref(`${traceSchema.$id}#/$defs/Result`));
 const errorReference = Type.Unsafe<ErrorBody['error']>(Type.Ref('ErrorBody#/properties/error'));
 
-/** One count of a comparison, as the answer gives it. */
-const ComparedCount = Type.Object(
+// Which count an entry of the answer is, whether it has a result or an error.
+const identity = {
+	/** The voting method's identifier. */
+	method: Type.String({
+		description: "The voting method's identifier, as its rules in the request give it.",
+	}),
+	/** The spec version counted under. */
+	specVersion: Type.Integer({
+		description: 'The spec version counted under, as its rules in the request give it.',
+	}),
+};
+
+/** A count that gives a result. */
+const CountWithResult = Type.Object(
 	{
-		/** The voting method's identifier. */
-		method: Type.String({
-			description: "The voting method's identifier, as its rules in the request give it.",
-		}),
-		/** The spec version counted under. */
-		specVersion: Type.Integer({
-			description: 'The spec version counted under, as its rules in the request give it.',
-		}),
-		/** What the count gives, unless a ballot is invalid under its rules. */
-		result: Type.Optional(resultReference),
-		/** Why the ballots can't be counted, when one is invalid under its rules. */
-		error: Type.Optional(errorReference),
+		...identity,
+		/** What the count gives. */
+		result: resultReference,
+	},
+	{ description: 'A count, with its result.' },
+);
+
+/** A count that can't be made, because a ballot is invalid under its rules. */
+const CountWithError = Type.Object(
+	{
+		...identity,
+		/** Why the ballots can't be counted. */
+		error: errorReference,
 	},
 	{
 		description:
-			"One count: the voting method and spec version it's under, and its `result` or, when a ballot is invalid under its rules, the `error` that `POST /v1/tally` would answer with for them.",
+			"A count that can't be made, because a ballot is invalid under its rules, with the `error` that `POST /v1/tally` would answer with for them.",
 	},
 );
 
@@ -83,8 +96,9 @@ const ComparedCount = Type.Object(
 const CompareResponse = Type.Object(
 	{
 		/** Each count, in the order the request gives the rules. */
-		counts: Type.Array(ComparedCount, {
-			description: 'Each count, in the order the request gives the rules.',
+		counts: Type.Array(Type.Union([CountWithResult, CountWithError]), {
+			description:
+				'Each count, in the order the request gives the rules, with its `result` or, when a ballot is invalid under its rules, an `error`.',
 		}),
 		/** The lot order every count used. */
 		lotOrder: Type.Array(Type.String(), {
@@ -122,9 +136,11 @@ function checkBallotTypes(rules: readonly Rules[]): void {
 }
 
 /** What every count of a comparison shares: all of the engine's input but the rules. */
-type SharedInput = Readonly<Record<'options' | 'lotOrder', readonly string[]>> & {
+interface SharedInput {
+	readonly options: readonly string[];
 	readonly ballots: readonly unknown[];
-};
+	readonly lotOrder: readonly string[];
+}
 
 /**
 Counts the ballots under one of the request's rules.
@@ -133,6 +149,7 @@ Counts the ballots under one of the request's rules.
 @param shared - The options, ballots and lot order, which every count shares.
 @returns The count's result, or, when a ballot is invalid under the rules, the error that `POST /tally` would answer with.
 @throws An {@link ApiError}, an `invalid_request`, when the mistake is in the rules, the options or the lot order, whatever the ballots are.
+@throws An {@link Error} of any other kind, as the engine throws it, which only a bug does.
 */
 function countUnder(rules: Rules, rulesAt: string, shared: SharedInput) {
 	const { method, specVersion } = rules;
@@ -173,7 +190,7 @@ export const compare: FastifyPluginCallbackTypebox = (app, _options, done) => {
 			schema: {
 				summary: 'Compare voting methods in the sandbox',
 				description:
-					"Counts the same ballots under each of the rules given, as if they were a poll's, and answers with each result, side by side. Nothing is stored. Every count uses the same lot order, so a difference between two results comes from their rules, never from chance. Each result is the one `POST /v1/tally` gives for the same rules, ballots and lot order, which also gives the trace that explains it. Every voting method must count the same ballot type, such as ranked ballots. When a ballot is invalid under some of the rules, such as one that ranks options equally under `instant-runoff`, those counts have an `error` in place of a `result`, and the rest are still answered: the status is 200 even when every count has an error. Any other mistake, such as a parameter that a spec version doesn't take, is an `invalid_request` for the whole request.",
+					"Counts the same ballots under each of the rules given, as if they were a poll's, and answers with each result, side by side. Nothing is stored. Every count uses the same lot order, so a difference between two results comes from their rules, never from chance. Each result is the one `POST /v1/tally` gives for the same rules, ballots and lot order, which also gives the trace that explains it. Every voting method must count the same ballot type, such as ranked ballots. When a ballot is invalid under some of the rules, such as one that ranks options equally under `instant-runoff`, those counts have an `error` in place of a `result`, and the rest are still answered: the status is 200 even when every count has an error. Any other mistake is an `invalid_request` for the whole request, such as a parameter that a spec version doesn't take, or a ballot in the shape of no ballot type, such as a number.",
 				body: CompareRequest,
 				response: { 200: CompareResponse },
 			},

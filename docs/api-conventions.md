@@ -11,7 +11,7 @@ How Polled Answer's HTTP API is shaped. Every route follows these, and `packages
     - Additive changes stay in `/v1` and raise the minor version. They are new routes, new optional request fields, new response fields and new error codes.
     - A breaking change raises the major version and is served under `/v2`, alongside `/v1`. Breaking changes include removing or renaming a route, field or code, changing a field's type or meaning, and accepting less than before.
     - A route being retired answers with a `Deprecation` header ([RFC 9745](https://www.rfc-editor.org/rfc/rfc9745)) and a `Sunset` header ([RFC 8594](https://www.rfc-editor.org/rfc/rfc8594)) at least **6 months** before it stops, and the changelog says so.
-- Clients ignore response fields they don't know, and treat an error code they don't know by its HTTP status.
+- Clients ignore response fields they don't know, and treat an error code they don't know by its HTTP status or, inside a 200, as a failure of the one thing it's given for ([Errors](#errors)).
 - [Versioning](versioning.md) says when a package release happens, what a patch version means, and how long an old major version is supported.
 
 ## Resources and fields
@@ -55,7 +55,7 @@ Every error has the same body, which matches SPAU's APIs so `spau-api-polls` can
     - Validation stops at the first failure, so a request that fails its schema has one entry. Where a schema lets a value be one of several things, such as a number or `"all"`, the value fails once, where it stands, rather than once for each thing it isn't.
     - A route that checks more than its schema can give an entry for each mistake it finds, such as every rule a ballot breaks.
     - `details` holds at most 20 entries, so that a small request can't get a very large answer.
-- A route that answers for several things at once, such as each count of `POST /v1/compare`, can fail for one and not the rest. It then answers 200, and gives that one an `error` in place of its result: the same `error` object, with paths into the same request, that a route answering for it alone would send. It's still a 200 when every one of them failed. A mistake in the request itself, such as a parameter that a spec version doesn't take, still fails the whole request.
+- A route that answers for several things at once, such as each count of `POST /v1/compare`, can fail for one and not the rest. It then answers 200, and gives that one an `error` in place of its result: the same `error` object, with paths into the same request, that a route answering for it alone would send. It's still a 200 when every one of them failed, so a client takes an `error` there as a failure whatever its code, including one it doesn't know. A mistake in the request itself, such as a parameter that a spec version doesn't take, still fails the whole request.
 
 | Status | Code                     | When                                                                                                                                                             |
 | ------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |

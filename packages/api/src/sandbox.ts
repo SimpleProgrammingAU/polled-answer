@@ -102,7 +102,7 @@ export const ballotReference = Type.Unsafe<unknown>(Type.Ref('Ballot'));
 /** The options to elect from, as a request gives them. */
 export const Options = Type.Array(Type.String(), {
 	description:
-		"The options, each named by its identifier, a string that isn't empty, once, in the order the trace lists totals in.",
+		"The options, each named by its identifier, a string that isn't empty, once, in the order a trace lists totals in.",
 });
 
 /** A lot order, as a request gives one. */
@@ -110,10 +110,6 @@ export const LotOrder = Type.Array(Type.String(), {
 	description:
 		'Every option, once, in the order that breaks the ties the rules leave, as tie-break framework version 1 says. Left out, one is drawn at random, and the answer gives it.',
 });
-
-function detailAt(path: string, message: string): ErrorDetail {
-	return { path, message };
-}
 
 // Where the engine's input holds the rules.
 const engineRules = '/rules';
@@ -133,17 +129,17 @@ const { details } = refusalOf(refused, '/rules/1'); // [{ path: '/body/rules/1/s
 */
 export function refusalOf(error: unknown, rulesAt = engineRules): ApiError {
 	if (error instanceof InvalidBallotError) {
-		const at = `/body${error.path}`;
-		const details = error.problems.map(({ path, message }) =>
-			detailAt(`${at}${path}`, message),
-		);
+		const details: ErrorDetail[] = [];
+		for (const { path, message } of error.problems) {
+			details.push({ path: `/body${error.path}${path}`, message });
+		}
 		return new ApiError('invalid_request', 'A ballot is invalid.', { details });
 	}
 	if (error instanceof InvalidInputError) {
 		const path = error.path.startsWith(engineRules)
 			? `${rulesAt}${error.path.slice(engineRules.length)}`
 			: error.path;
-		const details = [detailAt(`/body${path}`, error.message)];
+		const details = [{ path: `/body${path}`, message: error.message }];
 		return new ApiError('invalid_request', "The request can't be counted.", { details });
 	}
 	throw error;

@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The sandbox: `POST /tally` counts the ballots a request gives it, under the rules it gives, as if they were a poll's, and answers with the result and the trace that explains it. Nothing is stored. The request is what the engine's `count` takes, so a path in the engine's input is the same path in the request's body.
+// The sandbox's `POST /tally`, which counts the ballots a request gives it, under the rules it gives, as if they were a poll's, and answers with the result and the trace that explains it. Nothing is stored. The request is what the engine's `count` takes, so a path in the engine's input is the same path in the request's body.
 
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import { count, type Count, type CountInput } from '@polledanswer/engine';
