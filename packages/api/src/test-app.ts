@@ -10,6 +10,7 @@ import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fas
 import openapi from '../openapi.json' with { type: 'json' };
 import { buildApp, type AppOptions, type SpecOptions } from './app.ts';
 import { escapeToken } from './json-pointer.ts';
+import { noAddressLimits } from './test-sandbox.ts';
 
 /** The parts of an OpenAPI document the check reads. Ajv reads the rest, such as the schemas a `$ref` names. */
 export interface OpenApiDocument {
@@ -294,13 +295,6 @@ function checking(app: FastifyInstance, checker: Checker): TestApp {
 // The committed document, which clients get, with the checker for it built once.
 const committed = checkerFor(openapi);
 
-// No limits on each address, since every request a spec makes comes from the same one, and a property's spec makes hundreds.
-const limits = {
-	requests: Infinity,
-	counting: Infinity,
-	answers: Infinity,
-};
-
 /**
 Builds the API, as `buildApp` does but without its limits on each address, for a route's spec, with every response it gives checked against the committed `openapi.json`: errors too, and errors from routes it doesn't have against `ErrorBody`.
 @param options - Fastify's options, as `buildApp` takes them, such as a logger whose lines a spec reads.
@@ -316,7 +310,10 @@ export async function testApp(
 	options: AppOptions = {},
 	specOptions: SpecOptions = {},
 ): Promise<TestApp> {
-	return checking(await buildApp(options, { limits, ...specOptions }), committed);
+	return checking(
+		await buildApp(options, { limits: noAddressLimits, ...specOptions }),
+		committed,
+	);
 }
 
 /**

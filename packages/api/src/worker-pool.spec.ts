@@ -83,6 +83,38 @@ describe('WorkerPool', () => {
 		expect(order).toStrictEqual(['one', 'two', 'three']);
 	});
 
+	it('lets whoever has work waiting take turns', async () => {
+		const pool = poolOf();
+		const held = hold(pool);
+		const order: string[] = [];
+		const waiting = ['a1', 'a2', 'a3', 'b1'].map((input) => {
+			return pool.run('echo', input, {
+				owner: input.slice(0, 1),
+				onStart: () => {
+					order.push(input);
+				},
+			});
+		});
+		held.letGo();
+		await Promise.all(waiting);
+		expect(order).toStrictEqual(['a1', 'b1', 'a2', 'a3']);
+	});
+
+	it('makes room in a full queue for somebody with less waiting, refusing the newest work of whoever has the most', async () => {
+		const pool = poolOf({ queue: 3 });
+		const held = hold(pool);
+		const [first, second, third] = ['one', 'two', 'three'].map((input) =>
+			pool.run('echo', input, { owner: 'greedy' }),
+		);
+		const other = pool.run('echo', 'other', { owner: 'other' });
+		await expect(third).rejects.toMatchObject({ reason: 'full' });
+		await expect(pool.run('echo', 'four', { owner: 'greedy' })).rejects.toMatchObject({
+			reason: 'full',
+		});
+		held.letGo();
+		await expect(Promise.all([first, second, other])).resolves.toHaveLength(3);
+	});
+
 	it('refuses work once its queue is full', async () => {
 		const pool = poolOf({ queue: 1 });
 		const held = hold(pool);

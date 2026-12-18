@@ -1,9 +1,11 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// A pool of worker threads, for work that would otherwise stop the API answering anyone else while it runs. Work waits in a queue of limited length, and each piece of it is stopped when it runs for too long or needs too much memory, which only ends its worker. It knows nothing of counting: count-worker.ts says what the sandbox's workers do. Both threads load this module, so it imports only Node's own.
+// A pool of worker threads, for work that would otherwise stop the API answering anyone else while it runs. Work waits in a queue of limited length, and each piece of it is stopped when it runs for too long or needs too much memory, which only ends its worker. It knows nothing of counting: count-worker.ts says what the sandbox's workers do. Both threads load this module, so it imports only Node's own and the queue.
 
 import { Worker, type MessagePort } from 'node:worker_threads';
+
+import { FairQueue } from './fair-queue.ts';
 
 /** What a pool's workers can do: functions, by name, that each take and give what `postMessage` can copy, such as plain data. */
 export type Tasks = Readonly<Record<string, (input: never) => unknown>>;
@@ -23,7 +25,7 @@ export interface PoolLimits {
 /**
 Why a pool didn't finish a piece of work, apart from an error of the work's own:
 
-- `full`: as much work as the queue holds was waiting already.
+- `full`: as much work as the queue holds was waiting already, or it gave up its place to somebody with less waiting.
 - `closing`: the pool was closing, or began to while the work waited.
 - `abandoned`: whoever asked for the work gave up while it waited.
 - `time`: it ran for too long, and was stopped.
@@ -65,6 +67,8 @@ export class PoolError extends Error {
 
 /** What a pool tells whoever asked for a piece of work, and what it listens to while the work waits. */
 export interface Turn {
+	/** Whom the work is for. While every worker is busy, they take turns with everyone else who has work waiting, so that nobody's holds up the rest. By default, work is all for the same one. */
+	readonly owner?: string;
 	/** Takes the work out of the queue when it's aborted. Work that's running carries on. */
 	readonly signal?: AbortSignal;
 	/** Called when the work leaves the queue, just before it runs. If it throws, the work fails with what it throws, and never runs. */
@@ -86,6 +90,7 @@ type Answered = { readonly value: unknown } | { readonly error: unknown };
 
 /** A piece of work that's waiting. */
 interface Job extends Asked {
+	readonly owner: string;
 	readonly turn: Turn;
 	readonly resolve: (value: unknown) => void;
 	readonly reject: (error: unknown) => void;
@@ -156,7 +161,7 @@ await pool.close();
 export class WorkerPool<T extends Tasks> {
 	readonly #entry: URL;
 	readonly #limits: PoolLimits;
-	readonly #queue = new Set<Job>();
+	readonly #queue = new FairQueue<Job>();
 	readonly #idle = new Set<Worker>();
 	readonly #running = new Map<Worker, Run>();
 	#isClosing = false;
@@ -175,14 +180,13 @@ export class WorkerPool<T extends Tasks> {
 		return this.#running.size >= this.#limits.workers;
 	}
 
-	// Starts the work that has waited longest, for as long as there's some, and a worker free or still to start.
+	// Starts the work whose turn it is, for as long as there's some, and a worker free or still to start.
 	#startNext(): void {
 		while (!this.#isBusy()) {
-			const [job] = this.#queue;
+			const job = this.#queue.take();
 			if (job === undefined) {
 				return;
 			}
-			this.#queue.delete(job);
 			if (isLetStart(job)) {
 				this.#start(job);
 			}
@@ -266,7 +270,8 @@ export class WorkerPool<T extends Tasks> {
 	@param name - Which task to do.
 	@param input - What it takes, which is copied to the worker.
 	@param turn - What to call as it starts and ends, and what takes it out of the queue.
-	@returns What the task gives, copied from the worker. It rejects with what the task throws, or with a {@link PoolError} when the work isn't finished.
+	@returns What the task gives, copied from the worker. It rejects with whatever the task throws.
+	@throws A {@link PoolError} when the work isn't finished, for a reason that isn't an error of its own.
 	*/
 	async run<Name extends keyof T & string>(
 		name: Name,
@@ -276,22 +281,27 @@ export class WorkerPool<T extends Tasks> {
 		if (this.#isClosing) {
 			throw new PoolError('closing');
 		}
-		if (this.#isBusy() && this.#queue.size >= this.#limits.queue) {
-			throw new PoolError('full');
-		}
 		if (turn.signal?.aborted === true) {
 			throw new PoolError('abandoned');
 		}
+		const { owner = '' } = turn;
+		if (this.#isBusy() && this.#queue.size >= this.#limits.queue) {
+			const givenUp = this.#queue.giveUpFor(owner);
+			if (givenUp === undefined) {
+				throw new PoolError('full');
+			}
+			givenUp.reject(new PoolError('full'));
+		}
 		const { promise, resolve, reject } = Promise.withResolvers<unknown>();
-		const job: Job = { name, input, turn, resolve, reject };
+		const job: Job = { name, input, owner, turn, resolve, reject };
 		const abandon = (): void => {
 			// It's no longer there once it runs.
-			if (this.#queue.delete(job)) {
+			if (this.#queue.delete(owner, job)) {
 				reject(new PoolError('abandoned'));
 			}
 		};
 		turn.signal?.addEventListener('abort', abandon, { once: true });
-		this.#queue.add(job);
+		this.#queue.add(owner, job);
 		this.#startNext();
 		try {
 			return (await promise) as ReturnType<T[Name]>;
@@ -305,10 +315,9 @@ export class WorkerPool<T extends Tasks> {
 	*/
 	async close(): Promise<void> {
 		this.#isClosing = true;
-		for (const { reject } of this.#queue) {
+		for (const { reject } of this.#queue.clear()) {
 			reject(new PoolError('closing'));
 		}
-		this.#queue.clear();
 		await Promise.all(this.#running.values().map(({ stopped }) => stopped.promise));
 		await Promise.all(this.#idle.values().map((worker) => worker.terminate()));
 	}

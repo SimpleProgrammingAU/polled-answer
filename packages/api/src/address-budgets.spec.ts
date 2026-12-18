@@ -8,10 +8,14 @@ import { connect, type AddressInfo } from 'node:net';
 import Fastify, { type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AddressBudgets, addressLimiter, sharedBy, type AddressLimits } from './address-budgets.ts';
+import {
+	AddressBudgets,
+	addressLimiter,
+	budgetKeyOf,
+	type AddressLimits,
+} from './address-budgets.ts';
 import { errorHandlers, errorOptions } from './errors.ts';
-
-const unlimited = { requests: Infinity, counting: Infinity, answers: Infinity };
+import { noAddressLimits } from './test-sandbox.ts';
 
 /**
 Builds an app whose one route, `GET /`, answers with 10 bytes, and whose budgets are timed by a clock that stands still until the spec moves it.
@@ -20,7 +24,7 @@ Builds an app whose one route, `GET /`, answers with 10 bytes, and whose budgets
 */
 async function limitedTo(limits: Partial<AddressLimits>, options: FastifyServerOptions = {}) {
 	const clock = { now: 5000 };
-	const budgets = new AddressBudgets({ ...unlimited, ...limits }, () => clock.now);
+	const budgets = new AddressBudgets({ ...noAddressLimits, ...limits }, () => clock.now);
 	const app = Fastify({ ...options, ...errorOptions });
 	await app.register(errorHandlers);
 	await app.register(addressLimiter, { budgets });
@@ -55,7 +59,7 @@ function forwarded(addresses: string): Record<string, string> {
 	return { 'x-forwarded-for': addresses };
 }
 
-describe('sharedBy', () => {
+describe('budgetKeyOf', () => {
 	it.each([
 		['192.0.2.1', '192.0.2.1'],
 		['::ffff:192.0.2.1', '192.0.2.1'],
@@ -70,7 +74,7 @@ describe('sharedBy', () => {
 		['0:0:0:1:0:ffff:c000:201', '0:0:0:1::/64'],
 		['not an address', 'not an address'],
 	])('charges %s to %s', (ip, shared) => {
-		expect(sharedBy(ip)).toBe(shared);
+		expect(budgetKeyOf(ip)).toBe(shared);
 	});
 });
 
@@ -123,9 +127,9 @@ describe('an address', () => {
 		}
 		limited.budgets.charge(first, 'counting', 999);
 		// All its requests are made, which a count for one of them has nothing to do with.
-		expect(limited.budgets.refuseCount(second)).toBeUndefined();
+		expect(limited.budgets.admitCount(second)).toBeUndefined();
 		limited.budgets.charge(first, 'counting', 1);
-		expect(limited.budgets.refuseCount(second)).toMatchObject({
+		expect(limited.budgets.admitCount(second)).toMatchObject({
 			code: 'rate_limited',
 			message: 'An address may use 1 seconds of counting a minute.',
 			retryAfter: 60,

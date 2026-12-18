@@ -8,6 +8,7 @@ import { Writable } from 'node:stream';
 import { countedSpecVersions, type CountedSpecVersion } from '@polledanswer/engine';
 import fc from 'fast-check';
 
+import type { AddressLimits } from './address-budgets.ts';
 import { requestLimits, sandboxLimits } from './limits.ts';
 
 /** The options of every poll here. */
@@ -15,6 +16,13 @@ export const options: readonly string[] = ['alice', 'bob', 'carol'];
 
 /** The lot order of every poll here, which isn't the order of its options. */
 export const lotOrder: readonly string[] = ['carol', 'bob', 'alice'];
+
+/** No limits on what an address may ask for, since every request a spec makes comes from the same one, and a property's spec makes hundreds. */
+export const noAddressLimits: AddressLimits = {
+	requests: Infinity,
+	counting: Infinity,
+	answers: Infinity,
+};
 
 /** Rules, as a request to the sandbox gives them. */
 export interface SandboxRules extends Omit<CountedSpecVersion, 'ballotType'> {

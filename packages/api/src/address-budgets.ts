@@ -12,12 +12,29 @@ import { ApiError } from './errors.ts';
 
 /** The most that one address may use in a minute. */
 export interface AddressLimits {
-	/** Requests, refused ones included. */
+	/** Requests, including any refused for another reason. */
 	readonly requests: number;
 	/** Time spent counting, in milliseconds, that of a count that's stopped included. */
 	readonly counting: number;
 	/** Bytes of answers, errors included. */
 	readonly answers: number;
+}
+
+/**
+Says what an address may use in a minute.
+@param limits - The most of each.
+@returns Each limit, in words that follow "an address may", such as `make 120 requests`.
+@example
+```ts
+const { answers } = allowancesOf({ requests: 120, counting: 10_000, answers: 20_971_520 }); // 'be sent 20 MB of answers'
+```
+*/
+export function allowancesOf(limits: AddressLimits): Readonly<Record<keyof AddressLimits, string>> {
+	return {
+		requests: `make ${String(limits.requests)} requests`,
+		counting: `use ${String(limits.counting / 1000)} seconds of counting`,
+		answers: `be sent ${String(limits.answers / 1024 / 1024)} MB of answers`,
+	};
 }
 
 /** What an address has used in its current minute. */
@@ -56,10 +73,10 @@ The addresses that share one budget: an IPv4 address alone, or the /64 that an I
 @returns The IPv4 address, even when it's written inside an IPv6 one, as `::ffff:192.0.2.1` is, or the /64.
 @example
 ```ts
-sharedBy('2001:db8:1:2:3:4:5:6'); // '2001:db8:1:2::/64'
+budgetKeyOf('2001:db8:1:2:3:4:5:6'); // '2001:db8:1:2::/64'
 ```
 */
-export function sharedBy(ip: string): string {
+export function budgetKeyOf(ip: string): string {
 	if (!isIPv6(ip)) {
 		return ip;
 	}
@@ -78,7 +95,7 @@ Keeps what each address has used in its current minute, which starts with its fi
 import Fastify from 'fastify';
 const budgets = new AddressBudgets({ requests: 1, counting: 1000, answers: 1000 });
 const app = Fastify();
-app.get('/', (request) => budgets.takeRequest(request)?.code ?? 'allowed');
+app.get('/', (request) => budgets.admitRequest(request)?.code ?? 'allowed');
 const first = await app.inject('/');
 const second = await app.inject('/');
 const answers = [first.body, second.body]; // ['allowed', 'rate_limited']
@@ -103,8 +120,7 @@ export class AddressBudgets {
 	}
 
 	#minuteOf(request: FastifyRequest): Minute {
-		const address = this.#charged.get(request) ?? sharedBy(request.ip);
-		this.#charged.set(request, address);
+		const address = this.addressOf(request);
 		const now = this.#now();
 		const current = this.#minutes.get(address);
 		if (current !== undefined && now < current.endsAt) {
@@ -136,14 +152,21 @@ export class AddressBudgets {
 		if (spent === undefined) {
 			return undefined;
 		}
-		const messages: Readonly<Record<keyof AddressLimits, string>> = {
-			requests: `An address may make ${String(this.#limits.requests)} requests a minute.`,
-			counting: `An address may use ${String(this.#limits.counting / 1000)} seconds of counting a minute.`,
-			answers: `An address may be sent ${String(this.#limits.answers / 1024 / 1024)} MB of answers a minute.`,
-		};
-		return new ApiError('rate_limited', messages[spent], {
+		const allowance = allowancesOf(this.#limits)[spent];
+		return new ApiError('rate_limited', `An address may ${allowance} a minute.`, {
 			retryAfter: Math.ceil((endsAt - this.#now()) / 1000),
 		});
+	}
+
+	/**
+	Says whose budgets a request is charged to.
+	@param request - The request, whose connection may since have closed, if this was asked as it arrived.
+	@returns The address, or the /64 that shares its budgets, as {@link budgetKeyOf} gives it.
+	*/
+	addressOf(request: FastifyRequest): string {
+		const address = this.#charged.get(request) ?? budgetKeyOf(request.ip);
+		this.#charged.set(request, address);
+		return address;
 	}
 
 	/**
@@ -151,7 +174,7 @@ export class AddressBudgets {
 	@param request - The request, as it arrives.
 	@returns The `rate_limited` to refuse it with, or nothing when it may go on.
 	*/
-	takeRequest(request: FastifyRequest): ApiError | undefined {
+	admitRequest(request: FastifyRequest): ApiError | undefined {
 		const refusal = this.#refusal(request, ['requests', 'counting', 'answers']);
 		if (refusal === undefined) {
 			this.#minuteOf(request).used.requests += 1;
@@ -161,10 +184,10 @@ export class AddressBudgets {
 
 	/**
 	Checks whether a count may start, since its address can have used up what it may cost while the count waited for a worker.
-	@param request - The request it's for, which {@link AddressBudgets.takeRequest} let go on.
+	@param request - The request it's for, which {@link AddressBudgets.admitRequest} let go on.
 	@returns The `rate_limited` to refuse it with, or nothing when it may start.
 	*/
-	refuseCount(request: FastifyRequest): ApiError | undefined {
+	admitCount(request: FastifyRequest): ApiError | undefined {
 		return this.#refusal(request, ['counting', 'answers']);
 	}
 
@@ -183,10 +206,12 @@ export class AddressBudgets {
 export interface AddressLimiterOptions {
 	/** What it keeps each address to. */
 	readonly budgets: AddressBudgets;
+	/** The one route it leaves out, by its URL, such as one that monitoring asks for. */
+	readonly except?: string;
 }
 
 /**
-Keeps every route of the context it's registered in, and of those within it, to each address's budgets: it refuses a request, before its body is read, once its address has used any of them up, and charges the address for each request and answer. Whatever counts charges the address for that.
+Keeps an app to each address's budgets: it refuses a request, before its body is read, once its address has used any of them up, and charges the address for each request and answer. That includes a request for a route that doesn't exist, whose body Fastify would read before saying so. Whatever counts charges the address for that. It sets the app's own hooks, rather than those of a context of its own.
 @example
 ```ts
 import Fastify from 'fastify';
@@ -195,14 +220,17 @@ await app.register(addressLimiter, { budgets: new AddressBudgets({ requests: 120
 ```
 */
 export const addressLimiter = fastifyPlugin<AddressLimiterOptions>(
-	(app, { budgets }, done) => {
+	(app, { budgets, except }, done) => {
+		const isLimited = ({ routeOptions }: FastifyRequest): boolean =>
+			except === undefined || routeOptions.url !== except;
 		app.addHook('onRequest', (request, _reply, next) => {
-			next(budgets.takeRequest(request));
+			next(isLimited(request) ? budgets.admitRequest(request) : undefined);
 		});
 		app.addHook('onSend', (request, _reply, payload, next) => {
 			// Every answer is JSON text, but for one with no body.
-			const bytes = typeof payload === 'string' ? Buffer.byteLength(payload) : 0;
-			budgets.charge(request, 'answers', bytes);
+			if (typeof payload === 'string' && isLimited(request)) {
+				budgets.charge(request, 'answers', Buffer.byteLength(payload));
+			}
 			next();
 		});
 		done();

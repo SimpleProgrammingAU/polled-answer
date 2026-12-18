@@ -8,6 +8,8 @@ Anyone can ask the sandbox to count, with no account or key, and a small request
 
 Each address also has a budget for each minute, of requests, of time spent counting and of answers sent. A class shares its school's address and makes many requests that each cost almost nothing, where one caller who wants to stop the server needs only a few of the most expensive. No limit on requests alone suits both, so an address is limited by what its requests cost as well as by how many it makes.
 
+Addresses whose counts are waiting take turns, so a small count never waits behind all of somebody else's large ones.
+
 The API applies all of this itself, since anyone can deploy it without our nginx (ADR 0005).
 
 ## Considered Options
@@ -19,6 +21,7 @@ The API applies all of this itself, since anyone can deploy it without our nginx
 
 ## Consequences
 
+- The slowest request allowed, a comparison under 10 sets of Schulze's rules, took 2.1 seconds and fitted in a heap of 24 MB, and the largest answer was about 3 MB, measured on 2026-12-19 at commit `5338d8b` on a development workstation (an i5-9600KF with 32 GB).
 - The sandbox takes an option's identifier of up to 100 characters, which narrows ADR 0017. Phase 5 decides the limits on a real poll.
 - A poll with more options or ballots than the limits can't be counted in the sandbox, such as a Senate election, or Alaska's 2022 special election with all of its ballots.
 - The budgets are kept in memory, for each address, so restarting the API resets them, and a deployment of several processes would need to share them.

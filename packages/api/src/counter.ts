@@ -6,7 +6,7 @@
 import type { FastifyReply } from 'fastify';
 
 import type { AddressBudgets } from './address-budgets.ts';
-import type { countingTasks, Outcome, Refusal } from './counting.ts';
+import type { Attempt, countingTasks, Refusal } from './counting.ts';
 import { ApiError } from './errors.ts';
 import { PoolError, type PoolFailure, type WorkerPool } from './worker-pool.ts';
 
@@ -18,7 +18,7 @@ What a task gives when nothing refuses it.
 @typeParam Name - Which of the tasks.
 */
 export type ValueOf<Name extends keyof CountingTasks> =
-	ReturnType<CountingTasks[Name]> extends Outcome<infer Value> ? Value : never;
+	ReturnType<CountingTasks[Name]> extends Attempt<infer Value> ? Value : never;
 
 /** Counts for one of the sandbox's routes: given a task's name, what it takes, and the reply the route will answer with, it gives what was counted. It rejects with an {@link ApiError}: an `invalid_request` when the count is refused, or an `unavailable` when it isn't finished. A count whose reply's connection closes first is dropped, unless it's running. Its time is charged to the address that asked for it, and it's a `rate_limited` when that address has used up its budget by the time a worker is free. */
 export type Counter = <Name extends keyof CountingTasks>(
@@ -86,13 +86,13 @@ Makes what counts for the sandbox's routes, from a pool of workers.
 @returns What each of the sandbox's routes takes to count with.
 @example
 ```ts
-const refuseCount = () => refusedWith({ message: 'Not now.', details: [] });
-const counter = counterWith({ run: () => Promise.reject(new Error('Nothing counts here.')) }, { refuseCount, charge: () => 0 });
+const admitCount = () => refusedWith({ message: 'Not now.', details: [] });
+const counter = counterWith({ run: () => Promise.reject(new Error('Nothing counts here.')) }, { addressOf: () => '192.0.2.1', admitCount, charge: () => 0 });
 ```
 */
 export function counterWith(
 	pool: Pick<WorkerPool<CountingTasks>, 'run'>,
-	budgets: Pick<AddressBudgets, 'refuseCount' | 'charge'>,
+	budgets: Pick<AddressBudgets, 'addressOf' | 'admitCount' | 'charge'>,
 ): Counter {
 	return async (name, input, reply) => {
 		// The response's connection, since a request counts as closed once its body is read.
@@ -102,9 +102,10 @@ export function counterWith(
 		});
 		const { request } = reply;
 		const counting = pool.run(name, input, {
+			owner: budgets.addressOf(request),
 			signal: abandoning.signal,
 			onStart: () => {
-				const refusal = budgets.refuseCount(request);
+				const refusal = budgets.admitCount(request);
 				if (refusal !== undefined) {
 					throw refusal;
 				}
@@ -113,10 +114,10 @@ export function counterWith(
 				budgets.charge(request, 'counting', milliseconds);
 			},
 		});
-		const outcome = await finished(counting);
-		if ('refusal' in outcome) {
-			throw refusedWith(outcome.refusal);
+		const attempt = await finished(counting);
+		if ('refusal' in attempt) {
+			throw refusedWith(attempt.refusal);
 		}
-		return outcome.value as ValueOf<typeof name>;
+		return attempt.value as ValueOf<typeof name>;
 	};
 }

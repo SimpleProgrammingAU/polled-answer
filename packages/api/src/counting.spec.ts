@@ -106,11 +106,11 @@ describe('countEach', () => {
 	it("gives each count's result, or why a ballot is invalid under its rules", () => {
 		const rules = [schulze, instantRunoff, schulze];
 		const input = { rules, options, ballots: [...rankings, tie], lotOrder };
-		const counted = { method: 'schulze', outcome: { value: { elected: ['alice'] } } };
+		const counted = { method: 'schulze', attempt: { value: { elected: ['alice'] } } };
 		const refused = {
 			method: 'instant-runoff',
 			specVersion: 1,
-			outcome: { refusal: { message: 'A ballot is invalid.' } },
+			attempt: { refusal: { message: 'A ballot is invalid.' } },
 		};
 		expect(countEach(input)).toMatchObject({ value: [counted, refused, counted] });
 	});

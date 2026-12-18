@@ -11,17 +11,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { AddressBudgets, type AddressLimits } from './address-budgets.ts';
 import { counterWith, refusedWith } from './counter.ts';
 import { errorHandlers, errorOptions, type ErrorBody } from './errors.ts';
-import { collecting, options, polls } from './test-sandbox.ts';
+import { collecting, noAddressLimits, options, polls } from './test-sandbox.ts';
 import { PoolError, type PoolFailure, type Turn } from './worker-pool.ts';
 
 const input = { rules: polls['plurality/1'].rules, options, ballots: [], lotOrder: options };
 
-const unlimited = { requests: Infinity, counting: Infinity, answers: Infinity };
-
 /** Builds the app, whose pool does what `run` says. */
 async function countingWith(
 	run: (turn: Turn | undefined) => Promise<never>,
-	limits: AddressLimits = unlimited,
+	limits: AddressLimits = noAddressLimits,
 ) {
 	const logs = collecting();
 	const app = Fastify({ ...errorOptions, logger: { level: 'info', stream: logs.stream } });
@@ -67,7 +65,7 @@ describe('counterWith', () => {
 				turn?.onEnd?.(600);
 				return Promise.reject(new PoolError('time'));
 			},
-			{ ...unlimited, counting: 1000 },
+			{ ...noAddressLimits, counting: 1000 },
 		);
 		const codes = [];
 		for (let count = 0; count < 3; count += 1) {

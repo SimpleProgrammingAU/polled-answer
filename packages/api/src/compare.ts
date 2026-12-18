@@ -170,10 +170,10 @@ export const compare: FastifyPluginCallbackTypebox<SandboxOptions> = (app, { cou
 				{ rules, options, ballots, lotOrder },
 				reply,
 			);
-			const counts = counted.map(({ method, specVersion, outcome }) => {
-				return 'value' in outcome
-					? { method, specVersion, result: outcome.value }
-					: { method, specVersion, error: errorContentOf(refusedWith(outcome.refusal)) };
+			const counts = counted.map(({ method, specVersion, attempt }) => {
+				return 'value' in attempt
+					? { method, specVersion, result: attempt.value }
+					: { method, specVersion, error: errorContentOf(refusedWith(attempt.refusal)) };
 			});
 			return { counts, lotOrder };
 		},

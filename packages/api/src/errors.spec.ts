@@ -589,7 +589,7 @@ const rejected = errorResponse(
 	'The request was rejected. On a 429, `Retry-After` says in how many seconds to try again.',
 );
 const failed = errorResponse(
-	'Something went wrong in the API. On a 503, it was too busy to answer, and `Retry-After` says in how many seconds to try again.',
+	'Something went wrong in the API. On a 503, it was too busy to count, had to stop counting, or is stopping itself, and `Retry-After` says in how many seconds to try again.',
 );
 
 describe("a route's error responses", () => {

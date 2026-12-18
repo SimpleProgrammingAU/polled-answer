@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// What a request may hold, what counting it may use, and what one address may ask for in a minute (docs/api-conventions.md, "Limits"; ADR 0018). The numbers are the same in every deployment, since the OpenAPI document gives them, so none of them is a setting.
+// What a request may hold, what counting it may use, and what one address may ask for in a minute (docs/api-conventions.md, "Limits"; ADR 0018). The numbers are the same in every deployment, so none of them is a setting: the OpenAPI document, which is committed, gives what a request may hold, and what an address may ask for.
 
 import type { AddressLimits } from './address-budgets.ts';
 import type { PoolLimits } from './worker-pool.ts';
@@ -16,6 +16,20 @@ export const requestLimits = {
 	/** How long a request has to arrive, in milliseconds, headers and body, before it's a 408. Fastify sets no limit of its own, which would let slow requests hold connections open where no proxy stands in front. */
 	requestTimeout: 30_000,
 } as const;
+
+/**
+What Node does to keep {@link requestLimits}' time, as its HTTP server's options name it.
+@enum
+*/
+export const arrivalChecks = {
+	/** How long a request's headers alone have, in milliseconds: no less than the whole request, and no more either, since Node gives a whole request the longer of the two. */
+	headersTimeout: requestLimits.requestTimeout,
+	/** How often Node looks for requests that have run out of time, in milliseconds, and so how late one can be. */
+	connectionsCheckingInterval: 5000,
+} as const;
+
+/** How long the API takes to stop, in milliseconds, at most: long enough for any count that's running. Connections still open by then are closed, since Node stops timing a request's arrival once its server is closing. */
+export const stopTime = 10_000;
 
 /**
 The most a request to the sandbox holds. Each bounds what a count costs, or how large its answer is, and from 1.0.0 lowering one breaks the API's clients.
@@ -48,11 +62,11 @@ export const countingLimits = {
 } as const satisfies PoolLimits;
 
 /**
-What one address may use in a minute. They suit a class of 30 behind one address, each making 4 requests, none of them costly, while one caller who makes the largest requests gets at most a twelfth of the workers' time.
+What one address may use in a minute. They suit a class of 30 behind one address, each making 4 requests, none of them costly, while one caller who makes the largest requests gets about a twelfth of the workers' time. An address can overrun a little, since a count and its answer are charged once they're done, while others of its counts are running.
 @enum
 */
 export const addressLimits = {
-	/** Requests to any route under `/v1`, refused ones included. */
+	/** Requests to any route but `/health`, one that doesn't exist included. */
 	requests: 120,
 	/** Time spent counting, in milliseconds. */
 	counting: 10_000,

@@ -24,10 +24,10 @@ export interface Refusal {
 }
 
 /**
-What a count gives: its value, or why it was refused.
+An attempt at a count: what it gives, or why it was refused.
 @typeParam Value - What it gives when nothing refuses it.
 */
-export type Outcome<Value> =
+export type Attempt<Value> =
 	| {
 			/** What was counted. */
 			readonly value: Value;
@@ -66,7 +66,7 @@ export interface CountUnder {
 	/** Its spec version. */
 	readonly specVersion: number;
 	/** What the count gives, or why a ballot is invalid under the rules. */
-	readonly outcome: Outcome<Result>;
+	readonly attempt: Attempt<Result>;
 }
 
 // Where the engine's input holds the rules.
@@ -110,11 +110,11 @@ Counts the ballots under one set of rules.
 @throws An {@link Error}, as the engine throws it, which only a bug in the engine does.
 @example
 ```ts
-const outcome = countOnce({ rules: { method: 'plurality', specVersion: 1, parameters: {} }, options: ['alice', 'bob'], ballots: ['bob'], lotOrder: ['alice', 'bob'] });
-const elected = 'value' in outcome ? outcome.value.result.elected : []; // ['bob']
+const attempt = countOnce({ rules: { method: 'plurality', specVersion: 1, parameters: {} }, options: ['alice', 'bob'], ballots: ['bob'], lotOrder: ['alice', 'bob'] });
+const elected = 'value' in attempt ? attempt.value.result.elected : []; // ['bob']
 ```
 */
-export function countOnce(input: OneCount): Outcome<Count> {
+export function countOnce(input: OneCount): Attempt<Count> {
 	try {
 		return { value: count(input as CountInput) };
 	} catch (error) {
@@ -130,23 +130,23 @@ Counts the same ballots under each of several sets of rules.
 @example
 ```ts
 const rules = { method: 'approval', specVersion: 1, parameters: { marked: { min: 1, max: 1 } } } as const;
-const outcome = countEach({ rules: [rules, { ...rules, parameters: { marked: { min: 1, max: 'all' } } }], options: ['alice', 'bob'], ballots: [['alice', 'bob'], ['bob']], lotOrder: ['alice', 'bob'] });
-const counted = 'value' in outcome ? outcome.value.map(({ outcome: each }) => 'value' in each) : []; // [false, true]
+const attempt = countEach({ rules: [rules, { ...rules, parameters: { marked: { min: 1, max: 'all' } } }], options: ['alice', 'bob'], ballots: [['alice', 'bob'], ['bob']], lotOrder: ['alice', 'bob'] });
+const counted = 'value' in attempt ? attempt.value.map(({ attempt: each }) => 'value' in each) : []; // [false, true]
 ```
 */
-export function countEach({ rules, ...shared }: EachCount): Outcome<readonly CountUnder[]> {
+export function countEach({ rules, ...shared }: EachCount): Attempt<readonly CountUnder[]> {
 	const counts: CountUnder[] = [];
 	for (const [index, each] of rules.entries()) {
 		const { method, specVersion } = each;
 		try {
 			const { result } = count({ rules: each, ...shared } as CountInput);
-			counts.push({ method, specVersion, outcome: { value: result } });
+			counts.push({ method, specVersion, attempt: { value: result } });
 		} catch (error) {
 			const refusal = refusalOf(error, `/rules/${String(index)}`);
 			if (!(error instanceof InvalidBallotError)) {
 				return { refusal };
 			}
-			counts.push({ method, specVersion, outcome: { refusal } });
+			counts.push({ method, specVersion, attempt: { refusal } });
 		}
 	}
 	return { value: counts };

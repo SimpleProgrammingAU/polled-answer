@@ -133,7 +133,7 @@ const errorResponses = {
 	),
 	/** For a failure in the API itself. */
 	'5xx': errorResponse(
-		'Something went wrong in the API. On a 503, it was too busy to answer, and `Retry-After` says in how many seconds to try again.',
+		'Something went wrong in the API. On a 503, it was too busy to count, had to stop counting, or is stopping itself, and `Retry-After` says in how many seconds to try again.',
 	),
 };
 

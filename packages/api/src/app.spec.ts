@@ -4,18 +4,20 @@
 // Contract tests: the committed openapi.json must match the routes, be valid OpenAPI 3.1, describe everything it shows and leave responses open. Each route's own spec checks its real responses against it, through test-app.ts, as these tests do.
 
 import { subscribe, unsubscribe } from 'node:diagnostics_channel';
+import { once } from 'node:events';
+import { connect, type AddressInfo } from 'node:net';
 import path from 'node:path';
 
 import { Validator } from '@seriousme/openapi-schema-validator';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import Fastify from 'fastify';
+import Fastify, { type FastifyInstance } from 'fastify';
 import { Type } from 'typebox';
-import { afterAll, describe, expect, it, onTestFinished } from 'vitest';
+import { afterAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { readText } from '../../../scripts/lib/workspace.ts';
 import { buildApp } from './app.ts';
 import { escapeToken } from './json-pointer.ts';
-import { addressLimits, countingLimits } from './limits.ts';
+import { addressLimits, countingLimits, stopTime } from './limits.ts';
 import { dialect } from './schema-rules.ts';
 import { checked, testApp } from './test-app.ts';
 import { largestComparison, lotOrder, options, polls } from './test-sandbox.ts';
@@ -384,6 +386,60 @@ async function serveComparing(times: number) {
 	return { served, address, statuses };
 }
 
+/**
+Opens a connection to an app, and sends the start of a request that never ends.
+@param served - The app, which listens.
+@param start - What to send.
+@returns Everything the app sends until it closes the connection.
+*/
+async function stall(served: FastifyInstance, start: string): Promise<string> {
+	const { port } = served.server.address() as AddressInfo;
+	const socket = connect(port, '127.0.0.1');
+	socket.write(start);
+	const chunks: Buffer[] = [];
+	for await (const chunk of socket) {
+		chunks.push(chunk as Buffer);
+	}
+	return Buffer.concat(chunks).toString();
+}
+
+const halfHeaders = 'POST /v1/tally HTTP/1.1\r\nHost: x\r\n';
+const halfBody = `${halfHeaders}Content-Type: application/json\r\nContent-Length: 50\r\n\r\n{"rules":`;
+
+describe('a request that stalls', () => {
+	it('is a 408 once it has had its time to arrive, in its headers or in its body', async () => {
+		const served = await buildApp();
+		onTestFinished(() => served.close());
+		expect(served.server).toMatchObject({ requestTimeout: 30_000, headersTimeout: 30_000 });
+		// Shorter than a spec should wait for, but for how often Node checks, which is fixed as the server is made.
+		served.server.requestTimeout = 100;
+		served.server.headersTimeout = 100;
+		await served.listen({ host: '127.0.0.1', port: 0 });
+		const answers = await Promise.all([stall(served, halfHeaders), stall(served, halfBody)]);
+		for (const answered of answers) {
+			expect(answered).toMatch(/^HTTP\/1\.1 408 /v);
+			expect(answered).toContain('The request took too long to arrive.');
+		}
+	}, 15_000);
+
+	it("doesn't keep the app from closing for longer than it takes to stop", async () => {
+		const served = await buildApp();
+		await served.listen({ host: '127.0.0.1', port: 0 });
+		const arrived = once(served.server, 'request');
+		const stalled = stall(served, halfBody);
+		await arrived;
+		// The app's own timers, but not those that Node keeps for its connections.
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		onTestFinished(() => {
+			vi.useRealTimers();
+		});
+		const closed = served.close();
+		await vi.advanceTimersByTimeAsync(stopTime);
+		await expect(closed).resolves.toBeUndefined();
+		await expect(stalled).resolves.toBe('');
+	});
+});
+
 describe('counting', () => {
 	it('leaves /health answering, over and over, while the largest comparison is counted', async () => {
 		const { address, statuses } = await serveComparing(1);
@@ -402,6 +458,27 @@ describe('counting', () => {
 		await expect(counted).resolves.toStrictEqual([200]);
 		// Had the count held the API up, /health would have answered once it ended.
 		expect(answered).toBeGreaterThan(10);
+	}, 30_000);
+
+	it('leaves another address a turn when one address has filled the workers and the queue', async () => {
+		const filling = countingLimits.workers + countingLimits.queue;
+		const { served, statuses } = await serveComparing(filling);
+		const settled: number[] = [];
+		for (const status of statuses) {
+			void (async () => {
+				settled.push(await status);
+			})();
+		}
+		const { rules, ballots } = polls['plurality/1'];
+		const { statusCode } = await served.inject({
+			method: 'POST',
+			url: '/v1/compare',
+			remoteAddress: '192.0.2.2',
+			payload: { rules: [rules], options, ballots, lotOrder },
+		});
+		expect(statusCode).toBe(200);
+		// It waited for a worker, but not for all that was waiting already.
+		expect(settled.length).toBeLessThan(filling / 2);
 	}, 30_000);
 
 	it('finishes as the app closes, if it has started, and is refused if it still waits', async () => {
@@ -441,6 +518,23 @@ describe('the limits on each address', () => {
 		});
 		await expect(ask('/health', '192.0.2.1')).resolves.toBe(200);
 		await expect(ask('/v1/methods', '192.0.2.2')).resolves.toBe(200);
+	});
+
+	it("hold for a route that doesn't exist, before its body is read, and for a method /health doesn't have", async () => {
+		const limited = await buildApp({}, { limits: { ...addressLimits, requests: 2 } });
+		onTestFinished(() => limited.close());
+		const statuses = [];
+		for (const url of ['/nowhere', '/health', '/nowhere', '/v1/methods']) {
+			const { statusCode } = await limited.inject({
+				method: 'POST',
+				url,
+				headers: { 'content-type': 'application/json' },
+				// Not JSON, so reading it is a 400.
+				payload: '{',
+			});
+			statuses.push(statusCode);
+		}
+		expect(statuses).toStrictEqual([400, 400, 429, 429]);
 	});
 
 	it('include the time its counts take and the answers it is sent', async () => {
@@ -506,9 +600,10 @@ describe('a page on another site', () => {
 		expect(statuses).toStrictEqual([200, 200, 400, 413, 429]);
 	});
 
-	it('is told nothing of /health, which is outside the API', async () => {
-		const response = await app.inject({ url: '/health', headers: { origin } });
-		expect(response.headers).not.toHaveProperty('access-control-allow-origin');
+	it('can read that a route does not exist', async () => {
+		const response = await app.inject({ url: '/v1/nope', headers: { origin } });
+		expect(response.statusCode).toBe(404);
+		expect(response.headers).toHaveProperty('access-control-allow-origin', '*');
 	});
 });
 
