@@ -8,7 +8,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
 
 import openapi from '../openapi.json' with { type: 'json' };
-import { buildApp } from './app.ts';
+import { buildApp, type AppOptions } from './app.ts';
 import { escapeToken } from './json-pointer.ts';
 
 /** The parts of an OpenAPI document the check reads. Ajv reads the rest, such as the schemas a `$ref` names. */
@@ -296,6 +296,7 @@ const committed = checkerFor(openapi);
 
 /**
 Builds the API, as `buildApp` does, for a route's spec, with every response it gives checked against the committed `openapi.json`: errors too, and errors from routes it doesn't have against `ErrorBody`.
+@param options - Fastify's options, as `buildApp` takes them, such as a logger whose lines a spec reads.
 @returns The API, which `inject` takes requests to. Disposing it closes it.
 @example
 ```ts
@@ -303,8 +304,8 @@ await using api = await testApp();
 const { statusCode } = await api.inject({ method: 'GET', url: '/v1/methods' }); // 200
 ```
 */
-export async function testApp(): Promise<TestApp> {
-	return checking(await buildApp(), committed);
+export async function testApp(options: AppOptions = {}): Promise<TestApp> {
+	return checking(await buildApp(options), committed);
 }
 
 /**

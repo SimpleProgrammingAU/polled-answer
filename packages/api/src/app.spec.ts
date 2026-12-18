@@ -442,6 +442,16 @@ describe('a request that fails its schema', () => {
 			{ path: '/body/nmae', message: 'must NOT have additional properties' },
 		],
 		[
+			"a body field named __proto__, which the API's own JSON parser keeps for the schema to refuse",
+			{
+				method: 'POST',
+				url: '/echo',
+				headers: { 'content-type': 'application/json' },
+				payload: '{"count":5,"name":"A","tags":[],"note":null,"__proto__":{"count":6}}',
+			},
+			{ path: '/body/__proto__', message: 'must NOT have additional properties' },
+		],
+		[
 			'a header it requires, named in lowercase',
 			{ method: 'GET', url: '/keyed' },
 			{
@@ -457,6 +467,31 @@ describe('a request that fails its schema', () => {
 				code: 'invalid_request',
 				message: 'The request does not match its schema.',
 				details: [detail],
+			},
+		});
+	});
+});
+
+// json-body.spec.ts tests the API's JSON parser. This checks that buildApp installs it.
+describe('a JSON body that repeats a member name', () => {
+	it('is an invalid_request pointing at it, not one that keeps the last', async () => {
+		const response = await checkedProbe.inject({
+			method: 'POST',
+			url: '/echo',
+			headers: { 'content-type': 'application/json' },
+			payload: '{"count":5,"name":"A","tags":[],"note":null,"count":6}',
+		});
+		expect(response.statusCode).toBe(400);
+		expect(response.json()).toEqual({
+			error: {
+				code: 'invalid_request',
+				message: "The request body isn't I-JSON (RFC 7493).",
+				details: [
+					{
+						path: '/body/count',
+						message: 'Its object already has a member of this name.',
+					},
+				],
 			},
 		});
 	});

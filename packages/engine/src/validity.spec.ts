@@ -7,6 +7,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import ballotTypesFile from '../../../docs/methods/ballot-types/1.json' with { type: 'json' };
+import { InvalidInputError } from './invalid-input.ts';
 import {
 	ballotChecker,
 	parametersOf,
@@ -560,7 +561,30 @@ describe('the parameters', () => {
 		['give an empty grade', 'graded', { marked: anyNumber, grades: ['Good', ''] }],
 		['give a grade that is a number', 'graded', { marked: anyNumber, grades: ['Good', 1] }],
 	] as const)('are refused when they %s', (_, ballotType, parameters) => {
-		expect(() => check(ballotType, parameters, [])).toThrow(RangeError);
+		expect(() => check(ballotType, parameters, [])).toThrow(InvalidInputError);
+		expect(() => check(ballotType, parameters, [])).toThrow(
+			expect.objectContaining({
+				path: expect.stringMatching(/^\/rules\/parameters(?:\/|$)/v) as unknown,
+			}),
+		);
+	});
+
+	it.each([
+		['the parameters, when they are not an object', 'ranked', [], ''],
+		['one that is missing', 'multi-choice', {}, '/marked'],
+		['one the ballot type does not take', 'single-choice', { marked: anyNumber }, '/marked'],
+		[
+			'one named __proto__',
+			'single-choice',
+			JSON.parse('{ "__proto__": 1 }') as unknown,
+			'/__proto__',
+		],
+		['one whose name needs escaping', 'single-choice', { 'a/b~c': 1 }, '/a~1b~0c'],
+		['one whose value is wrong', 'multi-choice', { marked: { min: 0, max: 2 } }, '/marked'],
+	] as const)('are refused at %s', (_, ballotType, parameters, at) => {
+		expect(() => check(ballotType, parameters, [])).toThrow(
+			expect.objectContaining({ path: `/rules/parameters${at}` }),
+		);
 	});
 
 	it('are refused when they set one that the spec version fixes', () => {
@@ -571,18 +595,29 @@ describe('the parameters', () => {
 				options,
 			});
 		}).toThrow(
-			"The poll's spec version fixes equalRankings, so the poll's rules don't set it.",
+			new InvalidInputError({
+				path: '/rules/parameters/equalRankings',
+				message:
+					"The poll's spec version fixes equalRankings, so the poll's rules don't set it.",
+			}),
 		);
 	});
 
-	it('are refused when the spec version fixes one that the ballot type does not take', () => {
-		expect(() => {
-			return ballotChecker({
+	it('are refused, as a bug, when the spec version fixes one that the ballot type does not take', () => {
+		let thrown: unknown;
+		try {
+			ballotChecker({
 				counted: counted('multi-choice', { equalRankings: false }),
 				parameters: { marked: anyNumber },
 				options,
 			});
-		}).toThrow(
+		} catch (error) {
+			thrown = error;
+		}
+		expect(thrown).toBeInstanceOf(RangeError);
+		expect(thrown).not.toBeInstanceOf(InvalidInputError);
+		expect(thrown).toHaveProperty(
+			'message',
 			"The poll's spec version fixes equalRankings, which a multi-choice ballot doesn't take.",
 		);
 	});
@@ -612,7 +647,12 @@ describe('the parameters', () => {
 		it('are refused when one is missing', () => {
 			expect(() => {
 				senate({});
-			}).toThrow("The poll's spec version adds the parameter seats, which is missing.");
+			}).toThrow(
+				new InvalidInputError({
+					path: '/rules/parameters/seats',
+					message: "The poll's spec version adds the parameter seats, which is missing.",
+				}),
+			);
 		});
 
 		it('do not stand for any other parameter', () => {
@@ -640,7 +680,9 @@ describe('the parameters', () => {
 				});
 			};
 			expect(make(valid)('alice')).toStrictEqual([]);
-			expect(() => make(invalid)).toThrow(RangeError);
+			expect(() => make(invalid)).toThrow(
+				expect.objectContaining({ path: '/rules/parameters/added' }),
+			);
 		});
 	});
 });

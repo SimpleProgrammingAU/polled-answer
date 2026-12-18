@@ -64,6 +64,12 @@ export const ErrorDetail = Type.Object({
 /** A value {@link ErrorDetail} accepts. */
 export type ErrorDetail = Static<typeof ErrorDetail>;
 
+/** The most `details` an error body holds. A route that finds more sends the first this many, so that a small request can't get a very large answer. */
+export const maxDetails = 20;
+
+// What `details` holds, up to its limit.
+const detailsDescription = `Where the request is wrong. Only on \`invalid_request\`: the first place it fails its schema, or each mistake a route finds in it, such as every rule a ballot breaks, up to ${String(maxDetails)}.`;
+
 const ErrorContent = Type.Object(
 	{
 		/** Which error it is, for the client to branch on: one of {@link ErrorCode}'s, for now. */
@@ -74,11 +80,11 @@ const ErrorContent = Type.Object(
 		}),
 		/** What went wrong, for a person to read. */
 		message: Type.String({ description: 'For a person to read. Free to change.' }),
-		/** Where the request failed its schema, on an `invalid_request`. */
+		/** Where the request is wrong, on an `invalid_request`. */
 		details: Type.Optional(
 			Type.Array(ErrorDetail, {
-				description:
-					'Where the request failed its schema. Only on `invalid_request`, and for now only the first failure found.',
+				maxItems: maxDetails,
+				description: detailsDescription,
 			}),
 		),
 	},
@@ -125,16 +131,24 @@ const errorResponses = {
 	'5xx': errorResponse('Something went wrong in the API.'),
 };
 
+/** What an {@link ApiError} takes besides its code and message. */
+export interface ApiErrorOptions extends ErrorOptions {
+	/** Where the request is wrong, for an `invalid_request`. The client gets them, but the logs never do, since they can quote what the request holds. */
+	readonly details?: readonly ErrorDetail[];
+}
+
 /**
 A failure to report to the client, such as an unknown cursor.
 
-Its code decides its status, so the two always agree with the conventions. Anything thrown that isn't an `ApiError` is a bug, and the client only learns that something went wrong.
+Its code decides its status, so the two always agree with the conventions. Anything thrown that isn't an `ApiError` is a bug, and the client only learns that something went wrong. Its message is logged, so it never quotes the request: what was wrong with it goes in `details`, which aren't.
 @example
 ```ts no-run
 throw new ApiError('invalid_request', 'No such cursor.');
 ```
 */
 export class ApiError extends Error {
+	// Private, since the logs write an error's own fields, and these can quote the request.
+	readonly #details: readonly ErrorDetail[] | undefined;
 	/** Always `ApiError`, so that logs name the class. */
 	override readonly name = 'ApiError';
 	/** The `error.code` the client receives, which also sets the HTTP status. */
@@ -143,12 +157,21 @@ export class ApiError extends Error {
 	/**
 	Creates the error, for a route handler to throw.
 	@param code - The `error.code`, which also sets the HTTP status.
-	@param message - The `error.message`. The client reads it, so it names nothing internal.
-	@param options - A `cause`, for the logs.
+	@param message - The `error.message`. The client reads it, and the logs record it, so it names nothing internal and quotes nothing from the request.
+	@param options - A `cause`, for the logs, and the `details` of an `invalid_request`, for the client alone.
 	*/
-	constructor(code: ErrorCode, message: string, options?: ErrorOptions) {
+	constructor(code: ErrorCode, message: string, options?: ApiErrorOptions) {
 		super(message, options);
 		this.code = code;
+		this.#details = options?.details;
+	}
+
+	/**
+	Where the request is wrong, for the client, as `error.details`. A getter, so that the logs, which write an error's own fields, leave them out.
+	@returns The details, or nothing when the error has none.
+	*/
+	get details(): readonly ErrorDetail[] | undefined {
+		return this.#details;
 	}
 }
 
@@ -161,7 +184,10 @@ Builds an error body.
 */
 function errorBody(code: ErrorCode, message: string, details?: readonly ErrorDetail[]): ErrorBody {
 	return {
-		error: details === undefined ? { code, message } : { code, message, details: [...details] },
+		error:
+			details === undefined
+				? { code, message }
+				: { code, message, details: details.slice(0, maxDetails) },
 	};
 }
 
@@ -173,6 +199,22 @@ interface ValidationFailure {
 
 function isValidationFailure(error: unknown): error is ValidationFailure {
 	return Error.isError(error) && 'validation' in error && Array.isArray(error.validation);
+}
+
+/**
+Leaves out the failures of a value's alternatives, where a schema lets it be one of several things, as `anyOf` and `oneOf` do. Ajv reports each alternative's failure before the union's own, and they contradict each other, so the value fails once, where it stands.
+@param failures - What Ajv reported, in its order.
+@returns The failures, without those inside a union that failed.
+*/
+function withoutAlternatives(
+	failures: readonly FastifySchemaValidationError[],
+): readonly FastifySchemaValidationError[] {
+	const unions = failures
+		.filter(({ keyword }) => keyword === 'anyOf' || keyword === 'oneOf')
+		.map(({ schemaPath }) => `${schemaPath}/`);
+	return failures.filter(({ schemaPath }) =>
+		unions.every((union) => !schemaPath.startsWith(union)),
+	);
 }
 
 function detail(context: string | undefined, failure: FastifySchemaValidationError): ErrorDetail {
@@ -211,6 +253,8 @@ function codeFor(status: number): ErrorCode {
 	return code ?? 'invalid_request';
 }
 
+const schemaFailureMessage = 'The request does not match its schema.';
+
 /** A response for a thrown error. */
 interface ErrorResponse {
 	/** The HTTP status to answer with. */
@@ -248,7 +292,7 @@ function withStatus(status: number, message: string): ErrorResponse {
 Turns anything thrown while handling a request into a response.
 
 - An {@link ApiError} is answered with its code's status, its code and its message.
-- A request that fails its schema is an `invalid_request`, with `details`.
+- A request that fails its schema is an `invalid_request`, with `details`, where a value that could be one of several things fails once.
 - Fastify's own 4xx rejections, such as a body that isn't valid JSON, keep their status, with the code for it.
 - Anything else is a 500 `internal`, with a generic message, because its own message may name internals. The caller logs it.
 @param error - Whatever was thrown.
@@ -256,13 +300,15 @@ Turns anything thrown while handling a request into a response.
 */
 function toErrorResponse(error: unknown): ErrorResponse {
 	if (error instanceof ApiError) {
-		return withCode(error.code, error.message);
+		return withCode(error.code, error.message, error.details);
 	}
 	if (isValidationFailure(error)) {
 		return withCode(
 			'invalid_request',
-			'The request does not match its schema.',
-			error.validation.map((failure) => detail(error.validationContext, failure)),
+			schemaFailureMessage,
+			withoutAlternatives(error.validation).map((failure) =>
+				detail(error.validationContext, failure),
+			),
 		);
 	}
 	return isFastifyRejection(error)
@@ -270,18 +316,47 @@ function toErrorResponse(error: unknown): ErrorResponse {
 		: withCode('internal', 'Something went wrong.');
 }
 
+/** What the log records of an error the API answered. */
+type LogFields =
+	| {
+			/** The error, logged in full. */
+			readonly err: unknown;
+	  }
+	| {
+			/** Why, when nothing was thrown, or the error would quote the request. */
+			readonly reason: string;
+			/** Where in its schemas a request failed, such as `body#/properties/ballots/items/type`, which says what failed without what the request held there. */
+			readonly schemaPaths?: readonly string[];
+	  };
+
+/**
+What the log records of an error thrown while handling a request: the error itself, unless it's the request failing its schema. Ajv's failures name where the request failed, and its message repeats them, and a place in a request, such as a scored ballot's member, can be something the request holds, such as an option's identifier. So only the places in the schemas are recorded.
+@param error - Whatever was thrown.
+@returns The fields to log it with.
+*/
+function logFields(error: unknown): LogFields {
+	return isValidationFailure(error)
+		? {
+				reason: schemaFailureMessage,
+				schemaPaths: error.validation.map(
+					({ schemaPath }) => `${error.validationContext ?? 'request'}${schemaPath}`,
+				),
+			}
+		: { err: error };
+}
+
 /**
 Logs an error the API answered. From 500 up, the API failed, so it's logged as an error. Below that, it rejected what the client sent, which is only worth noting.
 @param log - The request's logger, or the app's for a connection.
 @param status - The status the error was answered with.
 @param subject - What was answered: a request, or a connection Fastify couldn't read one from.
-@param fields - What went wrong: `err`, the error, or `reason`, when nothing was thrown.
+@param fields - What went wrong: `err`, the error, or `reason`, when nothing was thrown or the error would quote the request, with the `schemaPaths` a request failed.
 */
 function logAnswered(
 	log: FastifyBaseLogger,
 	status: number,
 	subject: 'request' | 'connection',
-	fields: { readonly err: unknown } | { readonly reason: string },
+	fields: LogFields,
 ): void {
 	if (status >= 500) {
 		log.error(fields, `${subject} failed`);
@@ -299,7 +374,7 @@ Logs an error response to a request, then sends it.
 */
 function answer(
 	{ status, body }: ErrorResponse,
-	fields: Parameters<typeof logAnswered>[3],
+	fields: LogFields,
 	request: FastifyRequest,
 	reply: FastifyReply,
 ): void {
@@ -333,7 +408,7 @@ function sendError(error: unknown, request: FastifyRequest, reply: FastifyReply)
 	const response = isCutOff(error, request)
 		? withCode('invalid_request', 'The request ended before all of it arrived.')
 		: toErrorResponse(error);
-	answer(response, { err: error }, request, reply);
+	answer(response, logFields(error), request, reply);
 }
 
 interface ConnectionRejection {

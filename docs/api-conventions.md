@@ -17,11 +17,13 @@ How Polled Answer's HTTP API is shaped. Every route follows these, and `packages
 ## Resources and fields
 
 - Paths use plural nouns in kebab-case, such as `/v1/polls/{pollId}/ballots`. An action that isn't simply creating, reading, updating or deleting a resource is a `POST` that creates a record of it, such as `POST /v1/polls/{pollId}/amendments`.
+- A route that only works something out, and keeps nothing, is a `POST` named for what it works out, such as the sandbox's `POST /v1/tally`, which counts the ballots it's given. It creates nothing, so it answers 200, not 201.
 - JSON fields are camelCase.
 - IDs are opaque strings. Clients never parse them.
 - Times are [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) strings in UTC, such as `2026-10-17T00:58:13Z`.
 - Numbers are integers within JavaScript's safe range. Anything else, such as a fraction or a larger count, is a string in the format its schema gives, so no number is ever a float ([ADR 0003](adr/0003-exact-arithmetic-in-counting.md), [ADR 0006](adr/0006-canonical-json-records.md)).
 - `null` means a value is known to be empty, such as `nextCursor` on the last page. A field that doesn't apply is left out.
+- A request's body is I-JSON ([RFC 7493](https://www.rfc-editor.org/rfc/rfc7493)). One that repeats a member name in an object, or holds a string with a lone surrogate, is an `invalid_request` whose `details` point at it. An object's member may have any other name, `__proto__` and `constructor` included, since an option's identifier can be either ([ADR 0017](adr/0017-the-api-takes-any-option-identifier-in-i-json-bodies.md)).
 - Requests are validated strictly, by these rules. An app that breaks one never becomes ready, so it never starts.
     - Every object in a request's body, query string and path parameters, a map included, sets `additionalProperties: false`. So a field the schema doesn't list is rejected rather than ignored, and a misspelt field fails loudly. Headers are the exception, because clients and proxies add their own.
     - A request object is one flat object, so `allOf` (`Type.Intersect`) isn't allowed. Compose one with `Type.Interface([Base], { ... }, { additionalProperties: false })`, because TypeBox's `Partial`, `Pick`, `Omit` and `Evaluate` drop `additionalProperties`.
@@ -49,7 +51,10 @@ Every error has the same body, which matches SPAU's APIs so `spau-api-polls` can
 
 - `code` is stable and machine-readable, in snake_case. Clients branch on it, never on `message`.
 - `message` is for a person to read, and is free to change. It never reveals internals.
-- `details` appears only on `invalid_request`, and says where the request failed its schema. `path` is a JSON Pointer into the request, starting with the part that failed (`body`, `querystring`, `params` or `headers`). Validation stops at the first failure, so for now `details` has one entry; it's a list so that a later version can report more.
+- `details` appears only on `invalid_request`, and says where the request is wrong. `path` is a JSON Pointer into the request, starting with the part that's wrong (`body`, `querystring`, `params` or `headers`).
+    - Validation stops at the first failure, so a request that fails its schema has one entry. Where a schema lets a value be one of several things, such as a number or `"all"`, the value fails once, where it stands, rather than once for each thing it isn't.
+    - A route that checks more than its schema can give an entry for each mistake it finds, such as every rule a ballot breaks.
+    - `details` holds at most 20 entries, so that a small request can't get a very large answer.
 
 | Status | Code                     | When                                                                                                                                                             |
 | ------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -64,7 +69,7 @@ Every error has the same body, which matches SPAU's APIs so `spau-api-polls` can
 
 When Node, Fastify or a Fastify plugin rejects a request before a route handles it, the status is theirs, and the code is the one the table gives that status, such as `unauthenticated` for a plugin's 401. A status the table doesn't list is an `invalid_request`, such as 408 for a request that took too long to arrive, 413 for a body or chunk extensions that are too large, 414 for a path parameter that's too long, 415 for a body in a format the API can't parse, or 431 for headers that are too large. So is a 422, because `idempotency_key_reused` is only for a reused key.
 
-[`packages/api/src/errors.ts`](../packages/api/src/errors.ts) answers every error the API sends, whichever way it reaches the client: thrown while a route handles a request, rejected by Fastify before routing, a route that doesn't exist, or a request too malformed to parse. Each takes its status, or its code when the status is Node's, Fastify's or a plugin's, from the table above. It logs each one: as an error when it's answered with a 5xx status, and as info otherwise. Its spec tests each way against a bare Fastify. Node answers a few requests itself before the API sees them, such as one with no `Host` header (400) or an `Expect` header it doesn't know (417), with an empty body and no log line.
+[`packages/api/src/errors.ts`](../packages/api/src/errors.ts) answers every error the API sends, whichever way it reaches the client: thrown while a route handles a request, rejected by Fastify before routing, a route that doesn't exist, or a request too malformed to parse. Each takes its status, or its code when the status is Node's, Fastify's or a plugin's, from the table above. It logs each one: as an error when it's answered with a 5xx status, and as info otherwise. A rejection's log line holds nothing from the request's body, which can hold ballots. A request that fails its schema is logged by where in the schema it failed, such as `body#/properties/ballots/items/type`, never by where in the request, which can be an option's identifier. An `ApiError` is logged by its message, which quotes nothing from the request, without its `details`. A 5xx is logged in full, since only a bug gets there, and fixing it needs the detail. Its spec tests each way against a bare Fastify. Node answers a few requests itself before the API sees them, such as one with no `Host` header (400) or an `Expect` header it doesn't know (417), with an empty body and no log line.
 
 ## Pagination
 
@@ -92,7 +97,7 @@ Writes that could do harm if repeated, such as casting a ballot, take an `Idempo
     - no tuples, so use an object;
     - nothing beside a `$ref`, not even a `description`;
     - `$id`, `$schema` and `$defs` only at the root of a shared schema;
-    - a `$ref` is a JSON Pointer fragment within its schema, such as `#/$defs/Event`, or a shared schema's whole `$id`. The OpenAPI document and the response serialiser resolve no other kind, such as one relative to a URL `$id`.
+    - a `$ref` is a JSON Pointer fragment within its schema, such as `#/$defs/Event`, or a shared schema's whole `$id`, alone or with such a fragment, such as `https://polledanswer.com/schemas/trace/1#/$defs/Result`. The OpenAPI document and the response serialiser resolve no other kind, such as one relative to a URL `$id`.
 - Response schemas leave their objects open, without `additionalProperties: false`, so a client that checks responses against an older document still accepts a field added later. Trace and record schemas are the exception (see [Trace and record versions](#trace-and-record-versions)). `error.code` is an open string that lists today's codes as examples, for the same reason.
 - Every route's responses include `ErrorBody` for 4XX and 5XX. [`packages/api/src/errors.ts`](../packages/api/src/errors.ts) adds them to each route, so no route can leave them out.
 - Schemas shared between routes, such as `ErrorBody`, have an `$id`. Each appears under the document's `components.schemas`, named after its `$id`:

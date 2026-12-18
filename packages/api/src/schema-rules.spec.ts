@@ -840,6 +840,37 @@ describe('a request', () => {
 		});
 	});
 
+	it('takes a type that lists several, failing once, where the value stands', async () => {
+		const body = Type.Object(
+			{
+				entry: Type.Unsafe<unknown>({
+					type: ['string', 'array'],
+					items: { type: 'string' },
+					description: 'A string, or an array of them.',
+				}),
+			},
+			{ additionalProperties: false },
+		);
+		await using app = await serving((building) => {
+			building.post(
+				'/entries',
+				{ schema: { ...documented, body } },
+				(request) => request.body,
+			);
+		});
+		for (const entry of ['a', ['a', 'b']]) {
+			const response = await app.inject({
+				method: 'POST',
+				url: '/entries',
+				payload: { entry },
+			});
+			expect(response.json()).toEqual({ entry });
+		}
+		expect(
+			rejection(await app.inject({ method: 'POST', url: '/entries', payload: { entry: 5 } })),
+		).toEqual({ status: 400, message: 'body/entry must be string,array' });
+	});
+
 	it('has its query string and path parameters converted from text', async () => {
 		const params = Type.Object(
 			{ id: Type.Integer({ description: 'An id.' }) },

@@ -117,6 +117,8 @@ const config = {
 		/\bdomain-modeling\b/g,
 		// ConcreteSTV's name, whose possessive cspell splits at its capitals in code.
 		/\bConcreteSTV's/g,
+		// A Unicode code point escape, whose hex digits can read as a word, such as `\u{FEFF}`.
+		/\\u\{[\dA-Fa-f]+\}/g,
 	],
 	/* cspell:enable */
 	overrides: [

@@ -3,6 +3,8 @@
 
 import type { OptionIdentifier } from '@polledanswer/schemas/trace/1';
 
+import { InvalidInputError } from './invalid-input.ts';
+
 /** A ballot type's identifier, as ballot types version 1's `1.json` gives it. */
 export type BallotTypeId = 'single-choice' | 'multi-choice' | 'ranked' | 'scored' | 'graded';
 
@@ -98,7 +100,8 @@ ballot marks each option it names wherever an identifier may stand, once, whethe
 of the poll's.
 @param input - The ballots the poll's spec version counts, and the poll's parameters and options.
 @returns The check, which gives a ballot's problems, or none when it's valid.
-@throws A {@link RangeError} when the poll's parameters aren't an object, leave out one that the ballot type takes and the spec version doesn't fix, or one that the spec version adds, hold one that neither the ballot type takes nor the spec version adds, hold one that the spec version fixes, or hold one that the parameter format refuses for its kind (docs/methods/README.md, "The parameter format"), or when the spec version fixes one that the ballot type doesn't take.
+@throws An {@link InvalidInputError} when the poll's parameters aren't an object, leave out one that the ballot type takes and the spec version doesn't fix, or one that the spec version adds, hold one that neither the ballot type takes nor the spec version adds, hold one that the spec version fixes, or hold one that the parameter format refuses for its kind (docs/methods/README.md, "The parameter format"), at the parameter, as `/rules/parameters/<id>`, or at `/rules/parameters` when it's no object.
+@throws A {@link RangeError} when the spec version fixes a parameter that the ballot type doesn't take, which is a bug in the engine.
 @example
 ```ts
 const check = ballotChecker({ counted: { ballotType: 'multi-choice', fixedParameters: {}, addedParameters: [] }, parameters: { marked: { min: 1, max: 'all' } }, options: ['alice', 'bob'] });
@@ -473,12 +476,16 @@ function parameterReader(
 		}
 	}
 	if (!isRecord(parameters)) {
-		throw new RangeError(`A poll's parameters are an object, not ${kindOf(parameters)}.`);
+		throw parameterError(
+			undefined,
+			`A poll's parameters are an object, not ${kindOf(parameters)}.`,
+		);
 	}
 	const adds = new Set(addedParameters.map(({ id }) => id));
 	for (const { id, kind } of addedParameters) {
 		if (!Object.hasOwn(parameters, id)) {
-			throw new RangeError(
+			throw parameterError(
+				id,
 				`The poll's spec version adds the parameter ${id}, which is missing.`,
 			);
 		}
@@ -486,12 +493,14 @@ function parameterReader(
 	}
 	for (const id of Object.keys(parameters)) {
 		if (!takes.has(id) && !adds.has(id)) {
-			throw new RangeError(
+			throw parameterError(
+				id,
 				`A ${ballotType} ballot takes no parameter ${JSON.stringify(id)}, and the poll's spec version adds none of that name.`,
 			);
 		}
 		if (Object.hasOwn(fixedParameters, id)) {
-			throw new RangeError(
+			throw parameterError(
+				id,
 				`The poll's spec version fixes ${id}, so the poll's rules don't set it.`,
 			);
 		}
@@ -499,7 +508,8 @@ function parameterReader(
 	const all: Readonly<Record<string, unknown>> = { ...parameters, ...fixedParameters };
 	return (id) => {
 		if (!Object.hasOwn(all, id)) {
-			throw new RangeError(
+			throw parameterError(
+				id,
 				`A ${ballotType} ballot takes the parameter ${id}, which is missing.`,
 			);
 		}
@@ -537,7 +547,8 @@ function checkKind(id: string, kind: ParameterKind, value: unknown, optionCount:
 // bound.
 function sizeOf(id: string, value: unknown): number {
 	if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
-		throw new RangeError(
+		throw parameterError(
+			id,
 			`The parameter ${id} must be a safe integer of at least 1, not ${describe(value)}.`,
 		);
 	}
@@ -550,7 +561,8 @@ function countOf(id: string, value: unknown, optionCount: number): Bounds {
 	const min = countBound(id, bounds.min, optionCount);
 	const max = countBound(id, bounds.max, optionCount);
 	if (min > max) {
-		throw new RangeError(
+		throw parameterError(
+			id,
 			`The parameter ${id}'s min must be no more than its max, each read against the poll's ${String(optionCount)} options.`,
 		);
 	}
@@ -566,7 +578,8 @@ function countBound(id: string, value: unknown, optionCount: number): number {
 	if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 1) {
 		return Math.min(value, optionCount);
 	}
-	throw new RangeError(
+	throw parameterError(
+		id,
 		`The parameter ${id}'s min and max must each be a safe integer of at least 1, or "all", not ${describe(value)}.`,
 	);
 }
@@ -574,7 +587,10 @@ function countBound(id: string, value: unknown, optionCount: number): number {
 // Whether a `boolean` parameter is `true`.
 function isTrue(id: string, value: unknown): boolean {
 	if (typeof value !== 'boolean') {
-		throw new RangeError(`The parameter ${id} must be true or false, not ${describe(value)}.`);
+		throw parameterError(
+			id,
+			`The parameter ${id} must be true or false, not ${describe(value)}.`,
+		);
 	}
 	return value;
 }
@@ -585,7 +601,7 @@ function rangeOf(id: string, value: unknown): Bounds {
 	const min = rangeBound(id, bounds.min);
 	const max = rangeBound(id, bounds.max);
 	if (min >= max) {
-		throw new RangeError(`The parameter ${id}'s min must be less than its max.`);
+		throw parameterError(id, `The parameter ${id}'s min must be less than its max.`);
 	}
 	return { min, max };
 }
@@ -593,7 +609,8 @@ function rangeOf(id: string, value: unknown): Bounds {
 // One bound of a `range` parameter: a safe integer.
 function rangeBound(id: string, value: unknown): number {
 	if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
-		throw new RangeError(
+		throw parameterError(
+			id,
 			`The parameter ${id}'s min and max must each be a safe integer, not ${describe(value)}.`,
 		);
 	}
@@ -604,7 +621,7 @@ function rangeBound(id: string, value: unknown): number {
 // nothing else.
 function minMaxOf(id: string, value: unknown): { readonly min: unknown; readonly max: unknown } {
 	if (!isRecord(value) || !hasOnly(value, ['min', 'max'])) {
-		throw new RangeError(`The parameter ${id} must be an object holding only min and max.`);
+		throw parameterError(id, `The parameter ${id} must be an object holding only min and max.`);
 	}
 	return { min: value.min, max: value.max };
 }
@@ -612,21 +629,29 @@ function minMaxOf(id: string, value: unknown): { readonly min: unknown; readonly
 // A `labels` parameter's value: two or more strings, all different and none empty.
 function labelsOf(id: string, value: unknown): ReadonlySet<string> {
 	if (!isList(value)) {
-		throw new RangeError(`The parameter ${id} must be an array, not ${kindOf(value)}.`);
+		throw parameterError(id, `The parameter ${id} must be an array, not ${kindOf(value)}.`);
 	}
 	const labels = new Set<string>();
 	for (const label of value) {
 		if (typeof label !== 'string' || label === '' || labels.has(label)) {
-			throw new RangeError(
+			throw parameterError(
+				id,
 				`The parameter ${id} must hold different strings, none of them empty, not ${describe(label)}.`,
 			);
 		}
 		labels.add(label);
 	}
 	if (labels.size < 2) {
-		throw new RangeError(`The parameter ${id} must hold two or more labels.`);
+		throw parameterError(id, `The parameter ${id} must hold two or more labels.`);
 	}
 	return labels;
+}
+
+// What a check throws for a poll's parameters that can't be counted: an InvalidInputError at the
+// parameter, or at the parameters when it names none, as they stand in a count's input.
+function parameterError(id: string | undefined, message: string): InvalidInputError {
+	const path = `/rules/parameters${id === undefined ? '' : pointerTo(id)}`;
+	return new InvalidInputError({ path, message });
 }
 
 // A JSON Pointer to an object's member (RFC 6901): `~` and `/` in its name are escaped.

@@ -8,6 +8,7 @@ import {
 	checkBallot,
 	count,
 	InvalidBallotError,
+	InvalidInputError,
 	type ApprovalRules,
 	type CountInput,
 	type InstantRunoffRules,
@@ -65,30 +66,55 @@ describe('count', () => {
 	});
 
 	it.each([
-		['no options', { options: [], ballots: [], lotOrder: [] }],
+		['no options', { options: [], ballots: [], lotOrder: [] }, '/options'],
 		[
 			'an option twice',
 			{ options: ['alice', 'bob', 'alice'], lotOrder: ['alice', 'bob', 'alice'] },
+			'/options/2',
 		],
-		['a lot order missing an option', { lotOrder: ['carol', 'bob'] }],
-		['a lot order with an option twice', { lotOrder: ['carol', 'bob', 'bob'] }],
-		['a lot order with an option the poll lacks', { lotOrder: ['carol', 'bob', 'erin'] }],
-		['a lot order with an option more', { lotOrder: ['carol', 'bob', 'alice', 'erin'] }],
-		['a ballot that marks an option the poll lacks', { ballots: ['alice', 'erin'] }],
+		['a lot order missing an option', { lotOrder: ['carol', 'bob'] }, '/lotOrder'],
+		['a lot order with an option twice', { lotOrder: ['carol', 'bob', 'bob'] }, '/lotOrder/2'],
+		[
+			'a lot order with an option the poll lacks',
+			{ lotOrder: ['carol', 'erin', 'bob'] },
+			'/lotOrder/1',
+		],
+		[
+			'a lot order with an option more',
+			{ lotOrder: ['carol', 'bob', 'alice', 'erin'] },
+			'/lotOrder/3',
+		],
+		[
+			'a ballot that marks an option the poll lacks',
+			{ ballots: ['alice', 'erin'] },
+			'/ballots/1',
+		],
 		[
 			'an empty identifier',
-			{ options: ['', 'bob', 'carol'], ballots: [], lotOrder: ['', 'bob', 'carol'] },
+			{ options: ['alice', '', 'carol'], ballots: [], lotOrder: ['alice', '', 'carol'] },
+			'/options/1',
 		],
 		[
 			'an identifier that is not a string',
 			{
-				options: [1, 'bob'] as unknown as string[],
+				options: ['bob', 1] as unknown as string[],
 				ballots: [],
-				lotOrder: [1, 'bob'] as unknown as string[],
+				lotOrder: ['bob', 1] as unknown as string[],
 			},
+			'/options/1',
 		],
-	])('refuses %s', (_, input: Partial<CountInput<PluralityRules>>) => {
-		expect(() => count(pluralityCount(input))).toThrow(RangeError);
+		[
+			'an identifier that is not a string, before an option twice',
+			{
+				options: ['bob', 'bob', 1] as unknown as string[],
+				ballots: [],
+				lotOrder: ['bob', 'bob', 1] as unknown as string[],
+			},
+			'/options/1',
+		],
+	])('refuses %s, at %s', (_, input: Partial<CountInput<PluralityRules>>, path) => {
+		expect(() => count(pluralityCount(input))).toThrow(expect.objectContaining({ path }));
+		expect(() => count(pluralityCount(input))).toThrow(InvalidInputError);
 	});
 
 	it('refuses an Approval ballot that selects an option twice, rather than counting it once', () => {
@@ -153,17 +179,27 @@ describe('count', () => {
 	});
 
 	it.each([
-		['a voting method', { method: 'sortition', specVersion: 1, parameters: {} }],
-		['a spec version', { method: 'plurality', specVersion: 2, parameters: {} }],
+		[
+			'a voting method',
+			{ method: 'sortition', specVersion: 1, parameters: {} },
+			'/rules/method',
+		],
+		[
+			'a spec version',
+			{ method: 'plurality', specVersion: 2, parameters: {} },
+			'/rules/specVersion',
+		],
 		[
 			'a spec version written as a string',
 			{ method: 'plurality', specVersion: '1', parameters: {} },
+			'/rules/specVersion',
 		],
-	])('refuses %s that the engine does not count', (_, rules) => {
+	])('refuses %s that the engine does not count, at %s', (_, rules, path) => {
 		const input = { ...pluralityCount({}), rules: rules as unknown as Rules };
 		expect(() => count(input)).toThrow(
-			/^The engine counts no spec version (?:\d|"\d") of \w+\.$/v,
+			/^The engine counts no spec version (?:(?:\d|"\d") )?of \w+\.$/v,
 		);
+		expect(() => count(input)).toThrow(expect.objectContaining({ path }));
 	});
 
 	it('checks every ballot before counting, and fails on the first that is invalid, saying why', () => {
@@ -175,6 +211,7 @@ describe('count', () => {
 			thrown = error;
 		}
 		expect(thrown).toBeInstanceOf(InvalidBallotError);
+		expect(thrown).toBeInstanceOf(InvalidInputError);
 		expect(thrown).toBeInstanceOf(RangeError);
 		const problem = {
 			rule: 'option',
@@ -184,6 +221,7 @@ describe('count', () => {
 		expect(thrown).toMatchObject({
 			name: 'InvalidBallotError',
 			message: `The ballot at index 1 is invalid. ${problem.message}`,
+			path: '/ballots/1',
 			index: 1,
 			problems: [problem],
 		});
@@ -243,7 +281,11 @@ describe('count', () => {
 				parameters: { ...instantRunoff.parameters, equalRankings: true },
 			};
 			expect(() => count({ rules, options, ballots: [], lotOrder: options })).toThrow(
-				"The poll's spec version fixes equalRankings, so the poll's rules don't set it.",
+				new InvalidInputError({
+					path: '/rules/parameters/equalRankings',
+					message:
+						"The poll's spec version fixes equalRankings, so the poll's rules don't set it.",
+				}),
 			);
 		});
 	});
@@ -251,7 +293,11 @@ describe('count', () => {
 	it('refuses parameters that its spec version does not take', () => {
 		const rules = { ...plurality, parameters: { marked: { min: 1, max: 'all' } } };
 		expect(() => count(pluralityCount({ rules: rules as unknown as PluralityRules }))).toThrow(
-			'A single-choice ballot takes no parameter "marked", and the poll\'s spec version adds none of that name.',
+			expect.objectContaining({
+				path: '/rules/parameters/marked',
+				message:
+					'A single-choice ballot takes no parameter "marked", and the poll\'s spec version adds none of that name.',
+			}),
 		);
 	});
 });
@@ -281,18 +327,24 @@ describe('checkBallot', () => {
 	});
 
 	it.each([
-		['no options', score, []],
-		['an option twice', score, ['alice', 'alice']],
-		['an empty identifier', score, ['alice', '']],
-		['a voting method the engine does not count', { ...score, method: 'sortition' }, options],
+		['no options', score, [], '/options'],
+		['an option twice', score, ['alice', 'alice'], '/options/1'],
+		['an empty identifier', score, ['alice', ''], '/options/1'],
+		[
+			'a voting method the engine does not count',
+			{ ...score, method: 'sortition' },
+			options,
+			'/rules/method',
+		],
 		[
 			'parameters that leave one out',
 			{ ...score, parameters: { marked: { min: 1, max: 'all' } } },
 			options,
+			'/rules/parameters/scale',
 		],
-	])('refuses a poll with %s', (_, rules, pollOptions) => {
-		expect(() =>
-			checkBallot({ rules: rules as unknown as Rules, options: pollOptions, ballot: {} }),
-		).toThrow(RangeError);
+	])('refuses a poll with %s, at %s', (_, rules, pollOptions, path) => {
+		const input = { rules: rules as unknown as Rules, options: pollOptions, ballot: {} };
+		expect(() => checkBallot(input)).toThrow(InvalidInputError);
+		expect(() => checkBallot(input)).toThrow(expect.objectContaining({ path }));
 	});
 });

@@ -20,7 +20,14 @@ import Fastify, {
 import { Type } from 'typebox';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ApiError, ErrorBody, errorHandlers, errorOptions, type ErrorCode } from './errors.ts';
+import {
+	ApiError,
+	ErrorBody,
+	errorHandlers,
+	errorOptions,
+	maxDetails,
+	type ErrorCode,
+} from './errors.ts';
 
 const ajv = new Ajv2020();
 const isErrorBody = ajv.compile(ErrorBody);
@@ -45,19 +52,21 @@ interface LogLine {
 	readonly msg: string;
 	readonly err?: { readonly message: string };
 	readonly reason?: string;
+	readonly schemaPaths?: readonly string[];
 }
 
-/** A log entry, with only what the tests check: its level, its message, its error's message, and its reason when nothing was thrown. */
+/** A log entry, with only what the tests check: its level, its message, its error's message, its reason when nothing was thrown, and the places in the schemas a request failed. */
 interface LogEntry {
 	readonly level: number;
 	readonly msg: string;
 	readonly err: string | undefined;
 	readonly reason: string | undefined;
+	readonly schemaPaths: readonly string[] | undefined;
 }
 
 function entryOf(line: string): LogEntry {
-	const { level, msg, err, reason } = JSON.parse(line) as LogLine;
-	return { level, msg, err: err?.message, reason };
+	const { level, msg, err, reason, schemaPaths } = JSON.parse(line) as LogLine;
+	return { level, msg, err: err?.message, reason, schemaPaths };
 }
 
 // pino's levels.
@@ -147,6 +156,16 @@ describe('ApiError', () => {
 		expect(thrown.message).toBe('Already exists.');
 		expect(thrown.cause).toBe(cause);
 	});
+
+	it('carries details, but not among its own fields, which the logs write', () => {
+		const details = [{ path: '/body/ballots/0', message: 'It ranks no option.' }];
+		const thrown = new ApiError('invalid_request', 'The ballots cannot be counted.', {
+			details,
+		});
+		expect(thrown.details).toBe(details);
+		expect(Object.keys(thrown)).not.toContain('details');
+		expect(JSON.stringify(thrown)).not.toContain('ballots/0');
+	});
 });
 
 describe('an error thrown by a route', () => {
@@ -164,6 +183,29 @@ describe('an error thrown by a route', () => {
 		await expect(answer(new ApiError(code, 'Explained.'))).resolves.toEqual({
 			status,
 			body: { error: { code, message: 'Explained.' } },
+		});
+	});
+
+	it('is answered, as an ApiError with details, with the details', async () => {
+		const details = [{ path: '/body/ballots/2/alice', message: 'It is above the scale.' }];
+		await expect(
+			answer(new ApiError('invalid_request', 'Cannot be counted.', { details })),
+		).resolves.toEqual({
+			status: 400,
+			body: { error: { code: 'invalid_request', message: 'Cannot be counted.', details } },
+		});
+	});
+
+	it(`sends the first ${String(maxDetails)} details, and no more`, async () => {
+		const paths = Array.from(
+			{ length: maxDetails + 5 },
+			(_, index) => `/ballots/${String(index)}`,
+		);
+		const details = paths.map((path) => ({ path, message: 'It repeats an option.' }));
+		await expect(
+			answer(new ApiError('invalid_request', 'Cannot be counted.', { details })),
+		).resolves.toMatchObject({
+			body: { error: { details: details.slice(0, maxDetails) } },
 		});
 	});
 
@@ -224,6 +266,55 @@ describe('an error thrown by a route', () => {
 						code: 'invalid_request',
 						message: 'The request does not match its schema.',
 						details: [detail],
+					},
+				},
+			});
+		},
+	);
+
+	it.each(['anyOf', 'oneOf'])(
+		'is answered, as a schema failure in an %s, with one detail, where the value stands',
+		async (keyword) => {
+			const alternative = (index: number, message: string): FastifySchemaValidationError => {
+				return {
+					keyword: 'type',
+					instancePath: '/marked/min',
+					schemaPath: `#/properties/marked/properties/min/${keyword}/${String(index)}/type`,
+					params: {},
+					message,
+				};
+			};
+			const union: FastifySchemaValidationError = {
+				keyword,
+				instancePath: '/marked/min',
+				schemaPath: `#/properties/marked/properties/min/${keyword}`,
+				params: {},
+				message: `must match a schema in ${keyword}`,
+			};
+			// A failure elsewhere, whose schema path starts the same, stays.
+			const beside: FastifySchemaValidationError = {
+				keyword: 'type',
+				instancePath: '/marked/minimum',
+				schemaPath: `#/properties/marked/properties/min${keyword}/type`,
+				params: {},
+				message: 'must be integer',
+			};
+			const failure = failing(
+				alternative(0, 'must be integer'),
+				alternative(1, 'must be string'),
+				union,
+				beside,
+			);
+			await expect(answer(failure)).resolves.toMatchObject({
+				body: {
+					error: {
+						details: [
+							{
+								path: '/body/marked/min',
+								message: `must match a schema in ${keyword}`,
+							},
+							{ path: '/body/marked/minimum', message: 'must be integer' },
+						],
 					},
 				},
 			});
@@ -489,6 +580,50 @@ describe('logging', () => {
 			msg: 'request rejected',
 			reason: 'No route for GET /nope.',
 		});
+	});
+
+	it('records a schema failure by where in the schema it failed, never by what the request holds', async () => {
+		const failure = Object.assign(new Error('body/ballots/1/alice-in-secret must be integer'), {
+			statusCode: 400,
+			validationContext: 'body',
+			validation: [
+				{
+					keyword: 'type',
+					instancePath: '/ballots/1/alice-in-secret',
+					schemaPath: '#/properties/ballots/items/patternProperties/%5E/type',
+					params: { type: 'integer' },
+					message: 'must be integer',
+				},
+			],
+		});
+		await using bare = await bareApp(throwing(failure));
+		const response = await bare.app.inject({ method: 'POST', url: '/things/1' });
+
+		expect(response.body).toContain('alice-in-secret');
+		expect(bare.logs()).toContainEqual({
+			level: levels.info,
+			msg: 'request rejected',
+			reason: 'The request does not match its schema.',
+			schemaPaths: ['body#/properties/ballots/items/patternProperties/%5E/type'],
+		});
+		expect(bare.logText()).not.toContain('alice-in-secret');
+	});
+
+	it("records an ApiError's message, but never its details", async () => {
+		const details = [{ path: '/body/ballots/0/alice-in-secret', message: 'Not an option.' }];
+		await using bare = await bareApp(
+			throwing(
+				new ApiError('invalid_request', 'The ballots cannot be counted.', { details }),
+			),
+		);
+		await bare.app.inject({ method: 'POST', url: '/things/1' });
+
+		expect(bare.logs()).toContainEqual({
+			level: levels.info,
+			msg: 'request rejected',
+			err: 'The ballots cannot be counted.',
+		});
+		expect(bare.logText()).not.toContain('alice-in-secret');
 	});
 
 	it('records an unexpected error in full as an error, but tells the client nothing of it', async () => {

@@ -18,13 +18,19 @@ The tally engine: it counts a poll's ballots under its voting method and explain
 | Copeland              | [1](../../docs/methods/specs/copeland/1.md)       | [`methods/copeland/1.ts`](src/methods/copeland/1.ts)             |
 | Australian Senate STV | [1](../../docs/methods/specs/au-stv-senate/1.md)  | [`methods/au-stv-senate/1.ts`](src/methods/au-stv-senate/1.ts)   |
 
+`countedSpecVersions` lists them as a poll's rules name them, such as `{ method: 'plurality', specVersion: 1 }`, so that whoever calls `count`, such as the API, can tell what it counts without counting. It's made from the same table, so it can't leave one out.
+
 These are every voting method in 1a to 1c of phase 3's build order in the [roadmap](../../docs/roadmap.md#phase-3-tally-engine). Those of 1d, which it specifies later, arrive as their counts are built. Before counting, each groups the ballots that mean the same, so that it handles each group once.
 
 ## Checking ballots
 
 A poll accepts only valid ballots, so a count never meets an invalid one ([ADR 0013](../../docs/adr/0013-every-ballot-is-valid-when-accepted.md)). `checkBallot` checks one ballot against a poll's rules and options, as [ballot types version 1](../../docs/methods/ballot-types/1.md) defines its ballot type, with the poll's parameters and any its spec version fixes, and checks any parameters the spec version adds, for whoever accepts ballots, such as the API from phase 5. It takes any value parsed from JSON as a ballot, and gives every rule the ballot breaks, each with where in the ballot it breaks it, as a JSON Pointer, and a message for a person, or none when the ballot is valid. It checks the value it's given, so a member name repeated in a ballot's JSON, which parsing drops, is the parser's to refuse.
 
-`count` makes the same check of every ballot before it counts, and fails on the first that's invalid, with an `InvalidBallotError` that says which ballot it is and why, rather than counting it or skipping it. A malformed parameter, or one the spec version doesn't take, is a mistake in the poll's rules rather than in a ballot, so both throw a `RangeError` for it.
+`count` makes the same check of every ballot before it counts, and fails on the first that's invalid, with an `InvalidBallotError` that says which ballot it is and why, rather than counting it or skipping it. A malformed parameter, or one the spec version doesn't take, is a mistake in the poll's rules rather than in a ballot, so both throw an `InvalidInputError` for it.
+
+## Refusals
+
+`count` and `checkBallot` refuse what they can't count with an `InvalidInputError`, a `RangeError` whose `path` says where in their input the mistake is, as a JSON Pointer, and whose message says what it is: a voting method or spec version the engine doesn't count (`/rules/method` or `/rules/specVersion`), a parameter its spec version doesn't take or a value its kind refuses (`/rules/parameters/<id>`), an option that's empty, isn't a string or repeats another (`/options/<index>`), or a lot order that doesn't hold each option once (`/lotOrder`, or the entry at fault). `InvalidBallotError` is one too, at `/ballots/<index>`. So whoever sends a count its input, such as the API, can tell its caller what to fix. Any other error from a count is a bug in the engine, never a mistake in its input.
 
 ## Senate ballot papers
 
