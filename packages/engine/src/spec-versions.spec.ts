@@ -73,6 +73,13 @@ describe('specVersionOf', () => {
 		['a spec version the engine does not count', 'plurality', 2, 'specVersion'],
 		['a voting method given as a symbol', Symbol('plurality'), 1, 'method'],
 		['a voting method given as a symbol, with no spec version', Symbol('x'), 1n, 'method'],
+		['a voting method it does not count, with no spec version', 'nope', undefined, 'method'],
+		[
+			'a voting method it does not count, with a spec version as a string',
+			'nope',
+			'1',
+			'method',
+		],
 		['a spec version given as a bigint', 'plurality', 1n, 'specVersion'],
 		['no spec version', 'plurality', undefined, 'specVersion'],
 	])('finds none for %s, which is refused at it', (_, method, specVersion, at) => {

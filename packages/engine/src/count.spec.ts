@@ -197,7 +197,7 @@ describe('count', () => {
 	])('refuses %s that the engine does not count, at %s', (_, rules, path) => {
 		const input = { ...pluralityCount({}), rules: rules as unknown as Rules };
 		expect(() => count(input)).toThrow(
-			/^The engine counts no spec version (?:\d|"\d") of \w+\.$/v,
+			/^The engine counts no spec version (?:(?:\d|"\d") )?of \w+\.$/v,
 		);
 		expect(() => count(input)).toThrow(expect.objectContaining({ path }));
 	});
