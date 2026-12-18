@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readText } from '../../../scripts/lib/workspace.ts';
 import type { Rules } from './rules.ts';
-import { specVersionOf, specVersions } from './spec-versions.ts';
+import { countedSpecVersions, specVersionOf, specVersions } from './spec-versions.ts';
 
 const specs = path.resolve(import.meta.dirname, '../../../docs/methods/specs');
 
@@ -33,6 +33,29 @@ describe('specVersions', () => {
 			);
 		},
 	);
+});
+
+describe('countedSpecVersions', () => {
+	it('names each spec version in the table that a count looks up, once, in its order', () => {
+		const named = countedSpecVersions.map(
+			({ method, specVersion }) => `${method}/${String(specVersion)}`,
+		);
+		expect(named).toStrictEqual(Object.keys(specVersions));
+	});
+
+	it.each(countedSpecVersions)(
+		"names $method's spec version $specVersion as a count finds it, by a number",
+		({ method, specVersion }) => {
+			const rules = { method, specVersion, parameters: {} } as Rules;
+			const entries = new Map(Object.entries(specVersions));
+			expect(specVersionOf(rules)).toBe(entries.get(`${method}/${String(specVersion)}`));
+		},
+	);
+
+	it("can't be changed by whoever imports it", () => {
+		expect(Object.isFrozen(countedSpecVersions)).toBe(true);
+		expect(countedSpecVersions.every((counted) => Object.isFrozen(counted))).toBe(true);
+	});
 });
 
 describe('specVersionOf', () => {

@@ -48,6 +48,7 @@ export {
 	type SenateBallotPaperReading,
 } from './methods/au-stv-senate/1-papers.ts';
 export type { BallotProblem, ValidityRule } from './validity.ts';
+export { countedSpecVersions, type CountedSpecVersion } from './spec-versions.ts';
 
 /** A count: the result it gives, and the trace that explains it step by step. */
 export interface Count {

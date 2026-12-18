@@ -35,6 +35,30 @@ export const specVersions: SpecVersions = {
 	'au-stv-senate/1': australianSenateStv1,
 };
 
+/** A spec version that the engine counts, named as a poll's rules name it. */
+export interface CountedSpecVersion {
+	/** Its voting method's identifier, such as `plurality`. */
+	readonly method: Rules['method'];
+	/** Its number, from 1. */
+	readonly specVersion: Rules['specVersion'];
+}
+
+/**
+Each spec version that the engine counts, named as a poll's rules name it, such as
+`{ method: 'plurality', specVersion: 1 }`, in the order of the table that counts look up. It's made
+from that table, so it names every spec version a count counts, and no other.
+*/
+export const countedSpecVersions: readonly CountedSpecVersion[] = Object.freeze(
+	Object.keys(specVersions).map((key) => {
+		// Each key is the voting method's identifier and the spec version's number, as SpecVersions' type makes it.
+		const [method = '', number = ''] = key.split('/', 2);
+		return Object.freeze({
+			method: method as Rules['method'],
+			specVersion: Number(number) as Rules['specVersion'],
+		});
+	}),
+);
+
 // The same, as a Map, so that a voting method named `__proto__` or `toString` finds nothing.
 const byKey = new Map<string, SpecVersion<Rules>>(Object.entries(specVersions));
 

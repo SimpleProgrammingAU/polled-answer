@@ -2,6 +2,10 @@
 
 Changes to the tally engine, by its `version`. A result records the engine version that counted it, and what an engine version counts never changes ([versioning](../../docs/versioning.md#engine-versions)).
 
+## Unreleased
+
+- `countedSpecVersions`, which lists each spec version the engine counts, as `{ method, specVersion }`.
+
 ## 0.1.0
 
 - `count`, the engine's entry point: it takes a poll's rules, options, ballots and lot order, and gives its result and its trace, in trace schema v1. It checks every ballot first, and throws an `InvalidBallotError` on the first that's invalid.
