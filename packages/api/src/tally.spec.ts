@@ -6,12 +6,41 @@
 import { Writable } from 'node:stream';
 
 import { count, countedSpecVersions, type CountInput } from '@polledanswer/engine';
+import type * as Engine from '@polledanswer/engine';
 import fc from 'fast-check';
 import type { InjectOptions } from 'fastify';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { maxDetails } from './errors.ts';
 import { testApp } from './test-app.ts';
+
+// An error for the engine's count to throw, as a bug in it would, in place of counting.
+const bug = vi.hoisted((): { error: Error | undefined } => ({ error: undefined }));
+
+vi.mock('@polledanswer/engine', async (importOriginal) => {
+	const engine = await importOriginal<typeof Engine>();
+	return {
+		...engine,
+		count: (input: Parameters<typeof engine.count>[0]) => {
+			if (bug.error !== undefined) {
+				throw bug.error;
+			}
+			return engine.count(input);
+		},
+	};
+});
+
+/** A logger's stream, which keeps what it's given, and the text it has kept. */
+function collecting(): { readonly stream: Writable; readonly text: () => string } {
+	const logged: string[] = [];
+	const stream = new Writable({
+		write: (chunk: Buffer, _encoding, done) => {
+			logged.push(chunk.toString());
+			done();
+		},
+	});
+	return { stream, text: () => logged.join('') };
+}
 
 const options = ['alice', 'bob', 'carol'];
 const lotOrder = ['carol', 'bob', 'alice'];
@@ -361,14 +390,8 @@ describe('POST /v1/tally', () => {
 	});
 
 	it("logs nothing from a request's ballots or options, whether it's counted or refused", async () => {
-		const logged: string[] = [];
-		const stream = new Writable({
-			write: (chunk: Buffer, _encoding, done) => {
-				logged.push(chunk.toString());
-				done();
-			},
-		});
-		await using api = await testApp({ logger: { level: 'info', stream } });
+		const logs = collecting();
+		await using api = await testApp({ logger: { level: 'info', stream: logs.stream } });
 		const secretOptions = ['alice-in-secret', 'bob-in-secret'];
 		const secret = { rules: scoreRules, options: secretOptions, lotOrder: secretOptions };
 		const requests = [
@@ -383,7 +406,24 @@ describe('POST /v1/tally', () => {
 			statuses.push(response.statusCode);
 		}
 		expect(statuses).toStrictEqual([200, 400, 400, 400]);
-		expect(logged.join('')).toContain('request rejected');
-		expect(logged.join('')).not.toContain('in-secret');
+		expect(logs.text()).toContain('request rejected');
+		expect(logs.text()).not.toContain('in-secret');
+	});
+
+	it("answers an error of the engine's own, which only a bug throws, as internal, and logs it in full", async () => {
+		const logs = collecting();
+		await using api = await testApp({ logger: { level: 'info', stream: logs.stream } });
+		bug.error = new RangeError('A count needs at least one option to elect.');
+		try {
+			const response = await api.inject(tallying({}));
+			expect(response.statusCode).toBe(500);
+			expect(response.json()).toStrictEqual({
+				error: { code: 'internal', message: 'Something went wrong.' },
+			});
+		} finally {
+			bug.error = undefined;
+		}
+		expect(logs.text()).toContain('"msg":"request failed"');
+		expect(logs.text()).toContain('A count needs at least one option to elect.');
 	});
 });
