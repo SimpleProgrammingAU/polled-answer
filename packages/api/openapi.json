@@ -62,6 +62,467 @@
 					}
 				},
 				"description": "The body of every error response."
+			},
+			"trace.1": {
+				"description": "A trace: the step-by-step account of how a count reached its result. Every number that the count works out from the ballots, such as a total, is a decimal string, with no leading zeros and no `+`, a `-` before a negative number, and `0` for zero. A fraction, such as a transfer value, is one string: its numerator and denominator in lowest terms, each written that way and joined by `/`, as in `3/8`, with any `-` on the numerator. Only a round's number, `round`, and how many options a tie-break was choosing, `choosing`, are JSON integers. Options are named by their identifiers, which the poll gives them. A field that isn't required is left out where a voting method has no use for it, and is always there where it has one, even at `0`. The trace doesn't hold the poll's rules, options, ballots or lot order, which a verifier also needs to repeat the count. This schema's patterns are ECMA-262 regular expressions, as JSON Schema says, so `$` matches only at the end of a string, never before a line break at its end.",
+				"type": "object",
+				"required": ["schema", "events"],
+				"properties": {
+					"schema": {
+						"description": "The `$id` of the trace's schema, which names its format and its version.",
+						"type": "string",
+						"enum": ["https://polledanswer.com/schemas/trace/1"]
+					},
+					"events": {
+						"description": "The count's events, in the order it takes its steps, as each event's description says. The last is the count's only `ResultDeclared`. The schema checks only that there's one: a verifier checks that it's the only one, and the last.",
+						"type": "array",
+						"minItems": 1,
+						"items": {
+							"$ref": "#/components/schemas/trace.1-Event"
+						},
+						"contains": {
+							"$ref": "#/components/schemas/trace.1-ResultDeclared"
+						}
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-Event": {
+				"description": "One step of a count, named by its `type`.",
+				"oneOf": [
+					{
+						"$ref": "#/components/schemas/trace.1-RoundStarted"
+					},
+					{
+						"$ref": "#/components/schemas/trace.1-QuotaComputed"
+					},
+					{
+						"$ref": "#/components/schemas/trace.1-TotalsComputed"
+					},
+					{
+						"$ref": "#/components/schemas/trace.1-HeadToHeadCountsComputed"
+					},
+					{
+						"$ref": "#/components/schemas/trace.1-StrengthsComputed"
+					},
+					{
+						"$ref": "#/components/schemas/trace.1-DefeatKept"
+					},
+					{
+						"$ref": "#/components/schemas/trace.1-DefeatSetAside"
+					},
+					{
+						"$ref": "#/components/schemas/trace.1-BallotsTransferred"
+					},
+					{
+						"$ref": "#/components/schemas/trace.1-OptionElected"
+					},
+					{
+						"$ref": "#/components/schemas/trace.1-OptionExcluded"
+					},
+					{
+						"$ref": "#/components/schemas/trace.1-TieBroken"
+					},
+					{
+						"$ref": "#/components/schemas/trace.1-ResultDeclared"
+					}
+				]
+			},
+			"trace.1-RoundStarted": {
+				"description": "A round starts, in a count that goes in rounds, such as instant-runoff or Australian Senate STV. The round's events follow it, up to the next `RoundStarted` or the `ResultDeclared`.",
+				"type": "object",
+				"required": ["type", "round"],
+				"properties": {
+					"type": {
+						"description": "The event's name.",
+						"type": "string",
+						"enum": ["RoundStarted"]
+					},
+					"round": {
+						"description": "The round's number: 1 for the first round, and one more than the previous round's after that.",
+						"type": "integer",
+						"minimum": 1
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-QuotaComputed": {
+				"description": "The quota, the number of votes that elects an option, in an STV count with a quota. It's the count's first event, before round 1 starts.",
+				"type": "object",
+				"required": ["type", "quota"],
+				"properties": {
+					"type": {
+						"description": "The event's name.",
+						"type": "string",
+						"enum": ["QuotaComputed"]
+					},
+					"quota": {
+						"description": "The quota, as a decimal string. It's at least 1.",
+						"type": "string",
+						"pattern": "^[1-9][0-9]*$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-TotalsComputed": {
+				"description": "Each option's total. Under Plurality, Approval, Score and Borda, it's the count's first event, and under Copeland it follows `HeadToHeadCountsComputed`. In a count that goes in rounds, each round has one, after its `RoundStarted` and any `BallotsTransferred`, giving the totals at the end of the round.",
+				"type": "object",
+				"required": ["type", "totals"],
+				"properties": {
+					"type": {
+						"description": "The event's name.",
+						"type": "string",
+						"enum": ["TotalsComputed"]
+					},
+					"totals": {
+						"description": "Each option's total, by its identifier, as a decimal string, which can be negative under Score, Borda and Copeland. Under a voting method that doesn't count in rounds, it holds every option. Under instant-runoff, it holds the continuing options. Under Australian Senate STV, it holds the votes of each continuing or elected option, and of each excluded option that still has ballots to transfer at the end of the round. An option excluded with no ballots is in no later `TotalsComputed`.",
+						"type": "object",
+						"minProperties": 1,
+						"propertyNames": {
+							"type": "string",
+							"minLength": 1
+						},
+						"additionalProperties": {
+							"type": "string",
+							"pattern": "^(?:0|-?[1-9][0-9]*)$"
+						}
+					},
+					"exhaustedBallots": {
+						"description": "Under instant-runoff: how many of the poll's ballots are exhausted by the end of the round, as a decimal string.",
+						"type": "string",
+						"pattern": "^(?:0|[1-9][0-9]*)$"
+					},
+					"exhaustedVotes": {
+						"description": "Under Australian Senate STV: the exhausted votes by the end of the round, as a decimal string.",
+						"type": "string",
+						"pattern": "^(?:0|[1-9][0-9]*)$"
+					},
+					"votesLostToRounding": {
+						"description": "Under Australian Senate STV: the votes lost to rounding in all the rounds so far, as a decimal string. One round can bring them down, but never below 0.",
+						"type": "string",
+						"pattern": "^(?:0|[1-9][0-9]*)$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-HeadToHeadCountsComputed": {
+				"description": "Each option's head-to-head count over each other option. Under Schulze, Ranked Pairs and Copeland, it's the count's first event.",
+				"type": "object",
+				"required": ["type", "headToHeadCounts"],
+				"properties": {
+					"type": {
+						"description": "The event's name.",
+						"type": "string",
+						"enum": ["HeadToHeadCountsComputed"]
+					},
+					"headToHeadCounts": {
+						"description": "Each option's head-to-head counts, by its identifier: for each other option, by that option's identifier, how many ballots rank the first option above the second, as a decimal string. Every ordered pair of two different options is there.",
+						"type": "object",
+						"minProperties": 1,
+						"propertyNames": {
+							"type": "string",
+							"minLength": 1
+						},
+						"additionalProperties": {
+							"type": "object",
+							"propertyNames": {
+								"type": "string",
+								"minLength": 1
+							},
+							"additionalProperties": {
+								"type": "string",
+								"pattern": "^(?:0|[1-9][0-9]*)$"
+							}
+						}
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-StrengthsComputed": {
+				"description": "Under Schulze, each option's strength over each other option. It follows `HeadToHeadCountsComputed`.",
+				"type": "object",
+				"required": ["type", "strengths"],
+				"properties": {
+					"type": {
+						"description": "The event's name.",
+						"type": "string",
+						"enum": ["StrengthsComputed"]
+					},
+					"strengths": {
+						"description": "Each option's strengths, by its identifier: for each other option, by that option's identifier, the first option's strength over the second, or `null` when the first has no path of defeats to the second, so that its strength over it is nothing. Every ordered pair of two different options is there.",
+						"type": "object",
+						"minProperties": 1,
+						"propertyNames": {
+							"type": "string",
+							"minLength": 1
+						},
+						"additionalProperties": {
+							"type": "object",
+							"propertyNames": {
+								"type": "string",
+								"minLength": 1
+							},
+							"additionalProperties": {
+								"anyOf": [
+									{
+										"$ref": "#/components/schemas/trace.1-Strength"
+									},
+									{
+										"type": "null"
+									}
+								]
+							}
+						}
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-Strength": {
+				"description": "One option's strength over another under Schulze: that of its strongest path of defeats to the other, which is that of the path's weakest defeat, given as the defeat's two head-to-head counts, as in 6–3.",
+				"type": "object",
+				"required": ["winnerCount", "loserCount"],
+				"properties": {
+					"winnerCount": {
+						"description": "The weakest defeat's winner's head-to-head count over its loser, as a decimal string. It's at least 1.",
+						"type": "string",
+						"pattern": "^[1-9][0-9]*$"
+					},
+					"loserCount": {
+						"description": "The weakest defeat's loser's head-to-head count over its winner, as a decimal string.",
+						"type": "string",
+						"pattern": "^(?:0|[1-9][0-9]*)$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-DefeatKept": {
+				"description": "Under Ranked Pairs, a defeat that the count keeps. After `HeadToHeadCountsComputed`, the count writes a `DefeatKept` or a `DefeatSetAside` for each defeat, in the order it takes them, from the largest margin to the smallest. Of the defeats with one margin, those that close a cycle with the kept defeats of larger margins come first, all set aside, then the rest. When the tie-break point for equally strong defeats orders the rest, its `TieBroken` comes before them, and they're in the order it gives them, whether each is kept or set aside. Wherever the spec version leaves the order open, defeats go by their winners' identifiers, then their losers', each compared by its UTF-8 bytes, byte by byte, with an identifier that's the start of a longer one first.",
+				"type": "object",
+				"required": ["type", "winner", "loser", "margin"],
+				"properties": {
+					"type": {
+						"description": "The event's name.",
+						"type": "string",
+						"enum": ["DefeatKept"]
+					},
+					"winner": {
+						"description": "The identifier of the option that wins the defeat.",
+						"type": "string",
+						"minLength": 1
+					},
+					"loser": {
+						"description": "The identifier of the option that the defeat beats.",
+						"type": "string",
+						"minLength": 1
+					},
+					"margin": {
+						"description": "The defeat's margin, as a decimal string. It's at least 1.",
+						"type": "string",
+						"pattern": "^[1-9][0-9]*$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-DefeatSetAside": {
+				"description": "Under Ranked Pairs, a defeat that the count sets aside, because it would close a cycle with the defeats kept before it. It takes its place among the defeats as `DefeatKept`'s description says.",
+				"type": "object",
+				"required": ["type", "winner", "loser", "margin"],
+				"properties": {
+					"type": {
+						"description": "The event's name.",
+						"type": "string",
+						"enum": ["DefeatSetAside"]
+					},
+					"winner": {
+						"description": "The identifier of the option that wins the defeat.",
+						"type": "string",
+						"minLength": 1
+					},
+					"loser": {
+						"description": "The identifier of the option that the defeat beats.",
+						"type": "string",
+						"minLength": 1
+					},
+					"margin": {
+						"description": "The defeat's margin, as a decimal string. It's at least 1.",
+						"type": "string",
+						"pattern": "^[1-9][0-9]*$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-BallotsTransferred": {
+				"description": "A transfer: ballots that move from one option to the continuing options they rank next, or that are exhausted because they rank none. It follows its round's `RoundStarted`, before the round's `TotalsComputed`. Under instant-runoff, a round from round 2 has one when the option that the round before it excluded had ballots, and transfers them. Under Australian Senate STV, each round from round 2 is one transfer: an elected option's surplus, or one parcel of an excluded option's ballots.",
+				"type": "object",
+				"required": ["type", "from", "received", "exhausted"],
+				"properties": {
+					"type": {
+						"description": "The event's name.",
+						"type": "string",
+						"enum": ["BallotsTransferred"]
+					},
+					"from": {
+						"description": "The identifier of the option whose ballots are transferred: an elected option, whose surplus they carry, or an excluded one.",
+						"type": "string",
+						"minLength": 1
+					},
+					"transferValue": {
+						"description": "Under Australian Senate STV: the transfer value the ballots are transferred at, as a fraction, such as `3/8`, or `1/1` for a whole vote. It's more than 0 and no more than 1.",
+						"type": "string",
+						"pattern": "^[1-9][0-9]*/[1-9][0-9]*$"
+					},
+					"received": {
+						"description": "How many of the ballots each continuing option receives, by its identifier, as a decimal string. Every continuing option is there, with `0` when it receives none.",
+						"type": "object",
+						"propertyNames": {
+							"type": "string",
+							"minLength": 1
+						},
+						"additionalProperties": {
+							"type": "string",
+							"pattern": "^(?:0|[1-9][0-9]*)$"
+						}
+					},
+					"exhausted": {
+						"description": "How many of the ballots rank no continuing option, and so are exhausted, as a decimal string.",
+						"type": "string",
+						"pattern": "^(?:0|[1-9][0-9]*)$"
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-OptionElected": {
+				"description": "An option elected to a seat. Under a voting method that fills one seat without rounds, it's the event before `ResultDeclared`. Under instant-runoff, it ends the round that elects it. Under Australian Senate STV, the options that reach the quota in a round are elected after its `TotalsComputed` and before any `OptionExcluded` in the round, and those elected to the last seats without the quota come after any `OptionExcluded` in the round. Options elected together are in their order of election. An option that fills several seats is elected once for each.",
+				"type": "object",
+				"required": ["type", "option"],
+				"properties": {
+					"type": {
+						"description": "The event's name.",
+						"type": "string",
+						"enum": ["OptionElected"]
+					},
+					"option": {
+						"description": "The identifier of the option elected.",
+						"type": "string",
+						"minLength": 1
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-OptionExcluded": {
+				"description": "An option excluded from the count, which instant-runoff's spec version calls eliminating it. Under instant-runoff, it ends the round that excludes it. Under Australian Senate STV, it comes after its round's `TotalsComputed` and the `OptionElected` of each option that reached the quota in that round. An option with no ballots takes no round to exclude, so another `OptionExcluded`, or the `OptionElected` events that end the count, can follow its exclusion in the same round.",
+				"type": "object",
+				"required": ["type", "option"],
+				"properties": {
+					"type": {
+						"description": "The event's name.",
+						"type": "string",
+						"enum": ["OptionExcluded"]
+					},
+					"option": {
+						"description": "The identifier of the option excluded.",
+						"type": "string",
+						"minLength": 1
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-TieBroken": {
+				"description": "A tie broken at one of the spec version's tie-break points, with enough for a verifier to repeat the tie-break. It comes just before the events it decides: the `OptionElected` or `OptionExcluded` of the option it chooses, the `OptionElected` events of the options it puts in their order of election, or the `DefeatKept` and `DefeatSetAside` events of the equally strong defeats it orders.",
+				"type": "object",
+				"required": ["type", "tieBreakPoint", "choosing", "order"],
+				"properties": {
+					"type": {
+						"description": "The event's name.",
+						"type": "string",
+						"enum": ["TieBroken"]
+					},
+					"tieBreakPoint": {
+						"description": "The tie-break point's identifier, as its spec version declares it, such as `tie-for-first`.",
+						"type": "string",
+						"pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+					},
+					"round": {
+						"description": "Under instant-runoff and Australian Senate STV: where the tie happened, the round whose totals are tied.",
+						"type": "integer",
+						"minimum": 1
+					},
+					"margin": {
+						"description": "Under Ranked Pairs' tie-break point for equally strong defeats: where the tie happened, the defeats' margin, as a decimal string. It's at least 1.",
+						"type": "string",
+						"pattern": "^[1-9][0-9]*$"
+					},
+					"choosing": {
+						"description": "How many of the tied options the count was choosing, such as 1 when it was choosing one to elect or to exclude. It's the number of tied options when the count was choosing an order of all of them.",
+						"type": "integer",
+						"minimum": 1
+					},
+					"order": {
+						"description": "The tied options, each once, in the order the tie-break put them in, best first, so that one it chose to exclude is last. Each has what settled its place.",
+						"type": "array",
+						"minItems": 2,
+						"items": {
+							"$ref": "#/components/schemas/trace.1-TieBreakPlace"
+						}
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-TieBreakPlace": {
+				"description": "One place in the order a tie-break put the tied options in.",
+				"type": "object",
+				"required": ["option", "settledBy"],
+				"properties": {
+					"option": {
+						"description": "The identifier of the option in this place.",
+						"type": "string",
+						"minLength": 1
+					},
+					"settledBy": {
+						"description": "What settled the place: `rules`, the rules the spec version gives the tie-break point, or `lotOrder`, the poll's lot order, which breaks whatever those rules leave.",
+						"type": "string",
+						"enum": ["rules", "lotOrder"]
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-ResultDeclared": {
+				"description": "The count's result. It's the trace's last event, and its only `ResultDeclared`.",
+				"type": "object",
+				"required": ["type", "result"],
+				"properties": {
+					"type": {
+						"description": "The event's name.",
+						"type": "string",
+						"enum": ["ResultDeclared"]
+					},
+					"result": {
+						"$ref": "#/components/schemas/trace.1-Result"
+					}
+				},
+				"additionalProperties": false
+			},
+			"trace.1-Result": {
+				"description": "What a count gives: the options it elects to its seats, and the engine version that counted it.",
+				"type": "object",
+				"required": ["engineVersion", "elected"],
+				"properties": {
+					"engineVersion": {
+						"description": "The version of the tally engine that counted the result, as semver 2.0.0 writes one, such as `1.2.0` or `1.3.0-rc.1`.",
+						"type": "string",
+						"pattern": "^(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)?$"
+					},
+					"elected": {
+						"description": "The identifiers of the options elected, one for each seat filled, in the order the spec version gives them. An option that fills several seats is in it once for each.",
+						"type": "array",
+						"minItems": 1,
+						"items": {
+							"type": "string",
+							"minLength": 1
+						}
+					}
+				},
+				"additionalProperties": false
 			}
 		}
 	},
@@ -125,6 +586,208 @@
 										}
 									},
 									"description": "One page of voting methods."
+								}
+							}
+						}
+					},
+					"4XX": {
+						"description": "The request was rejected.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"5XX": {
+						"description": "Something went wrong in the API.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/tally": {
+			"post": {
+				"summary": "Count ballots in the sandbox",
+				"description": "Counts the ballots under the rules given, as if they were a poll's, and answers with the result and the trace that explains it, in trace schema v1. Nothing is stored. The same request, with the same lot order, always gets the same answer. A request that can't be counted, such as one with an invalid ballot or a parameter its spec version doesn't take, is an `invalid_request` whose `details` say where: for an invalid ballot, each rule it breaks, and for anything else, the first mistake found.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": ["rules", "options", "ballots"],
+								"properties": {
+									"rules": {
+										"type": "object",
+										"required": ["method", "specVersion", "parameters"],
+										"properties": {
+											"method": {
+												"enum": [
+													"plurality",
+													"approval",
+													"score",
+													"instant-runoff",
+													"borda",
+													"schulze",
+													"ranked-pairs",
+													"copeland",
+													"au-stv-senate"
+												],
+												"description": "The voting method's identifier, such as `instant-runoff`: one the engine counts."
+											},
+											"specVersion": {
+												"type": "integer",
+												"minimum": 1,
+												"description": "The spec version of the voting method to count under: one the engine counts, which may be any of them."
+											},
+											"parameters": {
+												"type": "object",
+												"properties": {
+													"marked": {
+														"type": "object",
+														"required": ["min", "max"],
+														"properties": {
+															"min": {
+																"anyOf": [
+																	{
+																		"type": "integer",
+																		"minimum": 1,
+																		"maximum": 9007199254740991
+																	},
+																	{
+																		"type": "string",
+																		"enum": ["all"]
+																	}
+																],
+																"description": "A safe integer of at least 1, or `\"all\"`, the number of options."
+															},
+															"max": {
+																"anyOf": [
+																	{
+																		"type": "integer",
+																		"minimum": 1,
+																		"maximum": 9007199254740991
+																	},
+																	{
+																		"type": "string",
+																		"enum": ["all"]
+																	}
+																],
+																"description": "A safe integer of at least 1, or `\"all\"`, the number of options."
+															}
+														},
+														"additionalProperties": false,
+														"description": "How many options a ballot marks, as `min` and `max`, each a safe integer of at least 1 or `\"all\"`. Every ballot type but single choice takes it."
+													},
+													"equalRankings": {
+														"type": "boolean",
+														"description": "Whether a ranked ballot may rank options equally, in a group, unless its spec version fixes it."
+													},
+													"scale": {
+														"type": "object",
+														"required": ["min", "max"],
+														"properties": {
+															"min": {
+																"type": "integer",
+																"minimum": -9007199254740991,
+																"maximum": 9007199254740991,
+																"description": "A safe integer."
+															},
+															"max": {
+																"type": "integer",
+																"minimum": -9007199254740991,
+																"maximum": 9007199254740991,
+																"description": "A safe integer."
+															}
+														},
+														"additionalProperties": false,
+														"description": "A scored ballot's lowest score, `min`, and its highest, `max`: two safe integers, with `min` less than `max`."
+													},
+													"seats": {
+														"type": "integer",
+														"minimum": 1,
+														"maximum": 9007199254740991,
+														"description": "How many seats the poll fills, under a voting method that elects several, such as `au-stv-senate`."
+													}
+												},
+												"additionalProperties": false,
+												"description": "The poll's parameters (docs/methods/README.md, \"The parameter format\"): each of its ballot type's that its spec version doesn't fix, and each its spec version adds, and no others."
+											}
+										},
+										"additionalProperties": false,
+										"description": "The rules to count under: the voting method, its spec version and its parameters."
+									},
+									"options": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										},
+										"description": "The options, each named by its identifier, a string that isn't empty, once, in the order the trace lists totals in."
+									},
+									"ballots": {
+										"type": "array",
+										"items": {
+											"type": ["string", "array", "object"],
+											"items": {
+												"type": ["string", "array"],
+												"items": {
+													"type": "string"
+												}
+											},
+											"additionalProperties": {
+												"type": "integer",
+												"minimum": -9007199254740991,
+												"maximum": 9007199254740991
+											},
+											"description": "A ballot, in its voting method's ballot type (docs/methods/ballot-types/1.md): for single choice, an option's identifier; for multi-choice, an array of them; for ranked, an array of them, most preferred first, in which a group of options ranked equally is an array of two or more; and for scored, an object of scores, by option."
+										},
+										"description": "The ballots, each valid under the rules, in any order. None at all is counted too, and the lot order decides."
+									},
+									"lotOrder": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										},
+										"description": "Every option, once, in the order that breaks the ties the rules leave, as tie-break framework version 1 says. Left out, one is drawn at random, and the answer gives it."
+									}
+								},
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The count: its result, the trace that explains it, and its lot order.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["result", "trace", "lotOrder"],
+									"properties": {
+										"result": {
+											"$ref": "#/components/schemas/trace.1-Result"
+										},
+										"trace": {
+											"$ref": "#/components/schemas/trace.1"
+										},
+										"lotOrder": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											},
+											"description": "The lot order the count broke its ties with: the one the request gave, or the one drawn for it."
+										}
+									},
+									"description": "The count: its result, the trace that explains it, and its lot order."
 								}
 							}
 						}

@@ -8,7 +8,7 @@ import type { Trace } from '@polledanswer/schemas/trace/1';
 import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json' };
 import Fastify, { type FastifyInstance } from 'fastify';
 import { Type } from 'typebox';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { componentReference, schemaRuleOptions, schemaRules } from './schema-rules.ts';
 
@@ -89,6 +89,21 @@ describe('trace schema v1', () => {
 		// `echoing` gets the app ready, which fails when a schema breaks a rule.
 		await using app = await echoing();
 		expect(app.hasRoute({ method: 'POST', url: '/traces' })).toBe(true);
+	});
+
+	it("writes a trace without a warning from the serialiser, which checks an event's type as it writes it", async () => {
+		const warnings: unknown[] = [];
+		const warn = vi.spyOn(console, 'warn').mockImplementation((...data: unknown[]) => {
+			warnings.push(data);
+		});
+		try {
+			await using app = await echoing();
+			const response = await app.inject({ method: 'POST', url: '/traces', payload: trace });
+			expect(response.statusCode).toBe(200);
+			expect(warnings).toStrictEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 
 	it('takes a trace in a request, and writes it back unchanged', async () => {

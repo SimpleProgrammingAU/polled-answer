@@ -637,13 +637,14 @@ function routeRulesBroken(method: string | readonly string[], url: string): stri
 	return `${[method].flat().join(', ')} ${url} breaks the schema rules`;
 }
 
-// Fastify's own options for Ajv (@fastify/ajv-compiler), but where a schema sets additionalProperties: false, an unlisted property is rejected rather than silently dropped. Validation stops at the first failure, so a crafted request can't make it do more work.
+// Fastify's own options for Ajv (@fastify/ajv-compiler), but where a schema sets additionalProperties: false, an unlisted property is rejected rather than silently dropped. Validation stops at the first failure, so a crafted request can't make it do more work. A `type` may list several types, such as a ballot's, which fails once, where it stands, rather than once for each type it isn't, as an `anyOf` would.
 const ajvOptions = {
 	coerceTypes: 'array',
 	useDefaults: true,
 	removeAdditional: false,
 	addUsedSchema: false,
 	allErrors: false,
+	allowUnionTypes: true,
 } as const satisfies Options;
 
 type ExternalSchemas = Readonly<Record<string, AnySchema>>;
@@ -754,7 +755,11 @@ function serialiserFactory(checkShared: SharedSchemaCheck): SerialiserFactory {
 	return (externalSchemas, options) => {
 		const shared = externalSchemas as ExternalSchemas;
 		failOn(sharedRulesBroken, checkShared(shared));
-		const compile = buildSerialiser(externalSchemas, options);
+		// fast-json-stringify rewrites some schemas for its own Ajv, such as a `propertyNames` that a trace's maps have, and its strict types would warn of each rewrite as the app starts.
+		const compile = buildSerialiser(externalSchemas, {
+			...options,
+			ajv: { ...options?.ajv, strictTypes: false },
+		});
 		return (definition) => {
 			const part = { label: `response ${definition.httpStatus}`, kind: 'response' } as const;
 			failOn(

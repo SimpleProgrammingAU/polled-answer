@@ -4,6 +4,9 @@ Changes to the API, by `info.version`. Before 1.0.0, a breaking change can land 
 
 ## Unreleased
 
+- `POST /v1/tally`, the sandbox: it counts the ballots a request gives it, under the rules it gives, and answers with the result, its trace in trace schema v1, and the lot order it used, which it draws when the request gives none. A request it can't count is an `invalid_request` whose `details` say where.
+- `error.details` holds at most 20 entries, and a route may give one for each mistake it finds, such as every rule a ballot breaks. A value that could be one of several things, such as a `count`'s `min`, fails once where it stands, rather than once for each thing it isn't.
+- The log line of a rejected request holds nothing from its body: a schema failure is logged by where in the schema it failed, and an error's `details` aren't logged.
 - A JSON body keeps a member named `__proto__`, or a `constructor` holding `prototype`, as a member like any other, for the route's schema to check, where Fastify's parser refused the body.
 - A JSON body that repeats a member name in an object, or holds a string with a lone surrogate, is an `invalid_request` whose `details` point at it, since request bodies are I-JSON (RFC 7493).
 

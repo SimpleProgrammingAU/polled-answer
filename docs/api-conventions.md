@@ -17,6 +17,7 @@ How Polled Answer's HTTP API is shaped. Every route follows these, and `packages
 ## Resources and fields
 
 - Paths use plural nouns in kebab-case, such as `/v1/polls/{pollId}/ballots`. An action that isn't simply creating, reading, updating or deleting a resource is a `POST` that creates a record of it, such as `POST /v1/polls/{pollId}/amendments`.
+- A route that only works something out, and keeps nothing, is a `POST` named for what it works out, such as the sandbox's `POST /v1/tally`, which counts the ballots it's given. It creates nothing, so it answers 200, not 201.
 - JSON fields are camelCase.
 - IDs are opaque strings. Clients never parse them.
 - Times are [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) strings in UTC, such as `2026-10-17T00:58:13Z`.
@@ -96,7 +97,7 @@ Writes that could do harm if repeated, such as casting a ballot, take an `Idempo
     - no tuples, so use an object;
     - nothing beside a `$ref`, not even a `description`;
     - `$id`, `$schema` and `$defs` only at the root of a shared schema;
-    - a `$ref` is a JSON Pointer fragment within its schema, such as `#/$defs/Event`, or a shared schema's whole `$id`. The OpenAPI document and the response serialiser resolve no other kind, such as one relative to a URL `$id`.
+    - a `$ref` is a JSON Pointer fragment within its schema, such as `#/$defs/Event`, or a shared schema's whole `$id`, alone or with such a fragment, such as `https://polledanswer.com/schemas/trace/1#/$defs/Result`. The OpenAPI document and the response serialiser resolve no other kind, such as one relative to a URL `$id`.
 - Response schemas leave their objects open, without `additionalProperties: false`, so a client that checks responses against an older document still accepts a field added later. Trace and record schemas are the exception (see [Trace and record versions](#trace-and-record-versions)). `error.code` is an open string that lists today's codes as examples, for the same reason.
 - Every route's responses include `ErrorBody` for 4XX and 5XX. [`packages/api/src/errors.ts`](../packages/api/src/errors.ts) adds them to each route, so no route can leave them out.
 - Schemas shared between routes, such as `ErrorBody`, have an `$id`. Each appears under the document's `components.schemas`, named after its `$id`:

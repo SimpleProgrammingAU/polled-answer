@@ -183,6 +183,10 @@ _Avoid_: Golden-file test, snapshot test
 A test that counts the same polls with the engine and with an independent implementation of their voting method, and compares what the two give. Each difference is fixed, or explained by a difference in their rules.
 _Avoid_: Differential test, oracle test, reference implementation
 
+**Sandbox**:
+The part of the API that counts the ballots a request gives it, under the rules it gives, as if they were a poll's. It's for teaching: no poll is created, and nothing is kept.
+_Avoid_: Playground, demo, test poll
+
 ## Ballots
 
 **Ballot**:
