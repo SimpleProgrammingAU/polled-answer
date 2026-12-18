@@ -2,6 +2,10 @@
 
 Changes to the API, by `info.version`. Before 1.0.0, a breaking change can land in `/v1` and is listed here ([API conventions](../../docs/api-conventions.md#paths-and-versions)).
 
+## Unreleased
+
+- A JSON body keeps a member named `__proto__`, or a `constructor` holding `prototype`, as a member like any other, for the route's schema to check, where Fastify's parser refused the body.
+
 ## 0.1.0
 
 - `GET /v1/methods`, which is always empty until phase 4 adds the voting methods.

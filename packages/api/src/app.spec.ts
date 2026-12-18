@@ -442,6 +442,16 @@ describe('a request that fails its schema', () => {
 			{ path: '/body/nmae', message: 'must NOT have additional properties' },
 		],
 		[
+			"a body field named __proto__, which the API's own JSON parser keeps for the schema to refuse",
+			{
+				method: 'POST',
+				url: '/echo',
+				headers: { 'content-type': 'application/json' },
+				payload: '{"count":5,"name":"A","tags":[],"note":null,"__proto__":{"count":6}}',
+			},
+			{ path: '/body/__proto__', message: 'must NOT have additional properties' },
+		],
+		[
 			'a header it requires, named in lowercase',
 			{ method: 'GET', url: '/keyed' },
 			{

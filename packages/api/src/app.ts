@@ -10,6 +10,7 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 
 import manifest from '../package.json' with { type: 'json' };
 import { errorHandlers, errorOptions } from './errors.ts';
+import { jsonBodies } from './json-body.ts';
 import { methods } from './methods.ts';
 import {
 	componentReference,
@@ -81,6 +82,7 @@ export async function buildApp(options: AppOptions = {}) {
 		},
 	});
 	await app.register(errorHandlers);
+	await app.register(jsonBodies);
 
 	app.get('/health', { schema: { hide: true } }, () => ({ status: 'ok' }));
 	for (const route of routes) {

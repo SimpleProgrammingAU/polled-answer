@@ -1,0 +1,101 @@
+// Copyright 2026 Sam Janda
+// SPDX-License-Identifier: Apache-2.0
+
+// The API's JSON parser, tested against a bare Fastify that answers errors with errors.ts and has one route, which sends back what it parsed as `JSON.stringify` writes it. app.spec.ts checks that buildApp installs it.
+
+import Fastify, { type FastifyInstance } from 'fastify';
+import { describe, expect, it } from 'vitest';
+
+import { errorHandlers, errorOptions } from './errors.ts';
+import { jsonBodies } from './json-body.ts';
+
+/** What the route sends back: the body it parsed, written as JSON, and whether its prototype is still an object's. */
+interface Echo {
+	readonly written: string;
+	readonly hasObjectPrototype: boolean;
+}
+
+async function parsing(): Promise<FastifyInstance> {
+	const app = Fastify(errorOptions);
+	await app.register(errorHandlers);
+	await app.register(jsonBodies);
+	app.post('/echo', (request): Echo => {
+		return {
+			written: JSON.stringify(request.body),
+			hasObjectPrototype:
+				typeof request.body !== 'object' ||
+				request.body === null ||
+				Array.isArray(request.body) ||
+				Object.getPrototypeOf(request.body) === Object.prototype,
+		};
+	});
+	return app;
+}
+
+async function post(
+	payload: string,
+	contentType = 'application/json',
+): Promise<{ readonly status: number; readonly body: unknown }> {
+	await using app = await parsing();
+	const response = await app.inject({
+		method: 'POST',
+		url: '/echo',
+		headers: { 'content-type': contentType },
+		payload,
+	});
+	return { status: response.statusCode, body: response.json() };
+}
+
+describe('a JSON body', () => {
+	it.each([
+		['a member named __proto__', '{"__proto__":{"polluted":true},"alice":2}'],
+		['a member named constructor, holding prototype', '{"constructor":{"prototype":{"x":1}}}'],
+		['a member named __proto__, in an array', '[{"bob":1},{"__proto__":5}]'],
+		['a member named __proto__, deep in an object', '{"a":{"b":{"__proto__":null}}}'],
+	])('keeps %s as its own member, leaving its prototype alone', async (_, payload) => {
+		await expect(post(payload)).resolves.toEqual({
+			status: 200,
+			body: { written: payload, hasObjectPrototype: true },
+		});
+		expect(Object.prototype).not.toHaveProperty('polluted');
+	});
+
+	it.each([
+		['a number', '5'],
+		['a string', '"alice"'],
+		['null', 'null'],
+	])('may be %s, as JSON allows, for the schema to refuse', async (_, payload) => {
+		await expect(post(payload)).resolves.toMatchObject({ body: { written: payload } });
+	});
+
+	it("is read whatever its media type's parameters, such as its charset", async () => {
+		await expect(post('{"alice":1}', 'application/json; charset=utf-8')).resolves.toMatchObject(
+			{
+				body: { written: '{"alice":1}' },
+			},
+		);
+	});
+
+	it('skips a byte-order mark, as Fastify does', async () => {
+		await expect(post('\u{FEFF}{"alice":1}')).resolves.toMatchObject({
+			body: { written: '{"alice":1}' },
+		});
+	});
+
+	it.each([
+		['empty', '', "Body cannot be empty when content-type is set to 'application/json'"],
+		[
+			'not JSON',
+			'{"alice":1,}',
+			"Body is not valid JSON but content-type is set to 'application/json'",
+		],
+	])(
+		'is an invalid_request when it is %s, as Fastify answers it',
+		async (_, payload, message) => {
+			await expect(post(payload)).resolves.toEqual({
+				status: 400,
+				body: { error: { code: 'invalid_request', message } },
+			});
+		},
+	);
+});
