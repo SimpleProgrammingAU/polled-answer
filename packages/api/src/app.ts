@@ -10,6 +10,7 @@ import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json'
 import Fastify, { type FastifyServerOptions } from 'fastify';
 
 import manifest from '../package.json' with { type: 'json' };
+import { compare } from './compare.ts';
 import { errorHandlers, errorOptions } from './errors.ts';
 import { jsonBodies } from './json-body.ts';
 import { methods } from './methods.ts';
@@ -34,7 +35,7 @@ function withDialect<Document extends { readonly openapi?: string }>(document: D
 }
 
 // The API's routes, which buildApp registers under /v1. A new route is a module of its own, listed here, with a spec that injects through test-app.ts.
-const routes: readonly FastifyPluginCallbackTypebox[] = [methods, tally];
+const routes: readonly FastifyPluginCallbackTypebox[] = [methods, tally, compare];
 
 /** Fastify's options that callers may set. The rest decide how requests are validated, errors answered and the app closed, which the conventions fix. */
 export type AppOptions = Omit<

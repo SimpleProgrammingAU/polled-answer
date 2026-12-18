@@ -818,6 +818,123 @@
 					}
 				}
 			}
+		},
+		"/v1/compare": {
+			"post": {
+				"summary": "Compare voting methods in the sandbox",
+				"description": "Counts the same ballots under each of the rules given, as if they were a poll's, and answers with each result, side by side. Nothing is stored. Every count uses the same lot order, so a difference between two results comes from their rules, never from chance. Each result is the one `POST /v1/tally` gives for the same rules, ballots and lot order, which also gives the trace that explains it. Every voting method must count the same ballot type, such as ranked ballots. When a ballot is invalid under some of the rules, such as one that ranks options equally under `instant-runoff`, those counts have an `error` in place of a `result`, and the rest are still answered: the status is 200 even when every count has an error. Any other mistake, such as a parameter that a spec version doesn't take, is an `invalid_request` for the whole request.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": ["rules", "options", "ballots"],
+								"properties": {
+									"rules": {
+										"type": "array",
+										"items": {
+											"$ref": "#/components/schemas/Rules"
+										},
+										"minItems": 1,
+										"description": "The rules to count under, one count for each, in the order the answer gives them. Every voting method must count the same ballot type. One may appear more than once, such as with other parameters."
+									},
+									"options": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										},
+										"description": "The options, each named by its identifier, a string that isn't empty, once, in the order the trace lists totals in."
+									},
+									"ballots": {
+										"type": "array",
+										"items": {
+											"$ref": "#/components/schemas/Ballot"
+										},
+										"description": "The ballots, in any order, which every count counts. Rules under which one is invalid get an error in place of a result. None at all is counted too, and the lot order decides."
+									},
+									"lotOrder": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										},
+										"description": "Every option, once, in the order that breaks the ties the rules leave, as tie-break framework version 1 says. Left out, one is drawn at random, and the answer gives it."
+									}
+								},
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The counts, side by side, and the lot order they share.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["counts", "lotOrder"],
+									"properties": {
+										"counts": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"required": ["method", "specVersion"],
+												"properties": {
+													"method": {
+														"type": "string",
+														"description": "The voting method's identifier, as its rules in the request give it."
+													},
+													"specVersion": {
+														"type": "integer",
+														"description": "The spec version counted under, as its rules in the request give it."
+													},
+													"result": {
+														"$ref": "#/components/schemas/trace.1-Result"
+													},
+													"error": {
+														"$ref": "#/components/schemas/ErrorBody/properties/error"
+													}
+												},
+												"description": "One count: the voting method and spec version it's under, and its `result` or, when a ballot is invalid under its rules, the `error` that `POST /v1/tally` would answer with for them."
+											},
+											"description": "Each count, in the order the request gives the rules."
+										},
+										"lotOrder": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											},
+											"description": "The lot order every count broke its ties with: the one the request gave, or the one drawn for it. `POST /v1/tally`, given it and the rules of one count, gives the trace that explains its result."
+										}
+									},
+									"description": "The counts, side by side, and the lot order they share."
+								}
+							}
+						}
+					},
+					"4XX": {
+						"description": "The request was rejected.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"5XX": {
+						"description": "Something went wrong in the API.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					}
+				}
+			}
 		}
 	},
 	"servers": [

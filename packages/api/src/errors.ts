@@ -191,6 +191,19 @@ function errorBody(code: ErrorCode, message: string, details?: readonly ErrorDet
 	};
 }
 
+/**
+What an {@link ApiError} tells the client, as an {@link ErrorBody} holds it, for a route that answers for several things at once, where one can fail and the rest not.
+@param error - The error, as a route that answers for that one thing would throw it.
+@returns The `error` that the route would be answered with, with at most {@link maxDetails} details.
+@example
+```ts
+const { code } = errorContentOf(new ApiError('invalid_request', 'A ballot is invalid.')); // 'invalid_request'
+```
+*/
+export function errorContentOf({ code, message, details }: ApiError): ErrorBody['error'] {
+	return errorBody(code, message, details).error;
+}
+
 /** What Fastify throws when a request fails its schema. */
 interface ValidationFailure {
 	readonly validation: readonly FastifySchemaValidationError[];
