@@ -325,7 +325,7 @@ type LogFields =
 	| {
 			/** Why, when nothing was thrown, or the error would quote the request. */
 			readonly reason: string;
-			/** Where in its schemas a request failed, such as `body#/properties/ballots/items/type`, which says what failed without what the request held there. */
+			/** Where in its schemas a request failed, such as `body#/properties/ballots/type`, or `body Ballot/type` in a shared schema, which says what failed without what the request held there. */
 			readonly schemaPaths?: readonly string[];
 	  };
 
@@ -338,8 +338,11 @@ function logFields(error: unknown): LogFields {
 	return isValidationFailure(error)
 		? {
 				reason: schemaFailureMessage,
-				schemaPaths: error.validation.map(
-					({ schemaPath }) => `${error.validationContext ?? 'request'}${schemaPath}`,
+				schemaPaths: error.validation.map(({ schemaPath }) =>
+					// Ajv starts a place in the part's own schema with `#`, and one in a shared schema with its `$id`.
+					[error.validationContext ?? 'request', schemaPath].join(
+						schemaPath.startsWith('#') ? '' : ' ',
+					),
 				),
 			}
 		: { err: error };

@@ -609,6 +609,31 @@ describe('logging', () => {
 		expect(bare.logText()).not.toContain('alice-in-secret');
 	});
 
+	it("records a failure in a shared schema by the shared schema's name, after the part of the request", async () => {
+		const failure = Object.assign(new Error('body/rules/0/method must be equal to one of …'), {
+			statusCode: 400,
+			validationContext: 'body',
+			validation: [
+				{
+					keyword: 'enum',
+					instancePath: '/rules/0/method',
+					schemaPath: 'Rules/properties/method/enum',
+					params: { allowedValues: ['borda'] },
+					message: 'must be equal to one of the allowed values',
+				},
+			],
+		});
+		await using bare = await bareApp(throwing(failure));
+		await bare.app.inject({ method: 'POST', url: '/things/1' });
+
+		expect(bare.logs()).toContainEqual({
+			level: levels.info,
+			msg: 'request rejected',
+			reason: 'The request does not match its schema.',
+			schemaPaths: ['body Rules/properties/method/enum'],
+		});
+	});
+
 	it("records an ApiError's message, but never its details", async () => {
 		const details = [{ path: '/body/ballots/0/alice-in-secret', message: 'Not an option.' }];
 		await using bare = await bareApp(

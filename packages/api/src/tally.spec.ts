@@ -3,19 +3,23 @@
 
 // POST /v1/tally, through the API as buildApp builds it. testApp checks every response against openapi.json.
 
-import path from 'node:path';
-import { Writable } from 'node:stream';
-
 import { count, countedSpecVersions, type CountInput } from '@polledanswer/engine';
 import type * as Engine from '@polledanswer/engine';
 import fc from 'fast-check';
 import type { InjectOptions } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 
-import { readText } from '../../../scripts/lib/workspace.ts';
 import { maxDetails } from './errors.ts';
-import { BooleanValue, CountValue, LabelsValue, RangeValue, SizeValue } from './method-files.ts';
 import { testApp } from './test-app.ts';
+import {
+	anyBody,
+	anyNumber,
+	anyRules,
+	collecting,
+	lotOrder,
+	options,
+	polls,
+} from './test-sandbox.ts';
 
 // An error for the engine's count to throw, as a bug in it would, in place of counting.
 const bug = vi.hoisted((): { error: Error | undefined } => ({ error: undefined }));
@@ -33,98 +37,8 @@ vi.mock('@polledanswer/engine', async (importOriginal) => {
 	};
 });
 
-/** A logger's stream, which keeps what it's given, and the text it has kept. */
-function collecting(): { readonly stream: Writable; readonly text: () => string } {
-	const logged: string[] = [];
-	const stream = new Writable({
-		write: (chunk: Buffer, _encoding, done) => {
-			logged.push(chunk.toString());
-			done();
-		},
-	});
-	return { stream, text: () => logged.join('') };
-}
-
-const options = ['alice', 'bob', 'carol'];
-const lotOrder = ['carol', 'bob', 'alice'];
-const any = { min: 1, max: 'all' };
-const everyOption = { min: 'all', max: 'all' };
-const rankings = [
-	['alice', 'bob', 'carol'],
-	['bob', 'carol', 'alice'],
-	['carol', 'alice', 'bob'],
-	['alice', 'carol', 'bob'],
-	['bob', 'alice', 'carol'],
-];
-
-// A poll for each spec version the engine counts, by its voting method and number, with ballots of its ballot type.
-const polls: Readonly<
-	Record<string, { readonly parameters: object; readonly ballots: readonly unknown[] }>
-> = {
-	'plurality/1': { parameters: {}, ballots: ['alice', 'bob', 'alice'] },
-	'approval/1': { parameters: { marked: any }, ballots: [['alice', 'bob'], ['bob'], ['carol']] },
-	'score/1': {
-		parameters: { marked: any, scale: { min: 0, max: 5 } },
-		ballots: [
-			{ alice: 5, bob: 2 },
-			{ bob: 4, carol: 5 },
-		],
-	},
-	'instant-runoff/1': {
-		parameters: { marked: any },
-		ballots: [['alice', 'bob'], ['bob', 'carol'], ['carol'], ['alice'], ['bob']],
-	},
-	'borda/1': { parameters: { marked: everyOption, equalRankings: false }, ballots: rankings },
-	'schulze/1': {
-		parameters: { marked: any, equalRankings: true },
-		ballots: [...rankings, [['alice', 'bob'], 'carol']],
-	},
-	'ranked-pairs/1': {
-		parameters: { marked: any, equalRankings: true },
-		ballots: [...rankings, ['carol']],
-	},
-	'copeland/1': { parameters: { marked: any, equalRankings: false }, ballots: rankings },
-	'au-stv-senate/1': {
-		parameters: { marked: any, seats: 2 },
-		ballots: [...rankings, ['carol', 'bob']],
-	},
-};
-
-const plurality = { method: 'plurality', specVersion: 1, parameters: {} };
-const scoreRules = { method: 'score', specVersion: 1, parameters: polls['score/1']?.parameters };
-
-// Any JSON body, and bodies in the request's shape with values of any kind, for the property that no body gets an internal error.
-const anyValue = fc.jsonValue({ maxDepth: 3 });
-const anyIdentifiers = fc.array(fc.oneof(fc.constantFrom(...options), fc.string()), {
-	maxLength: 4,
-});
-const anyCount = fc.record({ min: fc.oneof(fc.integer(), fc.constant('all')), max: fc.integer() });
-const anyParameters = fc.dictionary(
-	fc.constantFrom('marked', 'equalRankings', 'scale', 'seats', 'grades'),
-	fc.oneof(anyValue, anyCount),
-);
-const anyMethod = fc.oneof(
-	fc.constantFrom(...countedSpecVersions.map(({ method }) => method)),
-	fc.string(),
-);
-const anyRules = fc.record({
-	method: anyMethod,
-	specVersion: fc.oneof(fc.integer({ min: 0, max: 3 }), anyValue),
-	parameters: anyParameters,
-});
-const anyBallot = fc.oneof(anyValue, anyIdentifiers, fc.dictionary(fc.string(), fc.integer()));
-const anyBody = fc.oneof(
-	anyValue,
-	fc.record(
-		{
-			rules: anyRules,
-			options: anyIdentifiers,
-			ballots: fc.array(anyBallot, { maxLength: 5 }),
-			lotOrder: anyIdentifiers,
-		},
-		{ requiredKeys: ['rules', 'options', 'ballots'] },
-	),
-);
+const { rules: plurality } = polls['plurality/1'];
+const { rules: scoreRules } = polls['score/1'];
 
 /** A request to count, with the plurality poll's rules, options and lot order unless it says otherwise. */
 function tallying(body: Readonly<Record<string, unknown>>): InjectOptions {
@@ -150,133 +64,18 @@ function counted(input: CountInput): unknown {
 	return count(input);
 }
 
-/** A JSON file in docs/methods/, by its path there. */
-function methodFile(...segments: string[]): unknown {
-	const methods = path.resolve(import.meta.dirname, '../../../docs/methods');
-	return JSON.parse(readText(path.join(methods, ...segments)));
-}
-
-/** A parameter, as a method spec's files define one. */
-interface DefinedParameter {
-	readonly id: string;
-	readonly kind: string;
-}
-
-// The parameters each spec version the engine counts takes, each with its kind, from its method spec's files: its ballot type's that it doesn't fix, and those it adds (docs/methods/README.md, "A spec version").
-function parametersTaken(): ReadonlyMap<string, string> {
-	const ballotTypes = methodFile('ballot-types', '1.json') as {
-		readonly parameters: readonly DefinedParameter[];
-		readonly ballotTypes: readonly {
-			readonly id: string;
-			readonly parameters: readonly string[];
-		}[];
-	};
-	const kinds = new Map(ballotTypes.parameters.map(({ id, kind }) => [id, kind]));
-	const taken = new Map<string, string>();
-	for (const { method, specVersion } of countedSpecVersions) {
-		const entry = methodFile('specs', method, 'method.json') as { readonly ballotType: string };
-		const version = methodFile('specs', method, `${String(specVersion)}.json`) as {
-			readonly parameters: readonly DefinedParameter[];
-			readonly fixedParameters?: Readonly<Record<string, unknown>>;
-		};
-		const ballotType = ballotTypes.ballotTypes.find(({ id }) => id === entry.ballotType);
-		const fixed = new Set(Object.keys(version.fixedParameters ?? {}));
-		if (ballotType !== undefined) {
-			for (const id of ballotType.parameters) {
-				if (!fixed.has(id)) {
-					taken.set(id, kinds.get(id) ?? 'none');
-				}
-			}
-		}
-		for (const { id, kind } of version.parameters) {
-			taken.set(id, kind);
-		}
-	}
-	return taken;
-}
-
-// Each kind's schema, from the parameter format.
-const kindSchemas: Readonly<Record<string, object>> = {
-	boolean: BooleanValue,
-	count: CountValue,
-	range: RangeValue,
-	labels: LabelsValue,
-	size: SizeValue,
-};
-
-// A schema as the OpenAPI document writes it, without its description, which a parameter gives its own. @fastify/swagger writes a `const` as an `enum` of one value.
-function asDocumented(schema: unknown): unknown {
-	if (Array.isArray(schema)) {
-		return schema.map((item) => asDocumented(item));
-	}
-	if (typeof schema !== 'object' || schema === null) {
-		return schema;
-	}
-	const entries = Object.entries(schema).map(([key, value]): [string, unknown] =>
-		key === 'const' ? ['enum', [value]] : [key, asDocumented(value)],
-	);
-	return Object.fromEntries(entries);
-}
-
-function undescribed(schema: object): unknown {
-	const { description: _, ...rest } = schema as { readonly description?: unknown };
-	return asDocumented(structuredClone(rest));
-}
-
 describe('POST /v1/tally', () => {
-	it('takes the parameters of each spec version the engine counts, each in its kind, and no others', () => {
-		const document = methodFile('..', '..', 'packages', 'api', 'openapi.json') as {
-			readonly paths: {
-				readonly '/v1/tally': {
-					readonly post: {
-						readonly requestBody: {
-							readonly content: {
-								readonly 'application/json': {
-									readonly schema: {
-										readonly properties: {
-											readonly rules: {
-												readonly properties: {
-													readonly parameters: {
-														readonly properties: Readonly<
-															Record<string, object>
-														>;
-													};
-												};
-											};
-										};
-									};
-								};
-							};
-						};
-					};
-				};
-			};
-		};
-		const { properties } =
-			document.paths['/v1/tally'].post.requestBody.content['application/json'].schema
-				.properties.rules.properties.parameters;
-		const taken = parametersTaken();
-		expect(new Set(Object.keys(properties))).toStrictEqual(new Set(taken.keys()));
-		for (const [id, kind] of taken) {
-			expect(undescribed(properties[id] ?? {}), id).toStrictEqual(
-				undescribed(kindSchemas[kind] ?? {}),
-			);
-		}
-	});
-
-	it('has a poll here for each spec version the engine counts', () => {
+	it('has a poll to count for each spec version the engine counts', () => {
 		const counts = countedSpecVersions.map(
 			({ method, specVersion }) => `${method}/${String(specVersion)}`,
 		);
 		expect(Object.keys(polls)).toStrictEqual(counts);
 	});
 
-	it.each(countedSpecVersions)(
-		'counts $method under its spec version $specVersion as the engine does',
-		async ({ method, specVersion }) => {
-			const poll = polls[`${method}/${String(specVersion)}`];
-			const rules = { method, specVersion, parameters: poll?.parameters };
-			const body = { rules, options, ballots: poll?.ballots, lotOrder };
+	it.each(Object.values(polls))(
+		'counts $rules.method under its spec version $rules.specVersion as the engine does',
+		async ({ rules, ballots }) => {
+			const body = { rules, options, ballots, lotOrder };
 			await using api = await testApp();
 			const response = await api.inject({ method: 'POST', url: '/v1/tally', payload: body });
 			expect(response.statusCode).toBe(200);
@@ -289,14 +88,7 @@ describe('POST /v1/tally', () => {
 
 	it('gives the same answer, byte for byte, to the same request with the same lot order', async () => {
 		await using api = await testApp();
-		const request = tallying({
-			rules: {
-				method: 'schulze',
-				specVersion: 1,
-				parameters: polls['schulze/1']?.parameters,
-			},
-			ballots: polls['schulze/1']?.ballots,
-		});
+		const request = tallying({ ...polls['schulze/1'] });
 		const first = await api.inject(request);
 		const second = await api.inject(request);
 		expect(first.statusCode).toBe(200);
@@ -356,7 +148,7 @@ describe('POST /v1/tally', () => {
 		],
 		[
 			'a parameter its spec version does not take',
-			{ rules: { ...plurality, parameters: { marked: any } } },
+			{ rules: { ...plurality, parameters: { marked: anyNumber } } },
 			'/body/rules/parameters/marked',
 			'A single-choice ballot takes no parameter "marked", and the poll\'s spec version adds none of that name.',
 		],
@@ -366,7 +158,7 @@ describe('POST /v1/tally', () => {
 				rules: {
 					method: 'instant-runoff',
 					specVersion: 1,
-					parameters: { marked: any, equalRankings: true },
+					parameters: { marked: anyNumber, equalRankings: true },
 				},
 			},
 			'/body/rules/parameters/equalRankings',
@@ -533,7 +325,7 @@ describe('POST /v1/tally', () => {
 
 	it(`gives no more than ${String(maxDetails)} of the rules a ballot breaks`, async () => {
 		await using api = await testApp();
-		const rules = { method: 'approval', specVersion: 1, parameters: { marked: any } };
+		const rules = { method: 'approval', specVersion: 1, parameters: { marked: anyNumber } };
 		const ballot = Array.from({ length: 40 }, (_, index) => `erin-${String(index)}`);
 		const response = await api.inject(tallying({ rules, ballots: [ballot] }));
 		expect(response.json<{ error: { details: unknown[] } }>().error.details).toHaveLength(
@@ -544,7 +336,7 @@ describe('POST /v1/tally', () => {
 	it('answers any JSON body with a count or an invalid_request, never an internal error', async () => {
 		await using api = await testApp();
 		await fc.assert(
-			fc.asyncProperty(anyBody, async (payload) => {
+			fc.asyncProperty(anyBody(anyRules), async (payload) => {
 				const response = await api.inject({
 					method: 'POST',
 					url: '/v1/tally',

@@ -63,6 +63,119 @@
 				},
 				"description": "The body of every error response."
 			},
+			"Rules": {
+				"type": "object",
+				"required": ["method", "specVersion", "parameters"],
+				"properties": {
+					"method": {
+						"enum": [
+							"plurality",
+							"approval",
+							"score",
+							"instant-runoff",
+							"borda",
+							"schulze",
+							"ranked-pairs",
+							"copeland",
+							"au-stv-senate"
+						],
+						"description": "The voting method's identifier, such as `instant-runoff`: one the engine counts."
+					},
+					"specVersion": {
+						"type": "integer",
+						"minimum": 1,
+						"description": "The spec version of the voting method to count under: one the engine counts, which may be any of them."
+					},
+					"parameters": {
+						"type": "object",
+						"properties": {
+							"marked": {
+								"type": "object",
+								"required": ["min", "max"],
+								"properties": {
+									"min": {
+										"anyOf": [
+											{
+												"type": "integer",
+												"minimum": 1,
+												"maximum": 9007199254740991
+											},
+											{
+												"type": "string",
+												"enum": ["all"]
+											}
+										],
+										"description": "A safe integer of at least 1, or `\"all\"`, the number of options."
+									},
+									"max": {
+										"anyOf": [
+											{
+												"type": "integer",
+												"minimum": 1,
+												"maximum": 9007199254740991
+											},
+											{
+												"type": "string",
+												"enum": ["all"]
+											}
+										],
+										"description": "A safe integer of at least 1, or `\"all\"`, the number of options."
+									}
+								},
+								"additionalProperties": false,
+								"description": "How many options a ballot marks, as `min` and `max`, each a safe integer of at least 1 or `\"all\"`. Every ballot type but single choice takes it."
+							},
+							"equalRankings": {
+								"type": "boolean",
+								"description": "Whether a ranked ballot may rank options equally, in a group, unless its spec version fixes it."
+							},
+							"scale": {
+								"type": "object",
+								"required": ["min", "max"],
+								"properties": {
+									"min": {
+										"type": "integer",
+										"minimum": -9007199254740991,
+										"maximum": 9007199254740991,
+										"description": "A safe integer."
+									},
+									"max": {
+										"type": "integer",
+										"minimum": -9007199254740991,
+										"maximum": 9007199254740991,
+										"description": "A safe integer."
+									}
+								},
+								"additionalProperties": false,
+								"description": "A scored ballot's lowest score, `min`, and its highest, `max`: two safe integers, with `min` less than `max`."
+							},
+							"seats": {
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 9007199254740991,
+								"description": "How many seats the poll fills, under a voting method that elects several, such as `au-stv-senate`."
+							}
+						},
+						"additionalProperties": false,
+						"description": "The poll's parameters (docs/methods/README.md, \"The parameter format\"): each of its ballot type's that its spec version doesn't fix, and each its spec version adds, and no others."
+					}
+				},
+				"additionalProperties": false,
+				"description": "The rules to count under: the voting method, its spec version and its parameters."
+			},
+			"Ballot": {
+				"type": ["string", "array", "object"],
+				"items": {
+					"type": ["string", "array"],
+					"items": {
+						"type": "string"
+					}
+				},
+				"additionalProperties": {
+					"type": ["number", "string"]
+				},
+				"description": "A ballot, in its voting method's ballot type (docs/methods/ballot-types/1.md): for single choice, an option's identifier; for multi-choice, an array of them; for ranked, an array of them, most preferred first, in which a group of options ranked equally is an array of two or more; and for scored, an object of scores, by option. The schema checks only this much, and the engine the rest."
+			},
 			"trace.1": {
 				"description": "A trace: the step-by-step account of how a count reached its result. Every number that the count works out from the ballots, such as a total, is a decimal string, with no leading zeros and no `+`, a `-` before a negative number, and `0` for zero. A fraction, such as a transfer value, is one string: its numerator and denominator in lowest terms, each written that way and joined by `/`, as in `3/8`, with any `-` on the numerator. Only a round's number, `round`, and how many options a tie-break was choosing, `choosing`, are JSON integers. Options are named by their identifiers, which the poll gives them. A field that isn't required is left out where a voting method has no use for it, and is always there where it has one, even at `0`. The trace doesn't hold the poll's rules, options, ballots or lot order, which a verifier also needs to repeat the count. This schema's patterns are ECMA-262 regular expressions, as JSON Schema says, so `$` matches only at the end of a string, never before a line break at its end.",
 				"type": "object",
@@ -626,104 +739,7 @@
 								"required": ["rules", "options", "ballots"],
 								"properties": {
 									"rules": {
-										"type": "object",
-										"required": ["method", "specVersion", "parameters"],
-										"properties": {
-											"method": {
-												"enum": [
-													"plurality",
-													"approval",
-													"score",
-													"instant-runoff",
-													"borda",
-													"schulze",
-													"ranked-pairs",
-													"copeland",
-													"au-stv-senate"
-												],
-												"description": "The voting method's identifier, such as `instant-runoff`: one the engine counts."
-											},
-											"specVersion": {
-												"type": "integer",
-												"minimum": 1,
-												"description": "The spec version of the voting method to count under: one the engine counts, which may be any of them."
-											},
-											"parameters": {
-												"type": "object",
-												"properties": {
-													"marked": {
-														"type": "object",
-														"required": ["min", "max"],
-														"properties": {
-															"min": {
-																"anyOf": [
-																	{
-																		"type": "integer",
-																		"minimum": 1,
-																		"maximum": 9007199254740991
-																	},
-																	{
-																		"type": "string",
-																		"enum": ["all"]
-																	}
-																],
-																"description": "A safe integer of at least 1, or `\"all\"`, the number of options."
-															},
-															"max": {
-																"anyOf": [
-																	{
-																		"type": "integer",
-																		"minimum": 1,
-																		"maximum": 9007199254740991
-																	},
-																	{
-																		"type": "string",
-																		"enum": ["all"]
-																	}
-																],
-																"description": "A safe integer of at least 1, or `\"all\"`, the number of options."
-															}
-														},
-														"additionalProperties": false,
-														"description": "How many options a ballot marks, as `min` and `max`, each a safe integer of at least 1 or `\"all\"`. Every ballot type but single choice takes it."
-													},
-													"equalRankings": {
-														"type": "boolean",
-														"description": "Whether a ranked ballot may rank options equally, in a group, unless its spec version fixes it."
-													},
-													"scale": {
-														"type": "object",
-														"required": ["min", "max"],
-														"properties": {
-															"min": {
-																"type": "integer",
-																"minimum": -9007199254740991,
-																"maximum": 9007199254740991,
-																"description": "A safe integer."
-															},
-															"max": {
-																"type": "integer",
-																"minimum": -9007199254740991,
-																"maximum": 9007199254740991,
-																"description": "A safe integer."
-															}
-														},
-														"additionalProperties": false,
-														"description": "A scored ballot's lowest score, `min`, and its highest, `max`: two safe integers, with `min` less than `max`."
-													},
-													"seats": {
-														"type": "integer",
-														"minimum": 1,
-														"maximum": 9007199254740991,
-														"description": "How many seats the poll fills, under a voting method that elects several, such as `au-stv-senate`."
-													}
-												},
-												"additionalProperties": false,
-												"description": "The poll's parameters (docs/methods/README.md, \"The parameter format\"): each of its ballot type's that its spec version doesn't fix, and each its spec version adds, and no others."
-											}
-										},
-										"additionalProperties": false,
-										"description": "The rules to count under: the voting method, its spec version and its parameters."
+										"$ref": "#/components/schemas/Rules"
 									},
 									"options": {
 										"type": "array",
@@ -735,17 +751,7 @@
 									"ballots": {
 										"type": "array",
 										"items": {
-											"type": ["string", "array", "object"],
-											"items": {
-												"type": ["string", "array"],
-												"items": {
-													"type": "string"
-												}
-											},
-											"additionalProperties": {
-												"type": ["number", "string"]
-											},
-											"description": "A ballot, in its voting method's ballot type (docs/methods/ballot-types/1.md): for single choice, an option's identifier; for multi-choice, an array of them; for ranked, an array of them, most preferred first, in which a group of options ranked equally is an array of two or more; and for scored, an object of scores, by option. The schema checks only this much, and the engine the rest."
+											"$ref": "#/components/schemas/Ballot"
 										},
 										"description": "The ballots, each valid under the rules, in any order. None at all is counted too, and the lot order decides."
 									},

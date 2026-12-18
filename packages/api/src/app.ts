@@ -13,6 +13,7 @@ import manifest from '../package.json' with { type: 'json' };
 import { errorHandlers, errorOptions } from './errors.ts';
 import { jsonBodies } from './json-body.ts';
 import { methods } from './methods.ts';
+import { Ballot, Rules } from './sandbox.ts';
 import {
 	componentReference,
 	contractPath,
@@ -86,7 +87,9 @@ export async function buildApp(options: AppOptions = {}) {
 	await app.register(errorHandlers);
 	await app.register(jsonBodies);
 
-	// The shared schemas the routes refer to: trace schema v1, for the sandbox's answer.
+	// The shared schemas the routes refer to: the rules and the ballots the sandbox takes, and trace schema v1, for its answers.
+	app.addSchema(Rules);
+	app.addSchema(Ballot);
 	app.addSchema(traceSchema);
 
 	app.get('/health', { schema: { hide: true } }, () => ({ status: 'ok' }));
