@@ -160,7 +160,7 @@ A letter's move passes an identifier to another work. If `doe-2020a` is _Alpha_ 
 
 `GET /v1/methods` lists every voting method here, from [`packages/api/catalogue.json`](../../packages/api/catalogue.json). `pnpm gen:catalogue` writes that file from these, so the API's image needs nothing from `docs/`. Change these files, never that one, then run it. `pnpm check:methods` fails when the two differ.
 
-Each voting method there is its catalogue entry and its spec versions together, with everything they name written out, so that a reader needs no other file:
+Each voting method there is its catalogue entry and its spec versions together, with the names and references that they give only by identifier written out:
 
 - its family, ballot type and voting criteria have their names beside their identifiers;
 - each source has its reference in APA 7 style, as plain text, and where to read it;

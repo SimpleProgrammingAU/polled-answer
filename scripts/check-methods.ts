@@ -6,7 +6,7 @@
 import path from 'node:path';
 
 import { catalogueViolations } from './lib/catalogue.ts';
-import { methodsFilesIn } from './lib/methods-files.ts';
+import { methodsFilesIn } from './lib/methods-reader.ts';
 import { methodsViolations } from './lib/methods.ts';
 
 const files = methodsFilesIn(path.resolve(import.meta.dirname, '..'));

@@ -57,7 +57,7 @@ export type Source = Static<typeof Source>;
 const sources = Type.Array(Source, { description: 'The works that say so.' });
 
 /** Whether a voting method passes a voting criterion, and who says so. */
-export const CriterionResult = Type.Object(
+export const ListedCriterion = Type.Object(
 	{
 		/** The voting criterion. */
 		criterion: named('voting criterion', 'The voting criterion.'),
@@ -72,7 +72,7 @@ export const CriterionResult = Type.Object(
 );
 
 /** Whether a voting method that elects several is proportional, and who says so. */
-export const ProportionalityResult = Type.Object(
+export const ListedProportionality = Type.Object(
 	{
 		/** Whether it's proportional. */
 		value: Type.Boolean({
@@ -104,21 +104,11 @@ export const PollParameter = Type.Object(
 	{ description: 'A parameter that a poll sets.' },
 );
 
-// What a spec version says of the parameters in a poll's rules.
-const parameterFields = {
-	/** The parameters a poll sets: its ballot type's, less those the spec version fixes, then the spec version's own. */
-	parameters: Type.Array(PollParameter, {
-		description:
-			"The parameters a poll sets, each of which the `parameters` of its rules hold: its ballot type's that the spec version doesn't fix, then those the spec version adds.",
-	}),
-	/** The values the spec version fixes some of its ballot type's parameters at. */
-	fixedParameters: Type.Optional(
-		Type.Record(Type.String(), Type.Unknown(), {
-			description:
-				"The values it fixes some of its ballot type's parameters at, by the parameter's identifier, in the form a poll's value takes. A poll's rules don't hold these. Left out when it fixes none.",
-		}),
-	),
-};
+// The values a spec version fixes some of its ballot type's parameters at, by the parameter's identifier.
+const FixedParameters = Type.Record(Type.String(), Type.Unknown(), {
+	description:
+		"The values it fixes some of its ballot type's parameters at, by the parameter's identifier, in the form a poll's value takes. A poll's rules don't hold these. Left out when it fixes none.",
+});
 
 /** A spec version of a voting method. */
 export const ListedSpecVersion = Type.Object(
@@ -132,7 +122,13 @@ export const ListedSpecVersion = Type.Object(
 			description:
 				"Whether the engine counts it, so that the sandbox takes it in a poll's rules.",
 		}),
-		...parameterFields,
+		/** The parameters a poll sets: its ballot type's, less those the spec version fixes, then the spec version's own. */
+		parameters: Type.Array(PollParameter, {
+			description:
+				"The parameters a poll sets, each of which the `parameters` of its rules hold: its ballot type's that the spec version doesn't fix, then those the spec version adds.",
+		}),
+		/** The values the spec version fixes some of its ballot type's parameters at. */
+		fixedParameters: Type.Optional(FixedParameters),
 	},
 	{ description: 'A spec version, which says exactly how the voting method counts.' },
 );
@@ -160,11 +156,11 @@ export const VotingMethod = Type.Object(
 				'Whether it fills one seat or several. Under a party-list method, one option can win several.',
 		}),
 		/** Whether it's proportional, when it elects several. */
-		proportional: Type.Optional(ProportionalityResult),
+		proportional: Type.Optional(ListedProportionality),
 		/** The voting criteria it's known to pass or fail. */
-		criteria: Type.Array(CriterionResult, {
+		criteria: Type.Array(ListedCriterion, {
 			description:
-				"The voting criteria it passes and fails. One that isn't here hasn't been looked at, or isn't about voting methods that elect as many.",
+				"The voting criteria it passes and fails. One that isn't here doesn't apply to it, or has no verdict yet.",
 		}),
 		/** Its spec versions. */
 		specVersions: Type.Array(ListedSpecVersion, {

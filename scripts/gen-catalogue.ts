@@ -7,7 +7,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { catalogueFile, methodCatalogue } from './lib/catalogue.ts';
-import { methodsFilesIn } from './lib/methods-files.ts';
+import { methodsFilesIn } from './lib/methods-reader.ts';
 import { methodsViolations } from './lib/methods.ts';
 
 const root = path.resolve(import.meta.dirname, '..');

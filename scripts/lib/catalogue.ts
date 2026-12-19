@@ -29,15 +29,13 @@ import {
 	type MethodsFiles,
 } from './methods.ts';
 import { plainReferences, referenceUrl } from './references.ts';
+import { parsed, versionFileName } from './versioned-pages.ts';
 
 /** Where the method catalogue that the API serves is, from the repository's root. */
 export const catalogueFile = 'packages/api/catalogue.json';
 
 /** What the catalogue is made from: the files in docs/methods/. */
 type Files = Pick<MethodsFiles, 'list' | 'read'>;
-
-// A version's JSON, such as a spec version's: its number, then `.json`.
-const versionFile = /^(?<version>[1-9]\d*)\.json$/v;
 
 /**
 Reads a file that has to be there.
@@ -104,8 +102,8 @@ function versionsIn<Value>(
 	return files
 		.list(directory)
 		.flatMap(({ name }) => {
-			const version = versionFile.exec(name)?.groups?.version;
-			return version === undefined ? [] : [Number(version)];
+			const named = versionFileName(name);
+			return named?.extension === 'json' ? [named.version] : [];
 		})
 		.toSorted((one, other) => one - other)
 		.map((version) => {
@@ -176,7 +174,7 @@ function criterionNames(page: string): ReadonlyMap<string, string> {
 /**
 Makes the method catalogue that the API serves, packages/api/catalogue.json, from docs/methods/: each voting method, with its family, ballot type, voting criteria and sources written out, and what a poll sets under each of its spec versions (docs/methods/README.md, "The catalogue the API serves").
 @param files - The files in docs/methods/, which `methodsViolations` finds nothing wrong with.
-@returns The voting methods, by identifier, which never changes, in the order of its UTF-16 code units.
+@returns The voting methods, in order of their identifiers' UTF-16 code units, which is the same on every machine.
 @throws An {@link AssertionError} when a file is missing or doesn't have its shape, or names what doesn't exist, or when the Markdown parser fails.
 @throws A {@link SyntaxError} when a file isn't JSON.
 @example
@@ -244,19 +242,6 @@ export function methodCatalogue(files: Files): CatalogueMethod[] {
 }
 
 /**
-Reads JSON that may not be JSON, such as a file with a merge conflict in it.
-@param text - A file's whole text.
-@returns What it holds, or `undefined` when it isn't JSON, which can't hold that.
-*/
-function parsedOrNothing(text: string): unknown {
-	try {
-		return JSON.parse(text) as unknown;
-	} catch {
-		return undefined;
-	}
-}
-
-/**
 Checks that packages/api/catalogue.json, which the API serves, holds what {@link methodCatalogue} makes from docs/methods/.
 @param files - The repository's files, whose docs/methods/ `methodsViolations` finds nothing wrong with.
 @returns A message when the file is missing or holds anything else, or none.
@@ -275,7 +260,7 @@ export function catalogueViolations(files: Files): string[] {
 			`${catalogueFile} is missing. Run pnpm gen:catalogue to write it from docs/methods/.`,
 		];
 	}
-	return isDeepStrictEqual(parsedOrNothing(text), methodCatalogue(files))
+	return isDeepStrictEqual(parsed(text), methodCatalogue(files))
 		? []
 		: [
 				`${catalogueFile} isn't the catalogue that docs/methods/ gives. Run pnpm gen:catalogue to write it again, and change the files in docs/methods/ rather than it.`,

@@ -845,7 +845,7 @@
 															},
 															"description": "Whether the voting method passes a voting criterion."
 														},
-														"description": "The voting criteria it passes and fails. One that isn't here hasn't been looked at, or isn't about voting methods that elect as many."
+														"description": "The voting criteria it passes and fails. One that isn't here doesn't apply to it, or has no verdict yet."
 													},
 													"specVersions": {
 														"type": "array",

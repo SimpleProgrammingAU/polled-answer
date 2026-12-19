@@ -85,8 +85,8 @@ export interface Page<Item> {
 /**
 Pages a list that doesn't change while the API runs. Each item's cursor is made from its identifier, not its place, so a cursor still leads to the next item once a later version of the API adds others to the list.
 @typeParam Item - The type of an item.
-@param items - The whole list, in an order that depends on nothing but the items' identifiers, so that it never changes.
-@param idOf - Gives an item's identifier, which no other item has and which never changes.
+@param items - The whole list, in an order that depends on nothing but the items' identifiers, so that it doesn't change when anything else about an item does.
+@param idOf - Gives an item's identifier, which no other item has. If a later version of the API changes it, a cursor made from the old one is refused.
 @returns A function that gives the page a query asks for, and throws an `invalid_request` {@link ApiError} for a cursor that isn't one of the list's.
 @example
 ```ts

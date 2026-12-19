@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { methodsFilesIn } from './methods-files.ts';
+import { methodsFilesIn } from './methods-reader.ts';
 import { temporaryRepo } from './temporary-repo.ts';
 
 const byteOrderMark = String.fromCodePoint(0xfe_ff);
