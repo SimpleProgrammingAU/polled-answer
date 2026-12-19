@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Person, Reference, ReferencesFile } from '../../packages/api/src/method-files.ts';
-import { headingsIn, parseMarkdown } from './markdown.ts';
+import { headingsIn, parseMarkdown, textOf } from './markdown.ts';
 
 // The months, for the date a webpage was read.
 const months = [
@@ -155,15 +155,29 @@ function date(year: number | undefined, letter: string): string {
 }
 
 /**
-Where to read a work: its DOI as a URL, or its URL, as an autolink.
+Where to read a work: its DOI as a URL, or its URL.
+@param work - A reference that may have a DOI, a URL, both or neither.
+@returns The URL, or nothing when it has neither.
+@example
+```ts
+const url = referenceUrl({ doi: '10.1257/jep.9.1.27' }); // 'https://doi.org/10.1257/jep.9.1.27'
+```
+*/
+export function referenceUrl(work: {
+	readonly doi?: string;
+	readonly url?: string;
+}): string | undefined {
+	return work.doi === undefined ? work.url : `https://doi.org/${work.doi}`;
+}
+
+/**
+Where to read a work, as an autolink.
 @param work - A reference that may have a DOI, a URL, both or neither.
 @returns The link, after a space, or `''` when it has neither.
 */
 function link(work: { readonly doi?: string; readonly url?: string }): string {
-	if (work.doi !== undefined) {
-		return ` <https://doi.org/${work.doi}>`;
-	}
-	return work.url === undefined ? '' : ` <${work.url}>`;
+	const url = referenceUrl(work);
+	return url === undefined ? '' : ` <${url}>`;
 }
 
 /**
@@ -424,6 +438,26 @@ export function referencesPage(file: ReferencesFile): string {
 		'',
 		...entries,
 	].join('\n');
+}
+
+/**
+Writes each reference as {@link apaReference} does, in plain text, for a reader that doesn't render Markdown: without emphasis, and with its DOI or URL as text.
+@param file - The reference list, which `referencesFileErrors` accepts.
+@returns Each reference's text, by its identifier, with the letter after its year that the list gives it, if any.
+@throws An {@link AssertionError} when the Markdown parser fails.
+@example
+```ts
+const references = plainReferences({ references: [{ id: 'aec', type: 'webpage', title: 'Counting the votes', publisher: 'Australian Electoral Commission', url: 'https://www.aec.gov.au/' }] });
+references.get('aec'); // 'Australian Electoral Commission. (n.d.). Counting the votes. https://www.aec.gov.au/'
+```
+*/
+export function plainReferences(file: ReferencesFile): ReadonlyMap<string, string> {
+	return new Map(
+		cited(file).map(({ reference, letter }) => {
+			const markdown = apaReference(reference, letter);
+			return [reference.id, textOf(parseMarkdown(markdown, reference.id))];
+		}),
+	);
 }
 
 /**

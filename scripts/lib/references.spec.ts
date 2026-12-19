@@ -11,7 +11,9 @@ import {
 	apaReference,
 	headingIds,
 	narrativeCitation,
+	plainReferences,
 	referencesPage,
+	referenceUrl,
 	repeatedCitations,
 } from './references.ts';
 
@@ -401,5 +403,56 @@ describe('referencesPage', () => {
 		expect(await format(page, { ...options, filepath: 'docs/methods/references.md' })).toBe(
 			page,
 		);
+	});
+});
+
+describe('plainReferences', () => {
+	it('gives each reference as the list does, without Markdown’s formatting', () => {
+		const actUrl = String(referenceUrl(act));
+		const starred: Reference = { ...pukelsheim, id: 'starred', title: 'Votes [*not* _seats_]' };
+		expect(plainReferences({ references: [schulze, act, starred] })).toEqual(
+			new Map([
+				[
+					'schulze-2011',
+					'Schulze, M. (2011). A new monotonic, clone-independent, reversal symmetric, and Condorcet-consistent single-winner election method. Social Choice and Welfare, 36(2), 267–303. https://doi.org/10.1007/s00355-010-0475-4',
+				],
+				[
+					'electoral-act-1918',
+					`Commonwealth Electoral Act 1918 (Cth). Compilation No. 79. ${actUrl}`,
+				],
+				[
+					'starred',
+					'Pukelsheim, F. (2017). Votes [*not* _seats_] (2nd ed.). Springer. https://doi.org/10.1007/978-3-319-64707-4',
+				],
+			]),
+		);
+	});
+
+	it('gives the letters that tell works by the same authors in the same year apart', () => {
+		const references = [
+			{ ...pukelsheim, id: 'second', title: 'Seats' },
+			{ ...pukelsheim, id: 'first', title: 'Ballots' },
+		];
+		const plain = plainReferences({ references });
+		expect(plain.get('first')).toContain('(2017a). Ballots');
+		expect(plain.get('second')).toContain('(2017b). Seats');
+	});
+});
+
+describe('referenceUrl', () => {
+	it.each([
+		[
+			'its DOI, as a URL',
+			{ doi: '10.1000/1', url: 'https://example.invalid' },
+			'https://doi.org/10.1000/1',
+		],
+		[
+			'its URL when it has no DOI',
+			{ url: 'https://example.invalid' },
+			'https://example.invalid',
+		],
+		['nothing when it has neither', {}, undefined],
+	])('gives %s', (_, work, url) => {
+		expect(referenceUrl(work)).toBe(url);
 	});
 });
