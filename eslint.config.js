@@ -1,12 +1,11 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); Markdown with @eslint/markdown's recommended rules and a few more; links and citations between them with two local rules (CONTRIBUTING.md, "Links and citations"); and the glossary's terms in both with another (CONTRIBUTING.md, "Glossary terms"); and the machine-readable files in docs/methods/ with @eslint/json's recommended rules. It rejects an API spec that imports buildApp rather than injecting through testApp() (eslint/api-specs.ts). Prettier does the formatting.
+// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); Markdown with @eslint/markdown's recommended rules and a few more; links and citations between them with two local rules (CONTRIBUTING.md, "Links and citations"); and the glossary's terms in both with another (CONTRIBUTING.md, "Glossary terms"); and the JSON that others read, such as the machine-readable files in docs/methods/, with @eslint/json's recommended rules. It rejects an API spec that imports buildApp rather than injecting through testApp() (eslint/api-specs.ts). Prettier does the formatting.
 
 import path from 'node:path';
 
 import js from '@eslint/js';
-import json from '@eslint/json';
 import prettier from 'eslint-config-prettier';
 import jsdoc from 'eslint-plugin-jsdoc';
 import tsdoc from 'eslint-plugin-tsdoc';
@@ -22,6 +21,7 @@ import { determinism } from './eslint/determinism.ts';
 import { enumTag } from './eslint/enum-tag.ts';
 import { examples } from './eslint/examples.ts';
 import { inlineExports } from './eslint/inline-exports.ts';
+import { json } from './eslint/json-plugin.ts';
 import { licenseHeader } from './eslint/license-header.ts';
 import { markdownLinks } from './eslint/markdown-links.ts';
 import { markdown } from './eslint/markdown-plugin.ts';
@@ -348,11 +348,18 @@ export default defineConfig(
 		},
 	},
 	{
-		// The machine-readable files in docs/methods/, which never change once merged (ADR 0012), and
-		// the schemas, which never change once published (ADR 0015). JSON.parse keeps the last of two
-		// keys with one name, and another language's parser may keep the first, so no-duplicate-keys
-		// makes sure every reader reads the same file.
-		files: ['docs/methods/**/*.json', 'packages/schemas/*/*.json'],
+		// The JSON that others read: the machine-readable files in docs/methods/, whose spec versions
+		// never change once merged (ADR 0012), the schemas, which never change once published (ADR
+		// 0015), and what the API serves or is described by. JSON.parse keeps the last of two keys with
+		// one name, and another language's parser may keep the first, so no-duplicate-keys makes sure
+		// every reader reads the same file. The plugin is a copy of @eslint/json that also refuses a
+		// byte-order mark, which some parsers fail on (eslint/json-plugin.ts).
+		files: [
+			'docs/methods/**/*.json',
+			'packages/schemas/*/*.json',
+			'packages/api/catalogue.json',
+			'packages/api/openapi.json',
+		],
 		extends: [json.configs.recommended],
 		language: 'json/json',
 	},

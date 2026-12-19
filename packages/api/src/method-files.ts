@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The shapes of the machine-readable files in docs/methods/, which hold only values (ADR 0012): the ballot types' `<n>.json`, each family's `<family>.json`, each voting method's catalogue entry, `method.json`, and its spec versions' `<n>.json`, and the reference list, `references.json`. `pnpm check:methods` checks the files against them, and phase 4's `GET /methods` will read the files.
+// The shapes of the machine-readable files in docs/methods/, which hold only values (ADR 0012): the ballot types' `<n>.json`, each family's `<family>.json`, each voting method's catalogue entry, `method.json`, and its spec versions' `<n>.json`, and the reference list, `references.json`. `pnpm check:methods` checks the files against them, and `pnpm gen:catalogue` makes what `GET /methods` serves from them (catalogue.ts).
 
 import { Ajv2020, type DefinedError, type ValidateFunction } from 'ajv/dist/2020.js';
 import { Type, type Static, type TSchema } from 'typebox';

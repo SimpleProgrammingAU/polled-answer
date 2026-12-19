@@ -1,0 +1,1250 @@
+[
+	{
+		"id": "approval",
+		"name": "Approval",
+		"family": {
+			"id": "approval",
+			"name": "Approval voting"
+		},
+		"ballotType": {
+			"id": "multi-choice",
+			"name": "Multi-choice"
+		},
+		"elects": "one",
+		"criteria": [
+			{
+				"criterion": {
+					"id": "condorcet-winner-criterion",
+					"name": "Condorcet winner criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "pacuit-2019",
+						"citation": "Pacuit, E. (2019). Voting methods. The Stanford Encyclopedia of Philosophy. https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"url": "https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"at": "Section 2.2"
+					},
+					{
+						"id": "felsenthal-2010",
+						"citation": "Felsenthal, D. S. (2010). Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected. London School of Economics and Political Science. https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"at": "Example 5"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "condorcet-loser-criterion",
+					"name": "Condorcet loser criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "pacuit-2019",
+						"citation": "Pacuit, E. (2019). Voting methods. The Stanford Encyclopedia of Philosophy. https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"url": "https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"at": "Section 2.2"
+					},
+					{
+						"id": "felsenthal-2010",
+						"citation": "Felsenthal, D. S. (2010). Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected. London School of Economics and Political Science. https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"at": "Example 8"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "mutual-majority-criterion",
+					"name": "Mutual majority criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "felsenthal-2010",
+						"citation": "Felsenthal, D. S. (2010). Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected. London School of Economics and Political Science. https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"at": "Example 7"
+					}
+				]
+			}
+		],
+		"specVersions": [
+			{
+				"specVersion": 1,
+				"parameters": [
+					{
+						"id": "marked",
+						"name": "Options marked",
+						"kind": "count"
+					}
+				]
+			}
+		]
+	},
+	{
+		"id": "au-act-hare-clark",
+		"name": "ACT Hare-Clark",
+		"family": {
+			"id": "stv",
+			"name": "Single transferable vote"
+		},
+		"ballotType": {
+			"id": "ranked",
+			"name": "Ranked"
+		},
+		"elects": "several",
+		"proportional": {
+			"value": true,
+			"sources": [
+				{
+					"id": "elections-act-nd",
+					"citation": "Elections ACT. (n.d.). Hare-Clark electoral system. Retrieved November 21, 2026, from https://www.elections.act.gov.au/elections/our-electoral-system/elections-in-the-act/hare-clark-voting-system",
+					"url": "https://www.elections.act.gov.au/elections/our-electoral-system/elections-in-the-act/hare-clark-voting-system"
+				}
+			]
+		},
+		"criteria": [
+			{
+				"criterion": {
+					"id": "droop-proportionality-criterion",
+					"name": "Droop proportionality criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "janson-2018",
+						"citation": "Janson, S. (2018). Thresholds quantifying proportionality criteria for election methods. arXiv. https://arxiv.org/abs/1810.06377v1",
+						"url": "https://arxiv.org/abs/1810.06377v1",
+						"at": "p. 3"
+					},
+					{
+						"id": "electoral-act-1992-act-republication-no-71-effective-26-june-2026",
+						"citation": "Electoral Act 1992 (ACT). Republication No. 71, effective 26 June 2026. https://www.legislation.act.gov.au/a/1992-71",
+						"url": "https://www.legislation.act.gov.au/a/1992-71",
+						"at": "Schedule 4, clause 1B"
+					}
+				]
+			}
+		],
+		"specVersions": []
+	},
+	{
+		"id": "au-instant-runoff-house",
+		"name": "Australian House of Representatives instant-runoff",
+		"family": {
+			"id": "stv",
+			"name": "Single transferable vote"
+		},
+		"ballotType": {
+			"id": "ranked",
+			"name": "Ranked"
+		},
+		"elects": "one",
+		"criteria": [
+			{
+				"criterion": {
+					"id": "condorcet-winner-criterion",
+					"name": "Condorcet winner criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "tideman-1987",
+						"citation": "Tideman, T. N. (1987). Independence of clones as a criterion for voting rules. Social Choice and Welfare, 4(3), 185–206. https://doi.org/10.1007/BF00433944",
+						"url": "https://doi.org/10.1007/BF00433944",
+						"at": "p. 186"
+					},
+					{
+						"id": "commonwealth-electoral-act-1918-cth-compilation-no-81",
+						"citation": "Commonwealth Electoral Act 1918 (Cth). Compilation No. 81. https://www.legislation.gov.au/C1918A00027/2026-07-01/text",
+						"url": "https://www.legislation.gov.au/C1918A00027/2026-07-01/text",
+						"at": "Section 274"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "condorcet-loser-criterion",
+					"name": "Condorcet loser criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "schulze-2026",
+						"citation": "Schulze, M. (2026). The Schulze method of voting. arXiv. https://arxiv.org/abs/1804.02973v19",
+						"url": "https://arxiv.org/abs/1804.02973v19",
+						"at": "Table 11.2"
+					},
+					{
+						"id": "commonwealth-electoral-act-1918-cth-compilation-no-81",
+						"citation": "Commonwealth Electoral Act 1918 (Cth). Compilation No. 81. https://www.legislation.gov.au/C1918A00027/2026-07-01/text",
+						"url": "https://www.legislation.gov.au/C1918A00027/2026-07-01/text",
+						"at": "Section 274"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "mutual-majority-criterion",
+					"name": "Mutual majority criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "schulze-2026",
+						"citation": "Schulze, M. (2026). The Schulze method of voting. arXiv. https://arxiv.org/abs/1804.02973v19",
+						"url": "https://arxiv.org/abs/1804.02973v19",
+						"at": "Table 11.2"
+					},
+					{
+						"id": "commonwealth-electoral-act-1918-cth-compilation-no-81",
+						"citation": "Commonwealth Electoral Act 1918 (Cth). Compilation No. 81. https://www.legislation.gov.au/C1918A00027/2026-07-01/text",
+						"url": "https://www.legislation.gov.au/C1918A00027/2026-07-01/text",
+						"at": "Section 274"
+					}
+				]
+			}
+		],
+		"specVersions": []
+	},
+	{
+		"id": "au-stv-senate",
+		"name": "Australian Senate STV",
+		"family": {
+			"id": "stv",
+			"name": "Single transferable vote"
+		},
+		"ballotType": {
+			"id": "ranked",
+			"name": "Ranked"
+		},
+		"elects": "several",
+		"proportional": {
+			"value": true,
+			"sources": [
+				{
+					"id": "australian-electoral-commission-nd",
+					"citation": "Australian Electoral Commission. (n.d.). The Senate count process. Retrieved November 21, 2026, from https://www.aec.gov.au/Voting/counting/files/senate-count-process.pdf",
+					"url": "https://www.aec.gov.au/Voting/counting/files/senate-count-process.pdf",
+					"at": "p. 1"
+				},
+				{
+					"id": "tideman-1995",
+					"citation": "Tideman, N. (1995). The single transferable vote. Journal of Economic Perspectives, 9(1), 27–38. https://doi.org/10.1257/jep.9.1.27",
+					"url": "https://doi.org/10.1257/jep.9.1.27"
+				}
+			]
+		},
+		"criteria": [
+			{
+				"criterion": {
+					"id": "droop-proportionality-criterion",
+					"name": "Droop proportionality criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "janson-2018",
+						"citation": "Janson, S. (2018). Thresholds quantifying proportionality criteria for election methods. arXiv. https://arxiv.org/abs/1810.06377v1",
+						"url": "https://arxiv.org/abs/1810.06377v1",
+						"at": "p. 3"
+					},
+					{
+						"id": "commonwealth-electoral-act-1918-cth-compilation-no-81",
+						"citation": "Commonwealth Electoral Act 1918 (Cth). Compilation No. 81. https://www.legislation.gov.au/C1918A00027/2026-07-01/text",
+						"url": "https://www.legislation.gov.au/C1918A00027/2026-07-01/text",
+						"at": "Subsection 273(8)"
+					}
+				]
+			}
+		],
+		"specVersions": [
+			{
+				"specVersion": 1,
+				"parameters": [
+					{
+						"id": "marked",
+						"name": "Options marked",
+						"kind": "count"
+					},
+					{
+						"id": "seats",
+						"name": "Seats",
+						"kind": "size"
+					}
+				],
+				"fixedParameters": {
+					"equalRankings": false
+				}
+			}
+		]
+	},
+	{
+		"id": "au-tas-hare-clark",
+		"name": "Tasmanian Hare-Clark",
+		"family": {
+			"id": "stv",
+			"name": "Single transferable vote"
+		},
+		"ballotType": {
+			"id": "ranked",
+			"name": "Ranked"
+		},
+		"elects": "several",
+		"proportional": {
+			"value": true,
+			"sources": [
+				{
+					"id": "tasmanian-electoral-commission-nd",
+					"citation": "Tasmanian Electoral Commission. (n.d.). Tasmania's Hare-Clark electoral system. Retrieved November 21, 2026, from https://www.tec.tas.gov.au/info/Publications/HareClark.html",
+					"url": "https://www.tec.tas.gov.au/info/Publications/HareClark.html",
+					"at": "\"What is Hare-Clark?\" section"
+				}
+			]
+		},
+		"criteria": [
+			{
+				"criterion": {
+					"id": "droop-proportionality-criterion",
+					"name": "Droop proportionality criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "janson-2018",
+						"citation": "Janson, S. (2018). Thresholds quantifying proportionality criteria for election methods. arXiv. https://arxiv.org/abs/1810.06377v1",
+						"url": "https://arxiv.org/abs/1810.06377v1",
+						"at": "p. 3"
+					},
+					{
+						"id": "electoral-act-2004-tas-version-at-25-november-2026",
+						"citation": "Electoral Act 2004 (Tas). Version at 25 November 2026. https://www.legislation.tas.gov.au/view/whole/html/inforce/2026-11-25/act-2004-051",
+						"url": "https://www.legislation.tas.gov.au/view/whole/html/inforce/2026-11-25/act-2004-051",
+						"at": "Schedule 4, clause 3"
+					}
+				]
+			}
+		],
+		"specVersions": []
+	},
+	{
+		"id": "block",
+		"name": "Block voting",
+		"family": {
+			"id": "plurality",
+			"name": "Plurality voting"
+		},
+		"ballotType": {
+			"id": "multi-choice",
+			"name": "Multi-choice"
+		},
+		"elects": "several",
+		"proportional": {
+			"value": false,
+			"sources": [
+				{
+					"id": "elkind-et-al-2017",
+					"citation": "Elkind, E., Faliszewski, P., Skowron, P., & Slinko, A. (2017). Properties of multiwinner voting rules. Social Choice and Welfare, 48(3), 599–632. https://doi.org/10.1007/s00355-017-1026-z",
+					"url": "https://doi.org/10.1007/s00355-017-1026-z",
+					"at": "pp. 613, 618"
+				}
+			]
+		},
+		"criteria": [
+			{
+				"criterion": {
+					"id": "droop-proportionality-criterion",
+					"name": "Droop proportionality criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "elkind-et-al-2017",
+						"citation": "Elkind, E., Faliszewski, P., Skowron, P., & Slinko, A. (2017). Properties of multiwinner voting rules. Social Choice and Welfare, 48(3), 599–632. https://doi.org/10.1007/s00355-017-1026-z",
+						"url": "https://doi.org/10.1007/s00355-017-1026-z",
+						"at": "p. 618"
+					},
+					{
+						"id": "janson-2018",
+						"citation": "Janson, S. (2018). Thresholds quantifying proportionality criteria for election methods. arXiv. https://arxiv.org/abs/1810.06377v1",
+						"url": "https://arxiv.org/abs/1810.06377v1",
+						"at": "Theorem 5.4"
+					}
+				]
+			}
+		],
+		"specVersions": []
+	},
+	{
+		"id": "borda",
+		"name": "Borda count",
+		"family": {
+			"id": "positional",
+			"name": "Positional voting"
+		},
+		"ballotType": {
+			"id": "ranked",
+			"name": "Ranked"
+		},
+		"elects": "one",
+		"criteria": [
+			{
+				"criterion": {
+					"id": "condorcet-winner-criterion",
+					"name": "Condorcet winner criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "zwicker-2016",
+						"citation": "Zwicker, W. S. (2016). Introduction to the theory of voting. In F. Brandt, V. Conitzer, U. Endriss, J. Lang, & A. D. Procaccia (Eds.), Handbook of computational social choice (pp. 23–56). Cambridge University Press. https://doi.org/10.1017/CBO9781107446984.003",
+						"url": "https://doi.org/10.1017/CBO9781107446984.003",
+						"at": "p. 35"
+					},
+					{
+						"id": "pacuit-2019",
+						"citation": "Pacuit, E. (2019). Voting methods. The Stanford Encyclopedia of Philosophy. https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"url": "https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"at": "Section 3.1.1"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "condorcet-loser-criterion",
+					"name": "Condorcet loser criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "zwicker-2016",
+						"citation": "Zwicker, W. S. (2016). Introduction to the theory of voting. In F. Brandt, V. Conitzer, U. Endriss, J. Lang, & A. D. Procaccia (Eds.), Handbook of computational social choice (pp. 23–56). Cambridge University Press. https://doi.org/10.1017/CBO9781107446984.003",
+						"url": "https://doi.org/10.1017/CBO9781107446984.003",
+						"at": "p. 35, note 38"
+					},
+					{
+						"id": "schulze-2026",
+						"citation": "Schulze, M. (2026). The Schulze method of voting. arXiv. https://arxiv.org/abs/1804.02973v19",
+						"url": "https://arxiv.org/abs/1804.02973v19",
+						"at": "Table 11.2"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "mutual-majority-criterion",
+					"name": "Mutual majority criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "schulze-2026",
+						"citation": "Schulze, M. (2026). The Schulze method of voting. arXiv. https://arxiv.org/abs/1804.02973v19",
+						"url": "https://arxiv.org/abs/1804.02973v19",
+						"at": "Table 11.2"
+					},
+					{
+						"id": "felsenthal-2010",
+						"citation": "Felsenthal, D. S. (2010). Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected. London School of Economics and Political Science. https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"at": "Example 13"
+					}
+				]
+			}
+		],
+		"specVersions": [
+			{
+				"specVersion": 1,
+				"parameters": [
+					{
+						"id": "marked",
+						"name": "Options marked",
+						"kind": "count"
+					},
+					{
+						"id": "equalRankings",
+						"name": "Equal rankings",
+						"kind": "boolean"
+					}
+				]
+			}
+		]
+	},
+	{
+		"id": "copeland",
+		"name": "Copeland",
+		"family": {
+			"id": "condorcet",
+			"name": "Condorcet"
+		},
+		"ballotType": {
+			"id": "ranked",
+			"name": "Ranked"
+		},
+		"elects": "one",
+		"criteria": [
+			{
+				"criterion": {
+					"id": "condorcet-winner-criterion",
+					"name": "Condorcet winner criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "zwicker-2016",
+						"citation": "Zwicker, W. S. (2016). Introduction to the theory of voting. In F. Brandt, V. Conitzer, U. Endriss, J. Lang, & A. D. Procaccia (Eds.), Handbook of computational social choice (pp. 23–56). Cambridge University Press. https://doi.org/10.1017/CBO9781107446984.003",
+						"url": "https://doi.org/10.1017/CBO9781107446984.003",
+						"at": "p. 36"
+					},
+					{
+						"id": "pacuit-2019",
+						"citation": "Pacuit, E. (2019). Voting methods. The Stanford Encyclopedia of Philosophy. https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"url": "https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"at": "Section 3.1.1"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "condorcet-loser-criterion",
+					"name": "Condorcet loser criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "felsenthal-2010",
+						"citation": "Felsenthal, D. S. (2010). Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected. London School of Economics and Political Science. https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"at": "p. 9"
+					},
+					{
+						"id": "schulze-2026",
+						"citation": "Schulze, M. (2026). The Schulze method of voting. arXiv. https://arxiv.org/abs/1804.02973v19",
+						"url": "https://arxiv.org/abs/1804.02973v19",
+						"at": "Table 11.2"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "mutual-majority-criterion",
+					"name": "Mutual majority criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "schulze-2026",
+						"citation": "Schulze, M. (2026). The Schulze method of voting. arXiv. https://arxiv.org/abs/1804.02973v19",
+						"url": "https://arxiv.org/abs/1804.02973v19",
+						"at": "Table 11.2"
+					}
+				]
+			}
+		],
+		"specVersions": [
+			{
+				"specVersion": 1,
+				"parameters": [
+					{
+						"id": "marked",
+						"name": "Options marked",
+						"kind": "count"
+					},
+					{
+						"id": "equalRankings",
+						"name": "Equal rankings",
+						"kind": "boolean"
+					}
+				]
+			}
+		]
+	},
+	{
+		"id": "dhondt",
+		"name": "D'Hondt",
+		"family": {
+			"id": "party-list",
+			"name": "Party list"
+		},
+		"ballotType": {
+			"id": "single-choice",
+			"name": "Single choice"
+		},
+		"elects": "several",
+		"proportional": {
+			"value": true,
+			"sources": [
+				{
+					"id": "lackner-and-skowron-2023",
+					"citation": "Lackner, M., & Skowron, P. (2023). Multi-winner voting with approval preferences. Springer. https://doi.org/10.1007/978-3-031-09016-5",
+					"url": "https://doi.org/10.1007/978-3-031-09016-5",
+					"at": "p. 48"
+				}
+			]
+		},
+		"criteria": [],
+		"specVersions": []
+	},
+	{
+		"id": "instant-runoff",
+		"name": "Instant-runoff",
+		"family": {
+			"id": "stv",
+			"name": "Single transferable vote"
+		},
+		"ballotType": {
+			"id": "ranked",
+			"name": "Ranked"
+		},
+		"elects": "one",
+		"criteria": [
+			{
+				"criterion": {
+					"id": "condorcet-winner-criterion",
+					"name": "Condorcet winner criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "tideman-1987",
+						"citation": "Tideman, T. N. (1987). Independence of clones as a criterion for voting rules. Social Choice and Welfare, 4(3), 185–206. https://doi.org/10.1007/BF00433944",
+						"url": "https://doi.org/10.1007/BF00433944",
+						"at": "p. 186"
+					},
+					{
+						"id": "zwicker-2016",
+						"citation": "Zwicker, W. S. (2016). Introduction to the theory of voting. In F. Brandt, V. Conitzer, U. Endriss, J. Lang, & A. D. Procaccia (Eds.), Handbook of computational social choice (pp. 23–56). Cambridge University Press. https://doi.org/10.1017/CBO9781107446984.003",
+						"url": "https://doi.org/10.1017/CBO9781107446984.003",
+						"at": "p. 38"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "condorcet-loser-criterion",
+					"name": "Condorcet loser criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "felsenthal-2010",
+						"citation": "Felsenthal, D. S. (2010). Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected. London School of Economics and Political Science. https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"at": "p. 9"
+					},
+					{
+						"id": "schulze-2026",
+						"citation": "Schulze, M. (2026). The Schulze method of voting. arXiv. https://arxiv.org/abs/1804.02973v19",
+						"url": "https://arxiv.org/abs/1804.02973v19",
+						"at": "Table 11.2"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "mutual-majority-criterion",
+					"name": "Mutual majority criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "schulze-2026",
+						"citation": "Schulze, M. (2026). The Schulze method of voting. arXiv. https://arxiv.org/abs/1804.02973v19",
+						"url": "https://arxiv.org/abs/1804.02973v19",
+						"at": "Table 11.2"
+					}
+				]
+			}
+		],
+		"specVersions": [
+			{
+				"specVersion": 1,
+				"parameters": [
+					{
+						"id": "marked",
+						"name": "Options marked",
+						"kind": "count"
+					}
+				],
+				"fixedParameters": {
+					"equalRankings": false
+				}
+			}
+		]
+	},
+	{
+		"id": "largest-remainder-hare",
+		"name": "Largest remainder (Hare quota)",
+		"family": {
+			"id": "party-list",
+			"name": "Party list"
+		},
+		"ballotType": {
+			"id": "single-choice",
+			"name": "Single choice"
+		},
+		"elects": "several",
+		"proportional": {
+			"value": true,
+			"sources": [
+				{
+					"id": "lackner-and-skowron-2023",
+					"citation": "Lackner, M., & Skowron, P. (2023). Multi-winner voting with approval preferences. Springer. https://doi.org/10.1007/978-3-031-09016-5",
+					"url": "https://doi.org/10.1007/978-3-031-09016-5",
+					"at": "p. 49"
+				}
+			]
+		},
+		"criteria": [],
+		"specVersions": []
+	},
+	{
+		"id": "majority-judgment",
+		"name": "Majority Judgment",
+		"family": {
+			"id": "highest-median",
+			"name": "Highest median"
+		},
+		"ballotType": {
+			"id": "graded",
+			"name": "Graded"
+		},
+		"elects": "one",
+		"criteria": [
+			{
+				"criterion": {
+					"id": "condorcet-winner-criterion",
+					"name": "Condorcet winner criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "balinski-and-laraki-2020",
+						"citation": "Balinski, M., & Laraki, R. (2020). Majority judgment vs. majority rule. Social Choice and Welfare, 54(2–3), 429–461. https://doi.org/10.1007/s00355-019-01200-x",
+						"url": "https://doi.org/10.1007/s00355-019-01200-x",
+						"at": "Section 1"
+					},
+					{
+						"id": "felsenthal-and-machover-2008",
+						"citation": "Felsenthal, D. S., & Machover, M. (2008). The Majority Judgement voting procedure: A critical evaluation. Homo Oeconomicus, 25(3/4), 319–334. https://eprints.lse.ac.uk/24213/",
+						"url": "https://eprints.lse.ac.uk/24213/",
+						"at": "Section 3"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "condorcet-loser-criterion",
+					"name": "Condorcet loser criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "felsenthal-2010",
+						"citation": "Felsenthal, D. S. (2010). Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected. London School of Economics and Political Science. https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"at": "Example 25"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "mutual-majority-criterion",
+					"name": "Mutual majority criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "felsenthal-2010",
+						"citation": "Felsenthal, D. S. (2010). Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected. London School of Economics and Political Science. https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"at": "Example 25"
+					},
+					{
+						"id": "felsenthal-and-machover-2008",
+						"citation": "Felsenthal, D. S., & Machover, M. (2008). The Majority Judgement voting procedure: A critical evaluation. Homo Oeconomicus, 25(3/4), 319–334. https://eprints.lse.ac.uk/24213/",
+						"url": "https://eprints.lse.ac.uk/24213/",
+						"at": "Section 3"
+					}
+				]
+			}
+		],
+		"specVersions": []
+	},
+	{
+		"id": "plurality",
+		"name": "Plurality",
+		"family": {
+			"id": "plurality",
+			"name": "Plurality voting"
+		},
+		"ballotType": {
+			"id": "single-choice",
+			"name": "Single choice"
+		},
+		"elects": "one",
+		"criteria": [
+			{
+				"criterion": {
+					"id": "condorcet-winner-criterion",
+					"name": "Condorcet winner criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "pacuit-2019",
+						"citation": "Pacuit, E. (2019). Voting methods. The Stanford Encyclopedia of Philosophy. https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"url": "https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"at": "Section 3.1.1"
+					},
+					{
+						"id": "felsenthal-2010",
+						"citation": "Felsenthal, D. S. (2010). Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected. London School of Economics and Political Science. https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"at": "Example 1"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "condorcet-loser-criterion",
+					"name": "Condorcet loser criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "pacuit-2019",
+						"citation": "Pacuit, E. (2019). Voting methods. The Stanford Encyclopedia of Philosophy. https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"url": "https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"at": "Section 2"
+					},
+					{
+						"id": "felsenthal-2010",
+						"citation": "Felsenthal, D. S. (2010). Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected. London School of Economics and Political Science. https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"at": "Example 1"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "mutual-majority-criterion",
+					"name": "Mutual majority criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "schulze-2026",
+						"citation": "Schulze, M. (2026). The Schulze method of voting. arXiv. https://arxiv.org/abs/1804.02973v19",
+						"url": "https://arxiv.org/abs/1804.02973v19",
+						"at": "Table 11.2"
+					}
+				]
+			}
+		],
+		"specVersions": [
+			{
+				"specVersion": 1,
+				"parameters": []
+			}
+		]
+	},
+	{
+		"id": "proportional-approval",
+		"name": "Proportional Approval",
+		"family": {
+			"id": "approval",
+			"name": "Approval voting"
+		},
+		"ballotType": {
+			"id": "multi-choice",
+			"name": "Multi-choice"
+		},
+		"elects": "several",
+		"proportional": {
+			"value": true,
+			"sources": [
+				{
+					"id": "lackner-and-skowron-2023",
+					"citation": "Lackner, M., & Skowron, P. (2023). Multi-winner voting with approval preferences. Springer. https://doi.org/10.1007/978-3-031-09016-5",
+					"url": "https://doi.org/10.1007/978-3-031-09016-5",
+					"at": "p. 53"
+				},
+				{
+					"id": "aziz-et-al-2017",
+					"citation": "Aziz, H., Brill, M., Conitzer, V., Elkind, E., Freeman, R., & Walsh, T. (2017). Justified representation in approval-based committee voting. Social Choice and Welfare, 48(2), 461–485. https://doi.org/10.1007/s00355-016-1019-3",
+					"url": "https://doi.org/10.1007/s00355-016-1019-3"
+				}
+			]
+		},
+		"criteria": [],
+		"specVersions": []
+	},
+	{
+		"id": "ranked-pairs",
+		"name": "Ranked Pairs",
+		"family": {
+			"id": "condorcet",
+			"name": "Condorcet"
+		},
+		"ballotType": {
+			"id": "ranked",
+			"name": "Ranked"
+		},
+		"elects": "one",
+		"criteria": [
+			{
+				"criterion": {
+					"id": "condorcet-winner-criterion",
+					"name": "Condorcet winner criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "tideman-1987",
+						"citation": "Tideman, T. N. (1987). Independence of clones as a criterion for voting rules. Social Choice and Welfare, 4(3), 185–206. https://doi.org/10.1007/BF00433944",
+						"url": "https://doi.org/10.1007/BF00433944",
+						"at": "p. 204"
+					},
+					{
+						"id": "tideman-2023",
+						"citation": "Tideman, N. (2023). Choosing among the variety of proposed voting reforms. Constitutional Political Economy, 34(3), 471–481. https://doi.org/10.1007/s10602-022-09377-7",
+						"url": "https://doi.org/10.1007/s10602-022-09377-7",
+						"at": "Section 5"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "condorcet-loser-criterion",
+					"name": "Condorcet loser criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "schulze-2026",
+						"citation": "Schulze, M. (2026). The Schulze method of voting. arXiv. https://arxiv.org/abs/1804.02973v19",
+						"url": "https://arxiv.org/abs/1804.02973v19",
+						"at": "Table 11.2"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "mutual-majority-criterion",
+					"name": "Mutual majority criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "schulze-2026",
+						"citation": "Schulze, M. (2026). The Schulze method of voting. arXiv. https://arxiv.org/abs/1804.02973v19",
+						"url": "https://arxiv.org/abs/1804.02973v19",
+						"at": "Table 11.2"
+					}
+				]
+			}
+		],
+		"specVersions": [
+			{
+				"specVersion": 1,
+				"parameters": [
+					{
+						"id": "marked",
+						"name": "Options marked",
+						"kind": "count"
+					},
+					{
+						"id": "equalRankings",
+						"name": "Equal rankings",
+						"kind": "boolean"
+					}
+				]
+			}
+		]
+	},
+	{
+		"id": "sainte-lague",
+		"name": "Sainte-Laguë",
+		"family": {
+			"id": "party-list",
+			"name": "Party list"
+		},
+		"ballotType": {
+			"id": "single-choice",
+			"name": "Single choice"
+		},
+		"elects": "several",
+		"proportional": {
+			"value": true,
+			"sources": [
+				{
+					"id": "lackner-and-skowron-2023",
+					"citation": "Lackner, M., & Skowron, P. (2023). Multi-winner voting with approval preferences. Springer. https://doi.org/10.1007/978-3-031-09016-5",
+					"url": "https://doi.org/10.1007/978-3-031-09016-5",
+					"at": "p. 49"
+				}
+			]
+		},
+		"criteria": [],
+		"specVersions": []
+	},
+	{
+		"id": "schulze",
+		"name": "Schulze",
+		"family": {
+			"id": "condorcet",
+			"name": "Condorcet"
+		},
+		"ballotType": {
+			"id": "ranked",
+			"name": "Ranked"
+		},
+		"elects": "one",
+		"criteria": [
+			{
+				"criterion": {
+					"id": "condorcet-winner-criterion",
+					"name": "Condorcet winner criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "schulze-2011",
+						"citation": "Schulze, M. (2011). A new monotonic, clone-independent, reversal symmetric, and Condorcet-consistent single-winner election method. Social Choice and Welfare, 36(2), 267–303. https://doi.org/10.1007/s00355-010-0475-4",
+						"url": "https://doi.org/10.1007/s00355-010-0475-4",
+						"at": "p. 267"
+					},
+					{
+						"id": "tideman-2023",
+						"citation": "Tideman, N. (2023). Choosing among the variety of proposed voting reforms. Constitutional Political Economy, 34(3), 471–481. https://doi.org/10.1007/s10602-022-09377-7",
+						"url": "https://doi.org/10.1007/s10602-022-09377-7",
+						"at": "Section 5"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "condorcet-loser-criterion",
+					"name": "Condorcet loser criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "schulze-2026",
+						"citation": "Schulze, M. (2026). The Schulze method of voting. arXiv. https://arxiv.org/abs/1804.02973v19",
+						"url": "https://arxiv.org/abs/1804.02973v19",
+						"at": "Section 4.8"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "mutual-majority-criterion",
+					"name": "Mutual majority criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "schulze-2026",
+						"citation": "Schulze, M. (2026). The Schulze method of voting. arXiv. https://arxiv.org/abs/1804.02973v19",
+						"url": "https://arxiv.org/abs/1804.02973v19",
+						"at": "Table 11.2"
+					}
+				]
+			}
+		],
+		"specVersions": [
+			{
+				"specVersion": 1,
+				"parameters": [
+					{
+						"id": "marked",
+						"name": "Options marked",
+						"kind": "count"
+					},
+					{
+						"id": "equalRankings",
+						"name": "Equal rankings",
+						"kind": "boolean"
+					}
+				]
+			}
+		]
+	},
+	{
+		"id": "score",
+		"name": "Score",
+		"family": {
+			"id": "score",
+			"name": "Score voting"
+		},
+		"ballotType": {
+			"id": "scored",
+			"name": "Scored"
+		},
+		"elects": "one",
+		"criteria": [
+			{
+				"criterion": {
+					"id": "condorcet-winner-criterion",
+					"name": "Condorcet winner criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "felsenthal-and-machover-2008",
+						"citation": "Felsenthal, D. S., & Machover, M. (2008). The Majority Judgement voting procedure: A critical evaluation. Homo Oeconomicus, 25(3/4), 319–334. https://eprints.lse.ac.uk/24213/",
+						"url": "https://eprints.lse.ac.uk/24213/",
+						"at": "Section 3"
+					},
+					{
+						"id": "pacuit-2019",
+						"citation": "Pacuit, E. (2019). Voting methods. The Stanford Encyclopedia of Philosophy. https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"url": "https://plato.stanford.edu/archives/sum2024/entries/voting-methods/",
+						"at": "Section 2.2"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "condorcet-loser-criterion",
+					"name": "Condorcet loser criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "felsenthal-2010",
+						"citation": "Felsenthal, D. S. (2010). Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected. London School of Economics and Political Science. https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"at": "Example 23"
+					}
+				]
+			},
+			{
+				"criterion": {
+					"id": "mutual-majority-criterion",
+					"name": "Mutual majority criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "felsenthal-2010",
+						"citation": "Felsenthal, D. S. (2010). Review of paradoxes afflicting various voting procedures where one out of m candidates (m ≥ 2) must be elected. London School of Economics and Political Science. https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"url": "https://www.lse.ac.uk/cpnss/assets/documents/voting-power-and-procedures/workshops/2010/duBaffy2010-Felsenthal.pdf",
+						"at": "Example 23"
+					},
+					{
+						"id": "felsenthal-and-machover-2008",
+						"citation": "Felsenthal, D. S., & Machover, M. (2008). The Majority Judgement voting procedure: A critical evaluation. Homo Oeconomicus, 25(3/4), 319–334. https://eprints.lse.ac.uk/24213/",
+						"url": "https://eprints.lse.ac.uk/24213/",
+						"at": "Section 3"
+					}
+				]
+			}
+		],
+		"specVersions": [
+			{
+				"specVersion": 1,
+				"parameters": [
+					{
+						"id": "marked",
+						"name": "Options marked",
+						"kind": "count"
+					},
+					{
+						"id": "scale",
+						"name": "Scale",
+						"kind": "range"
+					}
+				]
+			}
+		]
+	},
+	{
+		"id": "star",
+		"name": "STAR",
+		"family": {
+			"id": "score",
+			"name": "Score voting"
+		},
+		"ballotType": {
+			"id": "scored",
+			"name": "Scored"
+		},
+		"elects": "one",
+		"criteria": [
+			{
+				"criterion": {
+					"id": "condorcet-winner-criterion",
+					"name": "Condorcet winner criterion"
+				},
+				"passes": false,
+				"sources": [
+					{
+						"id": "darlington-2022",
+						"citation": "Darlington, R. B. (2022). Are Condorcet and minimax voting systems the best? arXiv. https://doi.org/10.48550/arXiv.1807.01366",
+						"url": "https://doi.org/10.48550/arXiv.1807.01366",
+						"at": "Table 1"
+					}
+				]
+			}
+		],
+		"specVersions": []
+	},
+	{
+		"id": "stv-meek",
+		"name": "Meek STV",
+		"family": {
+			"id": "stv",
+			"name": "Single transferable vote"
+		},
+		"ballotType": {
+			"id": "ranked",
+			"name": "Ranked"
+		},
+		"elects": "several",
+		"proportional": {
+			"value": true,
+			"sources": [
+				{
+					"id": "woodall-1994",
+					"citation": "Woodall, D. R. (1994). Properties of preferential election rules. Voting matters, (3), 8–15. https://www.votingmatters.org.uk/ISSUE3/P5.HTM",
+					"url": "https://www.votingmatters.org.uk/ISSUE3/P5.HTM",
+					"at": "Sections 1 and 4"
+				},
+				{
+					"id": "tideman-1995",
+					"citation": "Tideman, N. (1995). The single transferable vote. Journal of Economic Perspectives, 9(1), 27–38. https://doi.org/10.1257/jep.9.1.27",
+					"url": "https://doi.org/10.1257/jep.9.1.27"
+				}
+			]
+		},
+		"criteria": [
+			{
+				"criterion": {
+					"id": "droop-proportionality-criterion",
+					"name": "Droop proportionality criterion"
+				},
+				"passes": true,
+				"sources": [
+					{
+						"id": "woodall-1994",
+						"citation": "Woodall, D. R. (1994). Properties of preferential election rules. Voting matters, (3), 8–15. https://www.votingmatters.org.uk/ISSUE3/P5.HTM",
+						"url": "https://www.votingmatters.org.uk/ISSUE3/P5.HTM",
+						"at": "Sections 1 and 4"
+					},
+					{
+						"id": "janson-2018",
+						"citation": "Janson, S. (2018). Thresholds quantifying proportionality criteria for election methods. arXiv. https://arxiv.org/abs/1810.06377v1",
+						"url": "https://arxiv.org/abs/1810.06377v1",
+						"at": "p. 3"
+					}
+				]
+			}
+		],
+		"specVersions": []
+	}
+]

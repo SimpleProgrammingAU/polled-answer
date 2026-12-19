@@ -4,6 +4,7 @@ Changes to the API, by `info.version`. Before 1.0.0, a breaking change can land 
 
 ## Unreleased
 
+- `GET /v1/methods` lists every voting method Polled Answer describes, in order of their identifiers, where the list was always empty. Each has its method family, its ballot type, whether it elects one or several, whether it's proportional, the voting criteria it passes and fails, with their sources, and its spec versions. Each spec version says whether the engine counts it, which parameters a poll sets and which values it fixes.
 - `POST /v1/tally`, which counts the ballots a request gives it, under the rules it gives, keeping nothing, and answers with the result, its trace in trace schema v1, and the lot order it used, which it draws when the request gives none. A request it can't count is an `invalid_request` whose `details` say where.
 - `POST /v1/compare`, which counts the same ballots under each of several rules, with one lot order, and answers with each result. Every voting method must count the same ballot type. A count whose rules one of the ballots breaks has an `error` in place of its `result`, the one `POST /v1/tally` would answer with, and the rest are still answered.
 - A request's body is at most 512 KB. In the sandbox, a poll has at most 50 options, each with an identifier of at most 100 characters, and 10,000 ballots, and a comparison has at most 10 sets of rules.

@@ -295,11 +295,15 @@ export function normativeSections(pageFile: string, page: string): NormativeSect
 }
 
 /**
-Parses JSON, or gives nothing when it isn't JSON.
+Parses JSON, or gives nothing when it isn't JSON, such as a file with a merge conflict in it.
 @param json - The text.
 @returns What it holds, or nothing.
+@example
+```ts
+const { version } = parsed('{ "version": 1 }') as { version: number }; // 1
+```
 */
-function parsed(json: string): unknown {
+export function parsed(json: string): unknown {
 	try {
 		return JSON.parse(json) as unknown;
 	} catch {

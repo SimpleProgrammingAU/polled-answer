@@ -3,17 +3,153 @@
 
 // GET /v1/methods, through the API as buildApp builds it. testApp checks every response against openapi.json.
 
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+
+import { countedSpecVersions } from '@polledanswer/engine';
 import { describe, expect, it } from 'vitest';
 
-import { testApp } from './test-app.ts';
+import type { VotingMethod } from './catalogue.ts';
+import type { Page } from './pagination.ts';
+import { testApp, type TestApp } from './test-app.ts';
+
+// A page of the list, as a client reads it.
+async function page(api: TestApp, query = ''): Promise<Page<VotingMethod>> {
+	const response = await api.inject({ method: 'GET', url: `/v1/methods${query}` });
+	expect(response.statusCode).toBe(200);
+	return response.json<Page<VotingMethod>>();
+}
+
+// A value for each parameter that the counted spec versions take, in the form its kind gives.
+const values: Readonly<Record<string, unknown>> = {
+	marked: { min: 1, max: 'all' },
+	equalRankings: true,
+	scale: { min: 0, max: 5 },
+	seats: 1,
+};
 
 describe('GET /v1/methods', () => {
-	it('answers with an empty last page', async () => {
+	it('lists every voting method in docs/methods/specs/, by identifier, on one page', async () => {
 		await using api = await testApp();
-		const response = await api.inject({ method: 'GET', url: '/v1/methods?limit=10' });
-		expect(response.statusCode).toBe(200);
-		expect(response.json()).toEqual({ items: [], nextCursor: null });
+		const specs = path.resolve(import.meta.dirname, '../../../docs/methods/specs');
+		const { items, nextCursor } = await page(api);
+		const ids = items.map(({ id }) => id);
+		expect(new Set(ids)).toEqual(new Set(readdirSync(specs)));
+		expect(ids.slice(1).every((id, index) => id > String(ids[index]))).toBe(true);
+		expect(nextCursor).toBeNull();
 	});
+
+	it('gives a voting method in full', async () => {
+		await using api = await testApp();
+		const { items } = await page(api);
+		const citation =
+			'Tideman, N. (1995). The single transferable vote. Journal of Economic Perspectives, 9(1), 27–38. https://doi.org/10.1257/jep.9.1.27';
+		expect(items.find(({ id }) => id === 'au-stv-senate')).toEqual({
+			id: 'au-stv-senate',
+			name: 'Australian Senate STV',
+			family: { id: 'stv', name: 'Single transferable vote' },
+			ballotType: { id: 'ranked', name: 'Ranked' },
+			elects: 'several',
+			proportional: {
+				value: true,
+				sources: [
+					expect.objectContaining({
+						id: 'australian-electoral-commission-nd',
+						at: 'p. 1',
+					}),
+					{ id: 'tideman-1995', citation, url: 'https://doi.org/10.1257/jep.9.1.27' },
+				],
+			},
+			criteria: [
+				{
+					criterion: {
+						id: 'droop-proportionality-criterion',
+						name: 'Droop proportionality criterion',
+					},
+					passes: false,
+					sources: [
+						expect.objectContaining({ id: 'janson-2018', at: 'p. 3' }),
+						expect.objectContaining({ at: 'Subsection 273(8)' }),
+					],
+				},
+			],
+			specVersions: [
+				{
+					specVersion: 1,
+					counted: true,
+					parameters: [
+						{ id: 'marked', name: 'Options marked', kind: 'count' },
+						{ id: 'seats', name: 'Seats', kind: 'size' },
+					],
+					fixedParameters: { equalRankings: false },
+				},
+			],
+		});
+	});
+
+	it.each([1, 5, 20])('gives the same list, %i at a time', async (limit) => {
+		await using api = await testApp();
+		const listed: VotingMethod[] = [];
+		let query = `?limit=${String(limit)}`;
+		while (query !== '') {
+			const { items, nextCursor } = await page(api, query);
+			listed.push(...items);
+			query = nextCursor === null ? '' : `?limit=${String(limit)}&cursor=${nextCursor}`;
+		}
+		const { items: whole } = await page(api);
+		expect(listed).toEqual(whole);
+	});
+
+	it('says that each spec version the engine counts is counted, and no other', async () => {
+		await using api = await testApp();
+		const { items } = await page(api);
+		const counted = items.flatMap(({ id: method, ballotType, specVersions }) => {
+			return specVersions
+				.filter((listed) => listed.counted)
+				.map(({ specVersion }) => ({ method, specVersion, ballotType: ballotType.id }));
+		});
+		expect(new Set(counted)).toEqual(new Set(countedSpecVersions));
+	});
+
+	it.each(countedSpecVersions)(
+		"lists the parameters the sandbox takes for $method's spec version $specVersion, and no others",
+		async ({ method, specVersion }) => {
+			await using api = await testApp();
+			const { items } = await page(api);
+			const listed = items
+				.find(({ id }) => id === method)
+				?.specVersions.find((one) => one.specVersion === specVersion);
+			const ids = listed?.parameters.map(({ id }) => id) ?? [];
+			// The sandbox's answer when it's sent these parameters.
+			const status = async (parameters: readonly string[]): Promise<number> => {
+				const { statusCode } = await api.inject({
+					method: 'POST',
+					url: '/v1/tally',
+					payload: {
+						rules: {
+							method,
+							specVersion,
+							parameters: Object.fromEntries(
+								parameters.map((id) => [id, values[id]]),
+							),
+						},
+						options: ['alice', 'bob'],
+						ballots: [],
+					},
+				});
+				return statusCode;
+			};
+			await expect(status(ids)).resolves.toBe(200);
+			for (const left of ids) {
+				const others = ids.filter((id) => id !== left);
+				await expect(status(others), `without ${left}`).resolves.toBe(400);
+			}
+			const extras = Object.keys(values).filter((id) => !ids.includes(id));
+			for (const extra of extras) {
+				await expect(status([...ids, extra]), `with ${extra}`).resolves.toBe(400);
+			}
+		},
+	);
 
 	it.each([
 		['/v1/methods?limit=0', '/querystring/limit', 'must be >= 1'],
@@ -42,7 +178,7 @@ describe('GET /v1/methods', () => {
 		expect(response.json<{ error: { details: unknown[] } }>().error.details).toHaveLength(1);
 	});
 
-	it('rejects a cursor, since it never issues one', async () => {
+	it('rejects a cursor that it never gives', async () => {
 		await using api = await testApp();
 		const response = await api.inject({ method: 'GET', url: '/v1/methods?cursor=abc' });
 		expect(response.statusCode).toBe(400);

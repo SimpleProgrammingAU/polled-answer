@@ -188,14 +188,19 @@ export interface MethodsFiles {
 }
 
 const methodsDirectory = 'docs/methods';
-const ballotTypesDirectory = `${methodsDirectory}/ballot-types`;
+/** Where the ballot types' versions are, from the repository's root. */
+export const ballotTypesDirectory = `${methodsDirectory}/ballot-types`;
 const tieBreaksDirectory = `${methodsDirectory}/tie-breaks`;
-const familiesDirectory = `${methodsDirectory}/families`;
-const specsDirectory = `${methodsDirectory}/specs`;
+/** Where the families' pages and JSON are, from the repository's root. */
+export const familiesDirectory = `${methodsDirectory}/families`;
+/** Where each voting method's directory is, from the repository's root. */
+export const specsDirectory = `${methodsDirectory}/specs`;
 const templatesDirectory = `${methodsDirectory}/templates`;
-const criteriaFile = `${methodsDirectory}/criteria.md`;
+/** The voting criteria's page, from the repository's root. */
+export const criteriaFile = `${methodsDirectory}/criteria.md`;
 const datasetsFile = `${methodsDirectory}/datasets.md`;
-const referencesFile = `${methodsDirectory}/references.json`;
+/** The reference list, from the repository's root. */
+export const referencesFile = `${methodsDirectory}/references.json`;
 const referencesPageFile = `${methodsDirectory}/references.md`;
 
 // The versions of the ballot types: each one's page, and its JSON listing its ballot types.

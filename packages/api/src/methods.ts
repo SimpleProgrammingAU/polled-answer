@@ -1,13 +1,20 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The voting method catalogue. Its voting methods are specified in phase 2 and built in phase 4, so until then the list is always empty, but its query, page and errors already follow the conventions.
+// `GET /methods`, the method catalogue. It serves ../catalogue.json, which is made from docs/methods/ (catalogue.ts), so the API's image needs nothing from there.
 
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
-import { Type } from 'typebox';
+import { countedSpecVersions } from '@polledanswer/engine';
 
-import { ApiError } from './errors.ts';
-import { pageOf, PageQuery } from './pagination.ts';
+import catalogue from '../catalogue.json' with { type: 'json' };
+import { VotingMethod, votingMethodsCounted, type CatalogueMethod } from './catalogue.ts';
+import { pageOf, PageQuery, pagesOf } from './pagination.ts';
+
+// The file's type is what TypeScript infers from its values, whose `elects` is any string. `pnpm check:methods` holds the file to what catalogue.ts describes.
+const pageFor = pagesOf(
+	votingMethodsCounted(catalogue as readonly CatalogueMethod[], countedSpecVersions),
+	({ id }) => id,
+);
 
 /**
 `GET /methods`, to be registered under `/v1`.
@@ -27,23 +34,13 @@ export const methods: FastifyPluginCallbackTypebox = (app, _options, done) => {
 		{
 			schema: {
 				summary: 'List the voting methods',
-				description: 'Always empty until phase 4 adds the voting methods.',
+				description:
+					"The method catalogue: every voting method Polled Answer describes, with its method family, its ballot type, the voting criteria it passes and fails, and its spec versions. A spec version that the engine counts can be given to the sandbox, with the `parameters` it lists. A voting method with no spec version yet is listed too. In order of the voting methods' identifiers, by character code.",
 				querystring: PageQuery,
-				response: {
-					// Open until phase 4 gives a voting method its fields, so that narrowing it then doesn't fail a client that checks responses against this version.
-					200: pageOf(
-						Type.Object({}, { description: 'A voting method, defined in phase 4.' }),
-						'One page of voting methods.',
-					),
-				},
+				response: { 200: pageOf(VotingMethod, 'One page of voting methods.') },
 			},
 		},
-		(request) => {
-			if (request.query.cursor !== undefined) {
-				throw new ApiError('invalid_request', 'No such cursor.');
-			}
-			return { items: [], nextCursor: null };
-		},
+		(request) => pageFor(request.query),
 	);
 	done();
 };

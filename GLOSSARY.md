@@ -46,6 +46,10 @@ _Avoid_: Parent method, method type, category
 Everything that specifies one voting method: its catalogue entry and its spec versions. Read with the ballot types and tie-break framework it names, it says exactly how the voting method counts.
 _Avoid_: Method specification, method definition, method page
 
+**Method catalogue**:
+Every voting method Polled Answer describes, with its family, whether or not it has a spec version yet.
+_Avoid_: Method list, method registry
+
 **Catalogue entry**:
 A voting method's entry in the method catalogue: its name, family and properties, and the voting criteria it passes and fails, each with its sources. Correcting it changes no count, so it needs no new spec version.
 _Avoid_: Method metadata, method listing

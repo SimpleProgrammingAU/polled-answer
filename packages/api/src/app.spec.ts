@@ -316,7 +316,28 @@ describe('openapi.json', () => {
 
 	it('leaves responses open, so a client checking against it accepts fields added later', async () => {
 		// The API as a later version might answer, with fields this document doesn't list.
-		const page = { items: [{ id: 'm1', name: 'Plurality' }], nextCursor: null, total: 1 };
+		const family = { id: 'plurality', name: 'Plurality voting', page: 'plurality.md' };
+		const ballotType = { id: 'single-choice', name: 'Single choice', version: 1 };
+		const source = { id: 'doe-2020', citation: 'Doe, J. (2020). Votes.', year: 2020 };
+		const criterion = { id: 'c', name: 'C', limit: 'one' };
+		const votingMethod = {
+			id: 'plurality',
+			name: 'Plurality',
+			family,
+			ballotType,
+			elects: 'one',
+			criteria: [{ criterion, passes: true, sources: [source], since: 2 }],
+			specVersions: [
+				{
+					specVersion: 1,
+					counted: true,
+					parameters: [{ id: 'marked', name: 'Marked', kind: 'set', unit: 'options' }],
+					supersededBy: 2,
+				},
+			],
+			aliases: ['First past the post'],
+		};
+		const page = { items: [votingMethod], nextCursor: null, total: 1 };
 		const gone = {
 			error: { code: 'not_found', message: 'Gone.', requestId: 'r1' },
 			retry: false,
