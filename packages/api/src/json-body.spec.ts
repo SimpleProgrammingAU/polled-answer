@@ -149,6 +149,77 @@ describe('a JSON body', () => {
 	);
 
 	it.each([
+		['arrays', '['.repeat(16) + ']'.repeat(16)],
+		['objects', '{"a":'.repeat(15) + '{}' + '}'.repeat(15)],
+		['brackets that close before others open', `[${'[[]],'.repeat(50)}[]]`],
+		['brackets in a string', `["${'['.repeat(50)}"]`],
+		['brackets in a string, after an escaped quote', String.raw`["\"[[[[[[[[[[[[[[[[[[[["]`],
+		[
+			'brackets in a string that ends in a backslash',
+			String.raw`["[[[[[[[[[[\\","[[[[[[[[[["]`,
+		],
+	])('may nest %s as deep as 16', async (_, payload) => {
+		await expect(post(payload)).resolves.toMatchObject({
+			status: 200,
+			body: { written: payload },
+		});
+	});
+
+	it.each([
+		['arrays', '['.repeat(17) + ']'.repeat(17)],
+		['objects', '{"a":'.repeat(16) + '{}' + '}'.repeat(16)],
+		[
+			'both, after a string ending in an escaped backslash',
+			String.raw`["\\",${'[{"a":'.repeat(9)}`,
+		],
+		['arrays without end, which is not JSON', '['.repeat(100)],
+	])('is an invalid_request when it nests %s more deeply', async (_, payload) => {
+		await expect(post(payload)).resolves.toEqual({
+			status: 400,
+			body: {
+				error: {
+					code: 'invalid_request',
+					message: 'The request body nests too deeply.',
+					details: [
+						{
+							path: '/body',
+							message: 'It nests arrays and objects more than 16 deep.',
+						},
+					],
+				},
+			},
+		});
+	});
+
+	it('is read in turn with the bodies from other addresses, one at a time, letting other requests go first', async () => {
+		const app = Fastify(errorOptions);
+		await using _app = app;
+		await app.register(errorHandlers);
+		await app.register(jsonBodies, { addressOf: ({ ip }) => ip });
+		const order: string[] = [];
+		app.post('/body', ({ ip }) => {
+			order.push(ip);
+			return {};
+		});
+		app.get('/nothing', () => {
+			order.push('no body');
+			return {};
+		});
+		const ask = (remoteAddress: string) =>
+			app.inject({ method: 'POST', url: '/body', remoteAddress, payload: {} });
+		await app.ready();
+		const asked = [
+			...Array.from({ length: 6 }, () => ask('192.0.2.1')),
+			ask('192.0.2.2'),
+			app.inject('/nothing'),
+		];
+		await Promise.all(asked);
+		expect(order).toHaveLength(8);
+		expect(order.indexOf('192.0.2.2')).toBeLessThanOrEqual(2);
+		expect(order.indexOf('no body')).toBeLessThanOrEqual(2);
+	});
+
+	it.each([
 		['a string of 20 million characters', 'a'],
 		['a string of 10 million escapes', String.raw`\n`],
 	])('holding %s is read, not too long to scan', async (_, unit) => {
@@ -178,6 +249,11 @@ describe('a JSON body', () => {
 		[
 			'not JSON',
 			'{"alice":1,}',
+			"Body is not valid JSON but content-type is set to 'application/json'",
+		],
+		[
+			'cut off inside a string',
+			'{"alice":"[[[',
 			"Body is not valid JSON but content-type is set to 'application/json'",
 		],
 	])(

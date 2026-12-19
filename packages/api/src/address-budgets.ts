@@ -3,7 +3,7 @@
 
 // What each address may ask of the API in a minute: how many requests, how long they're counted for, and how much they're answered with (docs/api-conventions.md, "Limits"; ADR 0018). An address is limited by what its requests cost as well as by how many it makes, since a class behind one address makes many cheap ones, where one caller needs only a few expensive ones to keep the server busy.
 
-import { isIPv6 } from 'node:net';
+import { isIPv4, isIPv6 } from 'node:net';
 
 import type { FastifyRequest } from 'fastify';
 import fastifyPlugin from 'fastify-plugin';
@@ -67,18 +67,26 @@ function dotted(high: string, low: string): string {
 	return [24, 16, 8, 0].map((shift) => String((bits >>> shift) & 0xff)).join('.');
 }
 
+// An address as a proxy may write it in `X-Forwarded-For`, with the port it was asked from: `192.0.2.1:8080`, or `[2001:db8::1]:8080`.
+const withPort = /^(?:(?<v4>[\d.]+):\d+|\[(?<v6>[^\]]+)\](?::\d+)?)$/v;
+
 /**
 The addresses that share one budget: an IPv4 address alone, or the /64 that an IPv6 address is in, since a single home or device usually has a whole /64 to choose its addresses from.
-@param ip - The address, as Node gives it.
-@returns The IPv4 address, even when it's written inside an IPv6 one, as `::ffff:192.0.2.1` is, or the /64.
+@param from - The address, as Node gives it, or as a proxy does, which may add a port.
+@returns The IPv4 address, even when it's written inside an IPv6 one, as `::ffff:192.0.2.1` is, or the /64, or nothing when it isn't an address.
 @example
 ```ts
 budgetKeyOf('2001:db8:1:2:3:4:5:6'); // '2001:db8:1:2::/64'
 ```
 */
-export function budgetKeyOf(ip: string): string {
-	if (!isIPv6(ip)) {
+export function budgetKeyOf(from: string): string | undefined {
+	const { v4, v6 } = withPort.exec(from)?.groups ?? {};
+	const ip = v4 ?? v6 ?? from;
+	if (isIPv4(ip)) {
 		return ip;
+	}
+	if (!isIPv6(ip)) {
+		return undefined;
 	}
 	// A URL's host is the address in its shortest form, whatever form it came in. It can't hold a zone, such as `%eth0`, which is this machine's name for a link.
 	const { hostname } = new URL(`http://[${ip.replace(/%.*$/v, '')}]`);
@@ -164,7 +172,12 @@ export class AddressBudgets {
 	@returns The address, or the /64 that shares its budgets, as {@link budgetKeyOf} gives it.
 	*/
 	addressOf(request: FastifyRequest): string {
-		const address = this.#charged.get(request) ?? budgetKeyOf(request.ip);
+		const address =
+			this.#charged.get(request) ??
+			budgetKeyOf(request.ip) ??
+			// A trusted proxy gave something else, so its own address is charged, or one for everybody whose address nobody knows.
+			budgetKeyOf(String(request.socket.remoteAddress)) ??
+			'unknown';
 		this.#charged.set(request, address);
 		return address;
 	}

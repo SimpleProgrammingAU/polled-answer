@@ -80,20 +80,22 @@ Every request has limits, so that none can cost the server more than a known amo
 | What a request holds                                                                    | At most |
 | --------------------------------------------------------------------------------------- | ------- |
 | Its body, on any route                                                                  | 512 KB  |
+| Arrays and objects, each inside the last, in its body                                   | 16 deep |
 | Options, in the sandbox, and entries in a lot order, a ballot or a group ranked equally | 50      |
 | Characters in an option's identifier, in the sandbox, each a Unicode code point         | 100     |
 | Ballots, in the sandbox                                                                 | 10,000  |
 | Sets of rules, in `POST /v1/compare`                                                    | 10      |
 
-- A body that's too large is a 413, and anything else over a limit is an `invalid_request` that says where. The OpenAPI document gives each limit in its schemas, but the body's, which the routes' descriptions give.
+- A body that's too large is a 413, and anything else over a limit is an `invalid_request` that says where. The OpenAPI document gives each limit in its schemas, but the body's size, which the routes' descriptions give, and its nesting.
 - From 1.0.0, raising a limit is an additive change, and lowering one is a breaking change.
-- A request has 30 seconds to arrive, headers and body, or it's a 408, within 5 seconds of running out of time.
-- The sandbox counts in two worker threads, so that the API goes on answering everyone else, and 20 more counts can wait. While both workers are busy, addresses take turns, so that one that asks for many counts doesn't hold up the rest. Once the queue is full, a count is an `unavailable`, unless its address has fewer waiting than another: then the address with the most loses the last it asked for instead. A count stopped after 10 seconds, or for needing more than 256 MB, is an `unavailable` too.
+- A request has 30 seconds to arrive, headers and body, or it's a 408, within 5 seconds of running out of time. A connection on which nothing is sent or received for 2 minutes is closed, so that nobody can make the API hold answers they never read.
+- Bodies are read one at a time, and addresses with bodies waiting take turns, since nothing else can run while one is read. So many large bodies at once don't hold up a request with a small one, or with none, such as `/health`.
+- The sandbox counts in two worker threads, so that the API goes on answering everyone else, and 60 more counts can wait, which leaves room for a whole class to ask at the same moment. While both workers are busy, addresses take turns, so that one that asks for many counts doesn't hold up the rest. Once the queue is full, a count is an `unavailable`, unless its address has fewer waiting than another: then the address with the most loses the last it asked for instead. A count stopped after 10 seconds, or for needing more than 256 MB, is an `unavailable` too.
 - In a minute, each address may make 120 requests, use 10 seconds of counting and be sent 20 MB of answers. Past any of them, its requests are a `rate_limited`, before their bodies are read, until the minute that began with its first request ends, which `Retry-After` gives in seconds.
-    - Every request counts, whatever it's answered with, and one for a route that doesn't exist. Only `/health`, and a browser asking whether it may call the API, aren't limited.
-    - A count and its answer are charged once they're done, and so is the time of one that's stopped. So an address can go over its budget by what the counts it already has running cost.
+    - Every request counts, whatever it's answered with, and one for a route that doesn't exist. What isn't limited is `/health`, an `OPTIONS` request, with which a browser asks whether it may call the API, and a request whose URL is malformed. None of them has its body read.
+    - Counting is charged as the time it took in its worker. A count and its answer are charged once they're done, and so is the time of one that's stopped. So an address can go over its budget by what the counts it already has running cost.
     - An address is an IPv4 address, or the /64 that an IPv6 address is in. It's not the caller, whom the API knows by their key or sign-in: a whole class can share one address.
-    - Behind a proxy, every request comes from the proxy's address, so `TRUSTED_PROXIES` names the proxies whose `X-Forwarded-For` the API believes ([`packages/api/README.md`](../packages/api/README.md#settings)).
+    - Behind a proxy, every request comes from the proxy's address, so `TRUSTED_PROXIES` names the proxies whose `X-Forwarded-For` the API believes. A port after an address there is ignored, and a request whose proxy gives something other than an address is charged to the proxy ([`packages/api/README.md`](../packages/api/README.md#settings)).
 - A count that's waiting is dropped when its connection closes. When the API stops, running counts finish and waiting ones are an `unavailable`.
 
 ## Calling from a browser

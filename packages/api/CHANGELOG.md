@@ -11,6 +11,8 @@ Changes to the API, by `info.version`. Before 1.0.0, a breaking change can land 
 - A page on any site may call the API from a browser, without credentials.
 - `TRUSTED_PROXIES`, a new setting, names the proxies whose `X-Forwarded-For` gives a request's address.
 - `unavailable`, a new error code with the status 503 and a `Retry-After`, for a count the API is too busy for, or had to stop. The API goes on answering everything else while it counts, and addresses with counts waiting take turns.
+- A request's body nests arrays and objects at most 16 deep. One that nests more is an `invalid_request`.
+- A connection on which nothing is sent or received for 2 minutes is closed.
 - A request that takes more than 30 seconds to arrive is a 408.
 - `error.details` holds at most 20 entries, and a route may give one for each mistake it finds, such as every rule a ballot breaks. A value that could be one of several things, such as a `count`'s `min`, fails once where it stands, rather than once for each thing it isn't.
 - The log line of a rejected request holds nothing from its body: a schema failure is logged by where in the schema it failed, and an error's `details` aren't logged.

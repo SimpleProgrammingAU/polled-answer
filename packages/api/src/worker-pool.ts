@@ -73,7 +73,7 @@ export interface Turn {
 	readonly signal?: AbortSignal;
 	/** Called when the work leaves the queue, just before it runs. If it throws, the work fails with what it throws, and never runs. */
 	readonly onStart?: () => void;
-	/** Called when the work stops running, however it ends, with how long it ran, in milliseconds. */
+	/** Called when the work stops running, however it ends, with how long it ran, in milliseconds. Work that was stopped counts from when it left the queue. */
 	readonly onEnd?: (milliseconds: number) => void;
 }
 
@@ -85,8 +85,11 @@ interface Asked {
 	readonly input: unknown;
 }
 
-/** What a worker answers: what the task gave, or what it threw. */
-type Answered = { readonly value: unknown } | { readonly error: unknown };
+/** What a task gave, or what it threw. */
+type Ended = { readonly value: unknown } | { readonly error: unknown };
+
+/** What a worker answers: how the task ended, and how long it ran, in milliseconds. The worker times it, since its pool's thread can be too busy to hear that it's done. */
+type Answered = Ended & { readonly milliseconds: number };
 
 /** A piece of work that's waiting. */
 interface Job extends Asked {
@@ -119,7 +122,7 @@ function isLetStart({ turn: { onStart }, reject }: Job): boolean {
 }
 
 // Does a task, and gives what it gives or throws.
-function answerOf(tasks: Tasks, { name, input }: Asked): Answered {
+function endOf(tasks: Tasks, { name, input }: Asked): Ended {
 	// The pool's type allows only the name of one of these tasks, with what it takes.
 	const task = tasks[name] as (input: unknown) => unknown;
 	try {
@@ -143,8 +146,11 @@ if (parentPort !== null) {
 */
 export function serveTasks(port: MessagePort, tasks: Tasks): void {
 	port.on('message', (asked: Asked) => {
+		const startedAt = performance.now();
+		const ended = endOf(tasks, asked);
+		const milliseconds = performance.now() - startedAt;
 		// eslint-disable-next-line unicorn/require-post-message-target-origin -- A worker posts to its pool, which has no origin to name.
-		port.postMessage(answerOf(tasks, asked));
+		port.postMessage({ ...ended, milliseconds } satisfies Answered);
 	});
 }
 
@@ -242,7 +248,7 @@ export class WorkerPool<T extends Tasks> {
 	// Ends the work a worker was doing, and starts what's next. It does nothing when the worker was doing none: one that was stopped exits afterwards, and can still answer if it finished just then.
 	#end(
 		worker: Worker,
-		answered: Answered,
+		ended: Ended | Answered,
 		{ isReusable }: { readonly isReusable: boolean },
 	): void {
 		const run = this.#running.get(worker);
@@ -254,11 +260,13 @@ export class WorkerPool<T extends Tasks> {
 			this.#idle.add(worker);
 		}
 		clearTimeout(run.timer);
-		run.turn.onEnd?.(performance.now() - run.startedAt);
-		if ('error' in answered) {
-			run.reject(answered.error);
+		run.turn.onEnd?.(
+			'milliseconds' in ended ? ended.milliseconds : performance.now() - run.startedAt,
+		);
+		if ('error' in ended) {
+			run.reject(ended.error);
 		} else {
-			run.resolve(answered.value);
+			run.resolve(ended.value);
 		}
 		run.stopped.resolve(undefined);
 		this.#startNext();

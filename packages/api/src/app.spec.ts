@@ -5,7 +5,7 @@
 
 import { subscribe, unsubscribe } from 'node:diagnostics_channel';
 import { once } from 'node:events';
-import { connect, type AddressInfo } from 'node:net';
+import { connect, type AddressInfo, type Socket } from 'node:net';
 import path from 'node:path';
 
 import { Validator } from '@seriousme/openapi-schema-validator';
@@ -20,7 +20,7 @@ import { escapeToken } from './json-pointer.ts';
 import { addressLimits, countingLimits, stopTime } from './limits.ts';
 import { dialect } from './schema-rules.ts';
 import { checked, testApp } from './test-app.ts';
-import { largestComparison, lotOrder, options, polls } from './test-sandbox.ts';
+import { largestComparison, lotOrder, named, options, polls } from './test-sandbox.ts';
 
 interface Document {
 	readonly jsonSchemaDialect?: string;
@@ -440,7 +440,57 @@ describe('a request that stalls', () => {
 	});
 });
 
+describe('an answer that nobody reads', () => {
+	it('is given up, with its connection, once nothing has moved for long enough', async () => {
+		const served = await buildApp();
+		onTestFinished(() => served.close());
+		await served.listen({ host: '127.0.0.1', port: 0 });
+		expect(served.server.timeout).toBe(120_000);
+		// Shorter than a spec should wait for, and long enough for the count.
+		served.server.timeout = 1000;
+		const connected = once(served.server, 'connection') as Promise<[Socket]>;
+		const reader = connect((served.server.address() as AddressInfo).port, '127.0.0.1');
+		onTestFinished(() => {
+			reader.destroy();
+		});
+		// Control characters, which JSON writes as six bytes each, make the largest answer: more than the connection can hold unread.
+		const names = named(50).map((name) => '\u{1}'.repeat(97).concat(name.padStart(3, '0')));
+		const { rules } = polls['schulze/1'];
+		const body = JSON.stringify({
+			rules,
+			options: names,
+			ballots: [names, names.toReversed()],
+			lotOrder: names,
+		});
+		reader.pause();
+		reader.write(
+			`POST /v1/tally HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`,
+		);
+		const [held] = await connected;
+		await once(held, 'close');
+		expect(held.bytesWritten).toBeGreaterThan(1_000_000);
+	}, 15_000);
+});
+
 describe('counting', () => {
+	it('answers a whole class that asks at the same moment, from one address', async () => {
+		const school = await buildApp();
+		onTestFinished(() => school.close());
+		const { rules, ballots } = polls['schulze/1'];
+		const payload = { rules, options, ballots, lotOrder };
+		const statuses = await Promise.all(
+			Array.from({ length: 30 }, async () => {
+				const { statusCode } = await school.inject({
+					method: 'POST',
+					url: '/v1/tally',
+					payload,
+				});
+				return statusCode;
+			}),
+		);
+		expect(new Set(statuses)).toStrictEqual(new Set([200]));
+	});
+
 	it('leaves /health answering, over and over, while the largest comparison is counted', async () => {
 		const { address, statuses } = await serveComparing(1);
 		const counting = { isOver: false };

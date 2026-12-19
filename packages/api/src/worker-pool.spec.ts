@@ -139,6 +139,22 @@ describe('WorkerPool', () => {
 		await expect(next).resolves.toMatchObject({ input: 'next' });
 	});
 
+	it('says how long work ran in its worker, whatever else its own thread was doing', async () => {
+		const pool = poolOf();
+		const ran: number[] = [];
+		const running = pool.run('echo', 'quick', {
+			onEnd: (milliseconds) => {
+				ran.push(milliseconds);
+			},
+		});
+		// Neither the worker's start nor this thread's being busy is the work's.
+		const busyUntil = performance.now() + 500;
+		while (performance.now() < busyUntil);
+		await running;
+		expect(ran).toHaveLength(1);
+		expect(ran[0]).toBeLessThan(250);
+	});
+
 	it('stops work that needs too much memory, and goes on with a new worker', async () => {
 		const pool = poolOf({ megabytes: 16 });
 		await expect(pool.run('exhaust', undefined)).rejects.toMatchObject({
@@ -258,6 +274,10 @@ describe('serveTasks', () => {
 		// eslint-disable-next-line unicorn/require-post-message-target-origin -- A message port has no origin to name.
 		port1.postMessage({ name: 'fail', input: undefined });
 		await promise;
-		expect(answers).toStrictEqual([{ value: 42 }, { error: new RangeError('Wrong.') }]);
+		const milliseconds = expect.any(Number) as number;
+		expect(answers).toStrictEqual([
+			{ value: 42, milliseconds },
+			{ error: new RangeError('Wrong.'), milliseconds },
+		]);
 	});
 });

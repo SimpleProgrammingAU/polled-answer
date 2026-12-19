@@ -133,14 +133,14 @@ export async function buildApp(
 		},
 	});
 	await app.register(errorHandlers);
-	await app.register(jsonBodies);
+	const budgets = new AddressBudgets(limits);
+	await app.register(jsonBodies, { addressOf: (request) => budgets.addressOf(request) });
 
 	// The shared schemas the routes refer to: the rules and the ballots the sandbox takes, and trace schema v1, for its answers.
 	app.addSchema(Rules);
 	app.addSchema(Ballot);
 	app.addSchema(traceSchema);
 
-	const budgets = new AddressBudgets(limits);
 	// For every route, one that doesn't exist included. CORS comes first, so that a page can read that its address has reached a limit.
 	await app.register(cors, crossOrigin);
 	await app.register(addressLimiter, { budgets, except: health });

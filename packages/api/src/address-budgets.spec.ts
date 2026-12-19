@@ -72,7 +72,14 @@ describe('budgetKeyOf', () => {
 		['fe80::1%eth0', 'fe80:0:0:0::/64'],
 		['64:ff9b::192.0.2.1', '64:ff9b:0:0::/64'],
 		['0:0:0:1:0:ffff:c000:201', '0:0:0:1::/64'],
-		['not an address', 'not an address'],
+		['192.0.2.1:8080', '192.0.2.1'],
+		['[2001:db8:1:2::9]:8080', '2001:db8:1:2::/64'],
+		['[2001:db8:1:2::9]', '2001:db8:1:2::/64'],
+		['[::ffff:192.0.2.1]:8080', '192.0.2.1'],
+		['not an address', undefined],
+		['192.0.2:8080', undefined],
+		['[192.0.2.1]:8080', '192.0.2.1'],
+		['', undefined],
 	])('charges %s to %s', (ip, shared) => {
 		expect(budgetKeyOf(ip)).toBe(shared);
 	});
@@ -186,6 +193,20 @@ describe('an address', () => {
 			429,
 			'60',
 		]);
+	});
+
+	it('is the proxy itself when the proxy gives something else, and one for everybody when nobody knows it', async () => {
+		await using trusting = await limitedTo({ requests: 1 }, { trustProxy: ['172.18.0.0/16'] });
+		await expect(trusting.ask('172.18.0.2', '/', forwarded('unknown'))).resolves.toStrictEqual([
+			200,
+			undefined,
+		]);
+		await expect(trusting.ask('172.18.0.2', '/', forwarded('_hidden'))).resolves.toStrictEqual([
+			429,
+			'60',
+		]);
+		await expect(trusting.ask('no address')).resolves.toStrictEqual([200, undefined]);
+		await expect(trusting.ask('none either')).resolves.toStrictEqual([429, '60']);
 	});
 
 	it('is forgotten, the oldest first, once there are too many to keep', async () => {

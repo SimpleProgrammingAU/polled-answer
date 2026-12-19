@@ -15,7 +15,12 @@ export const requestLimits = {
 	bodyLimit: 512 * 1024,
 	/** How long a request has to arrive, in milliseconds, headers and body, before it's a 408. Fastify sets no limit of its own, which would let slow requests hold connections open where no proxy stands in front. */
 	requestTimeout: 30_000,
+	/** How long a connection may go with nothing sent or received, in milliseconds, before it's closed, so that nobody can make the API hold answers they never read. It's longer than a count should ever have to wait. */
+	connectionTimeout: 120_000,
 } as const;
+
+/** How deeply a request's body may nest arrays and objects. The sandbox's deepest, a `marked` in a comparison's rules, is 5 deep. */
+export const nestingLimit = 16;
 
 /**
 What Node does to keep {@link requestLimits}' time, as its HTTP server's options name it.
@@ -53,8 +58,8 @@ What the sandbox's counts may use. The largest request it accepts takes a few se
 export const countingLimits = {
 	/** Workers, and so counts at once. Two leave the rest of a small server for everything else it runs. */
 	workers: 2,
-	/** Counts waiting for a worker. When it's full, the next is a 503. */
-	queue: 20,
+	/** Counts waiting for a worker: room for two classes of 30 to ask at the same moment. When it's full, the next is a 503, unless it's from an address with fewer waiting than another. */
+	queue: 60,
 	/** How long a count may run, in milliseconds, a whole comparison being one. */
 	milliseconds: 10_000,
 	/** How large a worker's heap may grow, in megabytes. */
