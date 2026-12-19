@@ -655,7 +655,7 @@
 		"/v1/methods": {
 			"get": {
 				"summary": "List the voting methods",
-				"description": "Always empty until phase 4 adds the voting methods.",
+				"description": "The method catalogue: every voting method Polled Answer describes, with its method family, its ballot type, the voting criteria it passes and fails, and its spec versions. A spec version that the engine counts can be given to the sandbox, with the `parameters` it lists. A voting method with no spec version yet is listed too. In order of the voting methods' identifiers, by character code.",
 				"parameters": [
 					{
 						"schema": {
@@ -693,8 +693,224 @@
 											"type": "array",
 											"items": {
 												"type": "object",
-												"properties": {},
-												"description": "A voting method, defined in phase 4."
+												"required": [
+													"id",
+													"name",
+													"family",
+													"ballotType",
+													"elects",
+													"criteria",
+													"specVersions"
+												],
+												"properties": {
+													"id": {
+														"type": "string",
+														"description": "Its identifier, such as `schulze`, as a poll's rules name it in `method`."
+													},
+													"name": {
+														"type": "string",
+														"description": "Its name, for a person to read."
+													},
+													"family": {
+														"type": "object",
+														"required": ["id", "name"],
+														"properties": {
+															"id": {
+																"type": "string",
+																"description": "The method family's identifier."
+															},
+															"name": {
+																"type": "string",
+																"description": "The method family's name, for a person to read."
+															}
+														},
+														"description": "Its method family, whose counting idea it shares."
+													},
+													"ballotType": {
+														"type": "object",
+														"required": ["id", "name"],
+														"properties": {
+															"id": {
+																"type": "string",
+																"description": "The ballot type's identifier."
+															},
+															"name": {
+																"type": "string",
+																"description": "The ballot type's name, for a person to read."
+															}
+														},
+														"description": "The ballot type it counts."
+													},
+													"elects": {
+														"enum": ["one", "several"],
+														"description": "Whether it fills one seat or several. Under a party-list method, one option can win several."
+													},
+													"proportional": {
+														"type": "object",
+														"required": ["value", "sources"],
+														"properties": {
+															"value": {
+																"type": "boolean",
+																"description": "Whether every group of voters large enough to fill a share of the seats, who back the same options above the others, wins about that share."
+															},
+															"sources": {
+																"type": "array",
+																"items": {
+																	"type": "object",
+																	"required": ["id", "citation"],
+																	"properties": {
+																		"id": {
+																			"type": "string",
+																			"description": "The work's identifier, such as `schulze-2011`."
+																		},
+																		"citation": {
+																			"type": "string",
+																			"description": "The work, as a reference list in APA 7 style gives it, in plain text."
+																		},
+																		"url": {
+																			"type": "string",
+																			"description": "Where to read it. Left out when nowhere is known."
+																		},
+																		"at": {
+																			"type": "string",
+																			"description": "Where in the work the claim is made, such as `p. 52`, `Section 4.2` or `Table 3`. Left out when no one place makes it."
+																		}
+																	},
+																	"description": "A work that supports a claim, and where in it."
+																},
+																"description": "The works that say so."
+															}
+														},
+														"description": "Whether it's proportional. Left out for a voting method that elects one."
+													},
+													"criteria": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"required": [
+																"criterion",
+																"passes",
+																"sources"
+															],
+															"properties": {
+																"criterion": {
+																	"type": "object",
+																	"required": ["id", "name"],
+																	"properties": {
+																		"id": {
+																			"type": "string",
+																			"description": "The voting criterion's identifier."
+																		},
+																		"name": {
+																			"type": "string",
+																			"description": "The voting criterion's name, for a person to read."
+																		}
+																	},
+																	"description": "The voting criterion."
+																},
+																"passes": {
+																	"type": "boolean",
+																	"description": "Whether the voting method passes it, so `false` when it fails it."
+																},
+																"sources": {
+																	"type": "array",
+																	"items": {
+																		"type": "object",
+																		"required": [
+																			"id",
+																			"citation"
+																		],
+																		"properties": {
+																			"id": {
+																				"type": "string",
+																				"description": "The work's identifier, such as `schulze-2011`."
+																			},
+																			"citation": {
+																				"type": "string",
+																				"description": "The work, as a reference list in APA 7 style gives it, in plain text."
+																			},
+																			"url": {
+																				"type": "string",
+																				"description": "Where to read it. Left out when nowhere is known."
+																			},
+																			"at": {
+																				"type": "string",
+																				"description": "Where in the work the claim is made, such as `p. 52`, `Section 4.2` or `Table 3`. Left out when no one place makes it."
+																			}
+																		},
+																		"description": "A work that supports a claim, and where in it."
+																	},
+																	"description": "The works that say so."
+																}
+															},
+															"description": "Whether the voting method passes a voting criterion."
+														},
+														"description": "The voting criteria it passes and fails. One that isn't here hasn't been looked at, or isn't about voting methods that elect as many."
+													},
+													"specVersions": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"required": [
+																"specVersion",
+																"counted",
+																"parameters"
+															],
+															"properties": {
+																"specVersion": {
+																	"type": "integer",
+																	"description": "Its number, from 1, as a poll's rules give it."
+																},
+																"counted": {
+																	"type": "boolean",
+																	"description": "Whether the engine counts it, so that the sandbox takes it in a poll's rules."
+																},
+																"parameters": {
+																	"type": "array",
+																	"items": {
+																		"type": "object",
+																		"required": [
+																			"id",
+																			"name",
+																			"kind"
+																		],
+																		"properties": {
+																			"id": {
+																				"type": "string",
+																				"description": "Its identifier: its member's name in the `parameters` of a poll's rules."
+																			},
+																			"name": {
+																				"type": "string",
+																				"description": "Its name, for a person to read."
+																			},
+																			"kind": {
+																				"type": "string",
+																				"description": "What values it takes, which docs/methods/README.md, \"The parameter format\", gives for each kind. A kind may be added, so a client that doesn't know one can't offer the parameter's values.",
+																				"examples": [
+																					"boolean",
+																					"count",
+																					"range",
+																					"labels",
+																					"size"
+																				]
+																			}
+																		},
+																		"description": "A parameter that a poll sets."
+																	},
+																	"description": "The parameters a poll sets, each of which the `parameters` of its rules hold: its ballot type's that the spec version doesn't fix, then those the spec version adds."
+																},
+																"fixedParameters": {
+																	"type": "object",
+																	"description": "The values it fixes some of its ballot type's parameters at, by the parameter's identifier, in the form a poll's value takes. A poll's rules don't hold these. Left out when it fixes none.",
+																	"additionalProperties": {}
+																}
+															},
+															"description": "A spec version, which says exactly how the voting method counts."
+														},
+														"description": "Its spec versions, the oldest first. Empty when it has none yet, so that nothing counts it."
+													}
+												},
+												"description": "A voting method."
 											},
 											"description": "The page's items, in order."
 										},
