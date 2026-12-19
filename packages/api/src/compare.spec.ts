@@ -4,12 +4,12 @@
 // POST /v1/compare, through the API as buildApp builds it. testApp checks every response against openapi.json.
 
 import { countedSpecVersions } from '@polledanswer/engine';
-import type * as Engine from '@polledanswer/engine';
 import fc from 'fast-check';
 import type { InjectOptions } from 'fastify';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { maxDetails, type ErrorBody } from './errors.ts';
+import { sandboxLimits } from './limits.ts';
 import { testApp } from './test-app.ts';
 import {
 	anyBody,
@@ -22,22 +22,6 @@ import {
 	rankings,
 	type SandboxRules,
 } from './test-sandbox.ts';
-
-// An error for the engine's count to throw under the Borda count, as a bug in it would, in place of counting.
-const bug = vi.hoisted((): { error: Error | undefined } => ({ error: undefined }));
-
-vi.mock('@polledanswer/engine', async (importOriginal) => {
-	const engine = await importOriginal<typeof Engine>();
-	return {
-		...engine,
-		count: (input: Parameters<typeof engine.count>[0]) => {
-			if (bug.error !== undefined && input.rules.method === 'borda') {
-				throw bug.error;
-			}
-			return engine.count(input);
-		},
-	};
-});
 
 // Rules under each voting method that counts ranked ballots. Instant-runoff and Australian Senate STV never let a ballot rank options equally, and nor does Copeland here.
 const instantRunoff = polls['instant-runoff/1'].rules;
@@ -305,6 +289,22 @@ describe('POST /v1/compare', () => {
 	it.each([
 		['no rules', { rules: [] }, '/body/rules', 'must NOT have fewer than 1 items'],
 		[
+			'more rules than a comparison may have',
+			{ rules: Array.from({ length: sandboxLimits.rules + 1 }, () => schulze) },
+			'/body/rules',
+			'must NOT have more than 10 items',
+		],
+		[
+			// Before the sandbox had limits, this ran Node out of memory (KAN-519).
+			'thousands of rules and a very long name',
+			{
+				rules: Array.from({ length: 2000 }, () => borda),
+				ballots: [['x'.repeat(200_000)]],
+			},
+			'/body/rules',
+			'must NOT have more than 10 items',
+		],
+		[
 			'a voting method the engine does not count',
 			{ rules: [schulze, { ...schulze, method: 'sortition' }] },
 			'/body/rules/1/method',
@@ -407,20 +407,19 @@ describe('POST /v1/compare', () => {
 		},
 	);
 
-	it("answers an error of the engine's own in one count, which only a bug throws, as internal, and logs it in full", async () => {
+	it("answers an error of the engine's own, which only a bug throws, as internal, and logs it in full", async () => {
 		const logs = collecting();
-		await using api = await testApp({ logger: { level: 'info', stream: logs.stream } });
-		bug.error = new RangeError('A count needs at least one option to elect.');
-		try {
-			const response = await api.inject(comparing({}));
-			expect(response.statusCode).toBe(500);
-			expect(response.json()).toStrictEqual({
-				error: { code: 'internal', message: 'Something went wrong.' },
-			});
-		} finally {
-			bug.error = undefined;
-		}
+		await using api = await testApp(
+			{ logger: { level: 'info', stream: logs.stream } },
+			{ countWorker: new URL('test-bug-worker.ts', import.meta.url) },
+		);
+		const response = await api.inject(comparing({}));
+		expect(response.statusCode).toBe(500);
+		expect(response.json()).toStrictEqual({
+			error: { code: 'internal', message: 'Something went wrong.' },
+		});
 		expect(logs.text()).toContain('"msg":"request failed"');
 		expect(logs.text()).toContain('A count needs at least one option to elect.');
+		expect(logs.text()).toContain('test-bug-worker.ts');
 	});
 });

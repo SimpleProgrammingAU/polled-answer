@@ -1,6 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
+import cors, { type FastifyCorsOptions } from '@fastify/cors';
 import swagger from '@fastify/swagger';
 import type {
 	FastifyPluginCallbackTypebox,
@@ -10,9 +11,17 @@ import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json'
 import Fastify, { type FastifyServerOptions } from 'fastify';
 
 import manifest from '../package.json' with { type: 'json' };
+import {
+	AddressBudgets,
+	addressLimiter,
+	allowancesOf,
+	type AddressLimits,
+} from './address-budgets.ts';
 import { compare } from './compare.ts';
+import { counterWith, type CountingTasks, type SandboxOptions } from './counter.ts';
 import { errorHandlers, errorOptions } from './errors.ts';
 import { jsonBodies } from './json-body.ts';
+import { addressLimits, arrivalChecks, countingLimits, requestLimits, stopTime } from './limits.ts';
 import { methods } from './methods.ts';
 import { Ballot, Rules } from './sandbox.ts';
 import {
@@ -23,6 +32,7 @@ import {
 	schemaRules,
 } from './schema-rules.ts';
 import { tally } from './tally.ts';
+import { WorkerPool } from './worker-pool.ts';
 
 /**
 Declares the document's dialect after its OpenAPI version. `@fastify/swagger` drops `jsonSchemaDialect` from its `openapi` option.
@@ -34,33 +44,71 @@ function withDialect<Document extends { readonly openapi?: string }>(document: D
 	return { openapi: document.openapi, jsonSchemaDialect: dialect, ...document };
 }
 
-// The API's routes, which buildApp registers under /v1. A new route is a module of its own, listed here, with a spec that injects through test-app.ts.
-const routes: readonly FastifyPluginCallbackTypebox[] = [methods, tally, compare];
+// Where the API says that it's up, for monitoring, which no limit may turn away.
+const health = '/health';
 
-/** Fastify's options that callers may set. The rest decide how requests are validated, errors answered and the app closed, which the conventions fix. */
+// The API's routes, which buildApp registers under /v1. A new route is a module of its own, listed here, with a spec that injects through test-app.ts.
+const routes: readonly FastifyPluginCallbackTypebox<SandboxOptions>[] = [methods, tally, compare];
+
+// Lets a page on any site call the API from a browser (docs/api-conventions.md, "Calling from a browser"), without the browser's cookies or any other credentials, which the API doesn't use. Phase 5's polls will have callers to protect, and decide for themselves.
+const crossOrigin = {
+	origin: '*',
+	methods: ['GET', 'HEAD', 'POST'],
+	allowedHeaders: ['Content-Type'],
+	// The one header a page can't otherwise read that the API's answers use.
+	exposedHeaders: ['Retry-After'],
+	// How long a browser may go without asking again, in seconds: a day, though some stop at two hours.
+	maxAge: 86_400,
+	// Otherwise the plugin refuses an OPTIONS request that isn't a browser's in a body of its own.
+	strictPreflight: false,
+} as const satisfies FastifyCorsOptions;
+
+/** Fastify's options that callers may set. The rest decide how requests are validated, limited and answered with errors, and how the app closes, which the conventions fix. */
 export type AppOptions = Omit<
 	FastifyServerOptions,
-	'ajv' | keyof ReturnType<typeof schemaRuleOptions> | keyof typeof errorOptions
+	| 'ajv'
+	| keyof ReturnType<typeof schemaRuleOptions>
+	| keyof typeof errorOptions
+	| keyof typeof requestLimits
 >;
+
+/** What specs change about the API, and nothing else does. */
+export interface SpecOptions {
+	/** The module each of the sandbox's workers runs, such as one that fails as a bug in the engine would. By default, the one that counts. */
+	readonly countWorker?: URL;
+	/** What one address may use in a minute, such as without limit. By default, what `limits.ts` gives. */
+	readonly limits?: AddressLimits;
+}
 
 /**
 Builds the API, ready to `listen` or `inject` into, with each of its routes registered under `/v1`.
 
 The app holds every route to the schema rules (docs/api-conventions.md): `ready`, which `listen` and `inject` call, rejects when one is broken, naming what broke it.
 @param options - Fastify's options, such as its logger.
-@returns The app, with its plugins loaded.
+@param specOptions - What a spec changes.
+@returns The app, with its plugins loaded. Closing it lets the sandbox's running counts finish, and refuses those still waiting.
 @example
 ```ts no-run
 const app = await buildApp({ logger: true });
 await app.listen({ port: 3000 });
 ```
 */
-export async function buildApp(options: AppOptions = {}) {
+export async function buildApp(
+	options: AppOptions = {},
+	{
+		countWorker = new URL('count-worker.ts', import.meta.url),
+		limits = addressLimits,
+	}: SpecOptions = {},
+) {
 	const app = Fastify({
 		...options,
 		...errorOptions,
+		...requestLimits,
+		http: arrivalChecks,
 		...schemaRuleOptions(),
 	}).withTypeProvider<TypeBoxTypeProvider>();
+
+	const allowances = allowancesOf(limits);
 
 	// First, so that it sees every route as it was written, and every plugin.
 	await app.register(schemaRules);
@@ -70,8 +118,7 @@ export async function buildApp(options: AppOptions = {}) {
 			info: {
 				title: 'Polled Answer API',
 				version: manifest.version,
-				description:
-					'Polls whose results their audience can recompute and verify. See docs/api-conventions.md.',
+				description: `Polls whose results their audience can recompute and verify. See docs/api-conventions.md. In a minute, an address may ${allowances.requests}, ${allowances.counting} and ${allowances.answers}. Past that, it gets a 429 whose \`Retry-After\` says in how many seconds to try again.`,
 				license: { name: 'Apache-2.0', identifier: 'Apache-2.0' },
 			},
 			servers: [{ url: 'https://api.polledanswer.com' }],
@@ -86,16 +133,31 @@ export async function buildApp(options: AppOptions = {}) {
 		},
 	});
 	await app.register(errorHandlers);
-	await app.register(jsonBodies);
+	const budgets = new AddressBudgets(limits);
+	await app.register(jsonBodies, { addressOf: (request) => budgets.addressOf(request) });
 
 	// The shared schemas the routes refer to: the rules and the ballots the sandbox takes, and trace schema v1, for its answers.
 	app.addSchema(Rules);
 	app.addSchema(Ballot);
 	app.addSchema(traceSchema);
 
-	app.get('/health', { schema: { hide: true } }, () => ({ status: 'ok' }));
+	// For every route, one that doesn't exist included. CORS comes first, so that a page can read that its address has reached a limit.
+	await app.register(cors, crossOrigin);
+	await app.register(addressLimiter, { budgets, except: health });
+
+	// No worker starts until there's something to count.
+	const pool = new WorkerPool<CountingTasks>(countWorker, countingLimits);
+	app.addHook('preClose', async () => {
+		setTimeout(() => {
+			app.server.closeAllConnections();
+		}, stopTime).unref();
+		await pool.close();
+	});
+	const counter = counterWith(pool, budgets);
+
+	app.get(health, { schema: { hide: true } }, () => ({ status: 'ok' }));
 	for (const route of routes) {
-		await app.register(route, { prefix: contractPath });
+		await app.register(route, { prefix: contractPath, counter });
 	}
 
 	return app;

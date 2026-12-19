@@ -4,12 +4,12 @@
 // POST /v1/tally, through the API as buildApp builds it. testApp checks every response against openapi.json.
 
 import { count, countedSpecVersions, type CountInput } from '@polledanswer/engine';
-import type * as Engine from '@polledanswer/engine';
 import fc from 'fast-check';
 import type { InjectOptions } from 'fastify';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { maxDetails } from './errors.ts';
+import { requestLimits, sandboxLimits } from './limits.ts';
 import { testApp } from './test-app.ts';
 import {
 	anyBody,
@@ -17,25 +17,10 @@ import {
 	anyRules,
 	collecting,
 	lotOrder,
+	named,
 	options,
 	polls,
 } from './test-sandbox.ts';
-
-// An error for the engine's count to throw, as a bug in it would, in place of counting.
-const bug = vi.hoisted((): { error: Error | undefined } => ({ error: undefined }));
-
-vi.mock('@polledanswer/engine', async (importOriginal) => {
-	const engine = await importOriginal<typeof Engine>();
-	return {
-		...engine,
-		count: (input: Parameters<typeof engine.count>[0]) => {
-			if (bug.error !== undefined) {
-				throw bug.error;
-			}
-			return engine.count(input);
-		},
-	};
-});
 
 const { rules: plurality } = polls['plurality/1'];
 const { rules: scoreRules } = polls['score/1'];
@@ -333,6 +318,119 @@ describe('POST /v1/tally', () => {
 		);
 	});
 
+	// Each took from 2.5 seconds to more than two minutes to count before the sandbox had limits, with three short ballots (KAN-519).
+	it.each([
+		['schulze/1', 1000],
+		['schulze/1', 2500],
+		['instant-runoff/1', 1000],
+		['instant-runoff/1', 3000],
+	] as const)(
+		'refuses a poll under %s with %i options, without counting it',
+		async (key, size) => {
+			const { rules } = polls[key];
+			await using api = await testApp();
+			const response = await api.inject({
+				method: 'POST',
+				url: '/v1/tally',
+				payload: { rules, options: named(size), ballots: [['0'], ['1', '2'], ['2', '0']] },
+			});
+			expect(response.statusCode).toBe(400);
+			expect(response.json()).toMatchObject({
+				error: {
+					code: 'invalid_request',
+					details: [
+						{ path: '/body/options', message: 'must NOT have more than 50 items' },
+					],
+				},
+			});
+		},
+	);
+
+	it('counts a poll as large as its limits allow, each name of as many characters as one may have', async () => {
+		// Each ends with a character beyond U+FFFF, which takes two UTF-16 code units and counts once.
+		const padding = '-'.repeat(sandboxLimits.identifierLength - 3);
+		const names = named(sandboxLimits.options);
+		const longest = names.map((name) => `${padding}${name.padStart(2, '-')}\u{1F5F3}`);
+		const { rules } = polls['schulze/1'];
+		const ballots = Array.from({ length: sandboxLimits.ballots }, () => 'bob');
+		await using api = await testApp();
+		const everyOption = await api.inject(
+			tallying({ rules, options: longest, ballots: [longest], lotOrder: longest }),
+		);
+		expect(everyOption.json()).toMatchObject({ result: { elected: [longest[0]] } });
+		const everyBallot = await api.inject(tallying({ ballots }));
+		expect(everyBallot.json()).toMatchObject({ result: { elected: ['bob'] } });
+	});
+
+	const tooLong = 'x'.repeat(sandboxLimits.identifierLength + 1);
+	const tooMany = named(sandboxLimits.options + 1);
+	const longName = 'must NOT have more than 100 characters';
+	const manyItems = 'must NOT have more than 50 items';
+	it.each([
+		['options', { options: tooMany }, '/options', manyItems],
+		['entries in a lot order', { lotOrder: tooMany }, '/lotOrder', manyItems],
+		['entries in a ballot', { ballots: [tooMany] }, '/ballots/0', manyItems],
+		['options in a group', { ballots: [[tooMany]] }, '/ballots/0/0', manyItems],
+		[
+			'scores in a ballot',
+			{ ballots: [Object.fromEntries(tooMany.map((name) => [name, 1]))] },
+			'/ballots/0',
+			'must NOT have more than 50 properties',
+		],
+		[
+			'ballots',
+			{ ballots: Array.from({ length: sandboxLimits.ballots + 1 }, () => 'alice') },
+			'/ballots',
+			'must NOT have more than 10000 items',
+		],
+		["characters in an option's name", { options: ['bob', tooLong] }, '/options/1', longName],
+		['characters in a lot order', { lotOrder: [tooLong] }, '/lotOrder/0', longName],
+		['characters in a single choice', { ballots: [tooLong] }, '/ballots/0', longName],
+		['characters in a ranking', { ballots: [[tooLong]] }, '/ballots/0/0', longName],
+		['characters in a group', { ballots: [[[tooLong]]] }, '/ballots/0/0/0', longName],
+		[
+			'characters in a scored name',
+			{ ballots: [{ [tooLong]: 1 }] },
+			'/ballots/0',
+			`has a member whose name ${longName}`,
+		],
+		['characters in a grade', { ballots: [{ alice: tooLong }] }, '/ballots/0/alice', longName],
+	])(
+		'refuses more %s than a request may hold, once, where they are',
+		async (_, change, at, message) => {
+			await using api = await testApp();
+			const response = await api.inject(tallying(change));
+			expect(response.statusCode).toBe(400);
+			expect(response.json()).toStrictEqual({
+				error: {
+					code: 'invalid_request',
+					message: 'The request does not match its schema.',
+					details: [{ path: `/body${at}`, message }],
+				},
+			});
+		},
+	);
+
+	it('refuses a body larger than 512 KB', async () => {
+		await using api = await testApp();
+		const request = JSON.stringify(tallying({}).payload);
+		const largest = await api.inject({
+			method: 'POST',
+			url: '/v1/tally',
+			headers: { 'content-type': 'application/json' },
+			payload: request.padEnd(requestLimits.bodyLimit),
+		});
+		expect(largest.statusCode).toBe(200);
+		const larger = await api.inject({
+			method: 'POST',
+			url: '/v1/tally',
+			headers: { 'content-type': 'application/json' },
+			payload: request.padEnd(requestLimits.bodyLimit + 1),
+		});
+		expect(larger.statusCode).toBe(413);
+		expect(larger.json()).toMatchObject({ error: { code: 'invalid_request' } });
+	});
+
 	it('answers any JSON body with a count or an invalid_request, never an internal error', async () => {
 		await using api = await testApp();
 		await fc.assert(
@@ -371,18 +469,17 @@ describe('POST /v1/tally', () => {
 
 	it("answers an error of the engine's own, which only a bug throws, as internal, and logs it in full", async () => {
 		const logs = collecting();
-		await using api = await testApp({ logger: { level: 'info', stream: logs.stream } });
-		bug.error = new RangeError('A count needs at least one option to elect.');
-		try {
-			const response = await api.inject(tallying({}));
-			expect(response.statusCode).toBe(500);
-			expect(response.json()).toStrictEqual({
-				error: { code: 'internal', message: 'Something went wrong.' },
-			});
-		} finally {
-			bug.error = undefined;
-		}
+		await using api = await testApp(
+			{ logger: { level: 'info', stream: logs.stream } },
+			{ countWorker: new URL('test-bug-worker.ts', import.meta.url) },
+		);
+		const response = await api.inject(tallying({}));
+		expect(response.statusCode).toBe(500);
+		expect(response.json()).toStrictEqual({
+			error: { code: 'internal', message: 'Something went wrong.' },
+		});
 		expect(logs.text()).toContain('"msg":"request failed"');
 		expect(logs.text()).toContain('A count needs at least one option to elect.');
+		expect(logs.text()).toContain('test-bug-worker.ts');
 	});
 });

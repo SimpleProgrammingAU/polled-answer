@@ -179,11 +179,26 @@ describe('an error thrown by a route', () => {
 		['idempotency_key_reused', 422],
 		['rate_limited', 429],
 		['internal', 500],
+		['unavailable', 503],
 	])('is answered, as an ApiError with code %s, with status %i', async (code, status) => {
 		await expect(answer(new ApiError(code, 'Explained.'))).resolves.toEqual({
 			status,
 			body: { error: { code, message: 'Explained.' } },
 		});
+	});
+
+	it('is answered, as an ApiError that says when to try again, with Retry-After', async () => {
+		await using bare = await bareApp(
+			throwing(new ApiError('unavailable', 'Busy.', { retryAfter: 5 })),
+		);
+		const response = await bare.app.inject({ method: 'POST', url: '/things/1' });
+		expect(response.headers).toHaveProperty('retry-after', '5');
+	});
+
+	it('is answered, as an ApiError that says nothing of when to try again, without Retry-After', async () => {
+		await using bare = await bareApp(throwing(new ApiError('conflict', 'Already exists.')));
+		const response = await bare.app.inject({ method: 'POST', url: '/things/1' });
+		expect(response.headers).not.toHaveProperty('retry-after');
 	});
 
 	it('is answered, as an ApiError with details, with the details', async () => {
@@ -320,6 +335,38 @@ describe('an error thrown by a route', () => {
 			});
 		},
 	);
+
+	it("is answered, as a schema failure on a member's name, with one detail, at the object that holds it", async () => {
+		const failure = failing(
+			{
+				keyword: 'maxLength',
+				instancePath: '/ballots/0',
+				schemaPath: 'Ballot/propertyNames/maxLength',
+				params: { limit: 100 },
+				message: 'must NOT have more than 100 characters',
+			},
+			{
+				keyword: 'propertyNames',
+				instancePath: '/ballots/0',
+				schemaPath: 'Ballot/propertyNames',
+				params: { propertyName: 'alice' },
+				message: 'property name must be valid',
+			},
+		);
+		await expect(answer(failure)).resolves.toMatchObject({
+			body: {
+				error: {
+					details: [
+						{
+							path: '/body/ballots/0',
+							message:
+								'has a member whose name must NOT have more than 100 characters',
+						},
+					],
+				},
+			},
+		});
+	});
 
 	it('names the request when a schema failure has no context', async () => {
 		const failure = Object.assign(new Error('invalid'), {
@@ -538,27 +585,34 @@ function errorResponse(description: string) {
 	return { description, content: { 'application/json': { schema: { $ref: 'ErrorBody' } } } };
 }
 
+const rejected = errorResponse(
+	'The request was rejected. On a 429, `Retry-After` says in how many seconds to try again.',
+);
+const failed = errorResponse(
+	'Something went wrong in the API. On a 503, it was too busy to count, had to stop counting, or is stopping itself, and `Retry-After` says in how many seconds to try again.',
+);
+
 describe("a route's error responses", () => {
 	it('are given to a route that lists none', async () => {
 		expect(await schemaOf()).toEqual({
 			response: {
-				'4xx': errorResponse('The request was rejected.'),
-				'5xx': errorResponse('Something went wrong in the API.'),
+				'4xx': rejected,
+				'5xx': failed,
 			},
 		});
 	});
 
 	it("join a route's own responses, which win for the same status", async () => {
 		const ok = Type.Object({}, { description: 'Nothing.' });
-		const rejected = Type.Object({}, { description: 'Rejected, its own way.' });
+		const own = Type.Object({}, { description: 'Rejected, its own way.' });
 		expect(
-			await schemaOf({ summary: 'Get things', response: { 200: ok, '4xx': rejected } }),
+			await schemaOf({ summary: 'Get things', response: { 200: ok, '4xx': own } }),
 		).toEqual({
 			summary: 'Get things',
 			response: {
 				200: ok,
-				'4xx': rejected,
-				'5xx': errorResponse('Something went wrong in the API.'),
+				'4xx': own,
+				'5xx': failed,
 			},
 		});
 	});
@@ -662,6 +716,16 @@ describe('logging', () => {
 			msg: 'request failed',
 			err: 'connection refused to 10.0.0.5',
 		});
+	});
+
+	it.each([
+		['as an error, when it says nothing more', {}, levels.error, 'request failed'],
+		['as info, when nothing is wrong', { isFault: false }, levels.info, 'request rejected'],
+	])('records an ApiError with a 5xx status %s', async (_, options, level, logged) => {
+		await using bare = await bareApp(throwing(new ApiError('unavailable', 'Busy.', options)));
+		await bare.app.inject({ method: 'POST', url: '/things/1' });
+
+		expect(bare.logs()).toContainEqual({ level, msg: logged, err: 'Busy.' });
 	});
 
 	it('records a client that hangs up mid-request as a rejection, not a failure', async () => {

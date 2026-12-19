@@ -4,7 +4,7 @@
 	"info": {
 		"title": "Polled Answer API",
 		"version": "0.1.0",
-		"description": "Polls whose results their audience can recompute and verify. See docs/api-conventions.md.",
+		"description": "Polls whose results their audience can recompute and verify. See docs/api-conventions.md. In a minute, an address may make 120 requests, use 10 seconds of counting and be sent 20 MB of answers. Past that, it gets a 429 whose `Retry-After` says in how many seconds to try again.",
 		"license": {
 			"name": "Apache-2.0",
 			"identifier": "Apache-2.0"
@@ -31,7 +31,8 @@
 									"conflict",
 									"idempotency_key_reused",
 									"rate_limited",
-									"internal"
+									"internal",
+									"unavailable"
 								]
 							},
 							"message": {
@@ -165,14 +166,25 @@
 			},
 			"Ballot": {
 				"type": ["string", "array", "object"],
+				"maxLength": 100,
+				"maxItems": 50,
 				"items": {
 					"type": ["string", "array"],
+					"maxLength": 100,
+					"maxItems": 50,
 					"items": {
-						"type": "string"
+						"type": "string",
+						"maxLength": 100
 					}
 				},
+				"maxProperties": 50,
+				"propertyNames": {
+					"type": "string",
+					"maxLength": 100
+				},
 				"additionalProperties": {
-					"type": ["number", "string"]
+					"type": ["number", "string"],
+					"maxLength": 100
 				},
 				"description": "A ballot, in its voting method's ballot type (docs/methods/ballot-types/1.md): for single choice, an option's identifier; for multi-choice, an array of them; for ranked, an array of them, most preferred first, in which a group of options ranked equally is an array of two or more; and for scored, an object of scores, by option. The schema checks only this much, and the engine the rest."
 			},
@@ -704,7 +716,7 @@
 						}
 					},
 					"4XX": {
-						"description": "The request was rejected.",
+						"description": "The request was rejected. On a 429, `Retry-After` says in how many seconds to try again.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -714,7 +726,7 @@
 						}
 					},
 					"5XX": {
-						"description": "Something went wrong in the API.",
+						"description": "Something went wrong in the API. On a 503, it was too busy to count, had to stop counting, or is stopping itself, and `Retry-After` says in how many seconds to try again.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -729,7 +741,7 @@
 		"/v1/tally": {
 			"post": {
 				"summary": "Count ballots in the sandbox",
-				"description": "Counts the ballots under the rules given, as if they were a poll's, and answers with the result and the trace that explains it, in trace schema v1. Nothing is stored. The same request, with the same lot order, always gets the same answer. A request that can't be counted, such as one with an invalid ballot or a parameter its spec version doesn't take, is an `invalid_request` whose `details` say where: for an invalid ballot, each rule it breaks, and for anything else, the first mistake found. A ballot whose shape the schema refuses, such as a number, is reported before the engine checks the ballots in order.",
+				"description": "Counts the ballots under the rules given, as if they were a poll's, and answers with the result and the trace that explains it, in trace schema v1. Nothing is stored. The same request, with the same lot order, always gets the same answer. A request that can't be counted, such as one with an invalid ballot or a parameter its spec version doesn't take, is an `invalid_request` whose `details` say where: for an invalid ballot, each rule it breaks, and for anything else, the first mistake found. A ballot whose shape the schema refuses, such as a number, is reported before the engine checks the ballots in order. The body is at most 512 KB, and the schema gives the most of everything in it.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -744,8 +756,10 @@
 									"options": {
 										"type": "array",
 										"items": {
-											"type": "string"
+											"type": "string",
+											"maxLength": 100
 										},
+										"maxItems": 50,
 										"description": "The options, each named by its identifier, a string that isn't empty, once, in the order a trace lists totals in."
 									},
 									"ballots": {
@@ -753,13 +767,16 @@
 										"items": {
 											"$ref": "#/components/schemas/Ballot"
 										},
+										"maxItems": 10000,
 										"description": "The ballots, each valid under the rules, in any order. None at all is counted too, and the lot order decides."
 									},
 									"lotOrder": {
 										"type": "array",
 										"items": {
-											"type": "string"
+											"type": "string",
+											"maxLength": 100
 										},
+										"maxItems": 50,
 										"description": "Every option, once, in the order that breaks the ties the rules leave, as tie-break framework version 1 says. Left out, one is drawn at random, and the answer gives it."
 									}
 								},
@@ -797,7 +814,7 @@
 						}
 					},
 					"4XX": {
-						"description": "The request was rejected.",
+						"description": "The request was rejected. On a 429, `Retry-After` says in how many seconds to try again.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -807,7 +824,7 @@
 						}
 					},
 					"5XX": {
-						"description": "Something went wrong in the API.",
+						"description": "Something went wrong in the API. On a 503, it was too busy to count, had to stop counting, or is stopping itself, and `Retry-After` says in how many seconds to try again.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -822,7 +839,7 @@
 		"/v1/compare": {
 			"post": {
 				"summary": "Compare voting methods in the sandbox",
-				"description": "Counts the same ballots under each of the rules given, as if they were a poll's, and answers with each result, side by side. Nothing is stored. Every count uses the same lot order, so a difference between two results comes from their rules, never from chance. Each result is the one `POST /v1/tally` gives for the same rules, ballots and lot order, which also gives the trace that explains it. Every voting method must count the same ballot type, such as ranked ballots. When a ballot is invalid under some of the rules, such as one that ranks options equally under `instant-runoff`, those counts have an `error` in place of a `result`, and the rest are still answered: the status is 200 even when every count has an error. Any other mistake is an `invalid_request` for the whole request, such as a parameter that a spec version doesn't take, or a ballot in the shape of no ballot type, such as a number.",
+				"description": "Counts the same ballots under each of the rules given, as if they were a poll's, and answers with each result, side by side. Nothing is stored. Every count uses the same lot order, so a difference between two results comes from their rules, never from chance. Each result is the one `POST /v1/tally` gives for the same rules, ballots and lot order, which also gives the trace that explains it. Every voting method must count the same ballot type, such as ranked ballots. When a ballot is invalid under some of the rules, such as one that ranks options equally under `instant-runoff`, those counts have an `error` in place of a `result`, and the rest are still answered: the status is 200 even when every count has an error. Any other mistake is an `invalid_request` for the whole request, such as a parameter that a spec version doesn't take, or a ballot in the shape of no ballot type, such as a number. The body is at most 512 KB, and the schema gives the most of everything in it.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -837,13 +854,16 @@
 											"$ref": "#/components/schemas/Rules"
 										},
 										"minItems": 1,
+										"maxItems": 10,
 										"description": "The rules to count under, one count for each, in the order the answer gives them. Every voting method must count the same ballot type. One may appear more than once, such as with other parameters."
 									},
 									"options": {
 										"type": "array",
 										"items": {
-											"type": "string"
+											"type": "string",
+											"maxLength": 100
 										},
+										"maxItems": 50,
 										"description": "The options, each named by its identifier, a string that isn't empty, once, in the order a trace lists totals in."
 									},
 									"ballots": {
@@ -851,13 +871,16 @@
 										"items": {
 											"$ref": "#/components/schemas/Ballot"
 										},
+										"maxItems": 10000,
 										"description": "The ballots, in any order, which every count counts. Rules under which one is invalid get an error in place of a result. None at all is counted too, and the lot order decides."
 									},
 									"lotOrder": {
 										"type": "array",
 										"items": {
-											"type": "string"
+											"type": "string",
+											"maxLength": 100
 										},
+										"maxItems": 50,
 										"description": "Every option, once, in the order that breaks the ties the rules leave, as tie-break framework version 1 says. Left out, one is drawn at random, and the answer gives it."
 									}
 								},
@@ -941,7 +964,7 @@
 						}
 					},
 					"4XX": {
-						"description": "The request was rejected.",
+						"description": "The request was rejected. On a 429, `Retry-After` says in how many seconds to try again.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -951,7 +974,7 @@
 						}
 					},
 					"5XX": {
-						"description": "Something went wrong in the API.",
+						"description": "Something went wrong in the API. On a 503, it was too busy to count, had to stop counting, or is stopping itself, and `Retry-After` says in how many seconds to try again.",
 						"content": {
 							"application/json": {
 								"schema": {

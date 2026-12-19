@@ -1,0 +1,161 @@
+// Copyright 2026 Sam Janda
+// SPDX-License-Identifier: Apache-2.0
+
+// What the sandbox's workers do: count one request's ballots, and say why when they can't be counted. Everything here takes and gives plain data, since that's all that crosses between threads whole: an ApiError wouldn't. It imports only the engine, and types, so that a worker starts quickly.
+
+import {
+	count,
+	InvalidBallotError,
+	InvalidInputError,
+	type Count,
+	type CountInput,
+} from '@polledanswer/engine';
+import type { Result } from '@polledanswer/schemas/trace/1';
+
+import type { ErrorDetail } from './errors.ts';
+import type { Rules } from './sandbox.ts';
+
+/** Why a count was refused, as an `invalid_request` gives it. */
+export interface Refusal {
+	/** What was wrong, for a person to read. It quotes nothing from the request, since it's logged. */
+	readonly message: string;
+	/** Where the request is wrong, each a path into its body. */
+	readonly details: readonly ErrorDetail[];
+}
+
+/**
+An attempt at a count: what it gives, or why it was refused.
+@typeParam Value - What it gives when nothing refuses it.
+*/
+export type Attempt<Value> =
+	| {
+			/** What was counted. */
+			readonly value: Value;
+	  }
+	| {
+			/** Why it was refused. */
+			readonly refusal: Refusal;
+	  };
+
+/** What every count of one request shares: all of the engine's input but the rules. */
+export interface SharedInput {
+	/** The options to elect from. */
+	readonly options: readonly string[];
+	/** The ballots to count, which the request's schema checks only for their shape. */
+	readonly ballots: readonly unknown[];
+	/** The lot order that breaks ties. */
+	readonly lotOrder: readonly string[];
+}
+
+/** What `POST /tally` counts. */
+export interface OneCount extends SharedInput {
+	/** The rules to count under. */
+	readonly rules: Rules;
+}
+
+/** What `POST /compare` counts. */
+export interface EachCount extends SharedInput {
+	/** The rules to count under, one count for each. */
+	readonly rules: readonly Rules[];
+}
+
+/** One count of several, under one of the request's sets of rules. */
+export interface CountUnder {
+	/** The voting method counted under. */
+	readonly method: string;
+	/** Its spec version. */
+	readonly specVersion: number;
+	/** What the count gives, or why a ballot is invalid under the rules. */
+	readonly attempt: Attempt<Result>;
+}
+
+// Where the engine's input holds the rules.
+const engineRules = '/rules';
+
+/**
+Turns the engine's refusal of a count into one that says where in the request the mistake is: each rule an invalid ballot breaks, or the one mistake in anything else. Any other error is the engine's own, which only a bug throws, and is thrown again.
+@param error - Whatever the engine threw as it counted.
+@param rulesAt - Where the request's body holds the rules it was counted under, such as `/rules/1` in a list of them. By default, where the engine's input does.
+@returns Why the count was refused, as an `invalid_request` gives it.
+@throws An {@link Error} of any other kind, which is `error` itself, thrown again.
+@example
+```ts
+import { InvalidInputError } from '@polledanswer/engine';
+const refused = new InvalidInputError({ path: '/rules/specVersion', message: 'The engine counts no spec version 2 of borda.' });
+const { details } = refusalOf(refused, '/rules/1'); // [{ path: '/body/rules/1/specVersion', message: 'The engine counts no spec version 2 of borda.' }]
+```
+*/
+export function refusalOf(error: unknown, rulesAt = engineRules): Refusal {
+	if (error instanceof InvalidBallotError) {
+		const details: ErrorDetail[] = [];
+		for (const { path, message } of error.problems) {
+			details.push({ path: `/body${error.path}${path}`, message });
+		}
+		return { message: 'A ballot is invalid.', details };
+	}
+	if (error instanceof InvalidInputError) {
+		const path = error.path.startsWith(engineRules)
+			? `${rulesAt}${error.path.slice(engineRules.length)}`
+			: error.path;
+		const details = [{ path: `/body${path}`, message: error.message }];
+		return { message: "The request can't be counted.", details };
+	}
+	throw error;
+}
+
+/**
+Counts the ballots under one set of rules.
+@param input - The request's rules, options and ballots, with its lot order, or the one drawn for it. Its schema checks its shape, and the engine everything else, such as whether the spec version takes each parameter.
+@returns The result and the trace that explains it, or why the engine refused the count.
+@throws An {@link Error}, as the engine throws it, which only a bug in the engine does.
+@example
+```ts
+const attempt = countOnce({ rules: { method: 'plurality', specVersion: 1, parameters: {} }, options: ['alice', 'bob'], ballots: ['bob'], lotOrder: ['alice', 'bob'] });
+const elected = 'value' in attempt ? attempt.value.result.elected : []; // ['bob']
+```
+*/
+export function countOnce(input: OneCount): Attempt<Count> {
+	try {
+		return { value: count(input as CountInput) };
+	} catch (error) {
+		return { refusal: refusalOf(error) };
+	}
+}
+
+/**
+Counts the same ballots under each of several sets of rules.
+@param input - The request's rules, options and ballots, with the lot order every count shares.
+@returns Each count's result, in the rules' order, or, when a ballot is invalid under its rules, why. A mistake in the rules, the options or the lot order refuses them all, whatever the ballots are.
+@throws An {@link Error}, as the engine throws it, which only a bug in the engine does.
+@example
+```ts
+const rules = { method: 'approval', specVersion: 1, parameters: { marked: { min: 1, max: 1 } } } as const;
+const attempt = countEach({ rules: [rules, { ...rules, parameters: { marked: { min: 1, max: 'all' } } }], options: ['alice', 'bob'], ballots: [['alice', 'bob'], ['bob']], lotOrder: ['alice', 'bob'] });
+const counted = 'value' in attempt ? attempt.value.map(({ attempt: each }) => 'value' in each) : []; // [false, true]
+```
+*/
+export function countEach({ rules, ...shared }: EachCount): Attempt<readonly CountUnder[]> {
+	const counts: CountUnder[] = [];
+	for (const [index, each] of rules.entries()) {
+		const { method, specVersion } = each;
+		try {
+			const { result } = count({ rules: each, ...shared } as CountInput);
+			counts.push({ method, specVersion, attempt: { value: result } });
+		} catch (error) {
+			const refusal = refusalOf(error, `/rules/${String(index)}`);
+			if (!(error instanceof InvalidBallotError)) {
+				return { refusal };
+			}
+			counts.push({ method, specVersion, attempt: { refusal } });
+		}
+	}
+	return { value: counts };
+}
+
+/** What the sandbox's workers can do, by the name their pool asks for it with. */
+export const countingTasks = {
+	/** What `POST /tally` asks for. */
+	countOnce,
+	/** What `POST /compare` asks for. */
+	countEach,
+} as const;

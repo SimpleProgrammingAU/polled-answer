@@ -2,9 +2,20 @@
 
 Polled Answer's HTTP API, served at `api.polledanswer.com`. Every route follows the [API conventions](../../docs/api-conventions.md). The sandbox counts the ballots a request gives it with [`@polledanswer/engine`](../engine/README.md), and keeps nothing: `POST /v1/tally` counts them under one poll's rules, with the trace that explains the result, and `POST /v1/compare` under each of several, with the results side by side.
 
-- `pnpm start` serves it on `PORT`, or 3000 when that's unset or blank. SIGTERM or SIGINT stops it once requests in flight have finished. A request that arrives meanwhile on a connection that's already open is still answered, and the connection then closes.
+- `pnpm start` serves it on `PORT`, or 3000 when that's unset or blank. SIGTERM or SIGINT stops it once requests in flight have finished, except that a count still waiting for a worker is refused with a 503, and that any connection still open after 10 seconds, such as one whose request never finished arriving, is closed. A request that arrives meanwhile on a connection that's already open is still answered, and the connection then closes.
 - `pnpm gen:openapi` writes [`openapi.json`](openapi.json) from the routes' schemas. Commit the result: the tests fail when it's stale.
+- The sandbox counts in worker threads ([`worker-pool.ts`](src/worker-pool.ts)), so a count never holds up anyone else's request. [`counting.ts`](src/counting.ts) is what they do.
+- [`limits.ts`](src/limits.ts) holds every limit on a request ([API conventions](../../docs/api-conventions.md#limits)).
 - [`CHANGELOG.md`](CHANGELOG.md) lists each version's changes.
+
+## Settings
+
+Each is an environment variable, read as the API starts. A value it can't use stops it starting.
+
+| Setting           | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`            | The port to listen on, 3000 by default.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `TRUSTED_PROXIES` | The proxies in front of the API, as IP addresses or CIDR ranges separated by commas, such as `172.18.0.0/16`. None by default. The API [limits each address](../../docs/api-conventions.md#limits), and believes only these proxies when they say, in `X-Forwarded-For`, which address a request came from. Without it, everyone who comes through a proxy shares the proxy's limits. A range of every address is refused, since anyone could then name the address they're limited by. Name only proxies that add the address they were asked from to the header, as nginx does with `$proxy_add_x_forwarded_for`. |
 
 ## Adding a route
 

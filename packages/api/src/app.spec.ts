@@ -3,19 +3,24 @@
 
 // Contract tests: the committed openapi.json must match the routes, be valid OpenAPI 3.1, describe everything it shows and leave responses open. Each route's own spec checks its real responses against it, through test-app.ts, as these tests do.
 
+import { subscribe, unsubscribe } from 'node:diagnostics_channel';
+import { once } from 'node:events';
+import { connect, type AddressInfo, type Socket } from 'node:net';
 import path from 'node:path';
 
 import { Validator } from '@seriousme/openapi-schema-validator';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import Fastify from 'fastify';
+import Fastify, { type FastifyInstance } from 'fastify';
 import { Type } from 'typebox';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { readText } from '../../../scripts/lib/workspace.ts';
 import { buildApp } from './app.ts';
 import { escapeToken } from './json-pointer.ts';
+import { addressLimits, countingLimits, stopTime } from './limits.ts';
 import { dialect } from './schema-rules.ts';
 import { checked, testApp } from './test-app.ts';
+import { largestComparison, lotOrder, named, options, polls } from './test-sandbox.ts';
 
 interface Document {
 	readonly jsonSchemaDialect?: string;
@@ -342,6 +347,313 @@ describe('GET /health', () => {
 	it('accepts any query string, being outside the API', async () => {
 		const response = await app.inject({ method: 'GET', url: '/health?ts=1' });
 		expect(response.statusCode).toBe(200);
+	});
+});
+
+/**
+Serves the API on a real connection, and sends it the largest comparison it takes, some number of times at once.
+@param times - How many to send.
+@returns The app, its address, and each answer's status, once a route is handling each comparison.
+*/
+async function serveComparing(times: number) {
+	const served = await buildApp();
+	const address = await served.listen({ host: '127.0.0.1', port: 0 });
+	// Fastify says so on this channel as a route's handler starts, which asks for the count at once.
+	const started = Promise.withResolvers<undefined>();
+	let handling = 0;
+	const onStart = (): void => {
+		handling += 1;
+		if (handling === times) {
+			started.resolve(undefined);
+		}
+	};
+	const channel = 'tracing:fastify.request.handler:start';
+	subscribe(channel, onStart);
+	onTestFinished(async () => {
+		unsubscribe(channel, onStart);
+		await served.close();
+	});
+	const body = largestComparison();
+	const statuses = Array.from({ length: times }, async () => {
+		const { status } = await fetch(`${address}/v1/compare`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body,
+		});
+		return status;
+	});
+	await started.promise;
+	return { served, address, statuses };
+}
+
+/**
+Opens a connection to an app, and sends the start of a request that never ends.
+@param served - The app, which listens.
+@param start - What to send.
+@returns Everything the app sends until it closes the connection.
+*/
+async function stall(served: FastifyInstance, start: string): Promise<string> {
+	const { port } = served.server.address() as AddressInfo;
+	const socket = connect(port, '127.0.0.1');
+	socket.write(start);
+	const chunks: Buffer[] = [];
+	for await (const chunk of socket) {
+		chunks.push(chunk as Buffer);
+	}
+	return Buffer.concat(chunks).toString();
+}
+
+const halfHeaders = 'POST /v1/tally HTTP/1.1\r\nHost: x\r\n';
+const halfBody = `${halfHeaders}Content-Type: application/json\r\nContent-Length: 50\r\n\r\n{"rules":`;
+
+describe('a request that stalls', () => {
+	it('is a 408 once it has had its time to arrive, in its headers or in its body', async () => {
+		const served = await buildApp();
+		onTestFinished(() => served.close());
+		expect(served.server).toMatchObject({ requestTimeout: 30_000, headersTimeout: 30_000 });
+		// Shorter than a spec should wait for, but for how often Node checks, which is fixed as the server is made.
+		served.server.requestTimeout = 100;
+		served.server.headersTimeout = 100;
+		await served.listen({ host: '127.0.0.1', port: 0 });
+		const answers = await Promise.all([stall(served, halfHeaders), stall(served, halfBody)]);
+		for (const answered of answers) {
+			expect(answered).toMatch(/^HTTP\/1\.1 408 /v);
+			expect(answered).toContain('The request took too long to arrive.');
+		}
+	}, 15_000);
+
+	it("doesn't keep the app from closing for longer than it takes to stop", async () => {
+		const served = await buildApp();
+		await served.listen({ host: '127.0.0.1', port: 0 });
+		const arrived = once(served.server, 'request');
+		const stalled = stall(served, halfBody);
+		await arrived;
+		// The app's own timers, but not those that Node keeps for its connections.
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		onTestFinished(() => {
+			vi.useRealTimers();
+		});
+		const closed = served.close();
+		await vi.advanceTimersByTimeAsync(stopTime);
+		await expect(closed).resolves.toBeUndefined();
+		await expect(stalled).resolves.toBe('');
+	});
+});
+
+describe('an answer that nobody reads', () => {
+	it('is given up, with its connection, once nothing has moved for long enough', async () => {
+		const served = await buildApp();
+		onTestFinished(() => served.close());
+		await served.listen({ host: '127.0.0.1', port: 0 });
+		expect(served.server.timeout).toBe(120_000);
+		// Shorter than a spec should wait for, and long enough for the count.
+		served.server.timeout = 1000;
+		const connected = once(served.server, 'connection') as Promise<[Socket]>;
+		const reader = connect((served.server.address() as AddressInfo).port, '127.0.0.1');
+		onTestFinished(() => {
+			reader.destroy();
+		});
+		// Control characters, which JSON writes as six bytes each, make the largest answer: more than the connection can hold unread.
+		const names = named(50).map((name) => '\u{1}'.repeat(97).concat(name.padStart(3, '0')));
+		const { rules } = polls['schulze/1'];
+		const body = JSON.stringify({
+			rules,
+			options: names,
+			ballots: [names, names.toReversed()],
+			lotOrder: names,
+		});
+		reader.pause();
+		reader.write(
+			`POST /v1/tally HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`,
+		);
+		const [held] = await connected;
+		await once(held, 'close');
+		expect(held.bytesWritten).toBeGreaterThan(1_000_000);
+	}, 15_000);
+});
+
+describe('counting', () => {
+	it('answers a whole class that asks at the same moment, from one address', async () => {
+		const school = await buildApp();
+		onTestFinished(() => school.close());
+		const { rules, ballots } = polls['schulze/1'];
+		const payload = { rules, options, ballots, lotOrder };
+		const statuses = await Promise.all(
+			Array.from({ length: 30 }, async () => {
+				const { statusCode } = await school.inject({
+					method: 'POST',
+					url: '/v1/tally',
+					payload,
+				});
+				return statusCode;
+			}),
+		);
+		expect(new Set(statuses)).toStrictEqual(new Set([200]));
+	});
+
+	it('leaves /health answering, over and over, while the largest comparison is counted', async () => {
+		const { address, statuses } = await serveComparing(1);
+		const counting = { isOver: false };
+		const counted = (async () => {
+			const answers = await Promise.all(statuses);
+			counting.isOver = true;
+			return answers;
+		})();
+		let answered = 0;
+		while (!counting.isOver) {
+			const { status } = await fetch(`${address}/health`);
+			expect(status).toBe(200);
+			answered += 1;
+		}
+		await expect(counted).resolves.toStrictEqual([200]);
+		// Had the count held the API up, /health would have answered once it ended.
+		expect(answered).toBeGreaterThan(10);
+	}, 30_000);
+
+	it('leaves another address a turn when one address has filled the workers and the queue', async () => {
+		const filling = countingLimits.workers + countingLimits.queue;
+		const { served, statuses } = await serveComparing(filling);
+		const settled: number[] = [];
+		for (const status of statuses) {
+			void (async () => {
+				settled.push(await status);
+			})();
+		}
+		const { rules, ballots } = polls['plurality/1'];
+		const { statusCode } = await served.inject({
+			method: 'POST',
+			url: '/v1/compare',
+			remoteAddress: '192.0.2.2',
+			payload: { rules: [rules], options, ballots, lotOrder },
+		});
+		expect(statusCode).toBe(200);
+		// It waited for a worker, but not for all that was waiting already.
+		expect(settled.length).toBeLessThan(filling / 2);
+	}, 30_000);
+
+	it('finishes as the app closes, if it has started, and is refused if it still waits', async () => {
+		const { served, statuses } = await serveComparing(countingLimits.workers + 1);
+		await served.close();
+		const answers = await Promise.all(statuses);
+		expect(answers.toSorted((a, b) => a - b)).toStrictEqual([200, 200, 503]);
+	}, 30_000);
+});
+
+describe('the limits on each address', () => {
+	it('hold for every route under /v1 together, each address by itself, and never for /health', async () => {
+		const limited = await buildApp();
+		onTestFinished(() => limited.close());
+		const ask = async (url: string, remoteAddress: string) => {
+			const { statusCode } = await limited.inject({ url, remoteAddress });
+			return statusCode;
+		};
+		const statuses = [];
+		for (let request = 0; request < addressLimits.requests; request += 1) {
+			statuses.push(await ask('/v1/methods', '192.0.2.1'));
+		}
+		expect(new Set(statuses)).toStrictEqual(new Set([200]));
+		const refused = await limited.inject({
+			method: 'POST',
+			url: '/v1/tally',
+			remoteAddress: '192.0.2.1',
+			payload: {},
+		});
+		expect(refused.statusCode).toBe(429);
+		expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+		expect(refused.json()).toStrictEqual({
+			error: {
+				code: 'rate_limited',
+				message: 'An address may make 120 requests a minute.',
+			},
+		});
+		await expect(ask('/health', '192.0.2.1')).resolves.toBe(200);
+		await expect(ask('/v1/methods', '192.0.2.2')).resolves.toBe(200);
+	});
+
+	it("hold for a route that doesn't exist, before its body is read, and for a method /health doesn't have", async () => {
+		const limited = await buildApp({}, { limits: { ...addressLimits, requests: 2 } });
+		onTestFinished(() => limited.close());
+		const statuses = [];
+		for (const url of ['/nowhere', '/health', '/nowhere', '/v1/methods']) {
+			const { statusCode } = await limited.inject({
+				method: 'POST',
+				url,
+				headers: { 'content-type': 'application/json' },
+				// Not JSON, so reading it is a 400.
+				payload: '{',
+			});
+			statuses.push(statusCode);
+		}
+		expect(statuses).toStrictEqual([400, 400, 429, 429]);
+	});
+
+	it('include the time its counts take and the answers it is sent', async () => {
+		const payload = JSON.parse(largestComparison()) as Readonly<Record<string, unknown>>;
+		for (const limit of [{ counting: 1 }, { answers: 1 }]) {
+			const limits = { ...addressLimits, ...limit };
+			await using api = await testApp({}, { limits });
+			const count = { method: 'POST', url: '/v1/compare', payload } as const;
+			const first = await api.inject(count);
+			const second = await api.inject(count);
+			expect([first.statusCode, second.statusCode]).toStrictEqual([200, 429]);
+		}
+	}, 30_000);
+});
+
+describe('a page on another site', () => {
+	const origin = 'https://school.example';
+
+	it('is told, when its browser asks, that it may call any route under /v1, for a day', async () => {
+		const response = await app.inject({
+			method: 'OPTIONS',
+			url: '/v1/tally',
+			headers: {
+				origin,
+				'access-control-request-method': 'POST',
+				'access-control-request-headers': 'content-type',
+			},
+		});
+		expect(response.statusCode).toBe(204);
+		expect(response.headers).toMatchObject({
+			'access-control-allow-origin': '*',
+			'access-control-allow-methods': 'GET, HEAD, POST',
+			'access-control-allow-headers': 'Content-Type',
+			'access-control-max-age': '86400',
+		});
+		expect(response.headers).not.toHaveProperty('access-control-allow-credentials');
+	});
+
+	it('can read every kind of answer, with when to try again', async () => {
+		const limited = await buildApp({}, { limits: { ...addressLimits, requests: 4 } });
+		onTestFinished(() => limited.close());
+		const { rules, ballots } = polls['plurality/1'];
+		const payload = { rules, options, ballots, lotOrder };
+		const requests = [
+			{ method: 'GET', url: '/v1/methods' },
+			{ method: 'POST', url: '/v1/tally', payload },
+			{ method: 'POST', url: '/v1/tally', payload: {} },
+			{ method: 'POST', url: '/v1/tally', payload: 'x'.repeat(600_000) },
+			{ method: 'GET', url: '/v1/methods' },
+		] as const;
+		const statuses = [];
+		for (const request of requests) {
+			const response = await limited.inject({
+				...request,
+				headers: { origin, 'content-type': 'application/json' },
+			});
+			statuses.push(response.statusCode);
+			expect(response.headers).toMatchObject({
+				'access-control-allow-origin': '*',
+				'access-control-expose-headers': 'Retry-After',
+			});
+		}
+		expect(statuses).toStrictEqual([200, 200, 400, 413, 429]);
+	});
+
+	it('can read that a route does not exist', async () => {
+		const response = await app.inject({ url: '/v1/nope', headers: { origin } });
+		expect(response.statusCode).toBe(404);
+		expect(response.headers).toHaveProperty('access-control-allow-origin', '*');
 	});
 });
 

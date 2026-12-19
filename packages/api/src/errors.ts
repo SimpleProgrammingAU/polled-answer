@@ -31,6 +31,7 @@ export const ErrorCode = Type.Enum([
 	'idempotency_key_reused',
 	'rate_limited',
 	'internal',
+	'unavailable',
 ]);
 
 /** A value {@link ErrorCode} accepts. */
@@ -46,6 +47,7 @@ const statuses: Readonly<Record<ErrorCode, number>> = {
 	idempotency_key_reused: 422,
 	rate_limited: 429,
 	internal: 500,
+	unavailable: 503,
 };
 
 // Response schemas leave their objects open, so a field added later doesn't fail a client that validates against an older document.
@@ -126,15 +128,28 @@ function errorResponse(description: string) {
 // The error responses every route can give, which errorHandlers adds to each route's schema.
 const errorResponses = {
 	/** For a request the API rejects. */
-	'4xx': errorResponse('The request was rejected.'),
+	'4xx': errorResponse(
+		'The request was rejected. On a 429, `Retry-After` says in how many seconds to try again.',
+	),
 	/** For a failure in the API itself. */
-	'5xx': errorResponse('Something went wrong in the API.'),
+	'5xx': errorResponse(
+		'Something went wrong in the API. On a 503, it was too busy to count, had to stop counting, or is stopping itself, and `Retry-After` says in how many seconds to try again.',
+	),
 };
+
+// Whether a status says that the API failed, rather than that the client did.
+function isFailure(status: number): boolean {
+	return status >= 500;
+}
 
 /** What an {@link ApiError} takes besides its code and message. */
 export interface ApiErrorOptions extends ErrorOptions {
 	/** Where the request is wrong, for an `invalid_request`. The client gets them, but the logs never do, since they can quote what the request holds. */
 	readonly details?: readonly ErrorDetail[];
+	/** In how many seconds to try again, a whole number, for a `rate_limited` or an `unavailable`. The client gets it as `Retry-After`. */
+	readonly retryAfter?: number;
+	/** Whether something is wrong with the API, so that the log records the error as one. By default, it is when the code's status is 500 or more, which an API that's only busy also answers with. */
+	readonly isFault?: boolean;
 }
 
 /**
@@ -153,17 +168,23 @@ export class ApiError extends Error {
 	override readonly name = 'ApiError';
 	/** The `error.code` the client receives, which also sets the HTTP status when the error is thrown. */
 	readonly code: ErrorCode;
+	/** In how many seconds the client should try again, if it should. */
+	readonly retryAfter: number | undefined;
+	/** Whether something is wrong with the API, so that the log records the error as one. */
+	readonly isFault: boolean;
 
 	/**
 	Creates the error, for a route handler to throw.
 	@param code - The `error.code`, which also sets the HTTP status when the error is thrown.
 	@param message - The `error.message`. The client reads it, and the logs record it, so it names nothing internal and quotes nothing from the request.
-	@param options - A `cause`, for the logs, and the `details` of an `invalid_request`, for the client alone.
+	@param options - A `cause`, for the logs, the `details` of an `invalid_request`, for the client alone, when to try again, and whether something is wrong with the API.
 	*/
 	constructor(code: ErrorCode, message: string, options?: ApiErrorOptions) {
 		super(message, options);
 		this.code = code;
 		this.#details = options?.details;
+		this.retryAfter = options?.retryAfter;
+		this.isFault = options?.isFault ?? isFailure(statuses[code]);
 	}
 
 	/**
@@ -215,19 +236,32 @@ function isValidationFailure(error: unknown): error is ValidationFailure {
 }
 
 /**
-Leaves out the failures of a value's alternatives, where a schema lets it be one of several things, as `anyOf` and `oneOf` do. Ajv reports each alternative's failure before the union's own, and they contradict each other, so the value fails once, where it stands.
+Leaves out what Ajv reports beside the one failure a person needs. Where a schema lets a value be one of several things, as `anyOf` and `oneOf` do, Ajv reports each alternative's failure before the union's own, and they contradict each other, so the value fails once, where it stands. Where a schema limits an object's member names, as `propertyNames` does, Ajv reports what's wrong with the name, then that a name is wrong, which adds nothing.
 @param failures - What Ajv reported, in its order.
-@returns The failures, without those inside a union that failed.
+@returns The failures, without those inside a union that failed, or of `propertyNames` itself.
 */
-function withoutAlternatives(
+function withoutRepeats(
 	failures: readonly FastifySchemaValidationError[],
 ): readonly FastifySchemaValidationError[] {
 	const unions = failures
 		.filter(({ keyword }) => keyword === 'anyOf' || keyword === 'oneOf')
 		.map(({ schemaPath }) => `${schemaPath}/`);
-	return failures.filter(({ schemaPath }) =>
-		unions.every((union) => !schemaPath.startsWith(union)),
+	return failures.filter(
+		({ keyword, schemaPath }) =>
+			keyword !== 'propertyNames' && unions.every((union) => !schemaPath.startsWith(union)),
 	);
+}
+
+// Where in a schema a failure of one of an object's member names is, rather than of a value.
+const inPropertyNames = /\/propertyNames\/[^\/]+$/v;
+
+/**
+What was wrong where a request failed its schema, for a person to read. Ajv reports a member's name that a schema refuses at the object holding it, in the words it uses for a value, so this says that it's a name.
+@param failure - What Ajv reported.
+@returns Ajv's message, such as `must be >= 1`, or `has a member whose name must NOT have more than 100 characters`.
+*/
+function messageOf({ message = 'is invalid', schemaPath }: FastifySchemaValidationError): string {
+	return inPropertyNames.test(schemaPath) ? `has a member whose name ${message}` : message;
 }
 
 function detail(context: string | undefined, failure: FastifySchemaValidationError): ErrorDetail {
@@ -237,7 +271,7 @@ function detail(context: string | undefined, failure: FastifySchemaValidationErr
 		typeof property === 'string'
 			? `${failure.instancePath}/${escapeToken(property)}`
 			: failure.instancePath;
-	return { path: `/${context ?? 'request'}${pointer}`, message: failure.message ?? 'is invalid' };
+	return { path: `/${context ?? 'request'}${pointer}`, message: messageOf(failure) };
 }
 
 /**
@@ -274,6 +308,10 @@ interface ErrorResponse {
 	readonly status: number;
 	/** The error body to send. */
 	readonly body: ErrorBody;
+	/** The `Retry-After` to send, in seconds, if any. */
+	readonly retryAfter?: number | undefined;
+	/** Whether something is wrong with the API, for the log. By default, it is when the status is 500 or more. */
+	readonly isFault?: boolean;
 }
 
 /**
@@ -304,7 +342,7 @@ function withStatus(status: number, message: string): ErrorResponse {
 /**
 Turns anything thrown while handling a request into a response.
 
-- An {@link ApiError} is answered with its code's status, its code and its message.
+- An {@link ApiError} is answered with its code's status, its code and its message, and its `Retry-After`, if it has one.
 - A request that fails its schema is an `invalid_request`, with `details`, where a value that could be one of several things fails once.
 - Fastify's own 4xx rejections, such as a body that isn't valid JSON, keep their status, with the code for it.
 - Anything else is a 500 `internal`, with a generic message, because its own message may name internals. The caller logs it.
@@ -313,13 +351,14 @@ Turns anything thrown while handling a request into a response.
 */
 function toErrorResponse(error: unknown): ErrorResponse {
 	if (error instanceof ApiError) {
-		return withCode(error.code, error.message, error.details);
+		const { code, message, details, retryAfter, isFault } = error;
+		return { ...withCode(code, message, details), retryAfter, isFault };
 	}
 	if (isValidationFailure(error)) {
 		return withCode(
 			'invalid_request',
 			schemaFailureMessage,
-			withoutAlternatives(error.validation).map((failure) =>
+			withoutRepeats(error.validation).map((failure) =>
 				detail(error.validationContext, failure),
 			),
 		);
@@ -362,19 +401,19 @@ function logFields(error: unknown): LogFields {
 }
 
 /**
-Logs an error the API answered. From 500 up, the API failed, so it's logged as an error. Below that, it rejected what the client sent, which is only worth noting.
+Logs an error the API answered. One that says something is wrong with the API is logged as an error. Any other, such as a rejection of what the client sent, is only worth noting.
 @param log - The request's logger, or the app's for a connection.
-@param status - The status the error was answered with.
+@param isFault - Whether something is wrong with the API.
 @param subject - What was answered: a request, or a connection Fastify couldn't read one from.
 @param fields - What went wrong: `err`, the error, or `reason`, when nothing was thrown or the error would quote the request, with the `schemaPaths` a request failed.
 */
 function logAnswered(
 	log: FastifyBaseLogger,
-	status: number,
+	isFault: boolean,
 	subject: 'request' | 'connection',
 	fields: LogFields,
 ): void {
-	if (status >= 500) {
+	if (isFault) {
 		log.error(fields, `${subject} failed`);
 	} else {
 		log.info(fields, `${subject} rejected`);
@@ -389,12 +428,15 @@ Logs an error response to a request, then sends it.
 @param reply - The reply to answer with.
 */
 function answer(
-	{ status, body }: ErrorResponse,
+	{ status, body, retryAfter, isFault = isFailure(status) }: ErrorResponse,
 	fields: LogFields,
 	request: FastifyRequest,
 	reply: FastifyReply,
 ): void {
-	logAnswered(request.log, status, 'request', fields);
+	logAnswered(request.log, isFault, 'request', fields);
+	if (retryAfter !== undefined) {
+		void reply.header('retry-after', retryAfter);
+	}
 	void reply.code(status).send(body);
 }
 
@@ -502,7 +544,7 @@ function sendConnectionError(this: FastifyInstance, error: ConnectionError, sock
 	// A reset connection has nobody left to answer.
 	if (error.code !== 'ECONNRESET') {
 		const { status, reason, message } = connectionRejections.get(error.code) ?? malformed;
-		logAnswered(this.log, status, 'connection', { err: withoutRawPacket(error) });
+		logAnswered(this.log, isFailure(status), 'connection', { err: withoutRawPacket(error) });
 		if (socket.writable && !isAnswering(socket)) {
 			const body = JSON.stringify(withStatus(status, message).body);
 			socket.write(

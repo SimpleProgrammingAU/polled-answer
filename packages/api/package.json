@@ -24,6 +24,7 @@
 		"vitest": "^4.1.11"
 	},
 	"dependencies": {
+		"@fastify/cors": "^11.4.3",
 		"@fastify/error": "^4.2.1",
 		"@fastify/fast-json-stringify-compiler": "^5.1.1",
 		"@fastify/swagger": "^9.9.2",

@@ -5,11 +5,13 @@
 
 import assert from 'node:assert/strict';
 
-import { errorCodes, type FastifyBodyParser } from 'fastify';
+import { errorCodes, type FastifyRequest } from 'fastify';
 import fastifyPlugin from 'fastify-plugin';
 
 import { ApiError } from './errors.ts';
+import { FairQueue } from './fair-queue.ts';
 import { escapeToken } from './json-pointer.ts';
+import { nestingLimit } from './limits.ts';
 
 // What starts a byte-order mark, which Fastify's parser skips, as RFC 8259 lets a parser do.
 const byteOrderMark = '\u{FEFF}';
@@ -126,25 +128,61 @@ class Scan {
 }
 
 /**
-Finds where a string in a JSON text, which `JSON.parse` has accepted, closes: at the first quote after its opening one that no backslash escapes.
+Finds where a string in a JSON text closes: at the first quote after its opening one that no backslash escapes, which is one with an even number of backslashes just before it.
 @param text - The JSON text.
 @param opening - The index of the string's opening quote.
-@returns The index of its closing quote.
+@returns The index of its closing quote, or -1 when it never closes, as it always does once `JSON.parse` has accepted the text.
 */
 function closingQuote(text: string, opening: number): number {
-	// Each quote or backslash, one at a time, since a pattern for a whole string backtracks once for each of its characters, which overflows V8's stack on a string of millions.
-	const quoteOrEscape = /["\\]/gv;
-	quoteOrEscape.lastIndex = opening + 1;
-	for (;;) {
-		const found = quoteOrEscape.exec(text);
-		assert.ok(found, 'Every string closes, once JSON.parse has accepted the text.');
-		if (found[0] === '"') {
-			return found.index;
+	let quote = text.indexOf('"', opening + 1);
+	while (quote !== -1) {
+		let start = quote;
+		while (text[start - 1] === '\\') {
+			start -= 1;
 		}
-		// Past the backslash and the character it escapes.
-		quoteOrEscape.lastIndex = found.index + 2;
+		if ((quote - start) % 2 === 0) {
+			return quote;
+		}
+		quote = text.indexOf('"', quote + 1);
 	}
+	return -1;
 }
+
+// How each bracket changes how deep what follows it is.
+const depthChanges: ReadonlyMap<string, number> = new Map([
+	['[', 1],
+	['{', 1],
+	[']', -1],
+	['}', -1],
+]);
+
+/**
+Whether a text nests arrays and objects more deeply than a body may. It's asked before anything else reads the text, since deep nesting costs `JSON.parse` and the scan for I-JSON several times what anything else of the same length does. So the text may not be JSON.
+@param text - The body, before anything has read it.
+@returns Whether it goes past the limit, as far as its first string that never closes, which `JSON.parse` then refuses.
+*/
+function isTooDeep(text: string): boolean {
+	let depth = 0;
+	for (let at = 0; at < text.length; at += 1) {
+		const character = text.charAt(at);
+		if (character === '"') {
+			const closing = closingQuote(text, at);
+			if (closing === -1) {
+				return false;
+			}
+			at = closing;
+			continue;
+		}
+		depth += depthChanges.get(character) ?? 0;
+		if (depth > nestingLimit) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// What each token that a scan reads starts with.
+const tokenStarts: ReadonlySet<string> = new Set('[]{},"');
 
 /**
 Finds the first place where a JSON text, which `JSON.parse` has accepted, breaks I-JSON (RFC 7493): a member name its object already has, or a string with a lone surrogate, which no UTF-8 can encode. `JSON.parse` keeps only the last member of a repeated name, and keeps a lone surrogate, so neither shows in what it gives.
@@ -153,14 +191,16 @@ Finds the first place where a JSON text, which `JSON.parse` has accepted, breaks
 */
 function breachOf(text: string): Breach | undefined {
 	const scan = new Scan();
-	// Each token a scan reads starts at one of these: a string, read with its quotes to its closing one, or a structural character. Numbers, `true`, `false` and `null` are left out, since a scan has no use for them, and so is `:`, since a member's name is the string that follows `{` or `,` in an object.
-	const tokenStart = /[\[\]\{\},"]/gv;
-	for (let found = tokenStart.exec(text); found !== null; found = tokenStart.exec(text)) {
-		let [token] = found;
+	for (let at = 0; at < text.length; at += 1) {
+		let token = text.charAt(at);
+		// Each token a scan reads is a string, with its quotes, or a structural character. Numbers, `true`, `false` and `null` are left out, since a scan has no use for them, and so is `:`, since a member's name is the string that follows `{` or `,` in an object.
+		if (!tokenStarts.has(token)) {
+			continue;
+		}
 		if (token === '"') {
-			const closing = closingQuote(text, found.index);
-			token = text.slice(found.index, closing + 1);
-			tokenStart.lastIndex = closing + 1;
+			const closing = closingQuote(text, at);
+			token = text.slice(at, closing + 1);
+			at = closing;
 		}
 		const breach = scan.read(token);
 		if (breach !== undefined) {
@@ -170,18 +210,30 @@ function breachOf(text: string): Breach | undefined {
 	return undefined;
 }
 
+/** What a parser calls once it's done, with the error that refuses the body, or with the body. */
+type Parsed = (error: Error | null, body?: unknown) => void;
+
 /**
-Parses a JSON body as `JSON.parse` does, keeping every member it holds, whatever its name: one named `__proto__` is the object's own member, never its prototype. Like Fastify's parser, it refuses an empty body and one that isn't JSON with Fastify's own errors, and skips a byte-order mark. It also refuses a body that isn't I-JSON, with an `invalid_request` whose `details` point at where.
-@param _request - The request, which the parser doesn't need.
+Parses a JSON body as `JSON.parse` does, keeping every member it holds, whatever its name: one named `__proto__` is the object's own member, never its prototype. Like Fastify's parser, it refuses an empty body and one that isn't JSON with Fastify's own errors, and skips a byte-order mark. It also refuses a body that nests too deeply, or isn't I-JSON, with an `invalid_request` whose `details` point at where.
 @param text - The body, as text.
 @param done - Called with the parsed body, or with the error that refuses it.
 */
-const parseJson: FastifyBodyParser<string> = (_request, text, done) => {
+function parseJson(text: string, done: Parsed): void {
 	if (text === '') {
 		done(new errorCodes.FST_ERR_CTP_EMPTY_JSON_BODY(), undefined);
 		return;
 	}
 	const json = text.startsWith(byteOrderMark) ? text.slice(1) : text;
+	if (isTooDeep(json)) {
+		const details = [
+			{
+				path: '/body',
+				message: `It nests arrays and objects more than ${String(nestingLimit)} deep.`,
+			},
+		];
+		done(new ApiError('invalid_request', 'The request body nests too deeply.', { details }));
+		return;
+	}
 	let value: unknown;
 	try {
 		value = JSON.parse(json);
@@ -201,10 +253,16 @@ const parseJson: FastifyBodyParser<string> = (_request, text, done) => {
 		return;
 	}
 	done(null, value);
-};
+}
+
+/** What {@link jsonBodies} takes when it's registered. */
+export interface JsonBodiesOptions {
+	/** Says whom a request is from. While bodies wait to be read, they take turns. By default, every request is from the same one. */
+	readonly addressOf?: (request: FastifyRequest) => string;
+}
 
 /**
-Parses every JSON request body an app takes with the API's own parser, in place of Fastify's, which refuses a body holding a member named `__proto__`, but accepts one that repeats a member's name. Register it before the app's routes. It sets the app's own parser, rather than one for a context of its own.
+Parses every JSON request body an app takes with the API's own parser, in place of Fastify's, which refuses a body holding a member named `__proto__`, but accepts one that repeats a member's name. Nothing else runs while a body is read, so it reads one at a time, and lets whatever else is waiting, such as a request with no body, go before the next. Register it before the app's routes. It sets the app's own parser, rather than one for a context of its own.
 @example
 ```ts
 import Fastify from 'fastify';
@@ -212,10 +270,29 @@ const app = Fastify();
 await app.register(jsonBodies);
 ```
 */
-export const jsonBodies = fastifyPlugin(
-	(app, _options, done) => {
+export const jsonBodies = fastifyPlugin<JsonBodiesOptions>(
+	(app, { addressOf = () => '' }, done) => {
+		const waiting = new FairQueue<() => void>();
+		const readNext = (): void => {
+			const read = waiting.take();
+			if (waiting.size > 0) {
+				setImmediate(readNext);
+			}
+			read?.();
+		};
 		app.removeContentTypeParser('application/json');
-		app.addContentTypeParser('application/json', { parseAs: 'string' }, parseJson);
+		app.addContentTypeParser<string>(
+			'application/json',
+			{ parseAs: 'string' },
+			(request, text, parsed) => {
+				waiting.add(addressOf(request), () => {
+					parseJson(text, parsed);
+				});
+				if (waiting.size === 1) {
+					setImmediate(readNext);
+				}
+			},
+		);
 		done();
 	},
 	{ name: 'json-bodies' },

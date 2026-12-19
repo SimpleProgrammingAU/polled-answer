@@ -8,11 +8,21 @@ import { Writable } from 'node:stream';
 import { countedSpecVersions, type CountedSpecVersion } from '@polledanswer/engine';
 import fc from 'fast-check';
 
+import type { AddressLimits } from './address-budgets.ts';
+import { requestLimits, sandboxLimits } from './limits.ts';
+
 /** The options of every poll here. */
 export const options: readonly string[] = ['alice', 'bob', 'carol'];
 
 /** The lot order of every poll here, which isn't the order of its options. */
 export const lotOrder: readonly string[] = ['carol', 'bob', 'alice'];
+
+/** No limits on what an address may ask for, since every request a spec makes comes from the same one, and a property's spec makes hundreds. */
+export const noAddressLimits: AddressLimits = {
+	requests: Infinity,
+	counting: Infinity,
+	answers: Infinity,
+};
 
 /** Rules, as a request to the sandbox gives them. */
 export interface SandboxRules extends Omit<CountedSpecVersion, 'ballotType'> {
@@ -108,6 +118,52 @@ export const polls: Readonly<
 		ballots: [...rankings, ['carol', 'bob']],
 	},
 };
+
+/**
+Names for a poll's options, each different and as short as it can be, for a poll of a given size.
+@param size - How many options the poll has.
+@returns The names: each place in the list, counting from 0, in base 36.
+@example
+```ts
+named(3); // ['0', '1', '2']
+```
+*/
+export function named(size: number): string[] {
+	return Array.from({ length: size }, (_, index) => index.toString(36));
+}
+
+/**
+The largest request that `POST /v1/compare` takes, under the voting method that counts it the slowest, for what must hold while it's counted: as many sets of rules and options as there may be, and a body filled with ballots that each rank every option, no two in the same order.
+@returns The request's body, as JSON.
+@example
+```ts
+const { length } = largestComparison(); // 524288
+```
+*/
+export function largestComparison(): string {
+	const names = named(sandboxLimits.options);
+	const { rules } = polls['schulze/1'];
+	const ballots: string[][] = [];
+	const body = {
+		rules: Array.from({ length: sandboxLimits.rules }, () => rules),
+		options: names,
+		ballots,
+		lotOrder: names,
+	};
+	const random = fc.sample(fc.shuffledSubarray(names, { minLength: names.length }), {
+		numRuns: Math.floor(requestLimits.bodyLimit / JSON.stringify(names).length),
+		seed: 519,
+	});
+	let { length } = JSON.stringify(body);
+	for (const ballot of random) {
+		length += JSON.stringify(ballot).length + 1;
+		if (length > requestLimits.bodyLimit) {
+			break;
+		}
+		ballots.push(ballot);
+	}
+	return JSON.stringify(body).padEnd(requestLimits.bodyLimit);
+}
 
 const anyValue = fc.jsonValue({ maxDepth: 3 });
 const anyIdentifiers = fc.array(fc.oneof(fc.constantFrom(...options), fc.string()), {
