@@ -20,7 +20,7 @@ import { escapeToken } from './json-pointer.ts';
 import { addressLimits, countingLimits, stopTime } from './limits.ts';
 import { dialect } from './schema-rules.ts';
 import { checked, testApp } from './test-app.ts';
-import { largestComparison, lotOrder, named, options, polls } from './test-sandbox.ts';
+import { collecting, largestComparison, lotOrder, named, options, polls } from './test-sandbox.ts';
 
 interface Document {
 	readonly jsonSchemaDialect?: string;
@@ -405,6 +405,15 @@ describe('GET /health', () => {
 	it('accepts any query string, being outside the API', async () => {
 		const response = await app.inject({ method: 'GET', url: '/health?ts=1' });
 		expect(response.statusCode).toBe(200);
+	});
+
+	it("isn't logged, unlike other routes", async () => {
+		const logs = collecting();
+		await using api = await buildApp({ logger: { level: 'info', stream: logs.stream } });
+		await api.inject({ method: 'GET', url: '/health' });
+		expect(logs.text()).toBe('');
+		await api.inject({ method: 'GET', url: '/v1/methods' });
+		expect(logs.text()).toContain('/v1/methods');
 	});
 });
 
