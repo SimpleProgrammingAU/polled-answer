@@ -359,6 +359,7 @@ export default defineConfig(
 			'packages/schemas/*/*.json',
 			'packages/api/catalogue.json',
 			'packages/api/openapi.json',
+			'packages/api/scenarios.json',
 		],
 		extends: [json.configs.recommended],
 		language: 'json/json',

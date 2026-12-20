@@ -59,8 +59,13 @@ Reads a JSON file that has to have its schema's shape.
 @returns What it holds.
 @throws An {@link AssertionError} when there's no such file, or it doesn't have the shape.
 @throws A {@link SyntaxError} when it isn't JSON.
+@example
+```ts
+const isNamed = (value: unknown): value is { name: string } => value !== null;
+jsonIn({ list: () => [], read: () => '{ "name": "STV" }' }, 'docs/methods/families/stv.json', isNamed); // { name: 'STV' }
+```
 */
-function jsonIn<Value>(
+export function jsonIn<Value>(
 	files: Files,
 	file: string,
 	hasShape: (value: unknown) => value is Value,
@@ -110,6 +115,36 @@ function versionsIn<Value>(
 			const file = `${directory}/${String(version)}.json`;
 			return [version, jsonIn(files, file, hasShape)] as const;
 		});
+}
+
+/**
+Makes the function that writes out citations from the reference list.
+@param files - The files in docs/methods/.
+@returns A function that gives each citation its reference in APA 7 style, as plain text, with where to read it, and throws an {@link AssertionError} for a reference that isn't in the list.
+@throws An {@link AssertionError} when the list is missing or doesn't have its shape, or when the Markdown parser fails.
+@throws A {@link SyntaxError} when the list isn't JSON.
+@example
+```ts
+const book = { id: 'black-1958', type: 'book', authors: [{ family: 'Black' }], year: 1958, title: 'Votes', publisher: 'Springer' };
+const sourcesOf = sourceWriter({ list: () => [], read: () => JSON.stringify({ references: [book] }) });
+sourcesOf([{ reference: 'black-1958', at: 'p. 57' }]); // [{ id: 'black-1958', citation: 'Black. (1958). Votes. Springer.', at: 'p. 57' }]
+```
+*/
+export function sourceWriter(files: Files): (cited: readonly Citation[]) => Source[] {
+	const list = jsonIn(files, referencesFile, isReferencesFile);
+	const citations = plainReferences(list);
+	const references = new Map(list.references.map((reference) => [reference.id, reference]));
+	return (cited) => {
+		return cited.map(({ reference: id, at }) => {
+			const url = referenceUrl(namedBy(references, id));
+			return {
+				id,
+				citation: namedBy(citations, id),
+				...(url !== undefined && { url }),
+				...(at !== undefined && { at }),
+			};
+		});
+	};
 }
 
 /**
@@ -186,21 +221,8 @@ methodCatalogue({ list: () => [], read: (file) => files.get(file) }); // []
 */
 export function methodCatalogue(files: Files): CatalogueMethod[] {
 	const ballotTypes = new Map(versionsIn(files, ballotTypesDirectory, isBallotTypesFile));
-	const list = jsonIn(files, referencesFile, isReferencesFile);
-	const citations = plainReferences(list);
-	const references = new Map(list.references.map((reference) => [reference.id, reference]));
 	const criteria = criterionNames(textIn(files, criteriaFile));
-	const sourcesOf = (cited: readonly Citation[]): Source[] => {
-		return cited.map(({ reference: id, at }) => {
-			const url = referenceUrl(namedBy(references, id));
-			return {
-				id,
-				citation: namedBy(citations, id),
-				...(url !== undefined && { url }),
-				...(at !== undefined && { at }),
-			};
-		});
-	};
+	const sourcesOf = sourceWriter(files);
 	return files
 		.list(specsDirectory)
 		.map(({ name }) => name)
@@ -242,6 +264,37 @@ export function methodCatalogue(files: Files): CatalogueMethod[] {
 }
 
 /**
+Checks that a JSON file that the API serves holds what's made from docs/methods/.
+@param files - The repository's files.
+@param file - The generated file's path from the repository's root.
+@param made - Makes what it should hold, which is made only when there's a file to compare with it.
+@param script - The script in package.json that writes it, such as `gen:catalogue`.
+@returns A message when the file is missing or holds anything else, or none.
+@throws An {@link Error} of whatever kind making what it should hold does.
+@example
+```ts
+const files = { list: () => [], read: () => '[]' };
+generatedFileViolations(files, 'packages/api/catalogue.json', () => [], 'gen:catalogue'); // []
+```
+*/
+export function generatedFileViolations(
+	files: Files,
+	file: string,
+	made: () => unknown,
+	script: string,
+): string[] {
+	const text = files.read(file);
+	if (text === undefined) {
+		return [`${file} is missing. Run pnpm ${script} to write it from docs/methods/.`];
+	}
+	return isDeepStrictEqual(parsed(text), made())
+		? []
+		: [
+				`${file} isn't what docs/methods/ gives. Run pnpm ${script} to write it again, and change the files in docs/methods/ rather than it.`,
+			];
+}
+
+/**
 Checks that packages/api/catalogue.json, which the API serves, holds what {@link methodCatalogue} makes from docs/methods/.
 @param files - The repository's files, whose docs/methods/ `methodsViolations` finds nothing wrong with.
 @returns A message when the file is missing or holds anything else, or none.
@@ -254,15 +307,10 @@ catalogueViolations({ list: () => [], read: (file) => files.get(file) }); // ['p
 ```
 */
 export function catalogueViolations(files: Files): string[] {
-	const text = files.read(catalogueFile);
-	if (text === undefined) {
-		return [
-			`${catalogueFile} is missing. Run pnpm gen:catalogue to write it from docs/methods/.`,
-		];
-	}
-	return isDeepStrictEqual(parsed(text), methodCatalogue(files))
-		? []
-		: [
-				`${catalogueFile} isn't the catalogue that docs/methods/ gives. Run pnpm gen:catalogue to write it again, and change the files in docs/methods/ rather than it.`,
-			];
+	return generatedFileViolations(
+		files,
+		catalogueFile,
+		() => methodCatalogue(files),
+		'gen:catalogue',
+	);
 }

@@ -24,6 +24,7 @@ import { jsonBodies } from './json-body.ts';
 import { addressLimits, arrivalChecks, countingLimits, requestLimits, stopTime } from './limits.ts';
 import { methods } from './methods.ts';
 import { Ballot, Rules } from './sandbox.ts';
+import { scenarios } from './scenarios.ts';
 import {
 	componentReference,
 	contractPath,
@@ -48,7 +49,12 @@ function withDialect<Document extends { readonly openapi?: string }>(document: D
 const health = '/health';
 
 // The API's routes, which buildApp registers under /v1. A new route is a module of its own, listed here, with a spec that injects through test-app.ts.
-const routes: readonly FastifyPluginCallbackTypebox<SandboxOptions>[] = [methods, tally, compare];
+const routes: readonly FastifyPluginCallbackTypebox<SandboxOptions>[] = [
+	methods,
+	scenarios,
+	tally,
+	compare,
+];
 
 // Lets a page on any site call the API from a browser (docs/api-conventions.md, "Calling from a browser"), without the browser's cookies or any other credentials, which the API doesn't use. Phase 5's polls will have callers to protect, and decide for themselves.
 const crossOrigin = {

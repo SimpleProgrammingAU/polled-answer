@@ -254,7 +254,7 @@ describe('catalogueViolations', () => {
 		['it is not JSON, as after a merge conflict', `<<<<<<< HEAD\n${current}`],
 	])('rejects a file when %s', (_, text) => {
 		expect(catalogueViolations(filesFrom({ ...repo, [catalogueFile]: text }))).toEqual([
-			"packages/api/catalogue.json isn't the catalogue that docs/methods/ gives. Run pnpm gen:catalogue to write it again, and change the files in docs/methods/ rather than it.",
+			"packages/api/catalogue.json isn't what docs/methods/ gives. Run pnpm gen:catalogue to write it again, and change the files in docs/methods/ rather than it.",
 		]);
 	});
 

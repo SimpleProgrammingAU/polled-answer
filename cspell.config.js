@@ -11,8 +11,13 @@ const config = {
 	import: ['@cspell/dict-en-au/cspell-ext.json'],
 	files: ['**/*.{js,mjs,cjs,ts,mts,cts,md,json,yml,yaml}'],
 	useGitignore: true,
-	// `openapi.json` is built from strings in the API's code, and `catalogue.json` from the files in `docs/methods/`, which are checked there.
-	ignorePaths: ['pnpm-lock.yaml', 'packages/api/catalogue.json', 'packages/api/openapi.json'],
+	// `openapi.json` is built from strings in the API's code, and `catalogue.json` and `scenarios.json` from the files in `docs/methods/`, which are checked there.
+	ignorePaths: [
+		'pnpm-lock.yaml',
+		'packages/api/catalogue.json',
+		'packages/api/openapi.json',
+		'packages/api/scenarios.json',
+	],
 	// Words that are right here but that cspell doesn't know, such as names. Each is added on its own, never a report at a time.
 	dictionaryDefinitions: [{ name: 'project-words', path: './cspell-words.txt' }],
 	dictionaries: ['project-words'],

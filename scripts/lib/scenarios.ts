@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The scenarios in docs/methods/scenarios/ (docs/methods/README.md, "A scenario"): the rules `pnpm check:methods` holds them to. Whether each shows what it says it shows is for scripts/scenarios.spec.ts, which counts them.
+// The scenarios in docs/methods/scenarios/ (docs/methods/README.md, "A scenario"): the rules `pnpm check:methods` holds them to, and the list the API serves. Whether each shows what it says it shows is for scripts/scenarios.spec.ts, which counts them.
 
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -13,6 +13,8 @@ import {
 	type ScenarioBallotSet,
 	type ScenarioFile,
 } from '../../packages/api/src/method-files.ts';
+import type { StoredScenario } from '../../packages/api/src/scenario.ts';
+import { generatedFileViolations, jsonIn, sourceWriter } from './catalogue.ts';
 import { headingsIn, parseMarkdown } from './markdown.ts';
 import {
 	checkedFile,
@@ -25,6 +27,9 @@ import {
 	specsDirectory,
 	type MethodsFiles,
 } from './methods.ts';
+
+/** Where the scenarios that the API serves are, from the repository's root. */
+export const scenariosFile = 'packages/api/scenarios.json';
 
 // A scenario's file: its identifier, in lowercase kebab-case, then `.json`.
 const scenarioFileName = new RegExp(String.raw`${identifierPattern.slice(0, -1)}\.json$`, 'v');
@@ -215,4 +220,50 @@ export function scenariosViolations(files: MethodsFiles): string[] {
 		}),
 		...unchangedViolations(files),
 	];
+}
+
+/**
+Makes the list of scenarios that the API serves, packages/api/scenarios.json, from docs/methods/scenarios/: each scenario, with its identifier, and its sources written out (docs/methods/README.md, "The scenarios the API serves"). Each different ballot stays written once, so that a change to the file reads as a change to the scenario, and the API writes them all out (packages/api/src/scenario.ts).
+@param files - The files in docs/methods/, which `methodsViolations` and {@link scenariosViolations} find nothing wrong with.
+@returns The scenarios, in order of their identifiers' UTF-16 code units, which is the same on every machine.
+@throws An {@link AssertionError} when a file is missing or doesn't have its shape, or names what doesn't exist, or when the Markdown parser fails.
+@throws A {@link SyntaxError} when a file isn't JSON.
+@example
+```ts
+const book = { id: 'black-1958', type: 'book', authors: [{ family: 'Black' }], year: 1958, title: 'Votes', publisher: 'Springer' };
+storedScenarios({ list: () => [], read: () => JSON.stringify({ references: [book] }) }); // []
+```
+*/
+export function storedScenarios(files: Pick<MethodsFiles, 'list' | 'read'>): StoredScenario[] {
+	const sourcesOf = sourceWriter(files);
+	return files
+		.list(scenariosDirectory)
+		.map(({ name }) => path.posix.basename(name, '.json'))
+		.toSorted((one, other) => Number(one > other) - Number(one < other))
+		.map((id) => {
+			const file = `${scenariosDirectory}/${id}.json`;
+			const scenario = jsonIn(files, file, isScenarioFile);
+			return { id, ...scenario, sources: sourcesOf(scenario.sources) };
+		});
+}
+
+/**
+Checks that packages/api/scenarios.json, which the API serves, holds what {@link storedScenarios} makes from docs/methods/scenarios/.
+@param files - The repository's files, whose docs/methods/ `methodsViolations` and {@link scenariosViolations} find nothing wrong with.
+@returns A message when the file is missing or holds anything else, or none.
+@throws An {@link AssertionError} when a file in docs/methods/ is missing or doesn't have its shape, or names what doesn't exist, or when the Markdown parser fails.
+@throws A {@link SyntaxError} when a file in docs/methods/ isn't JSON.
+@example
+```ts
+const files = new Map<string, string>();
+storedScenariosViolations({ list: () => [], read: (file) => files.get(file) }); // ['packages/api/scenarios.json is missing. Run pnpm gen:scenarios to write it from docs/methods/.']
+```
+*/
+export function storedScenariosViolations(files: Pick<MethodsFiles, 'list' | 'read'>): string[] {
+	return generatedFileViolations(
+		files,
+		scenariosFile,
+		() => storedScenarios(files),
+		'gen:scenarios',
+	);
 }

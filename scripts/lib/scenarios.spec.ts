@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BaseFiles, MethodsFiles } from './methods.ts';
-import { scenariosViolations } from './scenarios.ts';
+import { scenariosViolations, storedScenarios, storedScenariosViolations } from './scenarios.ts';
 
 const directory = 'docs/methods/scenarios';
 const file = `${directory}/spoiler-effect.json`;
@@ -57,13 +57,11 @@ function treeWith(
 // A main branch with no files.
 const emptyBase: BaseFiles = { files: [], read: () => expect.fail('Nothing is there.') };
 
-// The violations in a repository with these files, in a branch that left the main branch when it had these.
-function violations(
-	changed: Readonly<Record<string, string | undefined>>,
-	base: BaseFiles | string = emptyBase,
-): string[] {
-	const files = treeWith(changed);
-	const checked: MethodsFiles = {
+// What lists and reads these files, as the check reads the repository's.
+function readerOf(
+	files: Readonly<Record<string, string | undefined>>,
+): Pick<MethodsFiles, 'list' | 'read'> {
+	return {
 		list: (listed) => {
 			const names = Object.keys(files)
 				.filter((each) => each.startsWith(`${listed}/`) && files[each] !== undefined)
@@ -71,11 +69,16 @@ function violations(
 			return names.map((name) => ({ name, isFile: () => name.includes('.') }));
 		},
 		read: (each) => files[each],
-		pages: [],
-		root: process.cwd(),
-		base,
 	};
-	return scenariosViolations(checked);
+}
+
+// The violations in a repository with these files, in a branch that left the main branch when it had these.
+function violations(
+	changed: Readonly<Record<string, string | undefined>>,
+	base: BaseFiles | string = emptyBase,
+): string[] {
+	const files = readerOf(treeWith(changed));
+	return scenariosViolations({ ...files, pages: [], root: process.cwd(), base });
 }
 
 // The violations with this scenario alone.
@@ -219,5 +222,54 @@ describe('scenariosViolations', () => {
 		it('leaves it to methodsViolations to say that nothing there can be read', () => {
 			expect(violations({}, 'There is no main branch.')).toEqual([]);
 		});
+	});
+});
+
+describe('the scenarios the API serves', () => {
+	const book = {
+		id: 'black-1958',
+		type: 'book',
+		authors: [{ family: 'Black', given: 'Duncan' }],
+		year: 1958,
+		title: 'The theory of committees and elections',
+		publisher: 'Cambridge University Press',
+	};
+	const sources = [{ reference: 'black-1958', at: 'p. 57' }];
+	const files = {
+		'docs/methods/references.json': JSON.stringify({ references: [book] }),
+		[file]: JSON.stringify({ ...scenario, sources }),
+		[`${directory}/centre-squeeze.json`]: JSON.stringify({ ...scenario, dataset }),
+	};
+	const citation =
+		'Black, D. (1958). The theory of committees and elections. Cambridge University Press.';
+
+	it('are each scenario, by identifier, with its sources written out', () => {
+		expect(storedScenarios(readerOf(files))).toEqual([
+			{
+				...scenario,
+				id: 'centre-squeeze',
+				sources: [{ id: 'black-1958', citation }],
+				dataset,
+			},
+			{
+				...scenario,
+				id: 'spoiler-effect',
+				sources: [{ id: 'black-1958', citation, at: 'p. 57' }],
+			},
+		]);
+	});
+
+	it('are what packages/api/scenarios.json holds', () => {
+		const served = 'packages/api/scenarios.json';
+		const current = JSON.stringify(storedScenarios(readerOf(files)));
+		const violationsWith = (text: string | undefined) =>
+			storedScenariosViolations(readerOf({ ...files, [served]: text }));
+		expect(violationsWith(current)).toEqual([]);
+		expect(violationsWith('[]')).toEqual([
+			`${served} isn't what docs/methods/ gives. Run pnpm gen:scenarios to write it again, and change the files in docs/methods/ rather than it.`,
+		]);
+		expect(violationsWith(undefined)).toEqual([
+			`${served} is missing. Run pnpm gen:scenarios to write it from docs/methods/.`,
+		]);
 	});
 });

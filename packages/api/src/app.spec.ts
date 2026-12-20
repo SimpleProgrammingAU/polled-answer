@@ -338,16 +338,53 @@ describe('openapi.json', () => {
 			aliases: ['First past the post'],
 		};
 		const page = { items: [votingMethod], nextCursor: null, total: 1 };
+		const rules = { method: 'plurality', specVersion: 1, parameters: {}, note: 'New.' };
+		const licence = { name: 'A licence', url: 'https://example.com/', version: 2 };
+		const scenario = {
+			id: 'outing',
+			name: 'Outing',
+			shows: 'A majority.',
+			explanation: 'One of one.',
+			sources: [source],
+			dataset: {
+				goldenDataset: 'outing',
+				source: 'https://example.com/',
+				credit: 'Doe',
+				licence,
+				changes: 'None.',
+				year: 2020,
+			},
+			ballotSets: [
+				{
+					id: 'all',
+					description: 'Every ballot.',
+					comparison: {
+						rules: [rules],
+						options: ['Zoo'],
+						ballots: ['Zoo'],
+						lotOrder: ['Zoo'],
+						seats: 1,
+					},
+					counts: [{ method: 'plurality', specVersion: 1, elected: ['Zoo'], rounds: 1 }],
+					note: 'New.',
+				},
+			],
+			level: 'Introductory',
+		};
 		const gone = {
 			error: { code: 'not_found', message: 'Gone.', requestId: 'r1' },
 			retry: false,
 		};
 		const later = Fastify();
 		later.get('/v1/methods', () => page);
+		later.get('/v1/scenarios/:id', () => scenario);
 		later.setNotFoundHandler((_request, reply) => reply.code(404).send(gone));
 		await using api = checked(later, document);
 		const pageResponse = await api.inject({ method: 'GET', url: '/v1/methods' });
 		expect(pageResponse.json()).toEqual(page);
+		const scenarioUrl = '/v1/scenarios/outing';
+		const scenarioResponse = await api.inject({ method: 'GET', url: scenarioUrl });
+		expect(scenarioResponse.json()).toEqual(scenario);
 		const goneResponse = await api.inject({ method: 'GET', url: '/v1/nope' });
 		expect(goneResponse.json()).toEqual(gone);
 	});
