@@ -39,10 +39,11 @@ async function freePort(): Promise<number> {
 
 const port = String(await freePort());
 
-// Runs Compose on compose.yml, in a project of its own. Naming the file leaves out a compose.override.yml, and setting both settings leaves out a .env: a blank one takes compose.yml's default.
+// Runs Compose on compose.yml, in a project of its own and with an image of its own. Naming the files leaves out a compose.override.yml, and setting both settings leaves out a .env: a blank one takes compose.yml's default.
 async function compose(parameters: readonly string[], trustedProxies = ''): Promise<string> {
-	const project = ['--project-name', 'polled-answer-test', '--file', 'compose.yml'];
-	return run(['compose', ...project, ...parameters], {
+	const project = ['--project-name', 'polled-answer-test'];
+	const files = ['--file', 'compose.yml', '--file', 'packages/api/container/compose.test.yml'];
+	return run(['compose', ...project, ...files, ...parameters], {
 		PORT: port,
 		TRUSTED_PROXIES: trustedProxies,
 	});
@@ -83,7 +84,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-	await compose(['down', '--timeout', '1']);
+	await compose(['down', '--timeout', '1', '--rmi', 'all']);
 });
 
 describe('the image', () => {

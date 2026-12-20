@@ -42,6 +42,8 @@ They're in `.env`, which starts as a copy of [`.env.example`](../.env.example). 
 | `PORT`            | Something else on the computer uses port 3000.                                                                                                                                                                 |
 | `TRUSTED_PROXIES` | There's another proxy in front of yours, such as a CDN, or the API [isn't only reached from this computer](#a-proxy-on-another-computer). The default covers both of the proxies [this guide sets up](#https). |
 
+A setting that's left out or blank has the default that `.env.example` gives. So to trust no proxy, don't leave `TRUSTED_PROXIES` blank: set it to `127.0.0.1`, which no request from outside the container comes from.
+
 A value the API can't use stops it starting, and `docker compose logs api` says what's wrong with it. A `PORT` that isn't a port is refused sooner, by Compose itself.
 
 For any other change to [`compose.yml`](../compose.yml), write a `compose.override.yml` beside it, holding only what's different. [Compose reads both](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/), and Git ignores yours, so it never gets in the way of an upgrade.
