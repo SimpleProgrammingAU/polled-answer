@@ -36,13 +36,15 @@ const ScenarioParameters = Type.Object(
 
 /**
 `GET /scenarios` and `GET /scenarios/{scenarioId}`, to be registered under `/v1`.
-@param app - The app, or the context within it, to add the routes to.
+@param app - The app, or the context within it, to add the routes to. It must hold the shared schemas of what the scenarios cite and where real ballots come from.
 @param _options - Unused: the plugin takes no options.
 @param done - Called once the routes are added.
 @example
 ```ts
 import Fastify from 'fastify';
 const app = Fastify();
+app.addSchema({ $id: 'Source', type: 'object' });
+app.addSchema({ $id: 'Dataset', type: 'object' });
 await app.register(scenarios, { prefix: '/v1' });
 ```
 */

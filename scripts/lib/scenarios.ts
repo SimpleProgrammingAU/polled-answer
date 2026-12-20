@@ -14,7 +14,6 @@ import {
 	type ScenarioFile,
 } from '../../packages/api/src/method-files.ts';
 import type { StoredScenario } from '../../packages/api/src/scenario.ts';
-import { generatedFileViolations, jsonIn, sourceWriter } from './catalogue.ts';
 import { headingsIn, parseMarkdown } from './markdown.ts';
 import {
 	checkedFile,
@@ -27,9 +26,7 @@ import {
 	specsDirectory,
 	type MethodsFiles,
 } from './methods.ts';
-
-/** Where the scenarios that the API serves are, from the repository's root. */
-export const scenariosFile = 'packages/api/scenarios.json';
+import { jsonIn, sourceWriter, type ServedFile, type SourceFiles } from './served-files.ts';
 
 // A scenario's file: its identifier, in lowercase kebab-case, then `.json`.
 const scenarioFileName = new RegExp(String.raw`${identifierPattern.slice(0, -1)}\.json$`, 'v');
@@ -234,7 +231,7 @@ const book = { id: 'black-1958', type: 'book', authors: [{ family: 'Black' }], y
 storedScenarios({ list: () => [], read: () => JSON.stringify({ references: [book] }) }); // []
 ```
 */
-export function storedScenarios(files: Pick<MethodsFiles, 'list' | 'read'>): StoredScenario[] {
+export function storedScenarios(files: SourceFiles): StoredScenario[] {
 	const sourcesOf = sourceWriter(files);
 	return files
 		.list(scenariosDirectory)
@@ -247,23 +244,10 @@ export function storedScenarios(files: Pick<MethodsFiles, 'list' | 'read'>): Sto
 		});
 }
 
-/**
-Checks that packages/api/scenarios.json, which the API serves, holds what {@link storedScenarios} makes from docs/methods/scenarios/.
-@param files - The repository's files, whose docs/methods/ `methodsViolations` and {@link scenariosViolations} find nothing wrong with.
-@returns A message when the file is missing or holds anything else, or none.
-@throws An {@link AssertionError} when a file in docs/methods/ is missing or doesn't have its shape, or names what doesn't exist, or when the Markdown parser fails.
-@throws A {@link SyntaxError} when a file in docs/methods/ isn't JSON.
-@example
-```ts
-const files = new Map<string, string>();
-storedScenariosViolations({ list: () => [], read: (file) => files.get(file) }); // ['packages/api/scenarios.json is missing. Run pnpm gen:scenarios to write it from docs/methods/.']
-```
-*/
-export function storedScenariosViolations(files: Pick<MethodsFiles, 'list' | 'read'>): string[] {
-	return generatedFileViolations(
-		files,
-		scenariosFile,
-		() => storedScenarios(files),
-		'gen:scenarios',
-	);
-}
+/** The scenarios that the API serves. */
+export const servedScenarios: ServedFile = {
+	path: 'packages/api/scenarios.json',
+	script: 'gen:scenarios',
+	// With no indent, so that each ballot keeps to a line of its own.
+	make: storedScenarios,
+};

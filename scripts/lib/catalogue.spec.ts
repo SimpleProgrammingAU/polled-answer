@@ -3,12 +3,11 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { catalogueFile, catalogueViolations, methodCatalogue } from './catalogue.ts';
-
-type Files = Parameters<typeof methodCatalogue>[0];
+import { methodCatalogue, servedCatalogue } from './catalogue.ts';
+import { servedFileViolations, type SourceFiles } from './served-files.ts';
 
 // Files by their paths from the repository's root, read as the check reads them.
-function filesFrom(files: Readonly<Record<string, string | undefined>>): Files {
+function filesFrom(files: Readonly<Record<string, string | undefined>>): SourceFiles {
 	return {
 		list: (directory) => {
 			const inside = Object.keys(files).filter((file) => file.startsWith(`${directory}/`));
@@ -240,27 +239,18 @@ describe('methodCatalogue', () => {
 	});
 });
 
-describe('catalogueViolations', () => {
-	const current = JSON.stringify(methodCatalogue(filesFrom(repo)));
-
-	it('accepts a file that holds the catalogue, however it is formatted', () => {
-		const formatted = JSON.stringify(JSON.parse(current) as unknown, undefined, '\t');
-		expect(catalogueViolations(filesFrom({ ...repo, [catalogueFile]: formatted }))).toEqual([]);
-	});
-
-	it.each([
-		['a name has changed since', current.replace('"Plurality"', '"First past the post"')],
-		['a voting method is missing', '[]'],
-		['it is not JSON, as after a merge conflict', `<<<<<<< HEAD\n${current}`],
-	])('rejects a file when %s', (_, text) => {
-		expect(catalogueViolations(filesFrom({ ...repo, [catalogueFile]: text }))).toEqual([
+describe('servedCatalogue', () => {
+	it('is the catalogue, which packages/api/catalogue.json holds', () => {
+		const current = JSON.stringify(methodCatalogue(filesFrom(repo)));
+		const violationsWith = (text: string) => {
+			return servedFileViolations(
+				filesFrom({ ...repo, [servedCatalogue.path]: text }),
+				servedCatalogue,
+			);
+		};
+		expect(violationsWith(current)).toEqual([]);
+		expect(violationsWith('[]')).toEqual([
 			"packages/api/catalogue.json isn't what docs/methods/ gives. Run pnpm gen:catalogue to write it again, and change the files in docs/methods/ rather than it.",
-		]);
-	});
-
-	it('says when there is no file', () => {
-		expect(catalogueViolations(filesFrom(repo))).toEqual([
-			'packages/api/catalogue.json is missing. Run pnpm gen:catalogue to write it from docs/methods/.',
 		]);
 	});
 });

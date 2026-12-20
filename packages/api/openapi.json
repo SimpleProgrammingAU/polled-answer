@@ -64,6 +64,71 @@
 				},
 				"description": "The body of every error response."
 			},
+			"Source": {
+				"type": "object",
+				"required": ["id", "citation"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "The work's identifier, such as `schulze-2011`."
+					},
+					"citation": {
+						"type": "string",
+						"description": "The work, as a reference list in APA 7 style gives it, in plain text."
+					},
+					"url": {
+						"type": "string",
+						"description": "Where to read it. Left out when nowhere is known."
+					},
+					"at": {
+						"type": "string",
+						"description": "Where in the work the claim is made, such as `p. 52`, `Section 4.2` or `Table 3`. Left out when no one place makes it."
+					}
+				},
+				"description": "A work that supports a claim, and where in it."
+			},
+			"Dataset": {
+				"type": "object",
+				"required": ["goldenDataset", "source", "credit", "licence", "changes"],
+				"properties": {
+					"goldenDataset": {
+						"type": "string",
+						"description": "The golden dataset's identifier, from docs/methods/datasets.md."
+					},
+					"source": {
+						"type": "string",
+						"description": "Where the original ballots are."
+					},
+					"credit": {
+						"type": "string",
+						"description": "Who to credit for them."
+					},
+					"licence": {
+						"type": "object",
+						"required": ["name", "url"],
+						"properties": {
+							"name": {
+								"type": "string",
+								"description": "The licence's name."
+							},
+							"url": {
+								"type": "string",
+								"description": "Where to read it."
+							},
+							"notice": {
+								"type": "string",
+								"description": "The notice it asks every copy to carry, so show it wherever the ballots are. Left out when it asks for none."
+							}
+						},
+						"description": "The terms the ballots are under."
+					},
+					"changes": {
+						"type": "string",
+						"description": "How the ballots here differ from the original, who changed them, and when."
+					}
+				},
+				"description": "Where the ballots come from, and on what terms, when they're a real election's. Left out when they were written for the scenario."
+			},
 			"Rules": {
 				"type": "object",
 				"required": ["method", "specVersion", "parameters"],
@@ -756,27 +821,7 @@
 															"sources": {
 																"type": "array",
 																"items": {
-																	"type": "object",
-																	"required": ["id", "citation"],
-																	"properties": {
-																		"id": {
-																			"type": "string",
-																			"description": "The work's identifier, such as `schulze-2011`."
-																		},
-																		"citation": {
-																			"type": "string",
-																			"description": "The work, as a reference list in APA 7 style gives it, in plain text."
-																		},
-																		"url": {
-																			"type": "string",
-																			"description": "Where to read it. Left out when nowhere is known."
-																		},
-																		"at": {
-																			"type": "string",
-																			"description": "Where in the work the claim is made, such as `p. 52`, `Section 4.2` or `Table 3`. Left out when no one place makes it."
-																		}
-																	},
-																	"description": "A work that supports a claim, and where in it."
+																	"$ref": "#/components/schemas/Source"
 																},
 																"description": "The works that say so."
 															}
@@ -815,30 +860,7 @@
 																"sources": {
 																	"type": "array",
 																	"items": {
-																		"type": "object",
-																		"required": [
-																			"id",
-																			"citation"
-																		],
-																		"properties": {
-																			"id": {
-																				"type": "string",
-																				"description": "The work's identifier, such as `schulze-2011`."
-																			},
-																			"citation": {
-																				"type": "string",
-																				"description": "The work, as a reference list in APA 7 style gives it, in plain text."
-																			},
-																			"url": {
-																				"type": "string",
-																				"description": "Where to read it. Left out when nowhere is known."
-																			},
-																			"at": {
-																				"type": "string",
-																				"description": "Where in the work the claim is made, such as `p. 52`, `Section 4.2` or `Table 3`. Left out when no one place makes it."
-																			}
-																		},
-																		"description": "A work that supports a claim, and where in it."
+																		"$ref": "#/components/schemas/Source"
 																	},
 																	"description": "The works that say so."
 																}
@@ -1022,77 +1044,12 @@
 													"sources": {
 														"type": "array",
 														"items": {
-															"type": "object",
-															"required": ["id", "citation"],
-															"properties": {
-																"id": {
-																	"type": "string",
-																	"description": "The work's identifier, such as `schulze-2011`."
-																},
-																"citation": {
-																	"type": "string",
-																	"description": "The work, as a reference list in APA 7 style gives it, in plain text."
-																},
-																"url": {
-																	"type": "string",
-																	"description": "Where to read it. Left out when nowhere is known."
-																},
-																"at": {
-																	"type": "string",
-																	"description": "Where in the work the claim is made, such as `p. 52`, `Section 4.2` or `Table 3`. Left out when no one place makes it."
-																}
-															},
-															"description": "A work that supports a claim, and where in it."
+															"$ref": "#/components/schemas/Source"
 														},
 														"description": "The works that describe what it shows, or that its ballots come from."
 													},
 													"dataset": {
-														"type": "object",
-														"required": [
-															"goldenDataset",
-															"source",
-															"credit",
-															"licence",
-															"changes"
-														],
-														"properties": {
-															"goldenDataset": {
-																"type": "string",
-																"description": "The golden dataset's identifier, from docs/methods/datasets.md."
-															},
-															"source": {
-																"type": "string",
-																"description": "Where the original ballots are."
-															},
-															"credit": {
-																"type": "string",
-																"description": "Who to credit for them."
-															},
-															"licence": {
-																"type": "object",
-																"required": ["name", "url"],
-																"properties": {
-																	"name": {
-																		"type": "string",
-																		"description": "The licence's name."
-																	},
-																	"url": {
-																		"type": "string",
-																		"description": "Where to read it."
-																	},
-																	"notice": {
-																		"type": "string",
-																		"description": "The notice it asks every copy to carry, so show it wherever the ballots are. Left out when it asks for none."
-																	}
-																},
-																"description": "The terms the ballots are under."
-															},
-															"changes": {
-																"type": "string",
-																"description": "How the ballots here differ from the original, who changed them, and when."
-															}
-														},
-														"description": "Where the ballots come from, and on what terms, when they're a real election's. Left out when they were written for the scenario."
+														"$ref": "#/components/schemas/Dataset"
 													}
 												},
 												"description": "A scenario, without its ballot sets."
@@ -1189,77 +1146,12 @@
 										"sources": {
 											"type": "array",
 											"items": {
-												"type": "object",
-												"required": ["id", "citation"],
-												"properties": {
-													"id": {
-														"type": "string",
-														"description": "The work's identifier, such as `schulze-2011`."
-													},
-													"citation": {
-														"type": "string",
-														"description": "The work, as a reference list in APA 7 style gives it, in plain text."
-													},
-													"url": {
-														"type": "string",
-														"description": "Where to read it. Left out when nowhere is known."
-													},
-													"at": {
-														"type": "string",
-														"description": "Where in the work the claim is made, such as `p. 52`, `Section 4.2` or `Table 3`. Left out when no one place makes it."
-													}
-												},
-												"description": "A work that supports a claim, and where in it."
+												"$ref": "#/components/schemas/Source"
 											},
 											"description": "The works that describe what it shows, or that its ballots come from."
 										},
 										"dataset": {
-											"type": "object",
-											"required": [
-												"goldenDataset",
-												"source",
-												"credit",
-												"licence",
-												"changes"
-											],
-											"properties": {
-												"goldenDataset": {
-													"type": "string",
-													"description": "The golden dataset's identifier, from docs/methods/datasets.md."
-												},
-												"source": {
-													"type": "string",
-													"description": "Where the original ballots are."
-												},
-												"credit": {
-													"type": "string",
-													"description": "Who to credit for them."
-												},
-												"licence": {
-													"type": "object",
-													"required": ["name", "url"],
-													"properties": {
-														"name": {
-															"type": "string",
-															"description": "The licence's name."
-														},
-														"url": {
-															"type": "string",
-															"description": "Where to read it."
-														},
-														"notice": {
-															"type": "string",
-															"description": "The notice it asks every copy to carry, so show it wherever the ballots are. Left out when it asks for none."
-														}
-													},
-													"description": "The terms the ballots are under."
-												},
-												"changes": {
-													"type": "string",
-													"description": "How the ballots here differ from the original, who changed them, and when."
-												}
-											},
-											"description": "Where the ballots come from, and on what terms, when they're a real election's. Left out when they were written for the scenario."
+											"$ref": "#/components/schemas/Dataset"
 										},
 										"ballotSets": {
 											"type": "array",

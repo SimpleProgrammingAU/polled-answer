@@ -47,14 +47,17 @@ export const Source = Type.Object(
 			}),
 		),
 	},
-	{ description: 'A work that supports a claim, and where in it.' },
+	{ $id: 'Source', description: 'A work that supports a claim, and where in it.' },
 );
 
 /** A value {@link Source} accepts. */
 export type Source = Static<typeof Source>;
 
+/** A reference to the shared {@link Source}. */
+export const sourceReference = Type.Unsafe<Source>(Type.Ref('Source'));
+
 // The works that support a claim: at least one.
-const sources = Type.Array(Source, { description: 'The works that say so.' });
+const sources = Type.Array(sourceReference, { description: 'The works that say so.' });
 
 /** Whether a voting method passes a voting criterion, and who says so. */
 export const ListedCriterion = Type.Object(

@@ -30,7 +30,7 @@ function baseFiles(root: string): BaseFiles | string {
 }
 
 /**
-Gives the checks of docs/methods/ the repository's files (scripts/lib/methods.ts, scripts/lib/catalogue.ts), with Git's copies where this branch left the main branch, `origin/main` or else `main`.
+Gives the checks of docs/methods/ the repository's files (scripts/lib/methods.ts, scripts/lib/scenarios.ts, scripts/lib/served-files.ts), with Git's copies where this branch left the main branch, `origin/main` or else `main`.
 @param root - The repository's root, an absolute path.
 @returns The files, each read only when it's asked for.
 @throws An {@link Error} with what Git says when it can't read where the branch left the main branch.

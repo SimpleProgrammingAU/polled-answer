@@ -3,8 +3,9 @@
 
 import { describe, expect, it } from 'vitest';
 
-import type { BaseFiles, MethodsFiles } from './methods.ts';
-import { scenariosViolations, storedScenarios, storedScenariosViolations } from './scenarios.ts';
+import type { BaseFiles } from './methods.ts';
+import { scenariosViolations, servedScenarios, storedScenarios } from './scenarios.ts';
+import { servedFileViolations, type SourceFiles } from './served-files.ts';
 
 const directory = 'docs/methods/scenarios';
 const file = `${directory}/spoiler-effect.json`;
@@ -58,9 +59,7 @@ function treeWith(
 const emptyBase: BaseFiles = { files: [], read: () => expect.fail('Nothing is there.') };
 
 // What lists and reads these files, as the check reads the repository's.
-function readerOf(
-	files: Readonly<Record<string, string | undefined>>,
-): Pick<MethodsFiles, 'list' | 'read'> {
+function readerOf(files: Readonly<Record<string, string | undefined>>): SourceFiles {
 	return {
 		list: (listed) => {
 			const names = Object.keys(files)
@@ -260,16 +259,13 @@ describe('the scenarios the API serves', () => {
 	});
 
 	it('are what packages/api/scenarios.json holds', () => {
-		const served = 'packages/api/scenarios.json';
+		const { path: served } = servedScenarios;
 		const current = JSON.stringify(storedScenarios(readerOf(files)));
-		const violationsWith = (text: string | undefined) =>
-			storedScenariosViolations(readerOf({ ...files, [served]: text }));
+		const violationsWith = (text: string) =>
+			servedFileViolations(readerOf({ ...files, [served]: text }), servedScenarios);
 		expect(violationsWith(current)).toEqual([]);
 		expect(violationsWith('[]')).toEqual([
-			`${served} isn't what docs/methods/ gives. Run pnpm gen:scenarios to write it again, and change the files in docs/methods/ rather than it.`,
-		]);
-		expect(violationsWith(undefined)).toEqual([
-			`${served} is missing. Run pnpm gen:scenarios to write it from docs/methods/.`,
+			"packages/api/scenarios.json isn't what docs/methods/ gives. Run pnpm gen:scenarios to write it again, and change the files in docs/methods/ rather than it.",
 		]);
 	});
 });

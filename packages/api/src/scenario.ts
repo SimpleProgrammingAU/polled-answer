@@ -5,8 +5,8 @@
 
 import { Type, type Static } from 'typebox';
 
-import { Source } from './catalogue.ts';
-import type { ScenarioBallotSet, ScenarioFile } from './method-files.ts';
+import { sourceReference } from './catalogue.ts';
+import type { BallotGroup, ScenarioBallotSet, ScenarioFile } from './method-files.ts';
 
 // The responses leave their objects open, as every response does, so none of method-files.ts's schemas, which are closed, is served.
 
@@ -27,7 +27,8 @@ const Licence = Type.Object(
 	{ description: 'The terms the ballots are under.' },
 );
 
-const Dataset = Type.Object(
+/** Where a real election's ballots come from, which both of the scenarios' routes give. */
+export const Dataset = Type.Object(
 	{
 		/** The golden dataset's identifier. */
 		goldenDataset: Type.String({
@@ -46,6 +47,7 @@ const Dataset = Type.Object(
 		}),
 	},
 	{
+		$id: 'Dataset',
 		description:
 			"Where the ballots come from, and on what terms, when they're a real election's. Left out when they were written for the scenario.",
 	},
@@ -67,11 +69,11 @@ const listed = {
 		description: 'How its ballots show it, in a paragraph of plain text.',
 	}),
 	/** The works that describe what it shows, or that its ballots come from. */
-	sources: Type.Array(Source, {
+	sources: Type.Array(sourceReference, {
 		description: 'The works that describe what it shows, or that its ballots come from.',
 	}),
 	/** Where its ballots come from, when they're a real election's. */
-	dataset: Type.Optional(Dataset),
+	dataset: Type.Optional(Type.Unsafe<Static<typeof Dataset>>(Type.Ref('Dataset'))),
 };
 
 /** A scenario, as the list gives it, without its ballot sets. */
@@ -178,6 +180,19 @@ export type Scenario = Static<typeof Scenario>;
 export type StoredScenario = Omit<ScenarioFile, 'sources'> & Pick<Scenario, 'id' | 'sources'>;
 
 /**
+Writes out every ballot of a ballot set.
+@param groups - Each different ballot, with how many there are of it.
+@returns The ballots, one by one, with those that are the same side by side.
+@example
+```ts
+ballotsIn([{ count: 2, ballot: 'Zoo' }, { count: 1, ballot: 'Museum' }]); // ['Zoo', 'Zoo', 'Museum']
+```
+*/
+export function ballotsIn(groups: readonly BallotGroup[]): unknown[] {
+	return groups.flatMap(({ count, ballot }) => Array.from({ length: count }, () => ballot));
+}
+
+/**
 Writes out a ballot set as the API serves it.
 @param ballotSet - The ballot set, as `scenarios.json` holds it.
 @returns Its comparison, with each ballot as many times as there are of it, and what each voting method elects.
@@ -190,9 +205,7 @@ function servedBallotSet(ballotSet: ScenarioBallotSet): BallotSet {
 		comparison: {
 			rules: counts.map(({ rules }) => rules),
 			options,
-			ballots: ballots.flatMap(({ count, ballot }) =>
-				Array.from({ length: count }, () => ballot),
-			),
+			ballots: ballotsIn(ballots),
 			lotOrder,
 		},
 		counts: counts.map(({ rules, elected }) => {

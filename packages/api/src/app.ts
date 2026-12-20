@@ -17,6 +17,7 @@ import {
 	allowancesOf,
 	type AddressLimits,
 } from './address-budgets.ts';
+import { Source } from './catalogue.ts';
 import { compare } from './compare.ts';
 import { counterWith, type CountingTasks, type SandboxOptions } from './counter.ts';
 import { errorHandlers, errorOptions } from './errors.ts';
@@ -24,6 +25,7 @@ import { jsonBodies } from './json-body.ts';
 import { addressLimits, arrivalChecks, countingLimits, requestLimits, stopTime } from './limits.ts';
 import { methods } from './methods.ts';
 import { Ballot, Rules } from './sandbox.ts';
+import { Dataset } from './scenario.ts';
 import { scenarios } from './scenarios.ts';
 import {
 	componentReference,
@@ -142,7 +144,9 @@ export async function buildApp(
 	const budgets = new AddressBudgets(limits);
 	await app.register(jsonBodies, { addressOf: (request) => budgets.addressOf(request) });
 
-	// The shared schemas the routes refer to: the rules and the ballots the sandbox takes, and trace schema v1, for its answers.
+	// The shared schemas the routes refer to: the works the catalogue and the scenarios cite, where a real election's ballots come from, the rules and the ballots the sandbox takes, and trace schema v1, for its answers.
+	app.addSchema(Source);
+	app.addSchema(Dataset);
 	app.addSchema(Rules);
 	app.addSchema(Ballot);
 	app.addSchema(traceSchema);

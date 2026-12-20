@@ -2,92 +2,32 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import assert from 'node:assert/strict';
-import { isDeepStrictEqual } from 'node:util';
 
-import type {
-	CatalogueMethod,
-	CatalogueSpecVersion,
-	Source,
-} from '../../packages/api/src/catalogue.ts';
+import type { CatalogueMethod, CatalogueSpecVersion } from '../../packages/api/src/catalogue.ts';
 import {
 	isBallotTypesFile,
 	isCatalogueEntry,
 	isFamilyFile,
-	isReferencesFile,
 	isSpecVersionFile,
 	type BallotType,
 	type BallotTypesFile,
-	type Citation,
 } from '../../packages/api/src/method-files.ts';
 import { headingsIn, parseMarkdown } from './markdown.ts';
 import {
 	ballotTypesDirectory,
 	criteriaFile,
 	familiesDirectory,
-	referencesFile,
 	specsDirectory,
-	type MethodsFiles,
 } from './methods.ts';
-import { plainReferences, referenceUrl } from './references.ts';
-import { parsed, versionFileName } from './versioned-pages.ts';
-
-/** Where the method catalogue that the API serves is, from the repository's root. */
-export const catalogueFile = 'packages/api/catalogue.json';
-
-/** What the catalogue is made from: the files in docs/methods/. */
-type Files = Pick<MethodsFiles, 'list' | 'read'>;
-
-/**
-Reads a file that has to be there.
-@param files - The files in docs/methods/.
-@param file - Its path from the repository's root.
-@returns Its text.
-@throws An {@link AssertionError} when there's no such file.
-*/
-function textIn(files: Files, file: string): string {
-	const text = files.read(file);
-	assert.ok(text !== undefined, `${file} is missing.`);
-	return text;
-}
-
-/**
-Reads a JSON file that has to have its schema's shape.
-@typeParam Value - What the file holds.
-@param files - The files in docs/methods/.
-@param file - Its path from the repository's root.
-@param hasShape - The schema's function that says whether contents have the file's shape.
-@returns What it holds.
-@throws An {@link AssertionError} when there's no such file, or it doesn't have the shape.
-@throws A {@link SyntaxError} when it isn't JSON.
-@example
-```ts
-const isNamed = (value: unknown): value is { name: string } => value !== null;
-jsonIn({ list: () => [], read: () => '{ "name": "STV" }' }, 'docs/methods/families/stv.json', isNamed); // { name: 'STV' }
-```
-*/
-export function jsonIn<Value>(
-	files: Files,
-	file: string,
-	hasShape: (value: unknown) => value is Value,
-): Value {
-	const value: unknown = JSON.parse(textIn(files, file));
-	assert.ok(hasShape(value), `${file} doesn't have its schema's shape.`);
-	return value;
-}
-
-/**
-Finds what an identifier names.
-@typeParam Value - What's named.
-@param known - Everything of its kind, by identifier.
-@param id - The identifier.
-@returns What it names.
-@throws An {@link AssertionError} when it names nothing.
-*/
-function namedBy<Value>(known: ReadonlyMap<string, Value>, id: string): Value {
-	const found = known.get(id);
-	assert.ok(found !== undefined, `Nothing in docs/methods/ is named "${id}".`);
-	return found;
-}
+import {
+	jsonIn,
+	namedBy,
+	sourceWriter,
+	textIn,
+	type ServedFile,
+	type SourceFiles,
+} from './served-files.ts';
+import { versionFileName } from './versioned-pages.ts';
 
 /**
 Reads each version's JSON in a directory of versioned pages.
@@ -100,7 +40,7 @@ Reads each version's JSON in a directory of versioned pages.
 @throws A {@link SyntaxError} when one isn't JSON.
 */
 function versionsIn<Value>(
-	files: Files,
+	files: SourceFiles,
 	directory: string,
 	hasShape: (value: unknown) => value is Value,
 ): (readonly [version: number, value: Value])[] {
@@ -115,36 +55,6 @@ function versionsIn<Value>(
 			const file = `${directory}/${String(version)}.json`;
 			return [version, jsonIn(files, file, hasShape)] as const;
 		});
-}
-
-/**
-Makes the function that writes out citations from the reference list.
-@param files - The files in docs/methods/.
-@returns A function that gives each citation its reference in APA 7 style, as plain text, with where to read it, and throws an {@link AssertionError} for a reference that isn't in the list.
-@throws An {@link AssertionError} when the list is missing or doesn't have its shape, or when the Markdown parser fails.
-@throws A {@link SyntaxError} when the list isn't JSON.
-@example
-```ts
-const book = { id: 'black-1958', type: 'book', authors: [{ family: 'Black' }], year: 1958, title: 'Votes', publisher: 'Springer' };
-const sourcesOf = sourceWriter({ list: () => [], read: () => JSON.stringify({ references: [book] }) });
-sourcesOf([{ reference: 'black-1958', at: 'p. 57' }]); // [{ id: 'black-1958', citation: 'Black. (1958). Votes. Springer.', at: 'p. 57' }]
-```
-*/
-export function sourceWriter(files: Files): (cited: readonly Citation[]) => Source[] {
-	const list = jsonIn(files, referencesFile, isReferencesFile);
-	const citations = plainReferences(list);
-	const references = new Map(list.references.map((reference) => [reference.id, reference]));
-	return (cited) => {
-		return cited.map(({ reference: id, at }) => {
-			const url = referenceUrl(namedBy(references, id));
-			return {
-				id,
-				citation: namedBy(citations, id),
-				...(url !== undefined && { url }),
-				...(at !== undefined && { at }),
-			};
-		});
-	};
 }
 
 /**
@@ -168,7 +78,7 @@ Lists a voting method's spec versions, with what a poll sets under each worked o
 @throws A {@link SyntaxError} when a file isn't JSON.
 */
 function specVersionsOf(
-	files: Files,
+	files: SourceFiles,
 	method: string,
 	ballotTypeId: string,
 	ballotTypes: ReadonlyMap<number, BallotTypesFile>,
@@ -219,7 +129,7 @@ const files = new Map([['docs/methods/references.json', JSON.stringify({ referen
 methodCatalogue({ list: () => [], read: (file) => files.get(file) }); // []
 ```
 */
-export function methodCatalogue(files: Files): CatalogueMethod[] {
+export function methodCatalogue(files: SourceFiles): CatalogueMethod[] {
 	const ballotTypes = new Map(versionsIn(files, ballotTypesDirectory, isBallotTypesFile));
 	const criteria = criterionNames(textIn(files, criteriaFile));
 	const sourcesOf = sourceWriter(files);
@@ -263,54 +173,10 @@ export function methodCatalogue(files: Files): CatalogueMethod[] {
 		});
 }
 
-/**
-Checks that a JSON file that the API serves holds what's made from docs/methods/.
-@param files - The repository's files.
-@param file - The generated file's path from the repository's root.
-@param made - Makes what it should hold, which is made only when there's a file to compare with it.
-@param script - The script in package.json that writes it, such as `gen:catalogue`.
-@returns A message when the file is missing or holds anything else, or none.
-@throws An {@link Error} of whatever kind making what it should hold does.
-@example
-```ts
-const files = { list: () => [], read: () => '[]' };
-generatedFileViolations(files, 'packages/api/catalogue.json', () => [], 'gen:catalogue'); // []
-```
-*/
-export function generatedFileViolations(
-	files: Files,
-	file: string,
-	made: () => unknown,
-	script: string,
-): string[] {
-	const text = files.read(file);
-	if (text === undefined) {
-		return [`${file} is missing. Run pnpm ${script} to write it from docs/methods/.`];
-	}
-	return isDeepStrictEqual(parsed(text), made())
-		? []
-		: [
-				`${file} isn't what docs/methods/ gives. Run pnpm ${script} to write it again, and change the files in docs/methods/ rather than it.`,
-			];
-}
-
-/**
-Checks that packages/api/catalogue.json, which the API serves, holds what {@link methodCatalogue} makes from docs/methods/.
-@param files - The repository's files, whose docs/methods/ `methodsViolations` finds nothing wrong with.
-@returns A message when the file is missing or holds anything else, or none.
-@throws An {@link AssertionError} when a file in docs/methods/ is missing or doesn't have its shape, or names what doesn't exist, or when the Markdown parser fails.
-@throws A {@link SyntaxError} when a file in docs/methods/ isn't JSON.
-@example
-```ts
-const files = new Map([['docs/methods/criteria.md', '# Voting criteria']]);
-catalogueViolations({ list: () => [], read: (file) => files.get(file) }); // ['packages/api/catalogue.json is missing. Run pnpm gen:catalogue to write it from docs/methods/.']
-```
-*/
-export function catalogueViolations(files: Files): string[] {
-	return generatedFileViolations(
-		files,
-		catalogueFile,
-		() => methodCatalogue(files),
-		'gen:catalogue',
-	);
-}
+/** The method catalogue that the API serves. */
+export const servedCatalogue: ServedFile = {
+	path: 'packages/api/catalogue.json',
+	script: 'gen:catalogue',
+	make: methodCatalogue,
+	indent: '\t',
+};
