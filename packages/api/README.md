@@ -22,8 +22,8 @@ Each is an environment variable, read as the API starts. A value it can't use st
 ## Adding a setting
 
 1. Read it in [`settings.ts`](src/settings.ts), from a module of its own that checks its value, as [`port.ts`](src/port.ts) does.
-2. Describe it in [`.env.example`](../../.env.example), pass it to the container in `compose.yml` with the same default, and add it to the table above. `settings.spec.ts` fails until all three have it.
-3. Add it to the [deployment guide](../../docs/deployment.md#settings) and to [`CHANGELOG.md`](CHANGELOG.md).
+2. Describe it in [`.env.example`](../../.env.example), pass it to the container in `compose.yml` with the same default, and add it to the table above and the [deployment guide's](../../docs/deployment.md#settings). `deployment-files.spec.ts` fails until all four have it.
+3. Add it to [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Adding a route
 

@@ -13,7 +13,7 @@ export interface Settings {
 }
 
 /**
-Reads every setting the API has. `.env.example` describes each one, `compose.yml` passes each one to the container and the API's README lists them, and this function's spec fails when one of them has a different list.
+Reads every setting the API has. `.env.example` describes each one, `compose.yml` passes each one to the container, and the API's README and the deployment guide list them. `deployment-files.spec.ts` fails when any of the four has a different list.
 @param environment - The process's environment variables.
 @returns What each is set to, or its default when it's unset or blank.
 @throws A {@link RangeError} when one has a value the API can't use, rather than starting with something unexpected.
