@@ -149,7 +149,7 @@ A request's line holds its caller's IP address, which privacy laws can cover, bu
 The log belongs to the container, so it goes when the container is replaced: by an upgrade, a rollback or a changed setting. To keep it, save it first:
 
 ```sh
-docker compose logs --no-log-prefix api > api.log
+docker compose logs --no-log-prefix api > ~/polled-answer.log
 ```
 
 ## Choosing a version
