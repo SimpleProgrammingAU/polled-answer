@@ -42,7 +42,7 @@ EXPOSE 3000
 # 127.0.0.1 rather than localhost, which can mean ::1, where the API doesn't listen. Each check is a
 # request that no limit applies to and that isn't logged.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=1s --retries=3 \
-    CMD wget --quiet --output-document=/dev/null "http://127.0.0.1:${PORT:-3000}/health"
+	CMD wget --quiet --output-document=/dev/null "http://127.0.0.1:${PORT:-3000}/health"
 # Node itself, rather than `pnpm start`, so that it's the process Docker sends SIGTERM to, which lets
 # requests in flight finish (packages/api/README.md).
 CMD ["node", "packages/api/src/main.ts"]

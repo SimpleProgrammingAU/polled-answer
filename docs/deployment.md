@@ -6,8 +6,8 @@ For now, a deployment is the HTTP API alone: the voting methods, the scenarios a
 
 ## What you need
 
-- A server or computer with an x86-64 or ARM processor. The API uses about 50 MB of memory when nobody's asking for anything, and about 250 MB while it counts the largest requests it takes. It can't use more than 1 GB.
-- [Docker](https://docs.docker.com/engine/install/) 25 or later, with Compose, which comes with it.
+- A server or computer with an x86-64 or 64-bit ARM processor. The API uses about 50 MB of memory when nobody's asking for anything, and about 250 MB while it counts the largest requests it takes. It can't use more than 1 GB.
+- [Docker](https://docs.docker.com/engine/install/) 28 or later, with Compose, which comes with it. Before 28, other computers on the same network could reach a port that's meant for this one alone.
 - Git.
 - For anyone else to use it, a domain name and an [HTTPS proxy](#https).
 
@@ -20,7 +20,7 @@ cp .env.example .env
 docker compose up --detach --build --wait
 ```
 
-The last command builds the API's image from the clone, starts it, and waits until it answers. The first build takes a few minutes, most of them downloading. Then ask it for something:
+The last command builds the API's image from the clone, starts it, and waits until it answers. The first build takes a few minutes, most of them downloading. Then ask it for something, as `curl` does:
 
 ```sh
 curl http://127.0.0.1:3000/health
@@ -42,7 +42,7 @@ They're in `.env`, which starts as a copy of [`.env.example`](../.env.example). 
 | `PORT`            | Something else on the computer uses port 3000.                                                                                                                                                                 |
 | `TRUSTED_PROXIES` | There's another proxy in front of yours, such as a CDN, or the API [isn't only reached from this computer](#a-proxy-on-another-computer). The default covers both of the proxies [this guide sets up](#https). |
 
-A value the API can't use stops it starting, and `docker compose logs api` says what's wrong with it.
+A value the API can't use stops it starting, and `docker compose logs api` says what's wrong with it. A `PORT` that isn't a port is refused sooner, by Compose itself.
 
 For any other change to [`compose.yml`](../compose.yml), write a `compose.override.yml` beside it, holding only what's different. [Compose reads both](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/), and Git ignores yours, so it never gets in the way of an upgrade.
 
@@ -125,6 +125,8 @@ Every request then comes to your proxy from the CDN, so its addresses go in `TRU
 TRUSTED_PROXIES=10.213.77.0/24,198.51.100.0/24
 ```
 
+That's enough for nginx. Caddy replaces the CDN's `X-Forwarded-For` unless it's told to believe the CDN too, by its [`trusted_proxies`](https://caddyserver.com/docs/caddyfile/options#trusted-proxies) option. That takes a Caddyfile in place of the `command` above.
+
 ### A proxy on another computer
 
 The API must then be reachable from that computer, so publish its port on an address they share, such as a private network's, in `compose.override.yml`:
@@ -140,9 +142,15 @@ Set `TRUSTED_PROXIES` to the proxy's address alone. Keep everyone else from reac
 
 ## Logs
 
-`docker compose logs api` shows them, with `--follow` to keep watching. Each line is a JSON object. Every request gets two, one as it arrives and one when it's answered, except that `/health` gets one only when something goes wrong.
+`docker compose logs api` shows them, with `--follow` to keep watching. Each line is a JSON object. A request gets one as it arrives and one when it's answered, with another between them if it's refused. `/health` gets one only when something goes wrong.
 
 A request's line holds its caller's IP address, which privacy laws can cover, but never the ballots it sent. Docker keeps the last 50 MB, then drops the oldest.
+
+The log belongs to the container, so it goes when the container is replaced: by an upgrade, a rollback or a changed setting. To keep it, save it first:
+
+```sh
+docker compose logs --no-log-prefix api > api.log
+```
 
 ## Choosing a version
 
@@ -157,12 +165,19 @@ docker compose up --detach --build --wait
 ## Upgrading
 
 1. Read the changelog from your version to the new one. Before 1.0.0, any of them can change what the API accepts and answers.
-2. Get the new version, with the commands above or, on `main`, `git pull`.
+2. Get the new version, which doesn't start it yet. On `main`, that's `git pull`. For a version that was released:
+
+    ```sh
+    git fetch --tags
+    git checkout "@polledanswer/api@0.3.0"
+    ```
+
 3. Compare your `.env` with `.env.example`, for any new setting.
-4. Build it, with `--pull` to get the newest Node 26 too, then start it:
+4. Build it on the newest Node 26, fetch the newest version of anything in your `compose.override.yml`, such as Caddy, then start it all:
 
     ```sh
     docker compose build --pull
+    docker compose pull --ignore-buildable
     docker compose up --detach --wait
     ```
 
@@ -177,7 +192,7 @@ git checkout "@polledanswer/api@0.2.0"
 docker compose up --detach --build --wait
 ```
 
-Nothing is lost, since the API stores nothing. It forgets how much each address has used of its limits, as it does whenever it restarts.
+There's no data to lose, since the API stores none. It forgets how much each address has used of its limits, as it does whenever it restarts.
 
 ## Stopping
 

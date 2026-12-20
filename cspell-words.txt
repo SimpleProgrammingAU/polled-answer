@@ -60,6 +60,7 @@ Markus
 mattpocock
 mccune
 Mcnee
+memswap
 minimax
 misspelt
 mixnet

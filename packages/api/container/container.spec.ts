@@ -27,7 +27,7 @@ async function run(parameters: readonly string[], environment: NodeJS.ProcessEnv
 	return stdout;
 }
 
-// A port nobody is using, so that the test can run beside anything else.
+// A port nobody is using. The network's range is still compose.yml's, so a deployment on the same computer has to be stopped first.
 async function freePort(): Promise<number> {
 	const server = createServer().listen(0, '127.0.0.1');
 	await once(server, 'listening');
@@ -73,7 +73,7 @@ async function addressLogged(forwardedFor: string): Promise<string | undefined> 
 	const route = `/v1/methods?limit=1&cursor=${forwardedFor}`;
 	await ask(route, { headers: { 'X-Forwarded-For': forwardedFor } });
 	const logged = await logs();
-	const line = logged.split('\n').find((text) => text.includes(route));
+	const line = logged.split(/\r?\n/v).find((text) => text.includes(route));
 	return /"remoteAddress":"(?<address>[^"]+)"/v.exec(line ?? '')?.groups?.address;
 }
 
