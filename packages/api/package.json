@@ -12,6 +12,7 @@
 		"start": "node src/main.ts",
 		"check": "node ../../scripts/check-types.ts",
 		"test": "vitest run --coverage",
+		"test:container": "vitest run --config vitest.container.config.ts",
 		"gen:openapi": "node scripts/gen-openapi.ts && prettier --write openapi.json"
 	},
 	"devDependencies": {

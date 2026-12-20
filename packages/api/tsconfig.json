@@ -1,10 +1,16 @@
 {
-	// Type-checks sources, tests, scripts and the Vitest config. There is no build: `start` runs
-	// src/main.ts directly.
+	// Type-checks sources, tests, scripts, the container test and the Vitest configs. There is no
+	// build: `start` runs src/main.ts directly.
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
 		// For the version in package.json, which the OpenAPI document reports.
 		"resolveJsonModule": true
 	},
-	"include": ["src/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"]
+	"include": [
+		"src/**/*.ts",
+		"scripts/**/*.ts",
+		"container/**/*.ts",
+		"vitest.config.ts",
+		"vitest.container.config.ts"
+	]
 }
