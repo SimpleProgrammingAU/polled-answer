@@ -32,7 +32,17 @@ Either way, the release task runs the [golden tests](../../CONTRIBUTING.md#golde
 
 ## Deploying
 
-Nothing, yet. The packages aren't published, and nothing is deployed until [phase 4](../roadmap.md#phase-4-education-api-and-the-first-deployment) brings the first docker and nginx entries. A package release reaches its users as a git tag, made when its release task closes. So a pull request's `## Deploying` says "Nothing", unless it changes the git hooks, when each existing checkout runs `pnpm run prepare` once.
+The API runs on the production server, at `https://api.polledanswer.com`. It's built there from a release tag, never from `main`, so a merged change reaches its callers in two steps, each with a ticket:
+
+1. **A [package release](../../CONTRIBUTING.md#package-releases) of the API,** which tags the version. If the engine has changed since its own last release, it's released with the API or before it ([ADR 0011](../adr/0011-packages-versioned-independently-and-tagged.md)).
+2. **A migration entry in the docker repository,** which checks out that tag on the server, then builds and recreates the API's container. Its README says how it's set up, under `docker-compose.polled-answer.yml`.
+
+So a pull request's `## Deploying` says "Nothing", with that reason, except when it changes one of these:
+
+- **[`compose.yml`](../../compose.yml), or a setting.** The docker repository's fragment repeats what `compose.yml` sets, so it says what the next docker entry must change there.
+- **The git hooks.** Each existing checkout runs `pnpm run prepare` once.
+
+The nginx repository holds the API's vhost, and the placeholder page at `https://polledanswer.com`, so a change to either is an entry there. The packages aren't published, so a package release of any other package reaches its users as a git tag, made when its release task closes.
 
 ## Commit hook
 

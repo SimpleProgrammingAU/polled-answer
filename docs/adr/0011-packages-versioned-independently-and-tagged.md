@@ -14,6 +14,6 @@ status: accepted
 
 ## Consequences
 
-- The server deploys from `main`, which can hold engine code newer than the engine's last package release. That's harmless until phase 5, when results start to record the engine version. Phase 5 must make sure the deployed engine is always a version that was released, such as by releasing the engine before any deployment that changes it.
-- The API has the same gap from 1.0.0: a deployment from `main` can serve a contract that its `info.version` doesn't describe. Phase 5 must close it too, before the API's 1.0.0.
+- Production runs the tag of an API release, never `main`, so what it serves is what its `info.version` describes. The plan was first to deploy from `main` and close that gap in phase 5. KAN-523, the first deployment, closed it.
+- The commit an API release tags can still hold engine code newer than the engine's last release, and from phase 5 a result records the engine version that counted it. So an engine that has changed since its last release is released with the API, or before it.
 - Which corrected engine version a recount uses is decided in phase 5, and how the verifier gets the engine version a result names, in phase 6.
