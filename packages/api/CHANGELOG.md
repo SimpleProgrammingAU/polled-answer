@@ -15,6 +15,7 @@ Changes to the API, by `info.version`. Before 1.0.0, a breaking change can land 
 - The repository's `compose.yml` runs the API with Docker, and the [deployment guide](../../docs/deployment.md) says how to use it.
 - A request to `/health` is logged only when something goes wrong.
 - `unavailable`, a new error code with the status 503 and a `Retry-After`, for a count the API is too busy for, or had to stop. The API goes on answering everything else while it counts, and addresses with counts waiting take turns.
+- When it's asked to stop, the API answers a count that's still waiting with an `unavailable`, and closes any connection still open after 10 seconds, where it waited for every request to finish.
 - A request's body nests arrays and objects at most 16 deep. One that nests more is an `invalid_request`.
 - A connection on which nothing is sent or received for 2 minutes is closed.
 - A request that takes more than 30 seconds to arrive is a 408.
