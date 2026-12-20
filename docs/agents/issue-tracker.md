@@ -34,7 +34,7 @@ Either way, the release task runs the [golden tests](../../CONTRIBUTING.md#golde
 
 The API runs on the production server, at `https://api.polledanswer.com`. It's built there from a release tag, never from `main`, so a merged change reaches its callers in two steps, each with a ticket:
 
-1. **A [package release](../../CONTRIBUTING.md#package-releases) of the API,** which tags the version.
+1. **A [package release](../../CONTRIBUTING.md#package-releases) of the API,** which tags the version. If the engine has changed since its own last release, it's released with the API or before it ([ADR 0011](../adr/0011-packages-versioned-independently-and-tagged.md)).
 2. **A migration entry in the docker repository,** which checks out that tag on the server, then builds and recreates the API's container. Its README says how it's set up, under `docker-compose.polled-answer.yml`.
 
 So a pull request's `## Deploying` says "Nothing", with that reason, except when it changes one of these:
