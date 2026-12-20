@@ -2,7 +2,7 @@
 
 Changes to the API, by `info.version`. Before 1.0.0, a breaking change can land in `/v1` and is listed here ([API conventions](../../docs/api-conventions.md#paths-and-versions)).
 
-## Unreleased
+## 0.2.0
 
 - `GET /v1/methods` lists every voting method Polled Answer describes, in order of their identifiers, where the list was always empty. Each has its method family, its ballot type, whether it elects one or several, whether it's proportional, the voting criteria it passes and fails, with their sources, and its spec versions. Each spec version says whether the engine counts it, which parameters a poll sets and which values it fixes.
 - `GET /v1/scenarios`, which lists the scenarios, in order of their identifiers: ballots that show a phenomenon of voting methods, such as the spoiler effect, or that are a real election's. `GET /v1/scenarios/{scenarioId}` gives one in full. Each of its ballot sets has a `comparison` to send to `POST /v1/compare` as it is, and says what each voting method elects. An identifier that isn't a scenario's is a `not_found`.
