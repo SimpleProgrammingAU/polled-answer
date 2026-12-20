@@ -147,7 +147,7 @@ Each ballot set has an `id`, a `description`, its `options` and its `lotOrder`, 
 
 These choices hold for every scenario:
 
-- **Its voting methods** are every one the engine counts that elects one option and can count the ballots. One that only the lot order settles is left out, unless that's what the scenario shows.
+- **Its voting methods** are every one the engine counts that elects one option and can count the ballots. One whose winner depends on the lot order is left out, unless that's what the scenario shows.
 - **Plurality** counts only ballots written for a scenario, since the voters' [single-choice ballots](ballot-types/1.md#a-ranked-ballot-as-a-single-choice) are then known. A real election's ranked ballots are never converted for it.
 - **The options of ballots written for it** are everyday things rather than `alice` and `bob`, so that a reader can see why voters prefer what they do. When their numbers come from a cited work, the explanation says that only the options' names differ. A real election's keep the names they had.
 

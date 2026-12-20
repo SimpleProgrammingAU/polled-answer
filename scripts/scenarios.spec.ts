@@ -132,12 +132,37 @@ function ballotTypeOf(ballotSet: ScenarioBallotSet): string | undefined {
 	return electingOne.find(({ method }) => method === first?.rules.method)?.ballotType;
 }
 
-// The parameters a ballot set's ballots are counted with, whichever voting method counts them: what its rules set, all together, since each sets the same ones but for those its spec version fixes.
-function parametersOf(ballotSet: ScenarioBallotSet): ReadonlyMap<string, unknown> {
-	return new Map(ballotSet.counts.flatMap(({ rules }) => Object.entries(rules.parameters)));
+// The values a spec version fixes some of its ballot type's parameters at, by the parameter's identifier.
+function fixedBy(method: string, specVersion: number): Readonly<Record<string, unknown>> {
+	return specFile(method, String(specVersion), isSpecVersionFile).fixedParameters ?? {};
 }
 
-// Whether a spec version can count a ballot set's ballots, and elects an option without the lot order.
+// The parameters a ballot set's ballots are counted with, whichever voting method counts them: what each of its rules sets, with what its spec version fixes.
+function parametersOf(ballotSet: ScenarioBallotSet): ReadonlyMap<string, unknown> {
+	const each = ballotSet.counts.map(({ rules }) => {
+		const { method, specVersion, parameters } = rules;
+		return { ...fixedBy(method, specVersion), ...parameters };
+	});
+	return new Map(each.flatMap((parameters) => Object.entries(parameters)));
+}
+
+// Every order of some options.
+function ordersOf(options: readonly string[]): string[][] {
+	return options.length === 0
+		? [[]]
+		: options.flatMap((first) => {
+				const others = options.filter((option) => option !== first);
+				return ordersOf(others).map((rest) => [first, ...rest]);
+			});
+}
+
+// What settled each place in the ties that a count breaks.
+function settledIn({ trace }: Count): Set<string> {
+	const ties = trace.events.filter((event) => event.type === 'TieBroken');
+	return new Set(ties.flatMap(({ order }) => order.map(({ settledBy }) => settledBy)));
+}
+
+// Whether a spec version can count a ballot set's ballots, and elects the same options whatever the lot order.
 function isSettledBy(
 	{ method, specVersion, ballotType }: (typeof electingOne)[number],
 	ballotSet: ScenarioBallotSet,
@@ -145,15 +170,29 @@ function isSettledBy(
 	if (ballotType !== ballotTypeOf(ballotSet)) {
 		return false;
 	}
-	const { fixedParameters = {} } = specFile(method, String(specVersion), isSpecVersionFile);
 	const all = parametersOf(ballotSet);
-	const fixed = new Map(Object.entries(fixedParameters));
+	const fixed = new Map(Object.entries(fixedBy(method, specVersion)));
 	if (fixed.entries().some(([id, value]) => !isDeepStrictEqual(all.get(id), value))) {
 		return false;
 	}
 	const parameters = Object.fromEntries(all.entries().filter(([id]) => !fixed.has(id)));
-	const { trace } = counted(ballotSet, { method, specVersion, parameters });
-	return trace.events.every(({ type }) => type !== 'TieBroken');
+	const rules = { method, specVersion, parameters };
+	const first = counted(ballotSet, rules);
+	// A spec version's own rules can break a tie too, such as by an earlier round.
+	return (
+		!settledIn(first).has('lotOrder') ||
+		ordersOf(ballotSet.options).every((lotOrder) => {
+			const { elected } = counted({ ...ballotSet, lotOrder }, rules).result;
+			return isDeepStrictEqual(elected, first.result.elected);
+		})
+	);
+}
+
+// The voting methods that can count a ballot set, and elect the same options whatever the lot order.
+function settling(ballotSet: ScenarioBallotSet): string[] {
+	return electingOne
+		.filter((specVersion) => isSettledBy(specVersion, ballotSet))
+		.map(({ method }) => method);
 }
 
 const ballotSets = [...scenarios].flatMap(([scenario, { ballotSets: each }]) =>
@@ -172,6 +211,40 @@ const counts = ballotSets.flatMap(({ scenario, id, ballotSet }) => {
 	});
 });
 
+// The check that a scenario lists the right voting methods, on ballots that no scenario has yet.
+describe('isSettledBy', () => {
+	const options = ['a', 'b', 'c', 'd'];
+	const marked = { min: 1, max: 'all' };
+	const rules = { method: 'instant-runoff', specVersion: 1, parameters: { marked } };
+	// Listed under instant-runoff alone, whose rules don't say whether ballots can rank options equally, since its spec version fixes it.
+	const setOf = (...groups: [count: number, ballot: string[]][]): ScenarioBallotSet => {
+		return {
+			id: 'ranked',
+			description: 'Ballots.',
+			options,
+			lotOrder: options,
+			ballots: groups.map(([times, ballot]) => ({ count: times, ballot })),
+			counts: [{ rules, elected: ['a'] }],
+		};
+	};
+
+	it('accepts a count whose tie an earlier round breaks', () => {
+		const ballotSet = setOf([5, ['a']], [3, ['b', 'c']], [4, ['c']], [1, ['d', 'b', 'c']]);
+		expect(settledIn(counted(ballotSet, rules))).toStrictEqual(new Set(['rules']));
+		expect(settling(ballotSet)).toContain('instant-runoff');
+	});
+
+	it('accepts a count that elects the same option, whichever the lot order excludes first', () => {
+		const ballotSet = setOf([4, ['a']], [2, ['b', 'a']], [2, ['c', 'a']]);
+		expect(settledIn(counted(ballotSet, rules))).toContain('lotOrder');
+		expect(settling(ballotSet)).toContain('instant-runoff');
+	});
+
+	it('refuses a count whose winner the lot order decides', () => {
+		expect(settling(setOf([1, ['a']], [1, ['b']]))).toStrictEqual([]);
+	});
+});
+
 describe('every scenario', () => {
 	it.each(counts)(
 		'elects what it says: $scenario, $id, $method',
@@ -184,9 +257,7 @@ describe('every scenario', () => {
 		'is counted under every voting method that can: $scenario, $id',
 		({ scenario, ballotSet }) => {
 			const listed = new Set(ballotSet.counts.map(({ rules }) => rules.method));
-			const able = electingOne
-				.filter((specVersion) => isSettledBy(specVersion, ballotSet))
-				.map(({ method }) => method);
+			const able = settling(ballotSet);
 			// Copeland's tie is what the cycle shows.
 			const expected = scenario === 'condorcet-cycle' ? [...able, 'copeland'] : able;
 			expect(listed).toStrictEqual(new Set(expected));
