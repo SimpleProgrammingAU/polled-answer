@@ -2,10 +2,13 @@
 	"name": "Alaska special general election, 2022",
 	"shows": "A real election whose instant-runoff count eliminated the Condorcet winner first.",
 	"explanation": "Alaska filled its seat in the US House of Representatives by instant-runoff on 16 August 2022. Nick Begich had the fewest first choices and was eliminated first, and Mary Peltola then beat Sarah Palin. But more voters preferred Begich to Peltola than the other way round, and more preferred Begich to Palin, so Begich was the Condorcet winner. Borda and each Condorcet method elect Begich. It was a centre squeeze, and Palin was a spoiler too: without Palin, Begich would have beaten Peltola on these ballots. There's one ballot here for each 1,000 that counted: the number of ballots with each ranking, divided by 1,000 and rounded, which makes 189 ballots for the 188,582. Every voting method here elects the same candidate from them as it does from all of the ballots.",
-	"sources": [{ "reference": "graham-squire-and-mccune-2022", "at": "pp. 2–3" }],
+	"sources": [
+		{ "reference": "graham-squire-and-mccune-2022", "at": "pp. 2–3" },
+		{ "reference": "bristow-johnson-2023", "at": "pp. 10–11" }
+	],
 	"dataset": {
 		"goldenDataset": "alaska-special-general-election-2022",
-		"source": "https://doi.org/10.7910/DVN/AMK8PJ",
+		"url": "https://doi.org/10.7910/DVN/AMK8PJ",
 		"credit": "Deb Otis, FairVote",
 		"licence": {
 			"name": "Creative Commons CC0 1.0 Universal",

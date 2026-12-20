@@ -598,7 +598,7 @@ function referencesCheck(files: MethodsFiles): {
 }
 
 /** A reference that a JSON file in docs/methods/ cites, a catalogue entry or a scenario, with a JSON Pointer to the citation. */
-interface EntryCitation {
+interface SourceCitation {
 	/** Where the citation is in the file, such as `file/criteria/0/sources/1/reference`. */
 	readonly pointer: string;
 	/** The reference's identifier. */
@@ -611,7 +611,7 @@ Lists the references in a list of sources, read as `citationsOf` reads them.
 @param pointer - A JSON Pointer to the list, such as `file/proportional/sources`.
 @returns Each source's reference that's a string, with a JSON Pointer to it, in the list's order.
 */
-function sourceCitations(sources: unknown, pointer: string): EntryCitation[] {
+function sourceCitations(sources: unknown, pointer: string): SourceCitation[] {
 	return itemsIn(sources).flatMap((source, index) => {
 		const { reference } = fieldsIn(source);
 		return typeof reference === 'string'
@@ -622,11 +622,11 @@ function sourceCitations(sources: unknown, pointer: string): EntryCitation[] {
 
 /**
 Lists each reference that a catalogue entry or a scenario cites, with a JSON Pointer to the citation. It reads the file without today's schema, so that one from where the branch left the main branch, which an older schema accepted, can still be compared, and it leaves out a citation whose reference isn't a string.
-@param entry - The catalogue entry or scenario, as parsed, whatever its shape.
+@param contents - The catalogue entry or scenario, as parsed, whatever its shape.
 @returns The citations, in the file's order.
 */
-function citationsOf(entry: unknown): EntryCitation[] {
-	const { proportional, criteria, sources } = fieldsIn(entry);
+function citationsOf(contents: unknown): SourceCitation[] {
+	const { proportional, criteria, sources } = fieldsIn(contents);
 	return [
 		...sourceCitations(sources, 'file/sources'),
 		...sourceCitations(fieldsIn(proportional).sources, 'file/proportional/sources'),
@@ -1802,7 +1802,7 @@ function followedCitationsCheck(
 			const kind = citingFileKind(file);
 			return kind === undefined
 				? stalePageCitations(files.root, file, was, is, moved)
-				: staleEntryCitations(file, kind, was, is, moved);
+				: staleSourceCitations(file, kind, was, is, moved);
 		});
 }
 
@@ -1811,7 +1811,7 @@ Lists the references that citations cite.
 @param citations - The citations, as `citationsOf` lists them.
 @returns The references' identifiers.
 */
-function referencesCitedBy(citations: readonly EntryCitation[]): ReadonlySet<string> {
+function referencesCitedBy(citations: readonly SourceCitation[]): ReadonlySet<string> {
 	return new Set(citations.map(({ reference }) => reference));
 }
 
@@ -1824,7 +1824,7 @@ Checks that a catalogue entry or a scenario doesn't still cite a reference by an
 @param moved - Each identifier that's passed to another work, as `movedReferences` finds them.
 @returns A message for each citation of such an identifier, in the file's order, or none.
 */
-function staleEntryCitations(
+function staleSourceCitations(
 	file: string,
 	kind: string,
 	was: string,
@@ -1905,7 +1905,7 @@ function citationsUnchangedCheck(files: MethodsFiles): string[] {
 }
 
 /**
-Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds"): the ballot types and the tie-break framework, whose versions run from 1 with no gaps, the templates, the families, the voting criteria, the golden datasets, the reference list and the catalogue, with each voting method's spec versions. No merged version has changed since the branch left the main branch, nor has what a golden dataset holds once a merged spec version names it, and a merged spec version's normative sections cite the same references. No catalogue entry, scenario or page in docs/ still cites a reference by an identifier that's passed to another work since. Every family has a voting method, and every reference is cited by a catalogue entry or a scenario, or linked from a page in docs/. The scenarios' own rules are in scripts/lib/scenarios.ts. Those two are checked only once every catalogue entry can be read, so that a problem in an entry isn't reported again as a family or a reference that nothing uses.
+Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds"): the ballot types and the tie-break framework, whose versions run from 1 with no gaps, the templates, the families, the voting criteria, the golden datasets, the reference list and the catalogue, with each voting method's spec versions. No merged version has changed since the branch left the main branch, nor has what a golden dataset holds once a merged spec version names it, and a merged spec version's normative sections cite the same references. No catalogue entry, scenario or page in docs/ still cites a reference by an identifier that's passed to another work since. Every family has a voting method, and every reference is cited by a catalogue entry or a scenario, or linked from a page in docs/. Those two are checked only once every catalogue entry can be read, so that a problem in an entry isn't reported again as a family or a reference that nothing uses. The scenarios' own rules are in scripts/lib/scenarios.ts.
 @param files - The files the check reads.
 @returns A message for each problem, or none.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.

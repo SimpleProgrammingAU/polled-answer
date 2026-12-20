@@ -1,7 +1,7 @@
 {
 	"name": "Centre squeeze",
 	"shows": "Instant-runoff can eliminate an option that most voters prefer to each of the others.",
-	"explanation": "Twelve people who share an office vote on its temperature. Five want 24°, four want 18° and three want 21°, which is everyone else's second choice. Eight of the twelve prefer 21° to 18°, and seven prefer it to 24°, so 21° would beat either one on its own. But it has the fewest first choices, so instant-runoff eliminates it first. Its three ballots then count for 18°, which wins 7 to 5. That's a centre squeeze: the option in the middle loses its first choices to the options on either side of it. Borda and the Condorcet methods elect 21°, since they count where every ballot ranks it. Plurality counts only first choices, and elects 24°, which seven of the twelve rank last.",
+	"explanation": "Twelve people who share an office vote on its temperature. Five want 24°, four want 18° and three want 21°, which is everyone else's second choice. Eight of the twelve prefer 21° to 18°, and seven prefer it to 24°, so 21° would beat either one on its own. But it has the fewest first choices, so instant-runoff eliminates it first. Its three ballots then count for 18°, which wins 7 to 5. That's a centre squeeze: the option in the middle loses its first choices to the options on either side of it. Borda elects 21° because of where every ballot ranks it, and the Condorcet methods because it beats each of the others one at a time. Plurality counts only first choices, and elects 24°, which seven of the twelve rank last.",
 	"sources": [
 		{ "reference": "bristow-johnson-2023", "at": "pp. 10–11" },
 		{ "reference": "tideman-1987", "at": "p. 186" },

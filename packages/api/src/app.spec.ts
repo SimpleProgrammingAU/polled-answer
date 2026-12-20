@@ -348,7 +348,7 @@ describe('openapi.json', () => {
 			sources: [source],
 			dataset: {
 				goldenDataset: 'outing',
-				source: 'https://example.com/',
+				url: 'https://example.com/',
 				credit: 'Doe',
 				licence,
 				changes: 'None.',

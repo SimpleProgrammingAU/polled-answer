@@ -89,13 +89,13 @@
 			},
 			"Dataset": {
 				"type": "object",
-				"required": ["goldenDataset", "source", "credit", "licence", "changes"],
+				"required": ["goldenDataset", "url", "credit", "licence", "changes"],
 				"properties": {
 					"goldenDataset": {
 						"type": "string",
 						"description": "The golden dataset's identifier, from docs/methods/datasets.md."
 					},
-					"source": {
+					"url": {
 						"type": "string",
 						"description": "Where the original ballots are."
 					},

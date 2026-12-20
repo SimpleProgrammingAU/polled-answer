@@ -35,7 +35,7 @@ export const Dataset = Type.Object(
 			description: "The golden dataset's identifier, from docs/methods/datasets.md.",
 		}),
 		/** Where the original ballots are. */
-		source: Type.String({ description: 'Where the original ballots are.' }),
+		url: Type.String({ description: 'Where the original ballots are.' }),
 		/** Who to credit for them. */
 		credit: Type.String({ description: 'Who to credit for them.' }),
 		/** The terms they're under. */

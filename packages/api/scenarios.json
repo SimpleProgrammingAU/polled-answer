@@ -10,11 +10,17 @@
 				"citation": "Graham-Squire, A., & McCune, D. (2022). A mathematical analysis of the 2022 Alaska special election for US House. arXiv. https://arxiv.org/abs/2209.04764v3",
 				"url": "https://arxiv.org/abs/2209.04764v3",
 				"at": "pp. 2–3"
+			},
+			{
+				"id": "bristow-johnson-2023",
+				"citation": "Bristow-Johnson, R. (2023). The failure of instant runoff voting to accomplish the very purpose for which it was adopted: An object lesson in Burlington Vermont. Vermont General Assembly. https://legislature.vermont.gov/Documents/2024/WorkGroups/Senate%20Government%20Operations/Bills/S.32/Witness%20Documents/S.32~Robert%20Bristow-Johnson~Paper%20on%20The%20Failure%20of%20Instant%20Runoff%20Voting~2-7-2023.pdf",
+				"url": "https://legislature.vermont.gov/Documents/2024/WorkGroups/Senate%20Government%20Operations/Bills/S.32/Witness%20Documents/S.32~Robert%20Bristow-Johnson~Paper%20on%20The%20Failure%20of%20Instant%20Runoff%20Voting~2-7-2023.pdf",
+				"at": "pp. 10–11"
 			}
 		],
 		"dataset": {
 			"goldenDataset": "alaska-special-general-election-2022",
-			"source": "https://doi.org/10.7910/DVN/AMK8PJ",
+			"url": "https://doi.org/10.7910/DVN/AMK8PJ",
 			"credit": "Deb Otis, FairVote",
 			"licence": { "name": "Creative Commons CC0 1.0 Universal", "url": "https://creativecommons.org/publicdomain/zero/1.0/" },
 			"changes": "Polled Answer changed the ballots on 20 December 2026. It read each one's ranking as the official count did, left out the ballots that couldn't count, and kept one ballot for each 1,000."
@@ -56,7 +62,7 @@
 		"id": "centre-squeeze",
 		"name": "Centre squeeze",
 		"shows": "Instant-runoff can eliminate an option that most voters prefer to each of the others.",
-		"explanation": "Twelve people who share an office vote on its temperature. Five want 24°, four want 18° and three want 21°, which is everyone else's second choice. Eight of the twelve prefer 21° to 18°, and seven prefer it to 24°, so 21° would beat either one on its own. But it has the fewest first choices, so instant-runoff eliminates it first. Its three ballots then count for 18°, which wins 7 to 5. That's a centre squeeze: the option in the middle loses its first choices to the options on either side of it. Borda and the Condorcet methods elect 21°, since they count where every ballot ranks it. Plurality counts only first choices, and elects 24°, which seven of the twelve rank last.",
+		"explanation": "Twelve people who share an office vote on its temperature. Five want 24°, four want 18° and three want 21°, which is everyone else's second choice. Eight of the twelve prefer 21° to 18°, and seven prefer it to 24°, so 21° would beat either one on its own. But it has the fewest first choices, so instant-runoff eliminates it first. Its three ballots then count for 18°, which wins 7 to 5. That's a centre squeeze: the option in the middle loses its first choices to the options on either side of it. Borda elects 21° because of where every ballot ranks it, and the Condorcet methods because it beats each of the others one at a time. Plurality counts only first choices, and elects 24°, which seven of the twelve rank last.",
 		"sources": [
 			{
 				"id": "bristow-johnson-2023",
@@ -164,11 +170,11 @@
 		"id": "debian-2006",
 		"name": "Debian Project Leader election, 2006",
 		"shows": "Borda and the Condorcet methods can elect different options from the same real ballots.",
-		"explanation": "Debian's developers elected their project leader in April 2006 from seven candidates and None of the Above. A ballot could rank candidates equally, or leave them unranked. Anthony Towns beats every other candidate one at a time, though Steve McIntyre by only 190 ballots to 184, so each Condorcet method elects Towns, as Debian's own count did. Borda elects McIntyre, with a score of 1,347 to Towns's 1,286. A Borda score adds up how many ballots rank a candidate above each of the others, less how many rank it below, so a large win counts for more than a narrow one. Instant-runoff can't count these ballots, since each ballot counts for one candidate at a time, and 158 of the 421 rank some equally.",
+		"explanation": "Debian's developers elected their project leader in April 2006 from seven candidates and None of the Above. A ballot could rank options equally, or leave them unranked. Anthony Towns beats every other option one at a time, though Steve McIntyre by only 190 ballots to 184, so each Condorcet method elects Towns, as Debian's own count did. Borda elects McIntyre, with a score of 1,347 to Towns's 1,286. A Borda score adds up how many ballots rank an option above each of the others, less how many rank it below, so a large win counts for more than a narrow one. Instant-runoff can't count these ballots, since each ballot counts for one option at a time, and 158 of the 421 rank some equally.",
 		"sources": [{ "id": "debian-2006", "citation": "Debian. (2006). Debian Project Leader elections 2006. https://www.debian.org/vote/2006/vote_002", "url": "https://www.debian.org/vote/2006/vote_002" }],
 		"dataset": {
 			"goldenDataset": "debian-project-leader-election-2006",
-			"source": "https://www.debian.org/vote/2006/vote_002_tally.txt",
+			"url": "https://www.debian.org/vote/2006/vote_002_tally.txt",
 			"credit": "The Debian project",
 			"licence": {
 				"name": "Open Publication License, Draft v1.0 or later",
@@ -180,7 +186,7 @@
 		"ballotSets": [
 			{
 				"id": "all-ballots",
-				"description": "All 421 ballots. Candidates ranked equally are in a group of their own.",
+				"description": "All 421 ballots. Options ranked equally are in a group of their own.",
 				"options": ["Jeroen van Wolffelaar", "Ari Pollak", "Steve McIntyre", "Anthony Towns", "Andreas Schuldei", "Jonathan aka Ted Walther", "Bill Allombert", "None of the Above"],
 				"lotOrder": ["Jeroen van Wolffelaar", "Ari Pollak", "Steve McIntyre", "Anthony Towns", "Andreas Schuldei", "Jonathan aka Ted Walther", "Bill Allombert", "None of the Above"],
 				"ballots": [
@@ -623,10 +629,9 @@
 				"options": ["Beach", "Forest", "River"],
 				"lotOrder": ["Beach", "Forest", "River"],
 				"ballots": [
-					{ "count": 6, "ballot": ["Beach", "Forest", "River"] },
+					{ "count": 8, "ballot": ["Beach", "Forest", "River"] },
 					{ "count": 5, "ballot": ["River", "Beach", "Forest"] },
-					{ "count": 4, "ballot": ["Forest", "River", "Beach"] },
-					{ "count": 2, "ballot": ["Beach", "Forest", "River"] }
+					{ "count": 4, "ballot": ["Forest", "River", "Beach"] }
 				],
 				"counts": [
 					{ "rules": { "method": "instant-runoff", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" } } }, "elected": ["River"] },
@@ -690,7 +695,7 @@
 	{
 		"id": "spoiler-effect",
 		"name": "Spoiler effect",
-		"shows": "Under Plurality, an option that can't win can change which option does.",
+		"shows": "Under Plurality, an option that loses can change which option wins.",
 		"explanation": "Twenty-one students choose a class outing. Ten want the museum. The other eleven would rather see animals: nine like the zoo best and two the aquarium, and all eleven prefer either to the museum. With all three options, Plurality elects the museum, with 10 ballots to the zoo's 9 and the aquarium's 2. Without the aquarium, its two voters mark the zoo, which wins 11 to 10. So the aquarium is a spoiler: an option that loses, but whose removal changes the winner. When the same students rank all three options, instant-runoff eliminates the aquarium first, its two ballots count for the zoo, and the zoo wins. Borda and the Condorcet methods elect the zoo too. Ranking the options doesn't always prevent a spoiler, though: Alaska's election of 2022 had one under instant-runoff.",
 		"sources": [
 			{

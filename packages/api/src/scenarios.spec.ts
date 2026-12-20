@@ -63,7 +63,7 @@ describe('GET /v1/scenarios', () => {
 		const { items } = await page(api);
 		expect(items.find(({ id }) => id === 'debian-2006')?.dataset).toEqual({
 			goldenDataset: 'debian-project-leader-election-2006',
-			source: 'https://www.debian.org/vote/2006/vote_002_tally.txt',
+			url: 'https://www.debian.org/vote/2006/vote_002_tally.txt',
 			credit: 'The Debian project',
 			licence: {
 				name: 'Open Publication License, Draft v1.0 or later',

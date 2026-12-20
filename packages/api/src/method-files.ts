@@ -3,6 +3,8 @@
 
 // The shapes of the machine-readable files in docs/methods/, which hold only values (ADR 0012): the ballot types' `<n>.json`, each family's `<family>.json`, each voting method's catalogue entry, `method.json`, and its spec versions' `<n>.json`, the reference list, `references.json`, and each scenario's `<scenario>.json`. `pnpm check:methods` checks the files against them, `pnpm gen:catalogue` makes what `GET /methods` serves from them (catalogue.ts), and `pnpm gen:scenarios` what `GET /scenarios` does (scenario.ts).
 
+import { isDeepStrictEqual } from 'node:util';
+
 import { Ajv2020, type DefinedError, type ValidateFunction } from 'ajv/dist/2020.js';
 import { Type, type Static, type TSchema } from 'typebox';
 
@@ -688,7 +690,7 @@ export const ScenarioDataset = Type.Object(
 		/** The golden dataset's identifier, from `datasets.md`. */
 		goldenDataset: identifier("The golden dataset's identifier, from `datasets.md`."),
 		/** Where the original ballots are. */
-		source: url,
+		url,
 		/** Who to credit for them. */
 		credit: text('Who to credit for them.'),
 		/** The terms they're under. */
@@ -833,6 +835,23 @@ function repeatedValueErrors(
 		return first === index
 			? []
 			: [`${pointerTo(index)} repeats "${value}", from ${pointerTo(first)}.`];
+	});
+}
+
+/**
+Finds the ballots that a ballot set writes more than once, rather than with how many there are of them. An object's scores are compared in any order, and an array's options in theirs.
+@param groups - Each ballot, with how many there are of it.
+@param pointer - A JSON Pointer to the groups, for the messages.
+@returns A message for each ballot after its first appearance, or none.
+*/
+function repeatedBallotErrors(groups: readonly BallotGroup[], pointer: string): string[] {
+	return groups.flatMap(({ ballot }, index) => {
+		const first = groups.findIndex((group) => isDeepStrictEqual(group.ballot, ballot));
+		return first === index
+			? []
+			: [
+					`${pointer}/${String(index)}/ballot is the same as ${pointer}/${String(first)}/ballot. Write it once, with how many there are of it.`,
+				];
 	});
 }
 
@@ -1205,7 +1224,7 @@ export function isScenarioFile(value: unknown): value is ScenarioFile {
 }
 
 /**
-Checks a scenario, as parsed from its JSON. It must have {@link ScenarioFile}'s shape, and no two of its ballot sets share an identifier. The scenarios' tests check the rest, by counting them.
+Checks a scenario, as parsed from its JSON. It must have {@link ScenarioFile}'s shape, no two of its ballot sets share an identifier, and each of them writes each different ballot once. The scenarios' tests check the rest, by counting them.
 @param file - The file's contents, parsed.
 @returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
 @example
@@ -1216,10 +1235,16 @@ scenarioFileErrors(scenario); // ['file/ballotSets/1/id repeats "ranked", from f
 ```
 */
 export function scenarioFileErrors(file: unknown): string[] {
-	return isScenarioFile(file)
-		? repeatedValueErrors(
-				file.ballotSets.map(({ id }) => id),
-				(index) => `file/ballotSets/${String(index)}/id`,
-			)
-		: schemaErrors(validateScenario, file);
+	if (!isScenarioFile(file)) {
+		return schemaErrors(validateScenario, file);
+	}
+	return [
+		...repeatedValueErrors(
+			file.ballotSets.map(({ id }) => id),
+			(index) => `file/ballotSets/${String(index)}/id`,
+		),
+		...file.ballotSets.flatMap(({ ballots }, index) =>
+			repeatedBallotErrors(ballots, `file/ballotSets/${String(index)}/ballots`),
+		),
+	];
 }

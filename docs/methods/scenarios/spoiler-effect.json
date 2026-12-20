@@ -1,6 +1,6 @@
 {
 	"name": "Spoiler effect",
-	"shows": "Under Plurality, an option that can't win can change which option does.",
+	"shows": "Under Plurality, an option that loses can change which option wins.",
 	"explanation": "Twenty-one students choose a class outing. Ten want the museum. The other eleven would rather see animals: nine like the zoo best and two the aquarium, and all eleven prefer either to the museum. With all three options, Plurality elects the museum, with 10 ballots to the zoo's 9 and the aquarium's 2. Without the aquarium, its two voters mark the zoo, which wins 11 to 10. So the aquarium is a spoiler: an option that loses, but whose removal changes the winner. When the same students rank all three options, instant-runoff eliminates the aquarium first, its two ballots count for the zoo, and the zoo wins. Borda and the Condorcet methods elect the zoo too. Ranking the options doesn't always prevent a spoiler, though: Alaska's election of 2022 had one under instant-runoff.",
 	"sources": [{ "reference": "graham-squire-and-mccune-2022", "at": "p. 3" }],
 	"ballotSets": [

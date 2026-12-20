@@ -750,7 +750,7 @@ describe('scenarioFileErrors', () => {
 	};
 	const dataset = {
 		goldenDataset: 'debian-project-leader-election-2006',
-		source: 'https://example.com/ballots',
+		url: 'https://example.com/ballots',
 		credit: 'Debian',
 		licence: { name: 'A licence', url: 'https://example.com/', notice: 'Keep this.' },
 		changes: 'None.',
@@ -804,6 +804,22 @@ describe('scenarioFileErrors', () => {
 			'a licence with no link',
 			{ dataset: { ...dataset, licence: { name: 'A licence' } } },
 			'file/dataset/licence/url is missing.',
+		],
+		[
+			'a ballot written twice',
+			{
+				ballotSets: [
+					{
+						...ballotSet,
+						ballots: [
+							{ count: 2, ballot: { Zoo: 5, Museum: 1 } },
+							{ count: 1, ballot: { Zoo: 4, Museum: 1 } },
+							{ count: 1, ballot: { Museum: 1, Zoo: 5 } },
+						],
+					},
+				],
+			},
+			'file/ballotSets/0/ballots/2/ballot is the same as file/ballotSets/0/ballots/0/ballot. Write it once, with how many there are of it.',
 		],
 		[
 			'two ballot sets with one identifier',

@@ -28,10 +28,9 @@
 			"options": ["Beach", "Forest", "River"],
 			"lotOrder": ["Beach", "Forest", "River"],
 			"ballots": [
-				{ "count": 6, "ballot": ["Beach", "Forest", "River"] },
+				{ "count": 8, "ballot": ["Beach", "Forest", "River"] },
 				{ "count": 5, "ballot": ["River", "Beach", "Forest"] },
-				{ "count": 4, "ballot": ["Forest", "River", "Beach"] },
-				{ "count": 2, "ballot": ["Beach", "Forest", "River"] }
+				{ "count": 4, "ballot": ["Forest", "River", "Beach"] }
 			],
 			"counts": [
 				{ "rules": { "method": "instant-runoff", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" } } }, "elected": ["River"] },

@@ -10,10 +10,13 @@ import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
 import {
+	isCatalogueEntry,
 	isScenarioFile,
+	isSpecVersionFile,
 	type ScenarioBallotSet,
 	type ScenarioRules,
 } from '../packages/api/src/method-files.ts';
+import { ballotsIn } from '../packages/api/src/scenario.ts';
 import {
 	count,
 	countedSpecVersions,
@@ -22,10 +25,27 @@ import {
 } from '../packages/engine/src/count.ts';
 import { readText } from './lib/workspace.ts';
 
-const directory = path.resolve(import.meta.dirname, '..', 'docs', 'methods', 'scenarios');
+const methodsDirectory = path.resolve(import.meta.dirname, '..', 'docs', 'methods');
+const directory = path.join(methodsDirectory, 'scenarios');
 
-// The voting methods that elect one option, by the ballot type each counts, of those the engine counts.
-const electingOne = countedSpecVersions.filter(({ method }) => method !== 'au-stv-senate');
+// A voting method's catalogue entry or one of its spec versions, from docs/methods/specs/.
+function specFile<Value>(
+	method: string,
+	name: string,
+	hasShape: (value: unknown) => value is Value,
+): Value {
+	const file = path.join(methodsDirectory, 'specs', method, `${name}.json`);
+	const value: unknown = JSON.parse(readText(file));
+	if (!hasShape(value)) {
+		throw new TypeError(`${file} doesn't have its shape.`);
+	}
+	return value;
+}
+
+// The spec versions the engine counts whose voting method elects one option.
+const electingOne = countedSpecVersions.filter(
+	({ method }) => specFile(method, 'method', isCatalogueEntry).elects === 'one',
+);
 
 const scenarios = new Map(
 	readdirSync(directory).map((name) => {
@@ -37,16 +57,16 @@ const scenarios = new Map(
 	}),
 );
 
-// Every ballot of a ballot set, one by one.
-function ballotsOf({ ballots }: ScenarioBallotSet): unknown[] {
-	return ballots.flatMap(({ count: times, ballot }) =>
-		Array.from({ length: times }, () => ballot),
-	);
-}
-
 // A ballot set's ranked ballots, one by one, each ranking one option at a time.
 function rankingsOf(ballotSet: ScenarioBallotSet): string[][] {
-	return ballotsOf(ballotSet) as string[][];
+	return ballotsIn(ballotSet.ballots) as string[][];
+}
+
+// How many ballots have each ranking, written as `Beach > Forest`.
+function totalsOf(ballotSet: ScenarioBallotSet): ReadonlyMap<string, number> {
+	return new Map(
+		ballotSet.ballots.map((group) => [(group.ballot as string[]).join(' > '), group.count]),
+	);
 }
 
 // Counts a ballot set under some rules, as the sandbox does.
@@ -55,7 +75,7 @@ function counted(ballotSet: ScenarioBallotSet, rules: ScenarioRules): Count {
 	return count({
 		rules,
 		options,
-		ballots: ballotsOf(ballotSet),
+		ballots: ballotsIn(ballotSet.ballots),
 		lotOrder,
 	} as unknown as CountInput);
 }
@@ -106,27 +126,33 @@ function firstChoices(ballots: readonly (string | readonly string[])[]): Map<str
 	return totals;
 }
 
-// The ballot type a voting method counts.
-function ballotTypeOf(method: string | undefined): string | undefined {
-	return electingOne.find((each) => each.method === method)?.ballotType;
+// The ballot type that the voting methods a ballot set is counted under share.
+function ballotTypeOf(ballotSet: ScenarioBallotSet): string | undefined {
+	const [first] = ballotSet.counts;
+	return electingOne.find(({ method }) => method === first?.rules.method)?.ballotType;
 }
 
-// Whether a voting method counts a ballot set's ballot type, can count its ballots, and elects an option without the lot order. Each ballot set's rules all set the same parameters, but for instant-runoff's, which fix `equalRankings` at `false`.
-function isSettledBy(method: string, ballotSet: ScenarioBallotSet): boolean {
-	const [first] = ballotSet.counts;
-	if (ballotTypeOf(method) !== ballotTypeOf(first?.rules.method)) {
+// The parameters a ballot set's ballots are counted with, whichever voting method counts them: what its rules set, all together, since each sets the same ones but for those its spec version fixes.
+function parametersOf(ballotSet: ScenarioBallotSet): ReadonlyMap<string, unknown> {
+	return new Map(ballotSet.counts.flatMap(({ rules }) => Object.entries(rules.parameters)));
+}
+
+// Whether a spec version can count a ballot set's ballots, and elects an option without the lot order.
+function isSettledBy(
+	{ method, specVersion, ballotType }: (typeof electingOne)[number],
+	ballotSet: ScenarioBallotSet,
+): boolean {
+	if (ballotType !== ballotTypeOf(ballotSet)) {
 		return false;
 	}
-	const { marked, equalRankings } = Object.assign(
-		{},
-		...ballotSet.counts.map(({ rules }) => rules.parameters),
-	) as Readonly<Record<string, unknown>>;
-	if (method === 'instant-runoff' && equalRankings === true) {
+	const { fixedParameters = {} } = specFile(method, String(specVersion), isSpecVersionFile);
+	const all = parametersOf(ballotSet);
+	const fixed = new Map(Object.entries(fixedParameters));
+	if (fixed.entries().some(([id, value]) => !isDeepStrictEqual(all.get(id), value))) {
 		return false;
 	}
-	const ranked = method === 'instant-runoff' ? { marked } : { marked, equalRankings };
-	const parameters = method === 'plurality' ? {} : ranked;
-	const { trace } = counted(ballotSet, { method, specVersion: 1, parameters });
+	const parameters = Object.fromEntries(all.entries().filter(([id]) => !fixed.has(id)));
+	const { trace } = counted(ballotSet, { method, specVersion, parameters });
 	return trace.events.every(({ type }) => type !== 'TieBroken');
 }
 
@@ -159,8 +185,8 @@ describe('every scenario', () => {
 		({ scenario, ballotSet }) => {
 			const listed = new Set(ballotSet.counts.map(({ rules }) => rules.method));
 			const able = electingOne
-				.map(({ method }) => method)
-				.filter((method) => isSettledBy(method, ballotSet));
+				.filter((specVersion) => isSettledBy(specVersion, ballotSet))
+				.map(({ method }) => method);
 			// Copeland's tie is what the cycle shows.
 			const expected = scenario === 'condorcet-cycle' ? [...able, 'copeland'] : able;
 			expect(listed).toStrictEqual(new Set(expected));
@@ -184,8 +210,10 @@ describe('spoiler-effect', () => {
 
 	it('has the same voters in each ballot set', () => {
 		const rankings = rankingsOf(ranked);
-		expect(firstChoices(ballotsOf(all) as string[])).toStrictEqual(firstChoices(rankings));
-		expect(firstChoices(ballotsOf(without) as string[])).toStrictEqual(
+		expect(firstChoices(ballotsIn(all.ballots) as string[])).toStrictEqual(
+			firstChoices(rankings),
+		);
+		expect(firstChoices(ballotsIn(without.ballots) as string[])).toStrictEqual(
 			firstChoices(
 				rankings.map((ballot) => ballot.filter((option) => option !== 'Aquarium')),
 			),
@@ -233,22 +261,23 @@ describe('monotonicity-failure', () => {
 	const after = ballotSetOf('monotonicity-failure', 'after');
 
 	it("makes instant-runoff's winner lose by moving it up on two ballots, and changing nothing else", () => {
-		const winner = electedBy(before, 'instant-runoff');
-		expect(winner).toBe('Beach');
+		expect(electedBy(before, 'instant-runoff')).toBe('Beach');
 		expect(electedBy(after, 'instant-runoff')).toBe('River');
-		const was = rankingsOf(before);
-		const is = rankingsOf(after);
-		expect(is).toHaveLength(was.length);
-		const moved = was.flatMap((ballot, index) => {
-			const now = is[index] ?? [];
-			return isDeepStrictEqual(ballot, now) ? [] : [{ ballot, now }];
-		});
-		expect(moved).toHaveLength(2);
-		for (const { ballot, now } of moved) {
-			expect(now.indexOf(String(winner))).toBeLessThan(ballot.indexOf(String(winner)));
-			const others = (each: readonly string[]) => each.filter((option) => option !== winner);
-			expect(others(now)).toStrictEqual(others(ballot));
-		}
+		expect(after.options).toStrictEqual(before.options);
+		expect(after.lotOrder).toStrictEqual(before.lotOrder);
+		const was = totalsOf(before);
+		const is = totalsOf(after);
+		const rankings = new Set(was.keys());
+		const changes = [...rankings.union(is)]
+			.map((ballot) => [ballot, (is.get(ballot) ?? 0) - (was.get(ballot) ?? 0)] as const)
+			.filter(([, change]) => change !== 0);
+		// The two ballots rank the other options in the same order as before.
+		expect(new Map(changes)).toStrictEqual(
+			new Map([
+				['Forest > Beach > River', -2],
+				['Beach > Forest > River', 2],
+			]),
+		);
 	});
 });
 
@@ -277,7 +306,7 @@ describe('debian-2006', () => {
 
 describe.each(['centre-squeeze', 'same-ballots-different-winners'])('%s', (scenario) => {
 	it("has single-choice ballots that mark the same voters' first choices", () => {
-		const single = ballotsOf(ballotSetOf(scenario, 'single-choice')) as string[];
+		const single = ballotsIn(ballotSetOf(scenario, 'single-choice').ballots) as string[];
 		const rankings = rankingsOf(ballotSetOf(scenario, 'ranked'));
 		expect(firstChoices(single)).toStrictEqual(firstChoices(rankings));
 	});

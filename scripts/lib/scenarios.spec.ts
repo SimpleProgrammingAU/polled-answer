@@ -30,7 +30,7 @@ const scenario = {
 };
 const dataset = {
 	goldenDataset: 'debian-2006',
-	source: 'https://example.com/ballots',
+	url: 'https://example.com/ballots',
 	credit: 'Debian',
 	licence: { name: 'A licence', url: 'https://example.com/licence' },
 	changes: 'None.',

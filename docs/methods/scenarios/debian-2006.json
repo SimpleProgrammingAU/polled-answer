@@ -1,11 +1,11 @@
 {
 	"name": "Debian Project Leader election, 2006",
 	"shows": "Borda and the Condorcet methods can elect different options from the same real ballots.",
-	"explanation": "Debian's developers elected their project leader in April 2006 from seven candidates and None of the Above. A ballot could rank candidates equally, or leave them unranked. Anthony Towns beats every other candidate one at a time, though Steve McIntyre by only 190 ballots to 184, so each Condorcet method elects Towns, as Debian's own count did. Borda elects McIntyre, with a score of 1,347 to Towns's 1,286. A Borda score adds up how many ballots rank a candidate above each of the others, less how many rank it below, so a large win counts for more than a narrow one. Instant-runoff can't count these ballots, since each ballot counts for one candidate at a time, and 158 of the 421 rank some equally.",
+	"explanation": "Debian's developers elected their project leader in April 2006 from seven candidates and None of the Above. A ballot could rank options equally, or leave them unranked. Anthony Towns beats every other option one at a time, though Steve McIntyre by only 190 ballots to 184, so each Condorcet method elects Towns, as Debian's own count did. Borda elects McIntyre, with a score of 1,347 to Towns's 1,286. A Borda score adds up how many ballots rank an option above each of the others, less how many rank it below, so a large win counts for more than a narrow one. Instant-runoff can't count these ballots, since each ballot counts for one option at a time, and 158 of the 421 rank some equally.",
 	"sources": [{ "reference": "debian-2006" }],
 	"dataset": {
 		"goldenDataset": "debian-project-leader-election-2006",
-		"source": "https://www.debian.org/vote/2006/vote_002_tally.txt",
+		"url": "https://www.debian.org/vote/2006/vote_002_tally.txt",
 		"credit": "The Debian project",
 		"licence": {
 			"name": "Open Publication License, Draft v1.0 or later",
@@ -17,7 +17,7 @@
 	"ballotSets": [
 		{
 			"id": "all-ballots",
-			"description": "All 421 ballots. Candidates ranked equally are in a group of their own.",
+			"description": "All 421 ballots. Options ranked equally are in a group of their own.",
 			"options": ["Jeroen van Wolffelaar", "Ari Pollak", "Steve McIntyre", "Anthony Towns", "Andreas Schuldei", "Jonathan aka Ted Walther", "Bill Allombert", "None of the Above"],
 			"lotOrder": ["Jeroen van Wolffelaar", "Ari Pollak", "Steve McIntyre", "Anthony Towns", "Andreas Schuldei", "Jonathan aka Ted Walther", "Bill Allombert", "None of the Above"],
 			"ballots": [
