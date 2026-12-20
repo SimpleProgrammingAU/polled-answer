@@ -5,6 +5,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import scenario from '../../../docs/methods/scenarios/debian-2006.json' with { type: 'json' };
 import { readText } from '../../../scripts/lib/workspace.ts';
 import type { CountValue, RankedBallot } from '../src/count.ts';
 import {
@@ -22,6 +23,7 @@ import {
 import { readDebianTally, type DebianTally } from './lib/debian.ts';
 import { goldenFile } from './lib/files.ts';
 import { goldenTests, type SpecVersionKey } from './lib/golden-tests.ts';
+import { groupedBallots, scaledBallots } from './lib/scenarios.ts';
 
 const golden = goldenTests['debian-project-leader-election-2006'];
 const { dataset, specVersions } = golden;
@@ -159,6 +161,13 @@ describe(dataset, () => {
 		expect(poll.ballots.filter((ballot) => marks(ballot) === poll.options.length).length).toBe(
 			294,
 		);
+	});
+
+	it('is a scenario, with every ballot', () => {
+		const [ballotSet] = scenario.ballotSets;
+		expect(scenario.dataset.goldenDataset).toBe(dataset);
+		expect(ballotSet?.options).toStrictEqual(poll.options);
+		expect(groupedBallots(ballotSet?.ballots ?? [])).toStrictEqual(scaledBallots(poll.ballots));
 	});
 
 	it('is counted under every spec version that names it, and no other', () => {

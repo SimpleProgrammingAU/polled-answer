@@ -184,7 +184,7 @@ When cspell reports a word, it's one of these:
 These aren't checked:
 
 - `pnpm-lock.yaml` and `LICENSE`;
-- `packages/api/openapi.json`, which is built from strings in the API's code, and `packages/api/catalogue.json`, which is built from the files in `docs/methods/`, where they're checked;
+- `packages/api/openapi.json`, which is built from strings in the API's code, and `packages/api/catalogue.json` and `packages/api/scenarios.json`, which are built from the files in `docs/methods/`, where they're checked;
 - gitignored files;
 - the `_Avoid_:` lines in `GLOSSARY.md`, which name words not to use.
 
@@ -216,7 +216,7 @@ To flag another word, add it to the list. It must be an _Avoid_ term in `GLOSSAR
 
 A golden test counts a golden dataset under a spec version that names it, and checks the result that spec version records ([glossary](GLOSSARY.md), [golden datasets](docs/methods/datasets.md)). They're in [`packages/engine/golden/`](packages/engine/golden/), a file for each golden dataset, and [`golden-tests.ts`](packages/engine/golden/lib/golden-tests.ts) lists what each one counts. `pnpm check` checks that list against the spec versions' pages, so that no spec version the engine counts names a golden dataset that isn't counted.
 
-Neither `pnpm check` nor CI runs the golden tests themselves, since their files run to hundreds of megabytes and none is committed. `pnpm test:golden` runs them all, and Vitest's filter picks some, such as `pnpm test:golden -t NT` for the Northern Territory's Senate count. The largest, New South Wales's, takes under a minute and about 3 GB of memory, so each file of golden tests runs in a process of its own, with a 4 GB heap. A pull request runs them before it goes ready whenever it changes how the engine counts (`packages/engine/src`) or the golden tests ([Checks](docs/agents/issue-tracker.md#checks)), and so does each roadmap phase's release task, on `main` ([Phases](docs/agents/issue-tracker.md#phases)).
+Neither `pnpm check` nor CI runs the golden tests themselves, since their files run to hundreds of megabytes and none is committed. `pnpm test:golden` runs them all, and Vitest's filter picks some, such as `pnpm test:golden -t NT` for the Northern Territory's Senate count. The largest, New South Wales's, takes under a minute and about 3 GB of memory, so each file of golden tests runs in a process of its own, with a 4 GB heap. A pull request runs them before it goes ready whenever it changes how the engine counts (`packages/engine/src`), the golden tests, or the ballots of a [scenario](docs/methods/README.md#a-scenario) made from a golden dataset ([Checks](docs/agents/issue-tracker.md#checks)), and so does each roadmap phase's release task, on `main` ([Phases](docs/agents/issue-tracker.md#phases)).
 
 - **Where the files are kept:** in `polled-answer/golden-datasets` in your cache folder, `$XDG_CACHE_HOME` or `~/.cache`, a folder for each golden dataset. `POLLED_ANSWER_GOLDEN_DATASETS` names another folder.
 - **Fetching:** a file that isn't there is fetched from the URL its golden dataset's Files table gives, about 175 MB in all, and kept only once its size and SHA-256 are the ones the table gives. Each run checks every file again before reading it.

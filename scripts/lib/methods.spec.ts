@@ -31,6 +31,11 @@ function page(...lines: string[]): string {
 	return ['# Ballot types, version 1', '', ...lines].join('\n');
 }
 
+// A scenario that cites this reference, with nothing else.
+function scenarioCiting(reference: string): string {
+	return JSON.stringify({ sources: [{ reference }] });
+}
+
 // The violations in version 1 of the ballot types, with these files.
 function violations(jsonText: string, pageText: string): string[] {
 	return ballotTypesViolations(directory, 1, jsonText, pageText).violations;
@@ -359,7 +364,7 @@ describe('methodsViolations', () => {
 				changed({ 'docs/methods/families/stv.json': undefined, [entryFile]: undefined }),
 			).toEqual([
 				"docs/methods/families/stv.json is missing. Each family's name is there, beside its page.",
-				'docs/methods/references.json lists "tideman-1995", which nothing cites. A catalogue entry cites it, or a page in docs/ links to docs/methods/references.md#tideman-1995.',
+				'docs/methods/references.json lists "tideman-1995", which nothing cites. A catalogue entry or a scenario cites it, or a page in docs/ links to docs/methods/references.md#tideman-1995.',
 			]);
 		});
 
@@ -436,7 +441,7 @@ describe('methodsViolations', () => {
 
 		it('reports a criterion that a catalogue entry names, when there’s no criteria page', () => {
 			expect(changed({ 'docs/methods/criteria.md': undefined }, [])).toEqual([
-				'docs/methods/references.json lists "black-1958", which nothing cites. A catalogue entry cites it, or a page in docs/ links to docs/methods/references.md#black-1958.',
+				'docs/methods/references.json lists "black-1958", which nothing cites. A catalogue entry or a scenario cites it, or a page in docs/ links to docs/methods/references.md#black-1958.',
 				'docs/methods/specs/plurality/method.json: file/criteria/0/criterion names "condorcet-winner-criterion", which docs/methods/criteria.md doesn\'t define.',
 			]);
 		});
@@ -623,7 +628,7 @@ describe('methodsViolations', () => {
 			['a link within the page', '[C](#black-1958)'],
 		])('reports a reference with %s', (_, links) => {
 			expect(changed({ 'docs/methods/criteria.md': `${criterion}\n\n${links}` })).toEqual([
-				'docs/methods/references.json lists "black-1958", which nothing cites. A catalogue entry cites it, or a page in docs/ links to docs/methods/references.md#black-1958.',
+				'docs/methods/references.json lists "black-1958", which nothing cites. A catalogue entry or a scenario cites it, or a page in docs/ links to docs/methods/references.md#black-1958.',
 			]);
 		});
 
@@ -633,6 +638,16 @@ describe('methodsViolations', () => {
 			['percent-encoded', '[C](references.md#black%2D1958)'],
 		])('counts a link %s, as the link rules read it', (_, links) => {
 			expect(changed({ 'docs/methods/criteria.md': `${criterion}\n\n${links}` })).toEqual([]);
+		});
+
+		it('counts a citation in a scenario', () => {
+			const files = {
+				'docs/methods/criteria.md': criterion,
+				'docs/methods/scenarios/spoiler-effect.json': scenarioCiting('black-1958'),
+				// A directory, which scripts/lib/scenarios.ts reports.
+				'docs/methods/scenarios/notes/spoiler-effect.json': '{}',
+			};
+			expect(changed(files)).toEqual([]);
 		});
 
 		it('counts a link from a page elsewhere in docs/, and a link definition', () => {
@@ -1792,6 +1807,20 @@ describe('methodsViolations', () => {
 					expect(moved(['felsenthal-2012a', 'felsenthal-2012b'])).toEqual([
 						`${method}: file/criteria/0/sources/1/reference cites the reference "felsenthal-2012b", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012b" named another work. ${advice}`,
 					]);
+				});
+
+				it('reports a scenario that still cites the identifier, and accepts one that follows the work', () => {
+					const file = 'docs/methods/scenarios/spoiler-effect.json';
+					const base = mainWith({ [file]: scenarioCiting('felsenthal-2012b') });
+					const followed = ['felsenthal-2012a', 'felsenthal-2012c'];
+					expect(
+						moved(followed, { [file]: scenarioCiting('felsenthal-2012b') }, base),
+					).toEqual([
+						`${file}: file/sources/0/reference cites the reference "felsenthal-2012b", as the scenario did where the branch left the main branch, when "felsenthal-2012b" named another work. ${advice}`,
+					]);
+					expect(
+						moved(followed, { [file]: scenarioCiting('felsenthal-2012c') }, base),
+					).toEqual([]);
 				});
 
 				it('accepts a catalogue entry that follows the work, or that cites the new work as well', () => {

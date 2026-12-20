@@ -18,13 +18,14 @@ const pageFor = pagesOf(
 
 /**
 `GET /methods`, to be registered under `/v1`.
-@param app - The app, or the context within it, to add the route to.
+@param app - The app, or the context within it, to add the route to. It must hold the shared schema of what the catalogue cites.
 @param _options - Unused: the plugin takes no options.
 @param done - Called once the route is added.
 @example
 ```ts
 import Fastify from 'fastify';
 const app = Fastify();
+app.addSchema({ $id: 'Source', type: 'object' });
 await app.register(methods, { prefix: '/v1' });
 ```
 */

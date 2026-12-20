@@ -17,6 +17,7 @@ import {
 	allowancesOf,
 	type AddressLimits,
 } from './address-budgets.ts';
+import { Source } from './catalogue.ts';
 import { compare } from './compare.ts';
 import { counterWith, type CountingTasks, type SandboxOptions } from './counter.ts';
 import { errorHandlers, errorOptions } from './errors.ts';
@@ -24,6 +25,8 @@ import { jsonBodies } from './json-body.ts';
 import { addressLimits, arrivalChecks, countingLimits, requestLimits, stopTime } from './limits.ts';
 import { methods } from './methods.ts';
 import { Ballot, Rules } from './sandbox.ts';
+import { Dataset } from './scenario.ts';
+import { scenarios } from './scenarios.ts';
 import {
 	componentReference,
 	contractPath,
@@ -48,7 +51,12 @@ function withDialect<Document extends { readonly openapi?: string }>(document: D
 const health = '/health';
 
 // The API's routes, which buildApp registers under /v1. A new route is a module of its own, listed here, with a spec that injects through test-app.ts.
-const routes: readonly FastifyPluginCallbackTypebox<SandboxOptions>[] = [methods, tally, compare];
+const routes: readonly FastifyPluginCallbackTypebox<SandboxOptions>[] = [
+	methods,
+	scenarios,
+	tally,
+	compare,
+];
 
 // Lets a page on any site call the API from a browser (docs/api-conventions.md, "Calling from a browser"), without the browser's cookies or any other credentials, which the API doesn't use. Phase 5's polls will have callers to protect, and decide for themselves.
 const crossOrigin = {
@@ -136,7 +144,9 @@ export async function buildApp(
 	const budgets = new AddressBudgets(limits);
 	await app.register(jsonBodies, { addressOf: (request) => budgets.addressOf(request) });
 
-	// The shared schemas the routes refer to: the rules and the ballots the sandbox takes, and trace schema v1, for its answers.
+	// The shared schemas the routes refer to: the works the catalogue and the scenarios cite, where a real election's ballots come from, the rules and the ballots the sandbox takes, and trace schema v1, for its answers.
+	app.addSchema(Source);
+	app.addSchema(Dataset);
 	app.addSchema(Rules);
 	app.addSchema(Ballot);
 	app.addSchema(traceSchema);

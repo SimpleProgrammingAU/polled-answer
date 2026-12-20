@@ -12,8 +12,10 @@ import {
 	isCatalogueEntry,
 	isFamilyFile,
 	isReferencesFile,
+	isScenarioFile,
 	isSpecVersionFile,
 	referencesFileErrors,
+	scenarioFileErrors,
 	specVersionFileErrors,
 	type Parameter,
 } from './method-files.ts';
@@ -722,5 +724,109 @@ describe('fixedParameterErrors', () => {
 		['size', 0, ['file/fixedParameters/x must be >= 1']],
 	] as const)('rejects a %s of %j', (kind, value, errors) => {
 		expect(fixedParameterErrors(kind, value, '/fixedParameters/x')).toEqual(errors);
+	});
+});
+
+describe('scenarioFileErrors', () => {
+	const ballotSet = {
+		id: 'ranked',
+		description: 'Every ballot.',
+		options: ['Museum', 'Zoo'],
+		lotOrder: ['Museum', 'Zoo'],
+		ballots: [{ count: 2, ballot: ['Zoo', 'Museum'] }],
+		counts: [
+			{
+				rules: { method: 'borda', specVersion: 1, parameters: { equalRankings: false } },
+				elected: ['Zoo'],
+			},
+		],
+	};
+	const scenario = {
+		name: 'Spoiler effect',
+		shows: 'It spoils.',
+		explanation: 'One option spoils another.',
+		sources: [{ reference: 'pacuit-2019', at: 'Section 3.2' }],
+		ballotSets: [ballotSet],
+	};
+	const dataset = {
+		goldenDataset: 'debian-project-leader-election-2006',
+		url: 'https://example.com/ballots',
+		credit: 'Debian',
+		licence: { name: 'A licence', url: 'https://example.com/', notice: 'Keep this.' },
+		changes: 'None.',
+	};
+
+	it.each([
+		['a scenario', scenario],
+		['a golden dataset’s', { ...scenario, dataset }],
+		['two ballot sets', { ...scenario, ballotSets: [ballotSet, { ...ballotSet, id: 'two' }] }],
+		[
+			'a ballot of any ballot type’s shape',
+			{
+				...scenario,
+				ballotSets: [
+					{
+						...ballotSet,
+						ballots: [
+							{ count: 1, ballot: 'Zoo' },
+							{ count: 1, ballot: [['Zoo', 'Museum']] },
+							{ count: 1, ballot: { Zoo: 5 } },
+						],
+					},
+				],
+			},
+		],
+	])('accepts %s', (_, file) => {
+		expect(scenarioFileErrors(file)).toEqual([]);
+		expect(isScenarioFile(file)).toBe(true);
+	});
+
+	it.each([
+		['no sources', { sources: [] }, 'file/sources must NOT have fewer than 1 items'],
+		['no ballot sets', { ballotSets: [] }, 'file/ballotSets must NOT have fewer than 1 items'],
+		['a field of its own', { id: 'spoiler' }, "file/id isn't a field the schema allows."],
+		[
+			'a ballot set with no ballots',
+			{ ballotSets: [{ ...ballotSet, ballots: [] }] },
+			'file/ballotSets/0/ballots must NOT have fewer than 1 items',
+		],
+		[
+			'a ballot in the shape of no ballot type',
+			{ ballotSets: [{ ...ballotSet, ballots: [{ count: 1, ballot: 5 }] }] },
+			'file/ballotSets/0/ballots/0/ballot must be string,array,object',
+		],
+		[
+			'a group of no ballots',
+			{ ballotSets: [{ ...ballotSet, ballots: [{ count: 0, ballot: 'Zoo' }] }] },
+			'file/ballotSets/0/ballots/0/count must be >= 1',
+		],
+		[
+			'a licence with no link',
+			{ dataset: { ...dataset, licence: { name: 'A licence' } } },
+			'file/dataset/licence/url is missing.',
+		],
+		[
+			'a ballot written twice',
+			{
+				ballotSets: [
+					{
+						...ballotSet,
+						ballots: [
+							{ count: 2, ballot: { Zoo: 5, Museum: 1 } },
+							{ count: 1, ballot: { Zoo: 4, Museum: 1 } },
+							{ count: 1, ballot: { Museum: 1, Zoo: 5 } },
+						],
+					},
+				],
+			},
+			'file/ballotSets/0/ballots/2/ballot is the same as file/ballotSets/0/ballots/0/ballot. Write it once, with how many there are of it.',
+		],
+		[
+			'two ballot sets with one identifier',
+			{ ballotSets: [ballotSet, ballotSet] },
+			'file/ballotSets/1/id repeats "ranked", from file/ballotSets/0/id.',
+		],
+	])('rejects %s', (_, change, error) => {
+		expect(scenarioFileErrors({ ...scenario, ...change })).toEqual([error]);
 	});
 });

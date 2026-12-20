@@ -1,0 +1,49 @@
+{
+	"name": "Spoiler effect",
+	"shows": "Under Plurality, an option that loses can change which option wins.",
+	"explanation": "Twenty-one students choose a class outing. Ten want the museum. The other eleven would rather see animals: nine like the zoo best and two the aquarium, and all eleven prefer either to the museum. With all three options, Plurality elects the museum, with 10 ballots to the zoo's 9 and the aquarium's 2. Without the aquarium, its two voters mark the zoo, which wins 11 to 10. So the aquarium is a spoiler: an option that loses, but whose removal changes the winner. When the same students rank all three options, instant-runoff eliminates the aquarium first, its two ballots count for the zoo, and the zoo wins. Borda and the Condorcet methods elect the zoo too. Ranking the options doesn't always prevent a spoiler, though: Alaska's election of 2022 had one under instant-runoff.",
+	"sources": [{ "reference": "graham-squire-and-mccune-2022", "at": "p. 3" }],
+	"ballotSets": [
+		{
+			"id": "three-options",
+			"description": "Each student marks their favourite of the three options.",
+			"options": ["Museum", "Zoo", "Aquarium"],
+			"lotOrder": ["Museum", "Zoo", "Aquarium"],
+			"ballots": [
+				{ "count": 10, "ballot": "Museum" },
+				{ "count": 9, "ballot": "Zoo" },
+				{ "count": 2, "ballot": "Aquarium" }
+			],
+			"counts": [{ "rules": { "method": "plurality", "specVersion": 1, "parameters": {} }, "elected": ["Museum"] }]
+		},
+		{
+			"id": "without-the-aquarium",
+			"description": "The same students mark their favourite of the museum and the zoo.",
+			"options": ["Museum", "Zoo"],
+			"lotOrder": ["Museum", "Zoo"],
+			"ballots": [
+				{ "count": 10, "ballot": "Museum" },
+				{ "count": 11, "ballot": "Zoo" }
+			],
+			"counts": [{ "rules": { "method": "plurality", "specVersion": 1, "parameters": {} }, "elected": ["Zoo"] }]
+		},
+		{
+			"id": "ranked",
+			"description": "The same students rank all three options.",
+			"options": ["Museum", "Zoo", "Aquarium"],
+			"lotOrder": ["Museum", "Zoo", "Aquarium"],
+			"ballots": [
+				{ "count": 10, "ballot": ["Museum", "Zoo", "Aquarium"] },
+				{ "count": 9, "ballot": ["Zoo", "Aquarium", "Museum"] },
+				{ "count": 2, "ballot": ["Aquarium", "Zoo", "Museum"] }
+			],
+			"counts": [
+				{ "rules": { "method": "instant-runoff", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" } } }, "elected": ["Zoo"] },
+				{ "rules": { "method": "borda", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Zoo"] },
+				{ "rules": { "method": "schulze", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Zoo"] },
+				{ "rules": { "method": "ranked-pairs", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Zoo"] },
+				{ "rules": { "method": "copeland", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Zoo"] }
+			]
+		}
+	]
+}

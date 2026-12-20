@@ -11,6 +11,13 @@ const config = {
 	plugins: ['@ianvs/prettier-plugin-sort-imports'],
 	importOrder: ['<BUILTIN_MODULES>', '', '<THIRD_PARTY_MODULES>', '', '^[.]'],
 	importOrderTypeScriptVersion: '6.0.0',
+	overrides: [
+		{
+			// So that each ballot keeps to a line, however many options it ranks.
+			files: ['docs/methods/scenarios/*.json', 'packages/api/scenarios.json'],
+			options: { printWidth: 240 },
+		},
+	],
 };
 
 export default config;

@@ -64,6 +64,71 @@
 				},
 				"description": "The body of every error response."
 			},
+			"Source": {
+				"type": "object",
+				"required": ["id", "citation"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "The work's identifier, such as `schulze-2011`."
+					},
+					"citation": {
+						"type": "string",
+						"description": "The work, as a reference list in APA 7 style gives it, in plain text."
+					},
+					"url": {
+						"type": "string",
+						"description": "Where to read it. Left out when nowhere is known."
+					},
+					"at": {
+						"type": "string",
+						"description": "Where in the work the claim is made, such as `p. 52`, `Section 4.2` or `Table 3`. Left out when no one place makes it."
+					}
+				},
+				"description": "A work that supports a claim, and where in it."
+			},
+			"Dataset": {
+				"type": "object",
+				"required": ["goldenDataset", "url", "credit", "licence", "changes"],
+				"properties": {
+					"goldenDataset": {
+						"type": "string",
+						"description": "The golden dataset's identifier, from docs/methods/datasets.md."
+					},
+					"url": {
+						"type": "string",
+						"description": "Where the original ballots are."
+					},
+					"credit": {
+						"type": "string",
+						"description": "Who to credit for them."
+					},
+					"licence": {
+						"type": "object",
+						"required": ["name", "url"],
+						"properties": {
+							"name": {
+								"type": "string",
+								"description": "The licence's name."
+							},
+							"url": {
+								"type": "string",
+								"description": "Where to read it."
+							},
+							"notice": {
+								"type": "string",
+								"description": "The notice it asks every copy to carry, so show it wherever the ballots are. Left out when it asks for none."
+							}
+						},
+						"description": "The terms the ballots are under."
+					},
+					"changes": {
+						"type": "string",
+						"description": "How the ballots here differ from the original, who changed them, and when."
+					}
+				},
+				"description": "Where the ballots come from, and on what terms, when they're a real election's. Left out when they were written for the scenario."
+			},
 			"Rules": {
 				"type": "object",
 				"required": ["method", "specVersion", "parameters"],
@@ -756,27 +821,7 @@
 															"sources": {
 																"type": "array",
 																"items": {
-																	"type": "object",
-																	"required": ["id", "citation"],
-																	"properties": {
-																		"id": {
-																			"type": "string",
-																			"description": "The work's identifier, such as `schulze-2011`."
-																		},
-																		"citation": {
-																			"type": "string",
-																			"description": "The work, as a reference list in APA 7 style gives it, in plain text."
-																		},
-																		"url": {
-																			"type": "string",
-																			"description": "Where to read it. Left out when nowhere is known."
-																		},
-																		"at": {
-																			"type": "string",
-																			"description": "Where in the work the claim is made, such as `p. 52`, `Section 4.2` or `Table 3`. Left out when no one place makes it."
-																		}
-																	},
-																	"description": "A work that supports a claim, and where in it."
+																	"$ref": "#/components/schemas/Source"
 																},
 																"description": "The works that say so."
 															}
@@ -815,30 +860,7 @@
 																"sources": {
 																	"type": "array",
 																	"items": {
-																		"type": "object",
-																		"required": [
-																			"id",
-																			"citation"
-																		],
-																		"properties": {
-																			"id": {
-																				"type": "string",
-																				"description": "The work's identifier, such as `schulze-2011`."
-																			},
-																			"citation": {
-																				"type": "string",
-																				"description": "The work, as a reference list in APA 7 style gives it, in plain text."
-																			},
-																			"url": {
-																				"type": "string",
-																				"description": "Where to read it. Left out when nowhere is known."
-																			},
-																			"at": {
-																				"type": "string",
-																				"description": "Where in the work the claim is made, such as `p. 52`, `Section 4.2` or `Table 3`. Left out when no one place makes it."
-																			}
-																		},
-																		"description": "A work that supports a claim, and where in it."
+																		"$ref": "#/components/schemas/Source"
 																	},
 																	"description": "The works that say so."
 																}
@@ -927,6 +949,325 @@
 										}
 									},
 									"description": "One page of voting methods."
+								}
+							}
+						}
+					},
+					"4XX": {
+						"description": "The request was rejected. On a 429, `Retry-After` says in how many seconds to try again.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"5XX": {
+						"description": "Something went wrong in the API. On a 503, it was too busy to count, had to stop counting, or is stopping itself, and `Retry-After` says in how many seconds to try again.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/scenarios": {
+			"get": {
+				"summary": "List the scenarios",
+				"description": "The scenarios: ballots chosen to show a phenomenon of voting methods, such as the spoiler effect, or taken from a real election. Each is listed with what it shows and its sources, but without its ballots, which `GET /v1/scenarios/{scenarioId}` gives. In order of the scenarios' identifiers, by character code.",
+				"parameters": [
+					{
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100,
+							"default": 50
+						},
+						"in": "query",
+						"name": "limit",
+						"required": false,
+						"description": "How many items to return."
+					},
+					{
+						"schema": {
+							"type": "string",
+							"minLength": 1
+						},
+						"in": "query",
+						"name": "cursor",
+						"required": false,
+						"description": "The previous page's `nextCursor`, to fetch the page after it."
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "One page of scenarios.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["items", "nextCursor"],
+									"properties": {
+										"items": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"required": [
+													"id",
+													"name",
+													"shows",
+													"explanation",
+													"sources"
+												],
+												"properties": {
+													"id": {
+														"type": "string",
+														"description": "Its identifier, such as `spoiler-effect`, which never changes, so a page can link to it."
+													},
+													"name": {
+														"type": "string",
+														"description": "Its name, for a person to read."
+													},
+													"shows": {
+														"type": "string",
+														"description": "What it shows, in a sentence."
+													},
+													"explanation": {
+														"type": "string",
+														"description": "How its ballots show it, in a paragraph of plain text."
+													},
+													"sources": {
+														"type": "array",
+														"items": {
+															"$ref": "#/components/schemas/Source"
+														},
+														"description": "The works that describe what it shows, or that its ballots come from."
+													},
+													"dataset": {
+														"$ref": "#/components/schemas/Dataset"
+													}
+												},
+												"description": "A scenario, without its ballot sets."
+											},
+											"description": "The page's items, in order."
+										},
+										"nextCursor": {
+											"anyOf": [
+												{
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											],
+											"description": "Pass as `?cursor=` for the next page. `null` on the last page."
+										}
+									},
+									"description": "One page of scenarios."
+								}
+							}
+						}
+					},
+					"4XX": {
+						"description": "The request was rejected. On a 429, `Retry-After` says in how many seconds to try again.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"5XX": {
+						"description": "Something went wrong in the API. On a 503, it was too busy to count, had to stop counting, or is stopping itself, and `Retry-After` says in how many seconds to try again.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/scenarios/{scenarioId}": {
+			"get": {
+				"summary": "Get a scenario",
+				"description": "One scenario in full, with its ballot sets. Each has a `comparison`, ready to send to `POST /v1/compare` as it is, and says what each voting method elects. An identifier that isn't a scenario's is a `not_found`.",
+				"parameters": [
+					{
+						"schema": {
+							"type": "string"
+						},
+						"in": "path",
+						"name": "scenarioId",
+						"required": true,
+						"description": "The scenario's identifier, as the list gives it, such as `spoiler-effect`."
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "A scenario, in full.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": [
+										"id",
+										"name",
+										"shows",
+										"explanation",
+										"sources",
+										"ballotSets"
+									],
+									"properties": {
+										"id": {
+											"type": "string",
+											"description": "Its identifier, such as `spoiler-effect`, which never changes, so a page can link to it."
+										},
+										"name": {
+											"type": "string",
+											"description": "Its name, for a person to read."
+										},
+										"shows": {
+											"type": "string",
+											"description": "What it shows, in a sentence."
+										},
+										"explanation": {
+											"type": "string",
+											"description": "How its ballots show it, in a paragraph of plain text."
+										},
+										"sources": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/Source"
+											},
+											"description": "The works that describe what it shows, or that its ballots come from."
+										},
+										"dataset": {
+											"$ref": "#/components/schemas/Dataset"
+										},
+										"ballotSets": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"required": [
+													"id",
+													"description",
+													"comparison",
+													"counts"
+												],
+												"properties": {
+													"id": {
+														"type": "string",
+														"description": "Its identifier, which no other of the scenario's ballot sets has."
+													},
+													"description": {
+														"type": "string",
+														"description": "What its ballots are, and how they differ from the scenario's other ballot sets."
+													},
+													"comparison": {
+														"type": "object",
+														"required": [
+															"rules",
+															"options",
+															"ballots",
+															"lotOrder"
+														],
+														"properties": {
+															"rules": {
+																"type": "array",
+																"items": {
+																	"type": "object",
+																	"required": [
+																		"method",
+																		"specVersion",
+																		"parameters"
+																	],
+																	"properties": {
+																		"method": {
+																			"type": "string",
+																			"description": "The voting method's identifier."
+																		},
+																		"specVersion": {
+																			"type": "integer",
+																			"description": "The spec version to count under."
+																		},
+																		"parameters": {
+																			"type": "object",
+																			"description": "The poll's parameters, by their identifiers.",
+																			"additionalProperties": {}
+																		}
+																	},
+																	"description": "One set of rules, as the sandbox takes them."
+																},
+																"description": "The rules to count under."
+															},
+															"options": {
+																"type": "array",
+																"items": {
+																	"type": "string"
+																},
+																"description": "The options to elect from."
+															},
+															"ballots": {
+																"type": "array",
+																"items": {},
+																"description": "The ballots, one by one, each as the sandbox takes it."
+															},
+															"lotOrder": {
+																"type": "array",
+																"items": {
+																	"type": "string"
+																},
+																"description": "The lot order that breaks the ties the rules leave."
+															}
+														},
+														"description": "The body to send to `POST /v1/compare`, as it is, to count the ballots under every one of the rules. With one of them as its `rules`, in place of the list, it goes to `POST /v1/tally`, which gives the trace that explains the result."
+													},
+													"counts": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"required": [
+																"method",
+																"specVersion",
+																"elected"
+															],
+															"properties": {
+																"method": {
+																	"type": "string",
+																	"description": "The voting method's identifier."
+																},
+																"specVersion": {
+																	"type": "integer",
+																	"description": "The spec version counted under."
+																},
+																"elected": {
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	},
+																	"description": "The options it elects, in the order its result gives them."
+																}
+															},
+															"description": "What one voting method elects."
+														},
+														"description": "What each voting method elects, in the order of the comparison's rules, which is the order `POST /v1/compare` answers in."
+													}
+												},
+												"description": "Ballots that are counted together, with their options and lot order. Neither they nor its identifier ever change."
+											},
+											"description": "Its ballot sets. It has several when what it shows is the difference between them, such as one with an option and one without it."
+										}
+									},
+									"description": "A scenario, in full."
 								}
 							}
 						}
@@ -1055,7 +1396,7 @@
 		"/v1/compare": {
 			"post": {
 				"summary": "Compare voting methods in the sandbox",
-				"description": "Counts the same ballots under each of the rules given, as if they were a poll's, and answers with each result, side by side. Nothing is stored. Every count uses the same lot order, so a difference between two results comes from their rules, never from chance. Each result is the one `POST /v1/tally` gives for the same rules, ballots and lot order, which also gives the trace that explains it. Every voting method must count the same ballot type, such as ranked ballots. When a ballot is invalid under some of the rules, such as one that ranks options equally under `instant-runoff`, those counts have an `error` in place of a `result`, and the rest are still answered: the status is 200 even when every count has an error. Any other mistake is an `invalid_request` for the whole request, such as a parameter that a spec version doesn't take, or a ballot in the shape of no ballot type, such as a number. The body is at most 512 KB, and the schema gives the most of everything in it.",
+				"description": "Counts the same ballots under each of the rules given, as if they were a poll's, and answers with each result, side by side. Nothing is stored. Every count uses the same lot order, so a difference between two results comes from their rules, never from chance. Each result is the one `POST /v1/tally` gives for the same rules, ballots and lot order, which also gives the trace that explains it. Every voting method must count the same ballot type, such as ranked ballots. To set Plurality beside voting methods that count ranked ballots, send the option each ballot ranks first to `POST /v1/tally`, with the same lot order: the API never converts ballots, since voters who mark one option might not mark the one they rank first. When a ballot is invalid under some of the rules, such as one that ranks options equally under `instant-runoff`, those counts have an `error` in place of a `result`, and the rest are still answered: the status is 200 even when every count has an error. Any other mistake is an `invalid_request` for the whole request, such as a parameter that a spec version doesn't take, or a ballot in the shape of no ballot type, such as a number. The body is at most 512 KB, and the schema gives the most of everything in it.",
 				"requestBody": {
 					"required": true,
 					"content": {

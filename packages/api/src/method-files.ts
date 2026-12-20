@@ -1,7 +1,9 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The shapes of the machine-readable files in docs/methods/, which hold only values (ADR 0012): the ballot types' `<n>.json`, each family's `<family>.json`, each voting method's catalogue entry, `method.json`, and its spec versions' `<n>.json`, and the reference list, `references.json`. `pnpm check:methods` checks the files against them, and `pnpm gen:catalogue` makes what `GET /methods` serves from them (catalogue.ts).
+// The shapes of the machine-readable files in docs/methods/, which hold only values (ADR 0012): the ballot types' `<n>.json`, each family's `<family>.json`, each voting method's catalogue entry, `method.json`, and its spec versions' `<n>.json`, the reference list, `references.json`, and each scenario's `<scenario>.json`. `pnpm check:methods` checks the files against them, `pnpm gen:catalogue` makes what `GET /methods` serves from them (catalogue.ts), and `pnpm gen:scenarios` what `GET /scenarios` does (scenario.ts).
+
+import { isDeepStrictEqual } from 'node:util';
 
 import { Ajv2020, type DefinedError, type ValidateFunction } from 'ajv/dist/2020.js';
 import { Type, type Static, type TSchema } from 'typebox';
@@ -369,11 +371,11 @@ const referenceKinds = {
 	webpage: WebpageReference,
 } as const;
 
-/** A work that the method specs and catalogue entries cite, in fields that the reference list renders in APA 7 style. Its `type` says which fields it has. */
+/** A work that the method specs, catalogue entries and scenarios cite, in fields that the reference list renders in APA 7 style. Its `type` says which fields it has. */
 export const Reference = Type.Union(
 	[ArticleReference, ChapterReference, BookReference, LegislationReference, WebpageReference],
 	{
-		description: 'A work that the method specs and catalogue entries cite.',
+		description: 'A work that the method specs, catalogue entries and scenarios cite.',
 	},
 );
 
@@ -383,10 +385,11 @@ export type Reference = Static<typeof Reference>;
 /** The reference list: `docs/methods/references.json`. */
 export const ReferencesFile = Type.Object(
 	{
-		/** Every work that a method spec or catalogue entry cites, each once. */
+		/** Every work that a method spec, catalogue entry or scenario cites, each once. */
 		references: Type.Array(Reference, {
 			minItems: 1,
-			description: 'Every work that a method spec or catalogue entry cites, each once.',
+			description:
+				'Every work that a method spec, catalogue entry or scenario cites, each once.',
 		}),
 	},
 	{ additionalProperties: false, description: 'The reference list.' },
@@ -568,7 +571,168 @@ export const SpecVersionFile = Type.Object(
 /** A value {@link SpecVersionFile} accepts. */
 export type SpecVersionFile = Static<typeof SpecVersionFile>;
 
-const ajv = new Ajv2020({ allErrors: true });
+/** A ballot set's rules, as the sandbox takes them. The scenarios' tests count under them, so the engine checks the rest. */
+export const ScenarioRules = Type.Object(
+	{
+		/** The voting method's identifier. */
+		method: identifier("The voting method's identifier."),
+		/** The spec version of the voting method to count under. */
+		specVersion: Type.Integer({
+			minimum: 1,
+			description: 'The spec version of the voting method to count under.',
+		}),
+		/** The parameters a poll sets under it, by their identifiers, in the form of each one's kind. */
+		parameters: Type.Record(ParameterId, Type.Unknown(), {
+			additionalProperties: false,
+			description:
+				"The parameters a poll sets under it, by their identifiers, in the form of each one's kind.",
+		}),
+	},
+	{ additionalProperties: false, description: 'The rules to count a ballot set under.' },
+);
+
+/** A value {@link ScenarioRules} accepts. */
+export type ScenarioRules = Static<typeof ScenarioRules>;
+
+/** What a ballot set's ballots elect under one set of rules. */
+export const ScenarioCount = Type.Object(
+	{
+		/** The rules to count under. */
+		rules: ScenarioRules,
+		/** The options they elect, in the order the result gives them. */
+		elected: Type.Array(Type.String(), {
+			minItems: 1,
+			description: 'The options they elect, in the order the result gives them.',
+		}),
+	},
+	{
+		additionalProperties: false,
+		description: "What a ballot set's ballots elect under one set of rules.",
+	},
+);
+
+/** Ballots that are all the same, written once. */
+export const BallotGroup = Type.Object(
+	{
+		/** How many of the ballots there are. */
+		count: Type.Integer({ minimum: 1, description: 'How many of the ballots there are.' }),
+		/** The ballot, in the shape its ballot type gives (docs/methods/ballot-types/1.md). */
+		ballot: Type.Unsafe<unknown>({
+			type: ['string', 'array', 'object'],
+			description:
+				'The ballot, in the shape its ballot type gives (docs/methods/ballot-types/1.md).',
+		}),
+	},
+	{ additionalProperties: false, description: 'Ballots that are all the same, written once.' },
+);
+
+/** A value {@link BallotGroup} accepts. */
+export type BallotGroup = Static<typeof BallotGroup>;
+
+/** Ballots that are counted together, with their options and lot order, and what each set of rules elects from them. */
+export const ScenarioBallotSet = Type.Object(
+	{
+		/** Its identifier, which no other ballot set of the scenario has. */
+		id: identifier('Its identifier, which no other ballot set of the scenario has.'),
+		/** What the ballots are, and how they differ from the scenario's other ballot sets. */
+		description: text(
+			"What the ballots are, and how they differ from the scenario's other ballot sets.",
+		),
+		/** The options to elect from. */
+		options: Type.Array(Type.String({ minLength: 1 }), {
+			minItems: 1,
+			description: 'The options to elect from.',
+		}),
+		/** Every option, in the order that breaks the ties the rules leave. */
+		lotOrder: Type.Array(Type.String({ minLength: 1 }), {
+			minItems: 1,
+			description: 'Every option, in the order that breaks the ties the rules leave.',
+		}),
+		/** The ballots, with those that are the same grouped. */
+		ballots: Type.Array(BallotGroup, {
+			minItems: 1,
+			description: 'The ballots, with those that are the same grouped.',
+		}),
+		/** The rules to count the ballots under, with what each elects. */
+		counts: Type.Array(ScenarioCount, {
+			minItems: 1,
+			description: 'The rules to count the ballots under, with what each elects.',
+		}),
+	},
+	{
+		additionalProperties: false,
+		description:
+			'Ballots that are counted together, with their options and lot order, and what each set of rules elects from them.',
+	},
+);
+
+/** A value {@link ScenarioBallotSet} accepts. */
+export type ScenarioBallotSet = Static<typeof ScenarioBallotSet>;
+
+/** The terms a golden dataset's ballots are under. */
+export const DatasetLicence = Type.Object(
+	{
+		/** The licence's name. */
+		name: text("The licence's name."),
+		/** Where to read it. */
+		url,
+		/** The notice it asks every copy to carry, when it asks for one. */
+		notice: Type.Optional(
+			text('The notice it asks every copy to carry, when it asks for one.'),
+		),
+	},
+	{ additionalProperties: false, description: "The terms a golden dataset's ballots are under." },
+);
+
+/** Where a real election's ballots come from, and on what terms. */
+export const ScenarioDataset = Type.Object(
+	{
+		/** The golden dataset's identifier, from `datasets.md`. */
+		goldenDataset: identifier("The golden dataset's identifier, from `datasets.md`."),
+		/** Where the original ballots are. */
+		url,
+		/** Who to credit for them. */
+		credit: text('Who to credit for them.'),
+		/** The terms they're under. */
+		licence: DatasetLicence,
+		/** How the scenario's ballots differ from the original, who changed them, and when. */
+		changes: text(
+			"How the scenario's ballots differ from the original, who changed them, and when.",
+		),
+	},
+	{
+		additionalProperties: false,
+		description: "Where a real election's ballots come from, and on what terms.",
+	},
+);
+
+/** A scenario: `docs/methods/scenarios/<scenario>.json`. */
+export const ScenarioFile = Type.Object(
+	{
+		/** Its name. */
+		name: Name,
+		/** What it shows, in a sentence. */
+		shows: text('What it shows, in a sentence.'),
+		/** How its ballots show it, in a paragraph of plain text. */
+		explanation: text('How its ballots show it, in a paragraph of plain text.'),
+		/** The citations that support it. */
+		sources,
+		/** Where its ballots come from, when they're a golden dataset's. */
+		dataset: Type.Optional(ScenarioDataset),
+		/** Its ballot sets. */
+		ballotSets: Type.Array(ScenarioBallotSet, {
+			minItems: 1,
+			description: 'Its ballot sets.',
+		}),
+	},
+	{ additionalProperties: false, description: 'A scenario.' },
+);
+
+/** A value {@link ScenarioFile} accepts. */
+export type ScenarioFile = Static<typeof ScenarioFile>;
+
+// A ballot is a string, an array or an object, by its ballot type, which Ajv's strict mode otherwise refuses.
+const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true });
 
 /**
 Compiles a schema, once, for checking values against it.
@@ -586,6 +750,7 @@ const validateReferences = compile(ReferencesFile);
 const validateFamily = compile(FamilyFile);
 const validateEntry = compile(CatalogueEntry);
 const validateSpecVersion = compile(SpecVersionFile);
+const validateScenario = compile(ScenarioFile);
 const validateBoolean = compile(BooleanValue);
 const validateCount = compile(CountValue);
 const validateRange = compile(RangeValue);
@@ -670,6 +835,23 @@ function repeatedValueErrors(
 		return first === index
 			? []
 			: [`${pointerTo(index)} repeats "${value}", from ${pointerTo(first)}.`];
+	});
+}
+
+/**
+Finds the ballots that a ballot set writes more than once, rather than with how many there are of them. An object's scores are compared in any order, and an array's options in theirs.
+@param groups - Each ballot, with how many there are of it.
+@param pointer - A JSON Pointer to the groups, for the messages.
+@returns A message for each ballot after its first appearance, or none.
+*/
+function repeatedBallotErrors(groups: readonly BallotGroup[], pointer: string): string[] {
+	return groups.flatMap(({ ballot }, index) => {
+		const first = groups.findIndex((group) => isDeepStrictEqual(group.ballot, ballot));
+		return first === index
+			? []
+			: [
+					`${pointer}/${String(index)}/ballot is the same as ${pointer}/${String(first)}/ballot. Write it once, with how many there are of it.`,
+				];
 	});
 }
 
@@ -1026,4 +1208,43 @@ export function fixedParameterErrors(kind: ParameterKind, value: unknown, at: st
 			return kindErrors(validateSize, value, at);
 		}
 	}
+}
+
+/**
+Whether a value has {@link ScenarioFile}'s shape. {@link scenarioFileErrors} checks more than the shape, and says what's wrong.
+@param value - The value, such as a file's contents, parsed.
+@returns Whether it has the shape.
+@example
+```ts
+const isScenario = isScenarioFile({ name: 'Spoiler effect' }); // false
+```
+*/
+export function isScenarioFile(value: unknown): value is ScenarioFile {
+	return validateScenario(value);
+}
+
+/**
+Checks a scenario, as parsed from its JSON. It must have {@link ScenarioFile}'s shape, no two of its ballot sets share an identifier, and each of them writes each different ballot once. The scenarios' tests check the rest, by counting them.
+@param file - The file's contents, parsed.
+@returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
+@example
+```ts
+const ballotSet = { id: 'ranked', description: 'One.', options: ['alice'], lotOrder: ['alice'], ballots: [{ count: 1, ballot: ['alice'] }], counts: [{ rules: { method: 'borda', specVersion: 1, parameters: {} }, elected: ['alice'] }] };
+const scenario = { name: 'One option', shows: 'It wins.', explanation: 'It always wins.', sources: [{ reference: 'pacuit-2019' }], ballotSets: [ballotSet, ballotSet] };
+scenarioFileErrors(scenario); // ['file/ballotSets/1/id repeats "ranked", from file/ballotSets/0/id.']
+```
+*/
+export function scenarioFileErrors(file: unknown): string[] {
+	if (!isScenarioFile(file)) {
+		return schemaErrors(validateScenario, file);
+	}
+	return [
+		...repeatedValueErrors(
+			file.ballotSets.map(({ id }) => id),
+			(index) => `file/ballotSets/${String(index)}/id`,
+		),
+		...file.ballotSets.flatMap(({ ballots }, index) =>
+			repeatedBallotErrors(ballots, `file/ballotSets/${String(index)}/ballots`),
+		),
+	];
 }

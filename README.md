@@ -31,3 +31,8 @@ The tooling runs on macOS, Linux and Windows. CI (Bitbucket Pipelines, in `node:
 ## Licence
 
 Apache-2.0. Every source file starts with the licence header, which lint enforces and `pnpm lint:fix` adds.
+
+The ballots of real elections keep their own terms, which each scenario in [`docs/methods/scenarios/`](docs/methods/README.md#a-scenario) gives with its ballots:
+
+- [`debian-2006.json`](docs/methods/scenarios/debian-2006.json) holds a modified version of the tally sheet of Debian's 2006 leader election. Copyright © 2006-2020 SPI and others. This material may be distributed only subject to the terms and conditions set forth in the [Open Publication License](https://www.debian.org/opl), Draft v1.0 or later.
+- [`alaska-2022.json`](docs/methods/scenarios/alaska-2022.json) is made from ballots that FairVote published under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), which asks for nothing.

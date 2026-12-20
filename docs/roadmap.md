@@ -175,7 +175,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **Sandbox** `POST /tally`: ballots in, result and trace out, nothing stored.
 - **Compare** `POST /compare`: one ballot set counted by several voting methods, side by side.
 - **Limits** on what a request may hold and on what each address may ask for in a minute, so that nobody can stop the API by asking it to count ([ADR 0018](adr/0018-the-sandboxs-limits-are-part-of-the-apis-contract.md)).
-- **Scenarios** `GET /scenarios`: curated ballot sets that show a phenomenon, such as the spoiler effect, centre squeeze, a Condorcet cycle or a monotonicity failure, plus the golden datasets that may be redistributed.
+- **Scenarios** `GET /scenarios`: curated ballot sets that show a phenomenon, such as the spoiler effect, centre squeeze, a Condorcet cycle or a monotonicity failure, plus real elections from the golden datasets that may be redistributed.
 - **Deployment anyone can reproduce:**
     - **For everyone:** the repository's own `compose.yml` (the API and Postgres), a `.env.example` and a deployment guide.
     - **For the production server:**
