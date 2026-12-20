@@ -1,0 +1,20 @@
+# What the Dockerfile may copy. Everything is left out, then what the API's image needs is let back in,
+# so nothing else, such as .env, can reach an image.
+*
+!LICENSE
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!packages/api/package.json
+!packages/api/catalogue.json
+!packages/api/scenarios.json
+!packages/api/src
+!packages/engine/package.json
+!packages/engine/src
+!packages/schemas/package.json
+!packages/schemas/src
+!packages/schemas/trace
+!packages/verifier/package.json
+# Specs, and what only they use.
+**/*.spec.ts
+packages/api/src/test-*.ts
