@@ -245,6 +245,14 @@ Neither `pnpm check` nor CI runs them, since they need a container engine and th
 - **A spec version the engine starts counting** doesn't type-check until [`comparisons.ts`](packages/engine/cross-checks/lib/comparisons.ts) compares it, and fails a unit test until the page has a section on it.
 - **A newer version of an implementation** is a change of its own: pin it, run the cross-checks under several seeds, and update the page.
 
+## Container test
+
+The container test builds the API's image and starts it with [`compose.yml`](compose.yml), as an [operator](docs/deployment.md) does, then checks what `pnpm check` can't: that the image holds everything the API needs and nothing it doesn't, that the API answers and counts with the container locked down, that it takes each request's address from the proxies it trusts, and that stopping it lets a running count finish. It's in [`packages/api/container/`](packages/api/container/).
+
+Neither `pnpm check` nor CI runs it, since it needs a container engine. `pnpm test:container` does, in about a minute, or `DOCKER=podman pnpm test:container` with Podman. Stop any deployment of your own on the same computer first, since both use the network range that `compose.yml` fixes. A pull request runs the test before it goes ready whenever it changes what it could break ([Checks](docs/agents/issue-tracker.md#checks)), and so does each roadmap phase's release task, on `main` ([Phases](docs/agents/issue-tracker.md#phases)), because the image takes the newest Node 26 each time it's built.
+
+The image has no build step: Node runs the TypeScript as it is. It refuses to for a file under `node_modules`, so the image keeps the workspace's layout. When the API starts to depend on another of the repository's packages, add it to the [`Dockerfile`](Dockerfile) and to [`.dockerignore`](.dockerignore), which lists what an image may hold.
+
 ## Performance targets
 
 [Phase 3](docs/roadmap.md#phase-3-tally-engine) ends when the engine meets two targets, which can be revised: it counts the largest Senate state in under 5 minutes on the production server, and it runs in a browser on polls of up to 100,000 ballots. What measures them is in [`packages/engine/performance/`](packages/engine/performance/). Its script and its page time each count with the clock, so they're outside the engine's [rules](packages/engine/README.md#rules), as the golden tests are, but the random polls the page counts keep to them. A measurement's results go in the pull request or ticket it was made for, with the commit and the machine, rather than here, where they'd go stale.
@@ -302,7 +310,7 @@ A package release gives a package a new version, by the rules in [versioning](do
 ### When
 
 - **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Each phase has a Jira task for this, ranked last among its tasks, so its end isn't missed ([issue tracker](docs/agents/issue-tracker.md#phases)). If a package has an `## Unreleased` section, whoever works the task raises a release PR. Either way, the maintainer runs the [Windows check](#the-windows-check), unless it's on hold.
-- **In between,** whenever the maintainer asks for one, such as before a deployment. It gets a Jira task too, whose closing includes [tagging](#tagging-a-package-release).
+- **In between,** whenever the maintainer asks for one, such as before deploying. It gets a Jira task too, whose closing includes [tagging](#tagging-a-package-release).
 
 ### The release PR
 

@@ -273,6 +273,10 @@ _Avoid_: Partner, client, tenant, reseller
 The person or organisation that runs a Polled Answer deployment and holds its signing keys.
 _Avoid_: Admin, host, provider, platform
 
+**Deployment**:
+A running copy of Polled Answer, run by one operator.
+_Avoid_: Instance, installation, site
+
 **Electorate**:
 The set of people entitled to vote in a poll.
 _Avoid_: Pool

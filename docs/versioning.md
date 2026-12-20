@@ -34,7 +34,7 @@ A package at 0.0.0 has never been released. It becomes 0.1.0 at the first packag
 
 ## Package releases
 
-Each roadmap phase ends with a package release of each package whose changelog lists changes since its last one. In between, a package is released when the maintainer asks for one, such as before a deployment.
+Each roadmap phase ends with a package release of each package whose changelog lists changes since its last one. In between, a package is released when the maintainer asks for one, such as before deploying.
 
 Each package release gets an annotated git tag named `<package name>@<version>`, such as `@polledanswer/api@0.1.0`, on the commit that released it. The packages aren't published to npm yet, so a tag is how to get a version that was released.
 

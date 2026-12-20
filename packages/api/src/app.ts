@@ -165,7 +165,8 @@ export async function buildApp(
 	});
 	const counter = counterWith(pool, budgets);
 
-	app.get(health, { schema: { hide: true } }, () => ({ status: 'ok' }));
+	// Docker asks every 30 seconds, which would fill the log with lines that say nothing, so only what goes wrong is logged.
+	app.get(health, { logLevel: 'warn', schema: { hide: true } }, () => ({ status: 'ok' }));
 	for (const route of routes) {
 		await app.register(route, { prefix: contractPath, counter });
 	}

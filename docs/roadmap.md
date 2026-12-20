@@ -177,9 +177,9 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **Limits** on what a request may hold and on what each address may ask for in a minute, so that nobody can stop the API by asking it to count ([ADR 0018](adr/0018-the-sandboxs-limits-are-part-of-the-apis-contract.md)).
 - **Scenarios** `GET /scenarios`: curated ballot sets that show a phenomenon, such as the spoiler effect, centre squeeze, a Condorcet cycle or a monotonicity failure, plus real elections from the golden datasets that may be redistributed.
 - **Deployment anyone can reproduce:**
-    - **For everyone:** the repository's own `compose.yml` (the API and Postgres), a `.env.example` and a deployment guide.
+    - **For everyone:** the repository's own `compose.yml`, a `.env.example` and a [deployment guide](deployment.md). The API stores nothing yet, so there's no Postgres until phase 5.
     - **For the production server:**
-        - **`utils/docker`:** a fragment that uses the shared `db` with Polled Answer's own database and role, and joins nginx's networks.
+        - **`utils/docker`:** a fragment that builds the API's image from the repository, and joins nginx's network.
         - **`utils/nginx`:** an `api.polledanswer.com` vhost with its own certificate.
 
         Each change goes in as a migration entry, following those repositories' conventions.
@@ -220,7 +220,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
     - every action is logged as "integrator X, for user Y, in organisation Z";
     - an integrator never enrols or votes for anyone.
 - **`spau-api-polls`:** a thin API on the SPAU platform that holds an integrator key. It checks the `orgs` claim in `X-Spau-Identity` on every request, so SPAU users act only in their own organisations. Built from `spau-api-template`.
-- **Storage:** PostgreSQL. Poll logs are append-only, enforced by database permissions. Migrations run at startup under an advisory lock.
+- **Storage:** PostgreSQL, which joins the API in the repository's `compose.yml`. The production server is planned to use its shared `db`, with Polled Answer's own database and role, which is settled before any poll has data there. Poll logs are append-only, enforced by database permissions. Migrations run at startup under an advisory lock.
 
 **Exit:** an organisation runs a poll from Draft to Tallied, and a SPAU client does the same through the portal.
 

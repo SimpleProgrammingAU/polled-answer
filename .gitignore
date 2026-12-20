@@ -14,6 +14,9 @@ Thumbs.db
 .env
 !.env.example
 
+# An operator's own changes to compose.yml, which Compose reads too (docs/deployment.md)
+compose.override.yml
+
 # Test coverage
 coverage
 

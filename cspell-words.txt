@@ -16,9 +16,11 @@ blockquotes
 Borda
 Boudry
 Bristow
+Caddy
 canonicalisation
 canonicalised
 CBOR
+Certbot
 Cobley
 commonmark
 Conitzer
@@ -58,6 +60,7 @@ Markus
 mattpocock
 mccune
 Mcnee
+memswap
 minimax
 misspelt
 mixnet

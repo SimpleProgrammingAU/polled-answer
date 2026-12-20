@@ -11,6 +11,10 @@ A platform for running polls and teaching how ballots are cast and counted under
 
 Each package has its own version, and its own changelog from its first code. [Versioning](docs/versioning.md) says what a version means, and how long an old one is supported.
 
+## Running it
+
+[Deploying Polled Answer](docs/deployment.md) says how to run the API on your own computer or server, with Docker.
+
 ## Getting set up
 
 You need Node 26 as your default Node, because the git hooks run on whichever Node your shell, editor or git client starts with. With nvm on macOS or Linux, that's `nvm alias default 26`, since `nvm use` switches only the current terminal. On Windows, Node 26 has to be on your user PATH, not just set up in a shell profile, or an editor's git won't find it. With fnm, for example, run `fnm default 26` and add `%APPDATA%\fnm\aliases\default` to your user PATH. You also need pnpm, which `packageManager` pins. Then:

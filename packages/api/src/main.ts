@@ -6,14 +6,14 @@
 import { once } from 'node:events';
 
 import { buildApp } from './app.ts';
-import { portFrom } from './port.ts';
-import { trustedProxiesFrom } from './trusted-proxies.ts';
+import { settingsFrom } from './settings.ts';
 
 // Docker stops a container with SIGTERM, and Ctrl-C sends SIGINT. Either is heard from the start, but the app closes only once it has started, since closing it mid-start would fail the start.
 const stopped = Promise.race([once(process, 'SIGTERM'), once(process, 'SIGINT')]);
 
-const app = await buildApp({ logger: true, trustProxy: trustedProxiesFrom(process.env) });
-await app.listen({ host: '0.0.0.0', port: portFrom(process.env) });
+const { port, trustProxy } = settingsFrom(process.env);
+const app = await buildApp({ logger: true, trustProxy });
+await app.listen({ host: '0.0.0.0', port });
 
 // Closing lets requests in flight finish, then the process exits. A failed close ends it with the error, as a failed start does.
 await stopped;

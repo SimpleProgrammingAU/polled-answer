@@ -1,0 +1,6 @@
+# What the container test changes about compose.yml: the image's name, so that a deployment on the same
+# computer keeps its own.
+
+services:
+  api:
+    image: polled-answer-api-test

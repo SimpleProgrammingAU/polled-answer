@@ -31,6 +31,7 @@
 		"test": "pnpm -r test && vitest run --coverage --project tooling && vitest run --project examples",
 		"test:golden": "pnpm --filter @polledanswer/engine test:golden",
 		"test:cross-checks": "pnpm --filter @polledanswer/engine test:cross-checks",
+		"test:container": "pnpm --filter @polledanswer/api test:container",
 		"performance:senate": "pnpm --filter @polledanswer/engine performance:senate",
 		"performance:browser": "pnpm --filter @polledanswer/engine performance:browser"
 	},
