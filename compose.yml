@@ -1,0 +1,43 @@
+# Runs the API, built from this repository (docs/deployment.md). Keep your own changes in
+# compose.override.yml, which Compose reads too and Git ignores.
+
+name: polled-answer
+
+services:
+  api:
+    build: .
+    image: polled-answer-api
+    restart: unless-stopped
+    # The settings, which .env.example describes. Each has the same default there as here.
+    environment:
+      PORT: ${PORT:-3000}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.213.77.0/24}
+    # Only this machine can reach the API, so that everyone else comes through the HTTPS proxy. It's
+    # also what makes it safe to trust the whole network below.
+    ports:
+      - 127.0.0.1:${PORT:-3000}:${PORT:-3000}
+    networks:
+      - api
+    # A running count may take 10 seconds to finish once the API is asked to stop. Docker waits only
+    # that long unless it's told otherwise.
+    stop_grace_period: 15s
+    # The API writes no files and needs no privileges.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+
+networks:
+  api:
+    # A fixed range, so that TRUSTED_PROXIES can name it. Docker would otherwise pick one, which could
+    # change. It's outside those that Docker picks from, so nothing else should be using it.
+    ipam:
+      config:
+        - subnet: 10.213.77.0/24
