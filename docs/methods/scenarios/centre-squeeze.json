@@ -1,0 +1,42 @@
+{
+	"name": "Centre squeeze",
+	"shows": "Instant-runoff can eliminate an option that most voters prefer to each of the others.",
+	"explanation": "Twelve people who share an office vote on its temperature. Five want 24°, four want 18° and three want 21°, which is everyone else's second choice. Eight of the twelve prefer 21° to 18°, and seven prefer it to 24°, so 21° would beat either one on its own. But it has the fewest first choices, so instant-runoff eliminates it first. Its three ballots then count for 18°, which wins 7 to 5. That's a centre squeeze: the option in the middle loses its first choices to the options on either side of it. Borda and the Condorcet methods elect 21°, since they count where every ballot ranks it. Plurality counts only first choices, and elects 24°, which seven of the twelve rank last.",
+	"sources": [
+		{ "reference": "bristow-johnson-2023", "at": "pp. 10–11" },
+		{ "reference": "tideman-1987", "at": "p. 186" },
+		{ "reference": "zwicker-2016", "at": "p. 38" }
+	],
+	"ballotSets": [
+		{
+			"id": "ranked",
+			"description": "Each person ranks all three temperatures.",
+			"options": ["18°", "21°", "24°"],
+			"lotOrder": ["18°", "21°", "24°"],
+			"ballots": [
+				{ "count": 5, "ballot": ["24°", "21°", "18°"] },
+				{ "count": 4, "ballot": ["18°", "21°", "24°"] },
+				{ "count": 3, "ballot": ["21°", "18°", "24°"] }
+			],
+			"counts": [
+				{ "rules": { "method": "instant-runoff", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" } } }, "elected": ["18°"] },
+				{ "rules": { "method": "borda", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["21°"] },
+				{ "rules": { "method": "schulze", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["21°"] },
+				{ "rules": { "method": "ranked-pairs", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["21°"] },
+				{ "rules": { "method": "copeland", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["21°"] }
+			]
+		},
+		{
+			"id": "single-choice",
+			"description": "The same people each mark only their first choice.",
+			"options": ["18°", "21°", "24°"],
+			"lotOrder": ["18°", "21°", "24°"],
+			"ballots": [
+				{ "count": 5, "ballot": "24°" },
+				{ "count": 4, "ballot": "18°" },
+				{ "count": 3, "ballot": "21°" }
+			],
+			"counts": [{ "rules": { "method": "plurality", "specVersion": 1, "parameters": {} }, "elected": ["24°"] }]
+		}
+	]
+}

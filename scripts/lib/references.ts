@@ -434,7 +434,7 @@ export function referencesPage(file: ReferencesFile): string {
 		'',
 		'<!-- eslint-disable local/avoided-terms -- Titles are quoted as their works give them. -->',
 		'',
-		'The works that the method specs and catalogue entries cite, in APA 7 style. `pnpm gen:references` writes this page from [`references.json`](references.json), so change that rather than this page ([README](README.md#references)).',
+		'The works that the method specs, catalogue entries and scenarios cite, in APA 7 style. `pnpm gen:references` writes this page from [`references.json`](references.json), so change that rather than this page ([README](README.md#references)).',
 		'',
 		...entries,
 	].join('\n');

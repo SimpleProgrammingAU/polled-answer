@@ -6,6 +6,8 @@ Each `##` section below is one golden dataset, and the id GitHub gives its headi
 
 None of the files is committed. They run from a few kilobytes to hundreds of megabytes, and some sources' terms don't allow it. A test fetches each file from its source and checks its size and SHA-256 before counting it, so a file that changes fails the test rather than changing what it checks. Each golden dataset says whether its terms let it be redistributed, so that one whose source disappears can be mirrored if they do.
 
+Two of them are also [scenarios](README.md#a-scenario), which the API serves, so their converted ballots are committed there: [Debian's](scenarios/debian-2006.json) in full, and [Alaska's](scenarios/alaska-2022.json) scaled down to one ballot for each 1,000. The others' terms don't clearly allow it, apart from the Senate's. Its smallest count, the Northern Territory's, has 106,807 ballots, too many for the API's [sandbox](../../GLOSSARY.md), and scaling an STV count down changes its transfers.
+
 Polled Answer never counts an invalid ballot ([ADR 0013](../adr/0013-every-ballot-is-valid-when-accepted.md)). So each golden dataset converts its source's ballots into valid ranked ballots ([ballot types version 1](ballot-types/1.md#ranked)), as the election's official count treated them, and records beside them its informal count: how many of the source's ballots couldn't count. Each option is a candidate, or a pooled write-in or "None of the Above" where the source has one, and its identifier is its name exactly as the source writes it.
 
 Each section opens with the election, what makes it a good test and the voting methods it tests, then gives:

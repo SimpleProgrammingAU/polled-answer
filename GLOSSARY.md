@@ -183,6 +183,14 @@ _Avoid_: Test fixture, reference data, real-world dataset
 A test that counts a golden dataset under a spec version that names it, and checks the result that spec version records.
 _Avoid_: Golden-file test, snapshot test
 
+**Scenario**:
+Ballots chosen to show a phenomenon of voting methods, such as the spoiler effect, with what each voting method elects from them. It has one ballot set or more.
+_Avoid_: Example, demo, case study
+
+**Ballot set**:
+Ballots that are counted together, with their options and lot order. Unlike a poll's, they can be counted under several voting methods, which all count their ballot type.
+_Avoid_: Profile, preference schedule
+
 **Cross-check**:
 A test that counts the same polls with the engine and with an independent implementation of their voting method, and compares what the two give. Each difference is fixed, or explained by a difference in their rules.
 _Avoid_: Differential test, oracle test, reference implementation

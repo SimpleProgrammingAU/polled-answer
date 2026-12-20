@@ -1,0 +1,43 @@
+{
+	"name": "Same ballots, different winners",
+	"shows": "One set of voters can elect four different options, depending on the voting method.",
+	"explanation": "Fifty-five students choose their school's mascot from five animals. Plurality elects the platypus, which 18 of them rank first, though the other 37 all rank it last. Instant-runoff eliminates the galah, the echidna and then the wombat, whose ballots all end up with the kookaburra, which beats the platypus 37 to 18. Borda elects the echidna, which has the highest place on average. The Condorcet methods elect the galah, which has the fewest first choices but beats each of the others on its own, though it beats the echidna only 28 to 27. None of these is a mistake: each voting method asks something different of the same voters. The numbers are from Malkevitch's example, with the options renamed.",
+	"sources": [{ "reference": "malkevitch-2017" }],
+	"ballotSets": [
+		{
+			"id": "ranked",
+			"description": "Each student ranks all five animals.",
+			"options": ["Platypus", "Wombat", "Kookaburra", "Echidna", "Galah"],
+			"lotOrder": ["Platypus", "Wombat", "Kookaburra", "Echidna", "Galah"],
+			"ballots": [
+				{ "count": 18, "ballot": ["Platypus", "Echidna", "Galah", "Kookaburra", "Wombat"] },
+				{ "count": 12, "ballot": ["Wombat", "Galah", "Echidna", "Kookaburra", "Platypus"] },
+				{ "count": 10, "ballot": ["Kookaburra", "Wombat", "Galah", "Echidna", "Platypus"] },
+				{ "count": 9, "ballot": ["Echidna", "Kookaburra", "Galah", "Wombat", "Platypus"] },
+				{ "count": 4, "ballot": ["Galah", "Wombat", "Echidna", "Kookaburra", "Platypus"] },
+				{ "count": 2, "ballot": ["Galah", "Kookaburra", "Echidna", "Wombat", "Platypus"] }
+			],
+			"counts": [
+				{ "rules": { "method": "instant-runoff", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" } } }, "elected": ["Kookaburra"] },
+				{ "rules": { "method": "borda", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Echidna"] },
+				{ "rules": { "method": "schulze", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Galah"] },
+				{ "rules": { "method": "ranked-pairs", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Galah"] },
+				{ "rules": { "method": "copeland", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Galah"] }
+			]
+		},
+		{
+			"id": "single-choice",
+			"description": "The same students each mark only their first choice.",
+			"options": ["Platypus", "Wombat", "Kookaburra", "Echidna", "Galah"],
+			"lotOrder": ["Platypus", "Wombat", "Kookaburra", "Echidna", "Galah"],
+			"ballots": [
+				{ "count": 18, "ballot": "Platypus" },
+				{ "count": 12, "ballot": "Wombat" },
+				{ "count": 10, "ballot": "Kookaburra" },
+				{ "count": 9, "ballot": "Echidna" },
+				{ "count": 6, "ballot": "Galah" }
+			],
+			"counts": [{ "rules": { "method": "plurality", "specVersion": 1, "parameters": {} }, "elected": ["Platypus"] }]
+		}
+	]
+}

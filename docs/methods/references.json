@@ -292,6 +292,44 @@
 			"jurisdiction": "Tas",
 			"version": "Version at 25 November 2026",
 			"url": "https://www.legislation.tas.gov.au/view/whole/html/inforce/2026-11-25/act-2004-051"
+		},
+		{
+			"id": "graham-squire-and-mccune-2022",
+			"type": "webpage",
+			"authors": [
+				{ "family": "Graham-Squire", "given": "Adam" },
+				{ "family": "McCune", "given": "David" }
+			],
+			"year": 2022,
+			"title": "A mathematical analysis of the 2022 Alaska special election for US House",
+			"publisher": "arXiv",
+			"url": "https://arxiv.org/abs/2209.04764v3"
+		},
+		{
+			"id": "bristow-johnson-2023",
+			"type": "webpage",
+			"authors": [{ "family": "Bristow-Johnson", "given": "Robert" }],
+			"year": 2023,
+			"title": "The failure of instant runoff voting to accomplish the very purpose for which it was adopted: An object lesson in Burlington Vermont",
+			"publisher": "Vermont General Assembly",
+			"url": "https://legislature.vermont.gov/Documents/2024/WorkGroups/Senate%20Government%20Operations/Bills/S.32/Witness%20Documents/S.32~Robert%20Bristow-Johnson~Paper%20on%20The%20Failure%20of%20Instant%20Runoff%20Voting~2-7-2023.pdf"
+		},
+		{
+			"id": "malkevitch-2017",
+			"type": "webpage",
+			"authors": [{ "family": "Malkevitch", "given": "Joseph" }],
+			"year": 2017,
+			"title": "Who should win this election?",
+			"publisher": "York College, City University of New York",
+			"url": "https://www.york.cuny.edu/~malk/gametheory/tc-2017-many-winners.html"
+		},
+		{
+			"id": "debian-2006",
+			"type": "webpage",
+			"year": 2006,
+			"title": "Debian Project Leader elections 2006",
+			"publisher": "Debian",
+			"url": "https://www.debian.org/vote/2006/vote_002"
 		}
 	]
 }

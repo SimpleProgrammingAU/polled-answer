@@ -1,0 +1,48 @@
+{
+	"name": "Alaska special general election, 2022",
+	"shows": "A real election whose instant-runoff count eliminated the Condorcet winner first.",
+	"explanation": "Alaska filled its seat in the US House of Representatives by instant-runoff on 16 August 2022. Nick Begich had the fewest first choices and was eliminated first, and Mary Peltola then beat Sarah Palin. But more voters preferred Begich to Peltola than the other way round, and more preferred Begich to Palin, so Begich was the Condorcet winner. Borda and each Condorcet method elect Begich. It was a centre squeeze, and Palin was a spoiler too: without Palin, Begich would have beaten Peltola on these ballots. There's one ballot here for each 1,000 that counted: the number of ballots with each ranking, divided by 1,000 and rounded, which makes 189 ballots for the 188,582. Every voting method here elects the same candidate from them as it does from all of the ballots.",
+	"sources": [{ "reference": "graham-squire-and-mccune-2022", "at": "pp. 2–3" }],
+	"dataset": {
+		"goldenDataset": "alaska-special-general-election-2022",
+		"source": "https://doi.org/10.7910/DVN/AMK8PJ",
+		"credit": "Deb Otis, FairVote",
+		"licence": {
+			"name": "Creative Commons CC0 1.0 Universal",
+			"url": "https://creativecommons.org/publicdomain/zero/1.0/"
+		},
+		"changes": "Polled Answer changed the ballots on 20 December 2026. It read each one's ranking as the official count did, left out the ballots that couldn't count, and kept one ballot for each 1,000."
+	},
+	"ballotSets": [
+		{
+			"id": "one-in-a-thousand",
+			"description": "One ballot for each 1,000 that counted. A ballot can leave candidates unranked.",
+			"options": ["Begich, Nick", "Palin, Sarah", "Peltola, Mary S."],
+			"lotOrder": ["Begich, Nick", "Palin, Sarah", "Peltola, Mary S."],
+			"ballots": [
+				{ "count": 26, "ballot": ["Peltola, Mary S.", "Begich, Nick"] },
+				{ "count": 24, "ballot": ["Peltola, Mary S."] },
+				{ "count": 23, "ballot": ["Palin, Sarah", "Begich, Nick"] },
+				{ "count": 21, "ballot": ["Palin, Sarah"] },
+				{ "count": 21, "ballot": ["Peltola, Mary S.", "Begich, Nick", "Palin, Sarah"] },
+				{ "count": 19, "ballot": ["Begich, Nick", "Palin, Sarah"] },
+				{ "count": 12, "ballot": ["Palin, Sarah", "Begich, Nick", "Peltola, Mary S."] },
+				{ "count": 11, "ballot": ["Begich, Nick"] },
+				{ "count": 9, "ballot": ["Begich, Nick", "Peltola, Mary S.", "Palin, Sarah"] },
+				{ "count": 8, "ballot": ["Begich, Nick", "Palin, Sarah", "Peltola, Mary S."] },
+				{ "count": 7, "ballot": ["Begich, Nick", "Peltola, Mary S."] },
+				{ "count": 3, "ballot": ["Palin, Sarah", "Peltola, Mary S.", "Begich, Nick"] },
+				{ "count": 3, "ballot": ["Peltola, Mary S.", "Palin, Sarah", "Begich, Nick"] },
+				{ "count": 1, "ballot": ["Palin, Sarah", "Peltola, Mary S."] },
+				{ "count": 1, "ballot": ["Peltola, Mary S.", "Palin, Sarah"] }
+			],
+			"counts": [
+				{ "rules": { "method": "instant-runoff", "specVersion": 1, "parameters": { "marked": { "min": 1, "max": "all" } } }, "elected": ["Peltola, Mary S."] },
+				{ "rules": { "method": "borda", "specVersion": 1, "parameters": { "marked": { "min": 1, "max": "all" }, "equalRankings": false } }, "elected": ["Begich, Nick"] },
+				{ "rules": { "method": "schulze", "specVersion": 1, "parameters": { "marked": { "min": 1, "max": "all" }, "equalRankings": false } }, "elected": ["Begich, Nick"] },
+				{ "rules": { "method": "ranked-pairs", "specVersion": 1, "parameters": { "marked": { "min": 1, "max": "all" }, "equalRankings": false } }, "elected": ["Begich, Nick"] },
+				{ "rules": { "method": "copeland", "specVersion": 1, "parameters": { "marked": { "min": 1, "max": "all" }, "equalRankings": false } }, "elected": ["Begich, Nick"] }
+			]
+		}
+	]
+}

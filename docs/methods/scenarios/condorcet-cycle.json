@@ -1,0 +1,42 @@
+{
+	"name": "Condorcet cycle",
+	"shows": "Voters' preferences can go round in a cycle, so that every option loses to another.",
+	"explanation": "Nine friends choose dinner. Six of them prefer curry to pizza, seven prefer pizza to sushi, and five prefer sushi to curry. So whichever option wins, most of the friends would rather have had another, though each friend's own ranking is consistent. The Condorcet methods settle a cycle in different ways. Schulze and Ranked Pairs weigh how large each win is, and the smallest, sushi's 5 to 4 over curry, gives way, so both elect curry. Copeland counts only which option wins each comparison, so all three options tie, and the lot order decides. The two ballot sets hold the same ballots under different lot orders, and Copeland elects whichever option comes first. Instant-runoff eliminates sushi first, and elects curry under either lot order.",
+	"sources": [{ "reference": "pacuit-2019", "at": "Section 3.1" }],
+	"ballotSets": [
+		{
+			"id": "pizza-first",
+			"description": "The friends' ballots, with a lot order that puts pizza first.",
+			"options": ["Curry", "Pizza", "Sushi"],
+			"lotOrder": ["Pizza", "Curry", "Sushi"],
+			"ballots": [
+				{ "count": 4, "ballot": ["Curry", "Pizza", "Sushi"] },
+				{ "count": 3, "ballot": ["Pizza", "Sushi", "Curry"] },
+				{ "count": 2, "ballot": ["Sushi", "Curry", "Pizza"] }
+			],
+			"counts": [
+				{ "rules": { "method": "instant-runoff", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" } } }, "elected": ["Curry"] },
+				{ "rules": { "method": "schulze", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Curry"] },
+				{ "rules": { "method": "ranked-pairs", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Curry"] },
+				{ "rules": { "method": "copeland", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Pizza"] }
+			]
+		},
+		{
+			"id": "sushi-first",
+			"description": "The same ballots, with a lot order that puts sushi first.",
+			"options": ["Curry", "Pizza", "Sushi"],
+			"lotOrder": ["Sushi", "Curry", "Pizza"],
+			"ballots": [
+				{ "count": 4, "ballot": ["Curry", "Pizza", "Sushi"] },
+				{ "count": 3, "ballot": ["Pizza", "Sushi", "Curry"] },
+				{ "count": 2, "ballot": ["Sushi", "Curry", "Pizza"] }
+			],
+			"counts": [
+				{ "rules": { "method": "instant-runoff", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" } } }, "elected": ["Curry"] },
+				{ "rules": { "method": "schulze", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Curry"] },
+				{ "rules": { "method": "ranked-pairs", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Curry"] },
+				{ "rules": { "method": "copeland", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Sushi"] }
+			]
+		}
+	]
+}

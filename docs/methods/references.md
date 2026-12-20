@@ -2,7 +2,7 @@
 
 <!-- eslint-disable local/avoided-terms -- Titles are quoted as their works give them. -->
 
-The works that the method specs and catalogue entries cite, in APA 7 style. `pnpm gen:references` writes this page from [`references.json`](references.json), so change that rather than this page ([README](README.md#references)).
+The works that the method specs, catalogue entries and scenarios cite, in APA 7 style. `pnpm gen:references` writes this page from [`references.json`](references.json), so change that rather than this page ([README](README.md#references)).
 
 ## Australian Electoral Commission (n.d.)
 
@@ -16,6 +16,10 @@ Aziz, H., Brill, M., Conitzer, V., Elkind, E., Freeman, R., & Walsh, T. (2017). 
 
 Balinski, M., & Laraki, R. (2020). Majority judgment vs. majority rule. _Social Choice and Welfare_, _54_(2–3), 429–461. <https://doi.org/10.1007/s00355-019-01200-x>
 
+## Bristow-Johnson (2023)
+
+Bristow-Johnson, R. (2023). _The failure of instant runoff voting to accomplish the very purpose for which it was adopted: An object lesson in Burlington Vermont_. Vermont General Assembly. <https://legislature.vermont.gov/Documents/2024/WorkGroups/Senate%20Government%20Operations/Bills/S.32/Witness%20Documents/S.32~Robert%20Bristow-Johnson~Paper%20on%20The%20Failure%20of%20Instant%20Runoff%20Voting~2-7-2023.pdf>
+
 ## _Commonwealth Electoral Act 1918_ (Cth), Compilation No. 81
 
 _Commonwealth Electoral Act 1918_ (Cth). Compilation No. 81. <https://www.legislation.gov.au/C1918A00027/2026-07-01/text>
@@ -23,6 +27,10 @@ _Commonwealth Electoral Act 1918_ (Cth). Compilation No. 81. <https://www.legisl
 ## Darlington (2022)
 
 Darlington, R. B. (2022). _Are Condorcet and minimax voting systems the best?_ arXiv. <https://doi.org/10.48550/arXiv.1807.01366>
+
+## Debian (2006)
+
+Debian. (2006). _Debian Project Leader elections 2006_. <https://www.debian.org/vote/2006/vote_002>
 
 ## Elections ACT (n.d.)
 
@@ -52,6 +60,10 @@ Felsenthal, D. S. (2010). _Review of paradoxes afflicting various voting procedu
 
 Felsenthal, D. S., & Machover, M. (2008). The Majority Judgement voting procedure: A critical evaluation. _Homo Oeconomicus_, _25_(3/4), 319–334. <https://eprints.lse.ac.uk/24213/>
 
+## Graham-Squire and McCune (2022)
+
+Graham-Squire, A., & McCune, D. (2022). _A mathematical analysis of the 2022 Alaska special election for US House_. arXiv. <https://arxiv.org/abs/2209.04764v3>
+
 ## Janson (2018)
 
 Janson, S. (2018). _Thresholds quantifying proportionality criteria for election methods_. arXiv. <https://arxiv.org/abs/1810.06377v1>
@@ -59,6 +71,10 @@ Janson, S. (2018). _Thresholds quantifying proportionality criteria for election
 ## Lackner and Skowron (2023)
 
 Lackner, M., & Skowron, P. (2023). _Multi-winner voting with approval preferences_. Springer. <https://doi.org/10.1007/978-3-031-09016-5>
+
+## Malkevitch (2017)
+
+Malkevitch, J. (2017). _Who should win this election?_ York College, City University of New York. <https://www.york.cuny.edu/~malk/gametheory/tc-2017-many-winners.html>
 
 ## Pacuit (2019)
 

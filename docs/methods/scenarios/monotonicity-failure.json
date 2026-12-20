@@ -1,0 +1,44 @@
+{
+	"name": "Monotonicity failure",
+	"shows": "Under instant-runoff, an option can lose because more voters rank it first.",
+	"explanation": "Seventeen members of a walking club choose their next walk. At first, six rank the beach first, six the forest and five the river. Instant-runoff eliminates the river, whose five ballots all rank the beach next, and the beach wins 11 to 6. Then two of the forest's voters change their minds and rank the beach first, and nobody else changes anything. Now the beach has eight first choices and the river five, but the forest has only four, so the forest is eliminated instead. Its four ballots rank the river next, and the river beats the beach 9 to 8. The beach lost because it gained support, which is called a monotonicity failure. Borda, Schulze and Ranked Pairs elect the beach both times. The numbers are from Pacuit's example, with the options renamed.",
+	"sources": [{ "reference": "pacuit-2019", "at": "Section 3.2" }],
+	"ballotSets": [
+		{
+			"id": "before",
+			"description": "The ballots before anyone changes their mind.",
+			"options": ["Beach", "Forest", "River"],
+			"lotOrder": ["Beach", "Forest", "River"],
+			"ballots": [
+				{ "count": 6, "ballot": ["Beach", "Forest", "River"] },
+				{ "count": 5, "ballot": ["River", "Beach", "Forest"] },
+				{ "count": 4, "ballot": ["Forest", "River", "Beach"] },
+				{ "count": 2, "ballot": ["Forest", "Beach", "River"] }
+			],
+			"counts": [
+				{ "rules": { "method": "instant-runoff", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" } } }, "elected": ["Beach"] },
+				{ "rules": { "method": "borda", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Beach"] },
+				{ "rules": { "method": "schulze", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Beach"] },
+				{ "rules": { "method": "ranked-pairs", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Beach"] }
+			]
+		},
+		{
+			"id": "after",
+			"description": "The same ballots, once two of the forest's voters have moved the beach up to first.",
+			"options": ["Beach", "Forest", "River"],
+			"lotOrder": ["Beach", "Forest", "River"],
+			"ballots": [
+				{ "count": 6, "ballot": ["Beach", "Forest", "River"] },
+				{ "count": 5, "ballot": ["River", "Beach", "Forest"] },
+				{ "count": 4, "ballot": ["Forest", "River", "Beach"] },
+				{ "count": 2, "ballot": ["Beach", "Forest", "River"] }
+			],
+			"counts": [
+				{ "rules": { "method": "instant-runoff", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" } } }, "elected": ["River"] },
+				{ "rules": { "method": "borda", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Beach"] },
+				{ "rules": { "method": "schulze", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Beach"] },
+				{ "rules": { "method": "ranked-pairs", "specVersion": 1, "parameters": { "marked": { "min": "all", "max": "all" }, "equalRankings": false } }, "elected": ["Beach"] }
+			]
+		}
+	]
+}

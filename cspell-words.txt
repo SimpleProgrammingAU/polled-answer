@@ -15,6 +15,7 @@ Benaloh
 blockquotes
 Borda
 Boudry
+Bristow
 canonicalisation
 canonicalised
 CBOR
@@ -52,8 +53,10 @@ Laraki
 lefthook
 Llull
 Machover
+Malkevitch
 Markus
 mattpocock
+mccune
 Mcnee
 minimax
 misspelt

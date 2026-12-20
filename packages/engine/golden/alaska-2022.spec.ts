@@ -7,6 +7,7 @@ import { createReadStream } from 'node:fs';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import scenario from '../../../docs/methods/scenarios/alaska-2022.json' with { type: 'json' };
 import type { CountValue } from '../src/count.ts';
 import { alaskaPoll, alaskaOptions as options, type AlaskaPoll } from './lib/alaska.ts';
 import {
@@ -26,6 +27,7 @@ import {
 import { linesIn } from './lib/csv.ts';
 import { goldenFile } from './lib/files.ts';
 import { goldenTests, type SpecVersionKey } from './lib/golden-tests.ts';
+import { groupedBallots, scaledBallots } from './lib/scenarios.ts';
 
 const golden = goldenTests['alaska-special-general-election-2022'];
 const { dataset, specVersions } = golden;
@@ -137,6 +139,15 @@ describe(dataset, () => {
 		expect(poll.rows).toBe(192_289);
 		expect(poll.ballots.length).toBe(188_582);
 		expect(poll.informal).toBe(3707);
+	});
+
+	it('is a scenario, with one ballot for each 1,000 with each ranking, rounded', () => {
+		const [ballotSet] = scenario.ballotSets;
+		expect(scenario.dataset.goldenDataset).toBe(dataset);
+		expect(ballotSet?.options).toStrictEqual(options);
+		const ballots = groupedBallots(ballotSet?.ballots ?? []);
+		expect(ballots).toStrictEqual(scaledBallots(poll.ballots, 1000));
+		expect(ballots.values().reduce((sum, count) => sum + count, 0)).toBe(189);
 	});
 
 	it('is counted under every spec version that names it, and no other', () => {

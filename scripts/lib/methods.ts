@@ -66,8 +66,13 @@ Reads a JSON file and checks what it holds against its schema in packages/api/sr
 @param errorsOf - The schema's function that says what's wrong with a file's contents.
 @param hasShape - The schema's function that says whether contents have the file's shape.
 @returns The file's contents, when nothing is wrong with them, or a message for each problem.
+@example
+```ts
+const isNamed = (value: unknown): value is { name: string } => value !== null;
+checkedFile('docs/methods/families/stv.json', '{ "name": "STV" }', () => [], isNamed); // { name: 'STV' }
+```
 */
-function checkedFile<Value extends object>(
+export function checkedFile<Value extends object>(
 	file: string,
 	json: string,
 	errorsOf: (value: unknown) => string[],
@@ -195,10 +200,13 @@ const tieBreaksDirectory = `${methodsDirectory}/tie-breaks`;
 export const familiesDirectory = `${methodsDirectory}/families`;
 /** Where each voting method's directory is, from the repository's root. */
 export const specsDirectory = `${methodsDirectory}/specs`;
+/** Where the scenarios are, from the repository's root. */
+export const scenariosDirectory = `${methodsDirectory}/scenarios`;
 const templatesDirectory = `${methodsDirectory}/templates`;
 /** The voting criteria's page, from the repository's root. */
 export const criteriaFile = `${methodsDirectory}/criteria.md`;
-const datasetsFile = `${methodsDirectory}/datasets.md`;
+/** The golden datasets' page, from the repository's root. */
+export const datasetsFile = `${methodsDirectory}/datasets.md`;
 /** The reference list, from the repository's root. */
 export const referencesFile = `${methodsDirectory}/references.json`;
 const referencesPageFile = `${methodsDirectory}/references.md`;
@@ -589,16 +597,16 @@ function referencesCheck(files: MethodsFiles): {
 	};
 }
 
-/** A reference a catalogue entry cites, with a JSON Pointer to the citation. */
+/** A reference that a JSON file in docs/methods/ cites, a catalogue entry or a scenario, with a JSON Pointer to the citation. */
 interface EntryCitation {
-	/** Where the citation is in the entry's file, such as `file/criteria/0/sources/1/reference`. */
+	/** Where the citation is in the file, such as `file/criteria/0/sources/1/reference`. */
 	readonly pointer: string;
 	/** The reference's identifier. */
 	readonly reference: string;
 }
 
 /**
-Lists the references in a list of a catalogue entry's sources, read as `citationsOf` reads them.
+Lists the references in a list of sources, read as `citationsOf` reads them.
 @param sources - The list, as parsed, whatever its type.
 @param pointer - A JSON Pointer to the list, such as `file/proportional/sources`.
 @returns Each source's reference that's a string, with a JSON Pointer to it, in the list's order.
@@ -613,13 +621,14 @@ function sourceCitations(sources: unknown, pointer: string): EntryCitation[] {
 }
 
 /**
-Lists each reference a catalogue entry cites, with a JSON Pointer to the citation. It reads the entry without today's schema, so that an entry from where the branch left the main branch, which an older schema accepted, can still be compared, and it leaves out a citation whose reference isn't a string.
-@param entry - The catalogue entry, as parsed, whatever its shape.
+Lists each reference that a catalogue entry or a scenario cites, with a JSON Pointer to the citation. It reads the file without today's schema, so that one from where the branch left the main branch, which an older schema accepted, can still be compared, and it leaves out a citation whose reference isn't a string.
+@param entry - The catalogue entry or scenario, as parsed, whatever its shape.
 @returns The citations, in the file's order.
 */
 function citationsOf(entry: unknown): EntryCitation[] {
-	const { proportional, criteria } = fieldsIn(entry);
+	const { proportional, criteria, sources } = fieldsIn(entry);
 	return [
+		...sourceCitations(sources, 'file/sources'),
 		...sourceCitations(fieldsIn(proportional).sources, 'file/proportional/sources'),
 		...itemsIn(criteria).flatMap((criterion, index) =>
 			sourceCitations(fieldsIn(criterion).sources, `file/criteria/${String(index)}/sources`),
@@ -949,8 +958,12 @@ function criteriaLinkViolations(
 Reads a JSON object's fields, whatever else is wrong with it, so that two fields can be compared even when today's schema rejects the rest.
 @param json - The text.
 @returns Its fields, or none when it isn't a JSON object.
+@example
+```ts
+const { name } = fieldsOf('{ "name": "Spoiler effect" }'); // 'Spoiler effect'
+```
 */
-function fieldsOf(json: string): Readonly<Record<string, unknown>> {
+export function fieldsOf(json: string): Readonly<Record<string, unknown>> {
 	let value: unknown;
 	try {
 		value = JSON.parse(json);
@@ -964,8 +977,12 @@ function fieldsOf(json: string): Readonly<Record<string, unknown>> {
 Reads a parsed JSON value's fields, whatever their values.
 @param value - The value, of any type.
 @returns Its fields, or none when it isn't an object.
+@example
+```ts
+fieldsIn('Spoiler effect'); // {}
+```
 */
-function fieldsIn(value: unknown): Readonly<Record<string, unknown>> {
+export function fieldsIn(value: unknown): Readonly<Record<string, unknown>> {
 	// An object's fields, read by name, whatever their values.
 	return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
@@ -974,8 +991,12 @@ function fieldsIn(value: unknown): Readonly<Record<string, unknown>> {
 Reads a parsed JSON value's items, whatever their values.
 @param value - The value, of any type.
 @returns Its items, or none when it isn't an array.
+@example
+```ts
+itemsIn('Spoiler effect'); // []
+```
 */
-function itemsIn(value: unknown): readonly unknown[] {
+export function itemsIn(value: unknown): readonly unknown[] {
 	return Array.isArray(value) ? value : [];
 }
 
@@ -1175,6 +1196,21 @@ function linkedReferences(files: MethodsFiles): ReadonlySet<string> {
 				? []
 				: [...linkedFragments(files.root, page, text, referencesPageFile)];
 		}),
+	);
+}
+
+/**
+Finds the references that the scenarios cite. It reads each without its schema, which scripts/lib/scenarios.ts checks.
+@param files - The files the check reads.
+@returns The references' identifiers.
+*/
+function scenarioReferences(files: MethodsFiles): ReadonlySet<string> {
+	return referencesCitedBy(
+		files
+			.list(scenariosDirectory)
+			.flatMap(({ name }) =>
+				citationsOf(fieldsOf(files.read(`${scenariosDirectory}/${name}`) ?? '')),
+			),
 	);
 }
 
@@ -1682,7 +1718,7 @@ function movedReferences(
 }
 
 /**
-Finds the identifiers that a place, a catalogue entry or a page in docs/, still cites from where the branch left the main branch, though they've passed to another work since. Its citations are compared as a whole, so a place that also cites the identifier the work has now is taken to cite the new work too. So is one that's followed another of its citations to the identifier: it no longer cites one whose work has the identifier now. So a place cites the new work by an identifier it cited before only once the move has merged.
+Finds the identifiers that a place, a catalogue entry, a scenario or a page in docs/, still cites from where the branch left the main branch, though they've passed to another work since. Its citations are compared as a whole, so a place that also cites the identifier the work has now is taken to cite the new work too. So is one that's followed another of its citations to the identifier: it no longer cites one whose work has the identifier now. So a place cites the new work by an identifier it cited before only once the move has merged.
 @param was - The identifiers the place cited where the branch left the main branch.
 @param is - The identifiers it cites now.
 @param moved - Each identifier that's passed to another work, as `movedReferences` finds them.
@@ -1725,21 +1761,24 @@ function movedCitationAdvice(id: string, followedId: string | undefined): string
 }
 
 /**
-Whether a file is a voting method's catalogue entry, `specs/<method>/method.json`.
+Says what a JSON file is, when it's one that cites references: a voting method's catalogue entry, `specs/<method>/method.json`, or a scenario, `scenarios/<scenario>.json`.
 @param file - The file's path from the repository's root.
-@returns Whether it is.
+@returns What it is, for a message, or nothing when it's neither.
 */
-function isCatalogueEntryFile(file: string): boolean {
-	return isVotingMethodFile(file) && path.posix.basename(file) === 'method.json';
+function citingFileKind(file: string): 'catalogue entry' | 'scenario' | undefined {
+	if (isVotingMethodFile(file) && path.posix.basename(file) === 'method.json') {
+		return 'catalogue entry';
+	}
+	return path.posix.dirname(file) === scenariosDirectory ? 'scenario' : undefined;
 }
 
 /**
-Checks that no catalogue entry or page in docs/ that cited a reference where the branch left the main branch still cites it by an identifier that's passed to another work since, as `staleCitations` finds them (docs/methods/README.md, "References"). A merged spec version's normative sections are left to `citationViolations`. Only what a place cited where the branch left the main branch is compared, so a citation added since, in a new place or one that was there, isn't: one written against the old letters on another branch, which then merges the main branch in, isn't caught.
+Checks that no catalogue entry, scenario or page in docs/ that cited a reference where the branch left the main branch still cites it by an identifier that's passed to another work since, as `staleCitations` finds them (docs/methods/README.md, "References"). A merged spec version's normative sections are left to `citationViolations`. Only what a place cited where the branch left the main branch is compared, so a citation added since, in a new place or one that was there, isn't: one written against the old letters on another branch, which then merges the main branch in, isn't caught.
 @param files - The files the check reads.
 @param base - The files where the branch left the main branch.
 @param before - Each reference's entry there, as `referenceEntries` reads them.
 @param now - Each reference's entry now.
-@returns A message for each citation in a catalogue entry, and each page, that still cites such an identifier, or none. A place that's gone, or that can't be read where the branch left the main branch, isn't compared.
+@returns A message for each citation in a catalogue entry or a scenario, and each page, that still cites such an identifier, or none. A place that's gone, or that can't be read where the branch left the main branch, isn't compared.
 @throws An {@link AssertionError} when the Markdown parser fails.
 */
 function followedCitationsCheck(
@@ -1753,21 +1792,22 @@ function followedCitationsCheck(
 		return [];
 	}
 	return base.files
-		.filter((file) => isCatalogueEntryFile(file) || file.endsWith('.md'))
+		.filter((file) => citingFileKind(file) !== undefined || file.endsWith('.md'))
 		.flatMap((file) => {
 			const was = base.read(file);
 			const is = files.read(file);
 			if (was === undefined || is === undefined) {
 				return [];
 			}
-			return isCatalogueEntryFile(file)
-				? staleEntryCitations(file, was, is, moved)
-				: stalePageCitations(files.root, file, was, is, moved);
+			const kind = citingFileKind(file);
+			return kind === undefined
+				? stalePageCitations(files.root, file, was, is, moved)
+				: staleEntryCitations(file, kind, was, is, moved);
 		});
 }
 
 /**
-Lists the references that catalogue entries' citations cite.
+Lists the references that citations cite.
 @param citations - The citations, as `citationsOf` lists them.
 @returns The references' identifiers.
 */
@@ -1776,8 +1816,9 @@ function referencesCitedBy(citations: readonly EntryCitation[]): ReadonlySet<str
 }
 
 /**
-Checks that a catalogue entry doesn't still cite a reference by an identifier that's passed to another work since the branch left the main branch, as `staleCitations` finds them.
-@param file - The entry's path from the repository's root.
+Checks that a catalogue entry or a scenario doesn't still cite a reference by an identifier that's passed to another work since the branch left the main branch, as `staleCitations` finds them.
+@param file - The file's path from the repository's root.
+@param kind - What the file is, for the messages.
 @param was - Its text where the branch left the main branch.
 @param is - Its text now.
 @param moved - Each identifier that's passed to another work, as `movedReferences` finds them.
@@ -1785,6 +1826,7 @@ Checks that a catalogue entry doesn't still cite a reference by an identifier th
 */
 function staleEntryCitations(
 	file: string,
+	kind: string,
 	was: string,
 	is: string,
 	moved: MovedReferences,
@@ -1795,7 +1837,7 @@ function staleEntryCitations(
 	return citations.flatMap(({ pointer, reference }) => {
 		return stale.has(reference)
 			? [
-					`${file}: ${pointer} cites the reference "${reference}", as the catalogue entry did where the branch left the main branch, when "${reference}" named another work. ${movedCitationAdvice(reference, stale.get(reference))}`,
+					`${file}: ${pointer} cites the reference "${reference}", as the ${kind} did where the branch left the main branch, when "${reference}" named another work. ${movedCitationAdvice(reference, stale.get(reference))}`,
 				]
 			: [];
 	});
@@ -1863,7 +1905,7 @@ function citationsUnchangedCheck(files: MethodsFiles): string[] {
 }
 
 /**
-Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds"): the ballot types and the tie-break framework, whose versions run from 1 with no gaps, the templates, the families, the voting criteria, the golden datasets, the reference list and the catalogue, with each voting method's spec versions. No merged version has changed since the branch left the main branch, nor has what a golden dataset holds once a merged spec version names it, and a merged spec version's normative sections cite the same references. No catalogue entry or page in docs/ still cites a reference by an identifier that's passed to another work since. Every family has a voting method, and every reference is cited by a catalogue entry or linked from a page in docs/. Those two are checked only once every catalogue entry can be read, so that a problem in an entry isn't reported again as a family or a reference that nothing uses.
+Checks the files in docs/methods/ (docs/methods/README.md, "What each file holds"): the ballot types and the tie-break framework, whose versions run from 1 with no gaps, the templates, the families, the voting criteria, the golden datasets, the reference list and the catalogue, with each voting method's spec versions. No merged version has changed since the branch left the main branch, nor has what a golden dataset holds once a merged spec version names it, and a merged spec version's normative sections cite the same references. No catalogue entry, scenario or page in docs/ still cites a reference by an identifier that's passed to another work since. Every family has a voting method, and every reference is cited by a catalogue entry or a scenario, or linked from a page in docs/. The scenarios' own rules are in scripts/lib/scenarios.ts. Those two are checked only once every catalogue entry can be read, so that a problem in an entry isn't reported again as a family or a reference that nothing uses.
 @param files - The files the check reads.
 @returns A message for each problem, or none.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
@@ -1898,11 +1940,16 @@ export function methodsViolations(files: MethodsFiles): string[] {
 			? []
 			: [...references.references];
 	const linked = listed.length === 0 ? new Set<string>() : linkedReferences(files);
+	const citedByScenarios = scenarioReferences(files);
 	const uncited = listed
-		.filter((id) => !catalogue.citedReferences.has(id) && !linked.has(id))
+		.filter((id) => {
+			return (
+				!catalogue.citedReferences.has(id) && !citedByScenarios.has(id) && !linked.has(id)
+			);
+		})
 		.map(
 			(id) =>
-				`${referencesFile} lists "${id}", which nothing cites. A catalogue entry cites it, or a page in docs/ links to ${referencesPageFile}#${id}.`,
+				`${referencesFile} lists "${id}", which nothing cites. A catalogue entry or a scenario cites it, or a page in docs/ links to ${referencesPageFile}#${id}.`,
 		);
 	return [
 		...ballotTypes.violations,
