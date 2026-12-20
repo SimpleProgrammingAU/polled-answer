@@ -2,7 +2,7 @@
 
 Changes to the tally engine, by its `version`. A result records the engine version that counted it, and what an engine version counts never changes ([versioning](../../docs/versioning.md#engine-versions)).
 
-## Unreleased
+## 0.2.0
 
 - `countedSpecVersions`, which lists each spec version the engine counts, as `{ method, specVersion, ballotType }`, and `BallotTypeId`, the type of its `ballotType`.
 - `InvalidInputError`, which `count` and `checkBallot` now throw for anything in their input they can't count, with a `path` to it, in place of a plain `RangeError`. `InvalidBallotError` extends it, at `/ballots/<index>`. Options are checked in order, so the first that's empty, isn't a string or repeats another is refused, at its index.

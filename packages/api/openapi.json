@@ -3,7 +3,7 @@
 	"jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
 	"info": {
 		"title": "Polled Answer API",
-		"version": "0.1.0",
+		"version": "0.2.0",
 		"description": "Polls whose results their audience can recompute and verify. See docs/api-conventions.md. In a minute, an address may make 120 requests, use 10 seconds of counting and be sent 20 MB of answers. Past that, it gets a 429 whose `Retry-After` says in how many seconds to try again.",
 		"license": {
 			"name": "Apache-2.0",
