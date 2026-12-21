@@ -47,8 +47,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Check
         run: pnpm check
-      # Prettier turns the `*` into a `-` in the pre-commit hook, so a commit that keeps the `*` ran no
-      # hooks.
+      # In the pre-commit hook, Prettier turns `*formats*` into `_formats_`, so a commit that keeps the
+      # `*` ran no hooks.
       - name: Commit, to run the Git hooks
         env:
           GIT_AUTHOR_NAME: CI
@@ -56,6 +56,6 @@ jobs:
           GIT_COMMITTER_NAME: CI
           GIT_COMMITTER_EMAIL: ci@example.invalid
         run: |
-          printf '\n* A line for the Git hooks to format.\n' >> README.md
+          printf '\nA line that a Git hook *formats*.\n' >> README.md
           git commit --all --message 'KAN-525 Run the Git hooks'
-          git show HEAD:README.md | tail -n 1 | grep --fixed-strings --line-regexp -e '- A line for the Git hooks to format.'
+          git show HEAD:README.md | tail -n 1 | grep --fixed-strings --line-regexp 'A line that a Git hook _formats_.'
