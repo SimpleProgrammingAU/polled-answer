@@ -2,6 +2,8 @@
 
 This repo's profile for the KAN task workflow, which [`CLAUDE.md`](../../CLAUDE.md) points to. It holds only what this repo does differently or in addition.
 
+The workflow, the Jira project `KAN` and the pages they lead to are the maintainer's, and private, so nobody else can open them. Anyone else follows [CONTRIBUTING](../../CONTRIBUTING.md) instead.
+
 ## Epic
 
 KAN-10 "Polled Answer", with no label. Every ticket sits under KAN-10, or is a Subtask of a ticket that does, so queries find this repo's work by parent rather than by label, as `jira.md`'s Triage labels section says.
