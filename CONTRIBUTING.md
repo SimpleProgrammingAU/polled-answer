@@ -1,6 +1,50 @@
 # Contributing
 
-The conventions that lint and `pnpm check` hold the repository to. A few, such as those under [Portability](#portability), are checked by hand or in review instead, as their sections say, and [package releases](#package-releases) are made by hand. The [README](README.md#getting-set-up) says how to set up and run the checks.
+How to propose a change to Polled Answer, how to set up, and the conventions that lint and `pnpm check` hold the repository to. A few conventions, such as those under [Portability](#portability), are checked by hand or in review instead, as their sections say, and [package releases](#package-releases) are made by hand.
+
+To report a vulnerability, follow [SECURITY](SECURITY.md) instead, since issues and pull requests are public.
+
+## Proposing a change
+
+Every pull request starts with an issue, even one for a small fix. Open the issue first, saying what you'd change and why, and wait for the maintainer to agree to the change before you make it, so that nobody's work goes into a change that won't be taken. Then:
+
+1. Fork the repository, and make a branch for the change.
+2. Set up as [Getting set up](#getting-set-up) says, and make the change, keeping to the conventions below.
+3. Run what [Pull requests](#pull-requests) asks for, and open a pull request that names its issue.
+
+The maintainer reviews it and merges it.
+
+## Getting set up
+
+You need Node 26 as your default Node, because the git hooks run on whichever Node your shell, editor or git client starts with. With nvm on macOS or Linux, that's `nvm alias default 26`, since `nvm use` switches only the current terminal. On Windows, Node 26 has to be on your user PATH, not just set up in a shell profile, or an editor's git won't find it. With fnm, for example, run `fnm default 26` and add `%APPDATA%\fnm\aliases\default` to your user PATH. You also need pnpm, which `packageManager` pins. Then:
+
+```sh
+pnpm install
+pnpm check
+```
+
+`pnpm check` runs the type check, the dependency, changelog, method and schema checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. The sections below set out the conventions they check.
+
+Two versions of TypeScript are installed. The type check runs on TypeScript 7 (the `typescript-7` alias), which is about seven times faster, and pnpm links `tsc` to it. TypeScript 6 remains because typescript-eslint and TypeDoc don't support 7 yet, and because the examples check ([`scripts/lib/examples.ts`](scripts/lib/examples.ts)) uses its compiler API, which 7 offers only as unstable. Remove it once all three can use 7. TypeDoc 0.28 supports up to 6.0, so `typescript` is pinned to 6.0 until a TypeDoc release supports a newer version.
+
+## Supported platforms
+
+The tooling runs on macOS, Linux and Windows. CI (Bitbucket Pipelines, in `node:26`) runs `pnpm check` on Linux for every pull request and every push to `main`. Windows isn't in CI, so it's checked by hand before each package release and at the end of each roadmap phase, unless the check is on hold ([The Windows check](#the-windows-check)). [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable between those checks. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
+
+## Pull requests
+
+Before a pull request is ready for review, it names its issue, and:
+
+- `pnpm check` passes, as it does in CI.
+- **The [golden tests](#golden-tests)**, `pnpm test:golden`, pass, if it changes how the engine counts (`packages/engine/src`), the golden tests, or the ballots of a [scenario](docs/methods/README.md#a-scenario) made from a golden dataset.
+- **The [cross-checks](#cross-checks)**, `pnpm test:cross-checks`, pass, if it changes how the engine counts (`packages/engine/src`) or the cross-checks (`packages/engine/cross-checks`).
+- **The [container test](#container-test)**, `pnpm test:container`, passes, if it changes any of these: the `Dockerfile`, `.dockerignore`, `compose.yml` or the test itself (`packages/api/container`); how the API starts or stops, or its settings; its dependencies, its workspace packages' included; or the Node or pnpm pin.
+
+Its description says which of these ran, and what they gave: each golden test's time, and each cross-check run's seed and the summary it prints.
+
+## Ticket keys
+
+Commits made before the repository moved to GitHub start their first line with the key of the ticket they're for, such as `KAN-523`, and a few comments name one too. A key names a ticket in the maintainer's Jira, which is private, so it can't be opened from here. Nor can the pull request that a merge commit names, such as `pull request #72`, which was raised in the repository's private home on Bitbucket. What a change did, and why, is in its commits, and in the docs and ADRs it changed.
 
 ## Doc comments
 
@@ -216,7 +260,7 @@ To flag another word, add it to the list. It must be an _Avoid_ term in `GLOSSAR
 
 A golden test counts a golden dataset under a spec version that names it, and checks the result that spec version records ([glossary](GLOSSARY.md), [golden datasets](docs/methods/datasets.md)). They're in [`packages/engine/golden/`](packages/engine/golden/), a file for each golden dataset, and [`golden-tests.ts`](packages/engine/golden/lib/golden-tests.ts) lists what each one counts. `pnpm check` checks that list against the spec versions' pages, so that no spec version the engine counts names a golden dataset that isn't counted.
 
-Neither `pnpm check` nor CI runs the golden tests themselves, since their files run to hundreds of megabytes and none is committed. `pnpm test:golden` runs them all, and Vitest's filter picks some, such as `pnpm test:golden -t NT` for the Northern Territory's Senate count. The largest, New South Wales's, takes under a minute and about 3 GB of memory, so each file of golden tests runs in a process of its own, with a 4 GB heap. A pull request runs them before it goes ready whenever it changes how the engine counts (`packages/engine/src`), the golden tests, or the ballots of a [scenario](docs/methods/README.md#a-scenario) made from a golden dataset ([Checks](docs/agents/issue-tracker.md#checks)), and so does each roadmap phase's release task, on `main` ([Phases](docs/agents/issue-tracker.md#phases)).
+Neither `pnpm check` nor CI runs the golden tests themselves, since their files run to hundreds of megabytes and none is committed. `pnpm test:golden` runs them all, and Vitest's filter picks some, such as `pnpm test:golden -t NT` for the Northern Territory's Senate count. The largest, New South Wales's, takes under a minute and about 3 GB of memory, so each file of golden tests runs in a process of its own, with a 4 GB heap. A pull request runs them before it goes ready whenever it changes how the engine counts (`packages/engine/src`), the golden tests, or the ballots of a [scenario](docs/methods/README.md#a-scenario) made from a golden dataset ([Pull requests](#pull-requests)), and so does each roadmap phase's release task, on `main`, as the maintainer's [release process](docs/agents/issue-tracker.md#phases) says.
 
 - **Where the files are kept:** in `polled-answer/golden-datasets` in your cache folder, `$XDG_CACHE_HOME` or `~/.cache`, a folder for each golden dataset. `POLLED_ANSWER_GOLDEN_DATASETS` names another folder.
 - **Fetching:** a file that isn't there is fetched from the URL its golden dataset's Files table gives, about 175 MB in all, and kept only once its size and SHA-256 are the ones the table gives. Each run checks every file again before reading it.
@@ -236,7 +280,7 @@ A property test counts polls that [fast-check](https://fast-check.dev/) generate
 
 A cross-check counts the same polls with the engine and with an independent implementation of their voting method, and compares what the two give ([glossary](GLOSSARY.md)). [Cross-checks](docs/methods/cross-checks.md) says which implementation each spec version the engine counts is compared with, what's compared, and each difference in their rules that the comparison allows for. They're in [`packages/engine/cross-checks/`](packages/engine/cross-checks/), a file for each implementation.
 
-Neither `pnpm check` nor CI runs them, since they need a container engine and the golden datasets' files. `pnpm test:cross-checks` runs them all, and Vitest's filter picks some, such as `pnpm test:cross-checks -t schulze/1`, or `-t NT` for the Northern Territory's Senate poll. A pull request runs them before it goes ready whenever it changes how the engine counts (`packages/engine/src`) or the cross-checks ([Checks](docs/agents/issue-tracker.md#checks)), and so does each roadmap phase's release task, on `main` ([Phases](docs/agents/issue-tracker.md#phases)).
+Neither `pnpm check` nor CI runs them, since they need a container engine and the golden datasets' files. `pnpm test:cross-checks` runs them all, and Vitest's filter picks some, such as `pnpm test:cross-checks -t schulze/1`, or `-t NT` for the Northern Territory's Senate poll. A pull request runs them before it goes ready whenever it changes how the engine counts (`packages/engine/src`) or the cross-checks ([Pull requests](#pull-requests)), and so does each roadmap phase's release task, on `main`, as the maintainer's [release process](docs/agents/issue-tracker.md#phases) says.
 
 - **What they count:** each golden dataset under each spec version that names it, as its golden test reads it, and 1,000 of the property tests' polls under each spec version the engine counts, with 1,000 of their sincere polls where it has them.
 - **Containers:** each implementation runs in a container, built from the `Containerfile` in its folder of [`images/`](packages/engine/cross-checks/images/), which pins everything it installs. `DOCKER` names the program that builds and runs them, `docker` unless it's set, so `DOCKER=podman pnpm test:cross-checks` runs them with Podman. Each run builds the images, and the first build fetches about 1 GB and takes a few minutes. Later builds come from the build cache, unless a `Containerfile` changes. A build that takes more than an hour, or a container that runs for more than 20 minutes, is stopped, and its cross-check fails.
@@ -249,7 +293,7 @@ Neither `pnpm check` nor CI runs them, since they need a container engine and th
 
 The container test builds the API's image and starts it with [`compose.yml`](compose.yml), as an [operator](docs/deployment.md) does, then checks what `pnpm check` can't: that the image holds everything the API needs and nothing it doesn't, that the API answers and counts with the container locked down, that it takes each request's address from the proxies it trusts, and that stopping it lets a running count finish. It's in [`packages/api/container/`](packages/api/container/).
 
-Neither `pnpm check` nor CI runs it, since it needs a container engine. `pnpm test:container` does, in about a minute, or `DOCKER=podman pnpm test:container` with Podman. Stop any deployment of your own on the same computer first, since both use the network range that `compose.yml` fixes. A pull request runs the test before it goes ready whenever it changes what it could break ([Checks](docs/agents/issue-tracker.md#checks)), and so does each roadmap phase's release task, on `main` ([Phases](docs/agents/issue-tracker.md#phases)), because the image takes the newest Node 26 each time it's built.
+Neither `pnpm check` nor CI runs it, since it needs a container engine. `pnpm test:container` does, in about a minute, or `DOCKER=podman pnpm test:container` with Podman. Stop any deployment of your own on the same computer first, since both use the network range that `compose.yml` fixes. A pull request runs the test before it goes ready whenever it changes what it could break ([Pull requests](#pull-requests)), and so does each roadmap phase's release task, on `main`, as the maintainer's [release process](docs/agents/issue-tracker.md#phases) says, because the image takes the newest Node 26 each time it's built.
 
 The image has no build step: Node runs the TypeScript as it is. It refuses to for a file under `node_modules`, so the image keeps the workspace's layout. When the API starts to depend on another of the repository's packages, add it to the [`Dockerfile`](Dockerfile) and to [`.dockerignore`](.dockerignore), which lists what an image may hold.
 
@@ -309,8 +353,8 @@ A package release gives a package a new version, by the rules in [versioning](do
 
 ### When
 
-- **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Each phase has a Jira task for this, ranked last among its tasks, so its end isn't missed ([issue tracker](docs/agents/issue-tracker.md#phases)). If a package has an `## Unreleased` section, whoever works the task raises a release PR. Either way, the maintainer runs the [Windows check](#the-windows-check), unless it's on hold.
-- **In between,** whenever the maintainer asks for one, such as before deploying. It gets a Jira task too, whose closing includes [tagging](#tagging-a-package-release).
+- **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Each phase has a task for this in the maintainer's tracker, ranked last among its tasks, so its end isn't missed, as the maintainer's [release process](docs/agents/issue-tracker.md#phases) says. If a package has an `## Unreleased` section, whoever works the task raises a release PR. Either way, the maintainer runs the [Windows check](#the-windows-check), unless it's on hold.
+- **In between,** whenever the maintainer asks for one, such as before deploying. It gets a task in the maintainer's tracker too, whose closing includes [tagging](#tagging-a-package-release).
 
 ### The release PR
 
@@ -355,9 +399,9 @@ The tooling runs on macOS, Linux and Windows, but CI runs it only on Linux, so a
 
 **On hold since 2026-12-11.** The maintainer has no working Windows machine, and is the only developer, so nobody develops on Windows meanwhile. The tooling keeps to the [Portability](#portability) rules all the same. The hold lifts once anyone can run the check: the maintainer, once they have a working Windows machine again, or a contributor who develops on Windows. Whoever lifts it deletes this paragraph, then runs the check on `main` before the next package release merges, fixing what fails in PRs of their own. A contributor who lifts it also adds themselves wherever these docs ask the maintainer for the check.
 
-CI checks only Linux, so the tooling is checked on Windows by hand ([README](README.md#supported-platforms)): before each [package release](#package-releases) merges, and at the end of each roadmap phase, even one that releases no package.
+CI checks only Linux, so the tooling is checked on Windows by hand ([Supported platforms](#supported-platforms)): before each [package release](#package-releases) merges, and at the end of each roadmap phase, even one that releases no package.
 
-1. Clone the release PR's branch afresh on a Windows machine, or `main` at a phase's end with no package release. Set up Node 26 as [Getting set up](README.md#getting-set-up) says.
+1. Clone the release PR's branch afresh on a Windows machine, or `main` at a phase's end with no package release. Set up Node 26 as [Getting set up](#getting-set-up) says.
 2. Run `pnpm install --frozen-lockfile`, then `pnpm check`.
 3. Make a commit, to run the git hooks.
 
