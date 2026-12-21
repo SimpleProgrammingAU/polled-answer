@@ -65,33 +65,28 @@ describe('the arguments', () => {
 });
 
 describe('runProgram', () => {
-	it('gives a program its input, and gives back its exit code and output', () => {
+	it('gives a program its input, and gives back its output and that it failed', () => {
 		const echo =
 			'process.stdin.on("data", (data) => process.stdout.write(data)); process.stderr.write("noted"); process.exitCode = 3;';
 		expect(runProgram(process.execPath, ['-e', echo], 'hello')).toStrictEqual({
-			status: 3,
+			hasSucceeded: false,
 			stdout: 'hello',
 			stderr: 'noted',
 		});
 	});
 
 	it('runs a program with no input', () => {
-		expect(runProgram(process.execPath, ['-e', 'process.stdout.write("ran")']).stdout).toBe(
-			'ran',
-		);
+		const ran = runProgram(process.execPath, ['-e', 'process.stdout.write("ran")']);
+		expect(ran).toStrictEqual({ hasSucceeded: true, stdout: 'ran', stderr: '' });
 	});
 
-	// Windows has no signals, so `kill` ends the program at once with an exit code.
-	it.skipIf(process.platform === 'win32')(
-		'gives no exit code when a signal stops the program',
-		() => {
-			const stopped = runProgram(process.execPath, [
-				'-e',
-				'process.kill(process.pid, "SIGKILL")',
-			]);
-			expect(stopped.status).toBeUndefined();
-		},
-	);
+	it('says that a program failed when a signal stops it', () => {
+		const stopped = runProgram(process.execPath, [
+			'-e',
+			'process.kill(process.pid, "SIGKILL")',
+		]);
+		expect(stopped.hasSucceeded).toBe(false);
+	});
 
 	it('stops a program that runs for too long, and throws', () => {
 		const parameters = ['-e', 'setTimeout(() => {}, 60_000)'];
@@ -126,22 +121,20 @@ describe('containerRunner', () => {
 });
 
 // How a program exited.
-function exited(status: number | undefined, stdout = '', stderr = ''): Exited {
-	return { status, stdout, stderr };
+function exited(hasSucceeded: boolean, stdout = '', stderr = ''): Exited {
+	return { hasSucceeded, stdout, stderr };
 }
 
-// A runner whose builds succeed and whose runs exit with a status, writing to stderr.
-function failingRun(status: number | undefined): Runner {
-	return (parameters) =>
-		parameters[0] === 'build' ? exited(0) : exited(status, '', 'Traceback');
-}
+// Runs whose builds succeed and whose runs fail, writing to stderr.
+const failingRun: Runner = (parameters) =>
+	parameters[0] === 'build' ? exited(true) : exited(false, '', 'Traceback');
 
 describe('runImage', () => {
 	it('builds the image within an hour, then runs it with the input within 20 minutes, and gives back its output', () => {
 		const calls: (readonly [readonly string[], string, number])[] = [];
 		const output = runImage('pref-voting', 'polls', (parameters, input, timeout) => {
 			calls.push([parameters, input, timeout]);
-			return exited(0, parameters[0] === 'run' ? `counted ${input}` : '');
+			return exited(true, parameters[0] === 'run' ? `counted ${input}` : '');
 		});
 		expect(output).toBe('counted polls');
 		expect(calls).toStrictEqual([
@@ -152,16 +145,13 @@ describe('runImage', () => {
 	});
 
 	it('fails with what the build wrote when the build fails', () => {
-		expect(() => runImage('pref-voting', '', () => exited(1, '', 'no base image'))).toThrow(
+		expect(() => runImage('pref-voting', '', () => exited(false, '', 'no base image'))).toThrow(
 			'Building the image pref-voting failed:\nno base image',
 		);
 	});
 
-	it('fails with what the run wrote when the run fails, or a signal stops it', () => {
-		expect(() => runImage('pref-voting', '', failingRun(1))).toThrow(
-			'Running the image pref-voting failed:\nTraceback',
-		);
-		expect(() => runImage('pref-voting', '', failingRun(undefined))).toThrow(
+	it('fails with what the run wrote when the run fails', () => {
+		expect(() => runImage('pref-voting', '', failingRun)).toThrow(
 			'Running the image pref-voting failed:\nTraceback',
 		);
 	});

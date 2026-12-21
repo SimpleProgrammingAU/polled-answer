@@ -11,8 +11,8 @@ export const imagesFolder = path.resolve(import.meta.dirname, '../images');
 
 /** A program's output, once it's exited. */
 export interface Exited {
-	/** Its exit code, or `undefined` when a signal stopped it. */
-	readonly status: number | undefined;
+	/** Whether it exited with 0, rather than with another code or because a signal stopped it. */
+	readonly hasSucceeded: boolean;
 	/** What it wrote to stdout. */
 	readonly stdout: string;
 	/** What it wrote to stderr. */
@@ -89,7 +89,7 @@ Runs a program to its end, giving it its input on stdin.
 @param parameters - Its arguments.
 @param input - What it reads on stdin.
 @param timeout - How long it may run before it's stopped, in milliseconds.
-@returns Its exit code, stdout and stderr.
+@returns Whether it succeeded, and its stdout and stderr.
 @throws An {@link Error} when the program can't be started, such as when there's no such program,
 or it runs for longer than `timeout`.
 */
@@ -116,7 +116,11 @@ export function runProgram(
 				)
 			: exited.error;
 	}
-	return { status: exited.status ?? undefined, stdout: exited.stdout, stderr: exited.stderr };
+	return {
+		hasSucceeded: exited.status === 0,
+		stdout: exited.stdout,
+		stderr: exited.stderr,
+	};
 }
 
 /** Runs the program that builds and runs containers, with these arguments and this input, for at most this many milliseconds. */
@@ -142,11 +146,11 @@ Builds an image, or finds it already built, and runs it once. The build may take
 */
 export function runImage(image: string, input: string, run: Runner): string {
 	const built = run(buildArguments(image), '', buildTimeout);
-	if (built.status !== 0) {
+	if (!built.hasSucceeded) {
 		throw new Error(`Building the image ${image} failed:\n${built.stderr}`);
 	}
 	const ran = run(runArguments(image), input, runTimeout);
-	if (ran.status !== 0) {
+	if (!ran.hasSucceeded) {
 		throw new Error(`Running the image ${image} failed:\n${ran.stderr}`);
 	}
 	return ran.stdout;
