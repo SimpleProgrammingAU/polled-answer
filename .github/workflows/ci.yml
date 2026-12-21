@@ -1,0 +1,61 @@
+# Runs `pnpm check` on each platform the tooling supports (CONTRIBUTING.md, "Supported platforms").
+name: CI
+
+on:
+  # Not pull_request_target, which would run a fork's code with this repository's own access.
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops its older run. Every push to main is checked.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check on ${{ matrix.runner }}
+    strategy:
+      # One platform's failure doesn't hide another's.
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Each action is pinned to a commit, since a tag can be moved to other code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every branch and its whole history. pnpm check:methods compares docs/methods/ with where
+          # the branch left main, and pnpm check:schemas compares the published schemas with the
+          # release that published them.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # npm rather than Corepack, which Node no longer brings from 25. packageManager pins the version.
+      - name: Install pnpm
+        run: npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check
+        run: pnpm check
+      # Prettier turns the `*` into a `-` in the pre-commit hook, so a commit that keeps the `*` ran no
+      # hooks.
+      - name: Commit, to run the Git hooks
+        env:
+          GIT_AUTHOR_NAME: CI
+          GIT_AUTHOR_EMAIL: ci@example.invalid
+          GIT_COMMITTER_NAME: CI
+          GIT_COMMITTER_EMAIL: ci@example.invalid
+        run: |
+          printf '\n* A line for the Git hooks to format.\n' >> README.md
+          git commit --all --message 'KAN-525 Run the Git hooks'
+          git show HEAD:README.md | tail -n 1 | grep --fixed-strings --line-regexp -e '- A line for the Git hooks to format.'

@@ -9,7 +9,11 @@ const config = {
 	// Only Australian English, so a US spelling in prose is unknown.
 	language: 'en-AU',
 	import: ['@cspell/dict-en-au/cspell-ext.json'],
-	files: ['**/*.{js,mjs,cjs,ts,mts,cts,md,json,yml,yaml}'],
+	// `**` leaves out folders whose names start with a dot, so `.github` is named.
+	files: [
+		'**/*.{js,mjs,cjs,ts,mts,cts,md,json,yml,yaml}',
+		'.github/**/*.{js,mjs,cjs,ts,mts,cts,md,json,yml,yaml}',
+	],
 	useGitignore: true,
 	// `openapi.json` is built from strings in the API's code, and `catalogue.json` and `scenarios.json` from the files in `docs/methods/`, which are checked there.
 	ignorePaths: [
