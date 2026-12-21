@@ -2,7 +2,7 @@
 
 This repo's profile for the KAN task workflow, which [`CLAUDE.md`](../../CLAUDE.md) points to. It holds only what this repo does differently or in addition.
 
-The workflow, the Jira project `KAN` and the pages they lead to are the maintainer's, and private, so nobody else can open them. Anyone else follows [CONTRIBUTING](../../CONTRIBUTING.md) instead.
+The workflow, its artifact, the Jira project `KAN` and the pages they lead to are the maintainer's, and private, so nobody else can open them. Anyone else follows [CONTRIBUTING](../../CONTRIBUTING.md) instead.
 
 ## Epic
 
@@ -16,7 +16,7 @@ KAN-10 "Polled Answer", with no label. Every ticket sits under KAN-10, or is a S
 
 - **Before every push:** `pnpm check` ([CONTRIBUTING](../../CONTRIBUTING.md#getting-set-up)).
 - **A new checkout or worktree:** `pnpm install --frozen-lockfile`, then `pnpm run prepare` once, which installs the git hooks (see [Commit hook](#commit-hook)). pnpm runs `prepare` only on an install that changes something.
-- **Before a pull request goes ready:** what [CONTRIBUTING's Pull requests](../../CONTRIBUTING.md#pull-requests) asks of every pull request: the golden tests, the cross-checks and the container test, each when the changes call for it. Its `## Checks` says which ran and what they gave. The cross-checks and the container test need Docker, or Podman with `DOCKER=podman`. The golden tests' first run on a workstation fetches about 175 MB, and the AEC refuses requests through some networks, such as a VPN ([CONTRIBUTING](../../CONTRIBUTING.md#golden-tests)).
+- **Before a pull request goes ready:** the checks that [CONTRIBUTING's Pull requests](../../CONTRIBUTING.md#pull-requests) asks of every pull request, which run the golden tests, the cross-checks and the container test whenever the changes call for each. Its `## Checks` says which ran and what they gave. The cross-checks and the container test need Docker, or Podman with `DOCKER=podman`. The golden tests' first run on a workstation fetches about 175 MB, and the AEC refuses requests through some networks, such as a VPN ([CONTRIBUTING](../../CONTRIBUTING.md#golden-tests)).
 - **Bitbucket Pipelines doesn't run** for this repo, because of an account problem (2026-10-18). Instead, run the script of `bitbucket-pipelines.yml` in the `node:26` image, on a fresh clone of the pull request's branch, at each review hold and before the pull request goes ready. Its result goes in the hold's report and the pull request's `## Checks`.
 
 ## Phases

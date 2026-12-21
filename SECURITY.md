@@ -18,17 +18,17 @@ Say:
 Polled Answer has one maintainer, so these are promises that can be kept, rather than fast ones:
 
 - **Within 7 days,** a reply, saying whether it's a vulnerability, and what happens next.
-- **Within 90 days of your report,** a fix, aimed for. If it will take longer, you'll hear why, and how it's going.
-- **Once the fix is released, and deployed to `api.polledanswer.com`,** the vulnerability is disclosed, in the changelog of each package the fix changed. It credits you, unless you'd rather not be named. Please keep it private until then.
+- **Within 90 days of your report,** the aim is a fix. If it will take longer, you'll hear why, and how it's going.
+- **With the fix,** the vulnerability is disclosed: the fix's pull request and its changelog entry say what it was, and credit you, unless you'd rather not be named. Please keep it private until then. The fix is released as soon as it merges, and a fix to the API is deployed to `api.polledanswer.com` at once.
 
 ## Supported versions
 
 As [versioning](docs/versioning.md#support-for-old-major-versions) says:
 
-- **Before 1.0.0,** where every package is now, only each package's newest release gets fixes, and so does the deployment at `api.polledanswer.com`, which runs the API's newest release.
-- **From 1.0.0,** the newest major version gets every fix, and the one before it gets security fixes for a time.
+- **Before 1.0.0,** where every package is now, only the newest release of each package that has been released gets fixes, and so does the deployment at `api.polledanswer.com`, which runs the API's newest release.
+- **From 1.0.0,** the newest major version gets every fix, and older ones get security fixes for as long as versioning says.
 
-A deployment that someone else runs is theirs to upgrade, as the [deployment guide](docs/deployment.md#upgrading) says.
+Another operator's deployment is theirs to upgrade, as the [deployment guide](docs/deployment.md#upgrading) says.
 
 ## Scope
 

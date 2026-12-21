@@ -24,7 +24,7 @@ The API is at `https://api.polledanswer.com`, under `/v1`. It needs no key, and 
 | `GET /v1/scenarios`              | Lists the scenarios: ballots chosen to show a phenomenon, such as the spoiler effect, or taken from a real election.                          |
 | `GET /v1/scenarios/{scenarioId}` | Gives one scenario, with its ballots, ready to send to `POST /v1/compare`.                                                                    |
 
-The [OpenAPI document](packages/api/openapi.json) describes each route's requests and answers in full. The [API conventions](docs/api-conventions.md) say what every route shares, such as its [errors](docs/api-conventions.md#errors) and [limits](docs/api-conventions.md#limits): each address may make 120 requests a minute, for example, and send up to 10,000 ballots at a time.
+The [OpenAPI document](packages/api/openapi.json) describes each route's requests and answers in full. The [API conventions](docs/api-conventions.md) say what every route shares, such as its [errors](docs/api-conventions.md#errors), and the [limits](docs/api-conventions.md#limits) on what a request may hold and how often an address may ask. [The API's changelog](packages/api/CHANGELOG.md) lists what each version changed.
 
 ### Listing the voting methods
 
@@ -36,7 +36,7 @@ Each voting method in the answer gives its spec versions, and each spec version 
 
 ### Counting ballots
 
-Nine voters rank three options, `alice`, `bob` and `carol`, and the poll is counted by instant-runoff:
+Nine voters rank three options, `alice`, `bob` and `carol`, and the sandbox counts their ballots by instant-runoff:
 
 ```sh
 curl https://api.polledanswer.com/v1/tally \
@@ -109,7 +109,7 @@ Each package has its own version, and its own changelog from its first code. [Ve
 
 ## Contributing
 
-[CONTRIBUTING](CONTRIBUTING.md) says how to set up, how to propose a change, and the conventions that the checks hold code and docs to. To report a vulnerability, follow [SECURITY](SECURITY.md) instead, since issues are public. The [ADRs](docs/adr) record the decisions behind the design.
+[CONTRIBUTING](CONTRIBUTING.md) says how to set up, how to propose a change, and the conventions that the checks hold code and docs to. To report a vulnerability, follow [SECURITY](SECURITY.md) instead, since issues and pull requests are public. The [ADRs](docs/adr) record the decisions behind the design.
 
 ## Licence
 
