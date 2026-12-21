@@ -1,6 +1,6 @@
 # Contributing
 
-How to propose a change to Polled Answer, how to set up, and the conventions that lint and `pnpm check` hold the repository to. A few conventions, such as those under [Portability](#portability), are checked by hand or in review instead, as their sections say, and [package releases](#package-releases) are made by hand.
+How to propose a change to Polled Answer, how to set up, and the conventions that lint and `pnpm check` hold the repository to. A few conventions, such as some of those under [Portability](#portability), are checked in review instead, as their sections say, and [package releases](#package-releases) are made by hand.
 
 To report a vulnerability, follow [SECURITY](SECURITY.md) instead, since issues and pull requests are public.
 
@@ -394,3 +394,4 @@ The tooling runs on Linux, Windows and macOS, and these rules keep it portable. 
 - **Byte-order marks.** [`.editorconfig`](.editorconfig) asks for UTF-8 without one, but an editor that ignores it can start a file with a byte-order mark, and Prettier keeps it. The Markdown parser leaves it out of its offsets, and `JSON.parse` fails on it, so use `readText` to read a text file you parse, and pass text from anywhere else, such as Git's output, through `withoutByteOrderMark`. Both are in [`workspace.ts`](scripts/lib/workspace.ts). JSON that others read, such as the files in `docs/methods/`, the schemas and `openapi.json`, may not start with one at all, since their parsers can fail on it too, and lint says so ([`json-plugin.ts`](eslint/json-plugin.ts)).
 - **Child processes.** Run a package's tool with `process.execPath` and the path of its JavaScript, as [`check-types.ts`](scripts/check-types.ts) runs `tsc`. On Windows, a bin on the PATH is a `.cmd` shim, which `spawn` can't start without a shell, and a shell doesn't escape arguments.
 - **Signals.** Windows can't send another process a signal, so a spec that does skips Windows, and says why.
+- **Coverage.** The tests must cover all of the code on every platform, so a branch that only one platform reaches fails CI on the others. Write the code without the branch, or take what differs as a parameter, so that the tests can reach it everywhere.

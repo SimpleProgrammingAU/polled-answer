@@ -125,7 +125,7 @@ function exited(hasSucceeded: boolean, stdout = '', stderr = ''): Exited {
 	return { hasSucceeded, stdout, stderr };
 }
 
-// Runs whose builds succeed and whose runs fail, writing to stderr.
+// A runner whose builds succeed and whose runs fail, writing to stderr.
 const failingRun: Runner = (parameters) =>
 	parameters[0] === 'build' ? exited(true) : exited(false, '', 'Traceback');
 
