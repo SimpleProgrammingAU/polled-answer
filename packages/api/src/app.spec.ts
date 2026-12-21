@@ -553,9 +553,9 @@ describe('an answer that nobody reads', () => {
 			lotOrder: names,
 		});
 		reader.pause();
-		reader.write(
-			`POST /v1/tally HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`,
-		);
+		const request = `POST /v1/tally HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`;
+		// Three times, since Windows takes the first answer whole, however large it is, and holds back only those after it.
+		reader.write(request.repeat(3));
 		const [held] = await connected;
 		await once(held, 'close');
 		expect(held.bytesWritten).toBeGreaterThan(1_000_000);
