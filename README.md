@@ -1,6 +1,102 @@
 # Polled Answer
 
-A platform for running polls and teaching how ballots are cast and counted under different voting methods. See the [roadmap](docs/roadmap.md) and the [glossary](GLOSSARY.md).
+A platform for running polls, and for teaching how ballots are cast and counted under different voting methods. It counts ballots under a voting method, and explains the result: which options were excluded or elected, in what order, and why.
+
+Today it's an education API. Send it ballots, and it counts them under one voting method, or several side by side, and keeps nothing. It also describes each voting method, and serves scenarios that show how they differ. The [glossary](GLOSSARY.md) defines the words these docs use, such as poll, option and voting method.
+
+## Where it is
+
+Polled Answer is built in the phases the [roadmap](docs/roadmap.md#5-phases) sets out, and it's in phase 4 of 8:
+
+- **Live now:** the education API, at `https://api.polledanswer.com`.
+- **Next:** organisations run real, low-stakes polls (phase 5). Then every poll becomes tamper-evident (phase 6), and a secret poll can keep its ballots from the operator, yet let anyone verify the count (phase 7).
+- **Nothing is promised before 1.0.0.** A route or field may change in any release, and [the API's changelog](packages/api/CHANGELOG.md) says so. The API reaches 1.0.0 at the end of phase 5, as [versioning](docs/versioning.md) says.
+
+## Using the API
+
+The API is at `https://api.polledanswer.com`, under `/v1`. It needs no key, and a page on any site may call it from a browser.
+
+| Route                            | What it does                                                                                                                                  |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/methods`                | Lists the voting methods: each one's method family, ballot type and spec versions, and the voting criteria it passes and fails, with sources. |
+| `POST /v1/tally`                 | Counts ballots under one voting method's rules, and answers with the result and the trace that explains it.                                   |
+| `POST /v1/compare`               | Counts the same ballots under each of several sets of rules, and answers with each result, side by side.                                      |
+| `GET /v1/scenarios`              | Lists the scenarios: ballots chosen to show a phenomenon, such as the spoiler effect, or taken from a real election.                          |
+| `GET /v1/scenarios/{scenarioId}` | Gives one scenario, with its ballots, ready to send to `POST /v1/compare`.                                                                    |
+
+The [OpenAPI document](packages/api/openapi.json) describes each route's requests and answers in full. The [API conventions](docs/api-conventions.md) say what every route shares, such as its [errors](docs/api-conventions.md#errors), and the [limits](docs/api-conventions.md#limits) on what a request may hold and how often an address may ask. [The API's changelog](packages/api/CHANGELOG.md) lists what each version changed.
+
+### Listing the voting methods
+
+```sh
+curl https://api.polledanswer.com/v1/methods
+```
+
+Each voting method in the answer gives its spec versions, and each spec version that the engine counts gives the `parameters` that `rules` takes for it.
+
+### Counting ballots
+
+Nine voters rank three options, `alice`, `bob` and `carol`, and the sandbox counts their ballots by instant-runoff:
+
+```sh
+curl https://api.polledanswer.com/v1/tally \
+	--header 'Content-Type: application/json' \
+	--data '{
+		"rules": { "method": "instant-runoff", "specVersion": 1, "parameters": { "marked": { "min": 1, "max": "all" } } },
+		"options": ["alice", "bob", "carol"],
+		"ballots": [
+			["alice"], ["alice"], ["alice"], ["alice"],
+			["bob", "carol"], ["bob", "carol"], ["bob", "carol"],
+			["carol", "bob"], ["carol", "bob"]
+		],
+		"lotOrder": ["alice", "bob", "carol"]
+	}'
+```
+
+`alice` has the most first preferences, but not a majority. So `carol`, with the fewest, is excluded, and its ballots go to their next preference, `bob`, which then has a majority:
+
+```json
+{
+	"result": { "engineVersion": "0.2.0", "elected": ["bob"] },
+	"trace": {
+		"schema": "https://polledanswer.com/schemas/trace/1",
+		"events": [
+			{ "type": "RoundStarted", "round": 1 },
+			{
+				"type": "TotalsComputed",
+				"totals": { "alice": "4", "bob": "3", "carol": "2" },
+				"exhaustedBallots": "0"
+			},
+			{ "type": "OptionExcluded", "option": "carol" },
+			{ "type": "RoundStarted", "round": 2 },
+			{
+				"type": "BallotsTransferred",
+				"from": "carol",
+				"received": { "alice": "0", "bob": "2" },
+				"exhausted": "0"
+			},
+			{
+				"type": "TotalsComputed",
+				"totals": { "alice": "4", "bob": "5" },
+				"exhaustedBallots": "0"
+			},
+			{ "type": "OptionElected", "option": "bob" },
+			{ "type": "ResultDeclared", "result": { "engineVersion": "0.2.0", "elected": ["bob"] } }
+		]
+	},
+	"lotOrder": ["alice", "bob", "carol"]
+}
+```
+
+- `result` names the options elected, and the version of the engine that counted them.
+- `trace` explains the result, one event at a time, in the trace schema that its `schema` names. Each number is a decimal string ([ADR 0014](docs/adr/0014-a-trace-writes-a-counts-numbers-as-decimal-strings.md)).
+- `lotOrder` breaks any tie that the rules leave. Left out, one is drawn at random, and the answer gives it, so the same request with that lot order always gets the same answer.
+
+`POST /v1/compare` takes the same `options` and `ballots`, with a list of rules to count them under, and each scenario's ballot sets are ready to send to it.
+
+## Running your own deployment
+
+[Deploying Polled Answer](docs/deployment.md) says how to run the API on your own computer or server, with Docker and Git. It needs nothing but this repository.
 
 ## Packages
 
@@ -11,26 +107,9 @@ A platform for running polls and teaching how ballots are cast and counted under
 
 Each package has its own version, and its own changelog from its first code. [Versioning](docs/versioning.md) says what a version means, and how long an old one is supported.
 
-## Running it
+## Contributing
 
-[Deploying Polled Answer](docs/deployment.md) says how to run the API on your own computer or server, with Docker.
-
-## Getting set up
-
-You need Node 26 as your default Node, because the git hooks run on whichever Node your shell, editor or git client starts with. With nvm on macOS or Linux, that's `nvm alias default 26`, since `nvm use` switches only the current terminal. On Windows, Node 26 has to be on your user PATH, not just set up in a shell profile, or an editor's git won't find it. With fnm, for example, run `fnm default 26` and add `%APPDATA%\fnm\aliases\default` to your user PATH. You also need pnpm, which `packageManager` pins. Then:
-
-```sh
-pnpm install
-pnpm check
-```
-
-`pnpm check` runs the type check, the dependency, changelog, method and schema checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. [CONTRIBUTING.md](CONTRIBUTING.md) sets out the conventions they check.
-
-Two versions of TypeScript are installed. The type check runs on TypeScript 7 (the `typescript-7` alias), which is about seven times faster, and pnpm links `tsc` to it. TypeScript 6 remains because typescript-eslint and TypeDoc don't support 7 yet, and because the examples check ([`scripts/lib/examples.ts`](scripts/lib/examples.ts)) uses its compiler API, which 7 offers only as unstable. Remove it once all three can use 7. TypeDoc 0.28 supports up to 6.0, so `typescript` is pinned to 6.0 until a TypeDoc release supports a newer version.
-
-## Supported platforms
-
-The tooling runs on macOS, Linux and Windows. CI (Bitbucket Pipelines, in `node:26`) runs `pnpm check` on Linux for every pull request and every push to `main`. Windows isn't in CI, so it's checked by hand before each package release and at the end of each roadmap phase, unless the check is on hold ([CONTRIBUTING](CONTRIBUTING.md#the-windows-check)). [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [CONTRIBUTING](CONTRIBUTING.md#portability) says how to keep code portable between those checks. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
+[CONTRIBUTING](CONTRIBUTING.md) says how to set up, how to propose a change, and the conventions that the checks hold code and docs to. To report a vulnerability, follow [SECURITY](SECURITY.md) instead, since issues and pull requests are public. The [ADRs](docs/adr) record the decisions behind the design.
 
 ## Licence
 
