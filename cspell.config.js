@@ -3,6 +3,9 @@
 
 // Spell-checks code, docs and config in Australian English (CONTRIBUTING.md, "Spelling"), for `pnpm check:spelling` and the pre-commit hook.
 
+// The files it checks, by extension.
+const checked = '{js,mjs,cjs,ts,mts,cts,md,json,yml,yaml}';
+
 /** @type {import('cspell').CSpellUserSettings} */
 const config = {
 	version: '0.2',
@@ -10,10 +13,7 @@ const config = {
 	language: 'en-AU',
 	import: ['@cspell/dict-en-au/cspell-ext.json'],
 	// `**` leaves out folders whose names start with a dot, so `.github` is named.
-	files: [
-		'**/*.{js,mjs,cjs,ts,mts,cts,md,json,yml,yaml}',
-		'.github/**/*.{js,mjs,cjs,ts,mts,cts,md,json,yml,yaml}',
-	],
+	files: [`**/*.${checked}`, `.github/**/*.${checked}`],
 	useGitignore: true,
 	// `openapi.json` is built from strings in the API's code, and `catalogue.json` and `scenarios.json` from the files in `docs/methods/`, which are checked there.
 	ignorePaths: [

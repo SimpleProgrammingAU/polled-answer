@@ -2,7 +2,8 @@
 name: CI
 
 on:
-  # Not pull_request_target, which would run a fork's code with this repository's own access.
+  # This gives a fork's pull request a read-only token and no secrets. pull_request_target would give
+  # its run this repository's own, and check main rather than the change.
   pull_request:
   push:
     branches: [main]
@@ -47,8 +48,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Check
         run: pnpm check
-      # In the pre-commit hook, Prettier turns `*formats*` into `_formats_`, so a commit that keeps the
-      # `*` ran no hooks.
+      # Prettier turns `*formats*` into `_formats_` in the pre-commit hook, and the commit-msg hook
+      # refuses a message with no KAN key, so this fails if either hook didn't run.
       - name: Commit, to run the Git hooks
         env:
           GIT_AUTHOR_NAME: CI
@@ -59,3 +60,7 @@ jobs:
           printf '\nA line that a Git hook *formats*.\n' >> README.md
           git commit --all --message 'KAN-525 Run the Git hooks'
           git show HEAD:README.md | tail -n 1 | grep --fixed-strings --line-regexp 'A line that a Git hook _formats_.'
+          if git commit --allow-empty --message 'A message with no key'; then
+            echo 'The commit-msg hook let through a message with no KAN key.'
+            exit 1
+          fi
