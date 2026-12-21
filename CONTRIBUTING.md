@@ -29,7 +29,7 @@ Two versions of TypeScript are installed. The type check runs on TypeScript 7 (t
 
 ## Supported platforms
 
-The tooling runs on macOS, Linux and Windows. CI (Bitbucket Pipelines, in `node:26`) runs `pnpm check` on Linux for every pull request and every push to `main`. Windows isn't in CI, so it's checked by hand before each package release and at the end of each roadmap phase, unless the check is on hold ([The Windows check](#the-windows-check)). [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable between those checks. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
+The tooling runs on Linux, Windows and macOS. CI runs `pnpm check` on all three, on GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)), for every pull request and every push to `main`. It then makes a commit on each, to check that the git hooks run there. [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
 
 ## Pull requests
 

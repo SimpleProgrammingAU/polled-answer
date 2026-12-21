@@ -1,2 +1,2 @@
-# Check every text file out with LF line endings, whatever `core.autocrlf` says, so the tooling reads the same text on Windows as elsewhere (README.md, "Supported platforms").
+# Check every text file out with LF line endings, whatever `core.autocrlf` says, so the tooling reads the same text on Windows as elsewhere (CONTRIBUTING.md, "Supported platforms").
 * text=auto eol=lf

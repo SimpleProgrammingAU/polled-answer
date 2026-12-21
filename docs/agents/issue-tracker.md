@@ -17,7 +17,14 @@ KAN-10 "Polled Answer", with no label. Every ticket sits under KAN-10, or is a S
 - **Before every push:** `pnpm check` ([CONTRIBUTING](../../CONTRIBUTING.md#getting-set-up)).
 - **A new checkout or worktree:** `pnpm install --frozen-lockfile`, then `pnpm run prepare` once, which installs the git hooks (see [Commit hook](#commit-hook)). pnpm runs `prepare` only on an install that changes something.
 - **Before a pull request goes ready:** the checks that [CONTRIBUTING's Pull requests](../../CONTRIBUTING.md#pull-requests) asks of every pull request, which run the golden tests, the cross-checks and the container test whenever the changes call for each. Its `## Checks` says which ran and what they gave. The cross-checks and the container test need Docker, or Podman with `DOCKER=podman`. The golden tests' first run on a workstation fetches about 175 MB, and the AEC refuses requests through some networks, such as a VPN ([CONTRIBUTING](../../CONTRIBUTING.md#golden-tests)).
-- **Bitbucket Pipelines doesn't run** for this repo, because of an account problem (2026-10-18). Instead, run the script of `bitbucket-pipelines.yml` in the `node:26` image, on a fresh clone of the pull request's branch, at each review hold and before the pull request goes ready. Its result goes in the hold's report and the pull request's `## Checks`.
+- **CI doesn't run yet.** [`ci.yml`](../../.github/workflows/ci.yml) is for GitHub Actions, and the repo stays on Bitbucket, where Pipelines doesn't run because of an account problem (2026-10-18), until KAN-526 publishes it on GitHub. Until then, a run by hand stands in for CI wherever these docs ask for it. Run it in the `node:26` image, on a fresh clone of the pull request's branch, at each review hold and before the pull request goes ready. Its result goes in the hold's report and the pull request's `## Checks`. It covers Linux only, so KAN-526 sees CI pass on Windows and macOS before the repo goes public. From the clone:
+
+    ```sh
+    podman run --rm --security-opt label=disable -v "$PWD:/work" -w /work docker.io/library/node:26 sh -c '
+      npm install --global "pnpm@$(node -p "require(\"./package.json\").packageManager.split(\"@\")[1]")" &&
+      pnpm install --frozen-lockfile &&
+      pnpm check'
+    ```
 
 ## Phases
 
