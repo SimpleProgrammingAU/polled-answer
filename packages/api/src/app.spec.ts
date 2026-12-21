@@ -434,7 +434,7 @@ const smallComparison = {
 };
 
 /**
-Serves the API on a real connection, with no limits on what an address may ask for, and sends it comparisons.
+Serves the API on a real connection, and sends it comparisons. No address has limits, since on a slow machine the largest comparisons would use up one's counting time before the rest arrived, and those would be refused.
 @param largest - How many times to send the largest comparison it takes, all at once.
 @param small - How many times to send a small one, all at once, after those.
 @returns The app, its address, and each answer's status, once a route is handling each comparison.
@@ -543,7 +543,7 @@ describe('an answer that nobody reads', () => {
 		onTestFinished(() => {
 			reader.destroy();
 		});
-		// Control characters, which JSON writes as six bytes each, make the largest answer: more than the connection can hold unread.
+		// Control characters, which JSON writes as six bytes each, make the largest answer: more than a connection holds unread. Windows takes an answer whole all the same, however large it is, and holds back only what follows, so it's asked for three times.
 		const names = named(50).map((name) => '\u{1}'.repeat(97).concat(name.padStart(3, '0')));
 		const { rules } = polls['schulze/1'];
 		const body = JSON.stringify({
@@ -554,7 +554,6 @@ describe('an answer that nobody reads', () => {
 		});
 		reader.pause();
 		const request = `POST /v1/tally HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`;
-		// Three times, since Windows takes the first answer whole, however large it is, and holds back only those after it.
 		reader.write(request.repeat(3));
 		const [held] = await connected;
 		await once(held, 'close');
@@ -601,7 +600,7 @@ describe('counting', () => {
 	}, 30_000);
 
 	it('leaves another address a turn when one address has filled the workers and the queue', async () => {
-		// Large comparisons keep the workers busy while small ones fill the queue, which takes a moment. Filling it with large ones would take seconds, and longer on a busy machine than the workers take to empty it.
+		// Large comparisons keep the workers busy while small ones, which the API reads in a moment, fill the queue.
 		const { served, statuses } = await serveComparing(
 			countingLimits.workers,
 			countingLimits.queue,
