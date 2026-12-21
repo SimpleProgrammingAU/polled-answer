@@ -81,13 +81,17 @@ describe('runProgram', () => {
 		);
 	});
 
-	it('gives no exit code when a signal stops the program', () => {
-		const stopped = runProgram(process.execPath, [
-			'-e',
-			'process.kill(process.pid, "SIGKILL")',
-		]);
-		expect(stopped.status).toBeUndefined();
-	});
+	// Windows has no signals, so `kill` ends the program at once with an exit code.
+	it.skipIf(process.platform === 'win32')(
+		'gives no exit code when a signal stops the program',
+		() => {
+			const stopped = runProgram(process.execPath, [
+				'-e',
+				'process.kill(process.pid, "SIGKILL")',
+			]);
+			expect(stopped.status).toBeUndefined();
+		},
+	);
 
 	it('stops a program that runs for too long, and throws', () => {
 		const parameters = ['-e', 'setTimeout(() => {}, 60_000)'];
