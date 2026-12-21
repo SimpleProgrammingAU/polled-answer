@@ -536,8 +536,6 @@ describe('an answer that nobody reads', () => {
 		onTestFinished(() => served.close());
 		await served.listen({ host: '127.0.0.1', port: 0 });
 		expect(served.server.timeout).toBe(120_000);
-		// Shorter than a spec should wait for, and long enough for the count.
-		served.server.timeout = 1000;
 		const connected = once(served.server, 'connection') as Promise<[Socket]>;
 		const reader = connect((served.server.address() as AddressInfo).port, '127.0.0.1');
 		onTestFinished(() => {
@@ -556,8 +554,15 @@ describe('an answer that nobody reads', () => {
 		const request = `POST /v1/tally HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`;
 		reader.write(request.repeat(3));
 		const [held] = await connected;
-		await once(held, 'close');
-		expect(held.bytesWritten).toBeGreaterThan(1_000_000);
+		await vi.waitFor(
+			() => {
+				expect(held.bytesWritten).toBeGreaterThan(1_000_000);
+			},
+			{ timeout: 10_000 },
+		);
+		// A spec shouldn't wait for the server's own timeout. It's shortened only now that an answer is on its way, so that it doesn't matter how long the count took.
+		held.setTimeout(1000);
+		await expect(once(held, 'close')).resolves.toBeDefined();
 	}, 15_000);
 });
 
