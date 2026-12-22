@@ -1,0 +1,12 @@
+# Raises a pull request when the actions that the workflows pin have new versions. Each is pinned to a
+# commit, so it never updates by itself, not even for a security fix (CONTRIBUTING.md, "Proposing a
+# change").
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
