@@ -36,7 +36,7 @@ Two versions of TypeScript are installed. The type check runs on TypeScript 7 (t
 
 ## Supported platforms
 
-The tooling runs on Linux, Windows and macOS. CI runs `pnpm check` on all three, on GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)), for every pull request and every push to `main`. It then makes a commit on each, to check that the git hooks run there. [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
+The tooling runs on Linux, Windows and macOS. CI runs `pnpm check` on all three, on GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)), for every pull request and every push to `main`. It then makes a commit on each, to check that the pre-commit hook runs there. [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
 
 ## Pull requests
 
@@ -51,9 +51,9 @@ Its description says which of these ran, and what they gave: each golden test's 
 
 ## Commits
 
-A commit's message is one short line that says what the commit does, such as `Give every API request 15 seconds to arrive`. The docs, ADRs and changelogs it changes, and its pull request, say why. Review holds commits to this, and no hook does.
+A commit's message is one short line that says what the commit does, such as `Give every API request 15 seconds to arrive`. The docs, ADRs and changelogs it changes, and its pull request, say why. Review holds commits to this, and no hook does. Dependabot words its own commits and pull requests.
 
-Older commits start with a key, such as `KAN-523`, and a few docs and code comments name one too. A key names a ticket in the maintainer's Jira, which is private, so it can't be opened from here. The maintainer's branches still start with one.
+Most older commits start with a key, such as `KAN-523`, and a few docs and code comments name one too. A key names a ticket in the maintainer's Jira, which is private, so it can't be opened from here. The maintainer's branches still start with one.
 
 The repository moved to GitHub after its first 75 pull requests, which stay in its private home before then, on Bitbucket. So where a merge commit's first line reads `Merged in … (pull request #72)`, the number is one of those, and GitHub's own pull request or issue of that number, which it may link to, is something else.
 
@@ -193,7 +193,7 @@ Docs and comments point at each other, and lint checks that what they point at e
 
 ### Links
 
-A relative link in Markdown, an image's included, must lead to a file or directory in the repository. One that starts with `/` starts from the repository's root. Its fragment, on a link to a Markdown file, must name a heading there by the id GitHub gives it: lowercase, with spaces as hyphens and most punctuation dropped, so `## 3. Guiding principles` is `#3-guiding-principles`. A repeated heading's id gains `-1`, `-2` and so on. A link within the file, as `#3-guiding-principles`, is checked the same way. A heading can't name its own id, as in `## Principles {#principles}`: GitHub shows the `{#principles}` as text and makes it part of the heading's id, so lint rejects it. To show the form in a heading, quote it in a code span: escaping its brace doesn't count. The ids are GitHub's because the roadmap publishes the repository there, and editors follow GitHub's; Bitbucket's web view makes its own.
+A relative link in Markdown, an image's included, must lead to a file or directory in the repository. One that starts with `/` starts from the repository's root. Its fragment, on a link to a Markdown file, must name a heading there by the id GitHub gives it: lowercase, with spaces as hyphens and most punctuation dropped, so `## 3. Guiding principles` is `#3-guiding-principles`. A repeated heading's id gains `-1`, `-2` and so on. A link within the file, as `#3-guiding-principles`, is checked the same way. A heading can't name its own id, as in `## Principles {#principles}`: GitHub shows the `{#principles}` as text and makes it part of the heading's id, so lint rejects it. To show the form in a heading, quote it in a code span: escaping its brace doesn't count. The ids are GitHub's because the repository is there, and editors follow GitHub's.
 
 External links aren't fetched, so lint stays offline and gives the same result every time.
 

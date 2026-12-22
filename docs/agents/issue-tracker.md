@@ -17,7 +17,7 @@ KAN-10 "Polled Answer", with no label. Every ticket sits under KAN-10, or is a S
 - **Jira finds a change by its branch,** which still starts with the ticket's key, such as `KAN-526-publish-on-github`. GitHub's merge commit names the branch, so the key reaches `main`. The ticket gets a comment with the pull request's link.
 - **Merging** needs a pull request whose branch is up to date with `main` and has passed CI. Rules on the repository enforce that, and keep release tags from being moved or deleted.
 
-`simpleprogrammerau/polled-answer` on Bitbucket is the read-only history of development until then, with pull requests 1 to 75. Nothing is pushed there.
+`simpleprogrammerau/polled-answer` on Bitbucket is the private, read-only history of development until the move to GitHub on 2026-12-22, with pull requests 1 to 75. Nothing is pushed there.
 
 ## Checks
 
@@ -47,7 +47,7 @@ The API runs on the production server, at `https://api.polledanswer.com`. It's b
 So a pull request's `## Deploying` says "Nothing", with that reason, except when it changes one of these:
 
 - **[`compose.yml`](../../compose.yml), or a setting.** The docker repository's fragment repeats what `compose.yml` sets, so it says what the next docker entry must change there.
-- **The git hooks.** Each existing checkout runs `pnpm run prepare` once.
+- **A git hook that's added.** Each existing checkout runs `pnpm run prepare` once. One that's removed needs nothing, since Lefthook does nothing for a hook with no jobs.
 
 The nginx repository holds the API's vhost, and the placeholder page at `https://polledanswer.com`, so a change to either is an entry there. The packages aren't published, so a package release of any other package reaches its users as a git tag, made when its release task closes.
 
