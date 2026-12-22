@@ -6,13 +6,20 @@ To report a vulnerability, follow [SECURITY](SECURITY.md) instead, since issues 
 
 ## Proposing a change
 
-Every pull request starts with an issue, even one for a small fix. Open the issue first, saying what you'd change and why, and wait for the maintainer to agree to the change before you make it, so that nobody's work goes into a change that won't be taken. Then:
+Every pull request starts with an issue, even one for a small fix. [Open the issue](https://github.com/SimpleProgrammingAU/polled-answer/issues/new) first, saying what you'd change and why, and wait for the maintainer to agree to the change before you make it, so that nobody's work goes into a change that won't be taken. Then:
 
 1. Fork the repository, and make a branch for the change.
 2. Set up as [Getting set up](#getting-set-up) says, and make the change, keeping to the conventions below.
 3. Run what [Pull requests](#pull-requests) asks for, and open a pull request that names its issue.
 
 The maintainer reviews it and merges it.
+
+Two kinds of pull request have no issue:
+
+- **The maintainer's own.** Their work is planned in a private tracker, so the pull request's description says in full what changed and why.
+- **Dependabot's.** It raises one a month at most, which updates the actions that CI runs ([`dependabot.yml`](.github/dependabot.yml)).
+
+What you contribute is under the repository's licence, [Apache-2.0](LICENSE), as its section 5 says. You keep your copyright, and there's nothing to sign.
 
 ## Getting set up
 
@@ -33,7 +40,7 @@ The tooling runs on Linux, Windows and macOS. CI runs `pnpm check` on all three,
 
 ## Pull requests
 
-Before a pull request is ready for review, it names its issue, and:
+Before a pull request is ready for review, it names its issue, if it has one, and:
 
 - `pnpm check` passes.
 - **The [golden tests](#golden-tests)**, `pnpm test:golden`, pass, if it changes how the engine counts (`packages/engine/src`), the golden tests, or the ballots of a [scenario](docs/methods/README.md#a-scenario) made from a golden dataset.
@@ -42,9 +49,13 @@ Before a pull request is ready for review, it names its issue, and:
 
 Its description says which of these ran, and what they gave: each golden test's time, and each cross-check run's seed and the summary it prints.
 
-## Ticket keys
+## Commits
 
-Each commit's first line starts with the key of the ticket it's for, such as `KAN-523`, and a few code comments name one too. A key names a ticket in the maintainer's Jira, which is private, so it can't be opened from here. Nor can the pull request that a merge commit names, such as `pull request #72`, which is in the repository's private home on Bitbucket. A commit's first line says what it did, and the docs, ADRs and changelogs it changed say why.
+A commit's message is one short line that says what the commit does, such as `Give every API request 15 seconds to arrive`. The docs, ADRs and changelogs it changes, and its pull request, say why. Review holds commits to this, and no hook does.
+
+Older commits start with a key, such as `KAN-523`, and a few docs and code comments name one too. A key names a ticket in the maintainer's Jira, which is private, so it can't be opened from here. The maintainer's branches still start with one.
+
+The repository moved to GitHub after its first 75 pull requests, which stay in its private home before then, on Bitbucket. So where a merge commit's first line reads `Merged in … (pull request #72)`, the number is one of those, and GitHub's own pull request or issue of that number, which it may link to, is something else.
 
 ## Doc comments
 

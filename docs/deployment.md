@@ -14,7 +14,7 @@ For now, a deployment is the HTTP API alone: the voting methods, the scenarios a
 ## Starting
 
 ```sh
-git clone https://bitbucket.org/simpleprogrammerau/polled-answer.git
+git clone https://github.com/SimpleProgrammingAU/polled-answer.git
 cd polled-answer
 cp .env.example .env
 docker compose up --detach --build --wait

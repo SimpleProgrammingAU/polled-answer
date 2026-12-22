@@ -183,7 +183,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
         - **`utils/nginx`:** an `api.polledanswer.com` vhost with its own certificate.
 
         Each change goes in as a migration entry, following those repositories' conventions.
-- **Publication on GitHub.** Before publishing:
+- **Publication [on GitHub](https://github.com/SimpleProgrammingAU/polled-answer).** Before publishing:
     - write the README, deployment guide, `LICENSE`, `SECURITY.md` and `CONTRIBUTING.md`;
     - get CI passing on GitHub Actions;
     - scan the full git history for secrets.
@@ -292,7 +292,7 @@ Parts can start earlier, such as a security review of the polling API.
 - EAS export of records
 - Integrators forwarding signed identity assertions for Polled Answer to verify
 - Anonymous credentials from an outside identity issuer, proving each member is a distinct, eligible person without showing names
-- The full website
+- The full website, in this repository
 - Certification to the Swiss standard for government elections
 
 ## 6. Poll model
@@ -335,7 +335,7 @@ The [threat model](threat-model.md) lists every threat, the phase that mitigates
 | Records              | RFC 8785 canonical JSON, SHA-256, RFC 6962, C2SP checkpoints, Ed25519 ([ADR 0006](adr/0006-canonical-json-records.md))                                                        |
 | Voter pages          | SvelteKit on `polledanswer.com`                                                                                                                                               |
 | Deployment           | Docker Compose, self-contained in the repository                                                                                                                              |
-| Code hosting         | Bitbucket (private) until phase 4, then GitHub (public)                                                                                                                       |
+| Code hosting         | [GitHub](https://github.com/SimpleProgrammingAU/polled-answer), public since phase 4. Private on Bitbucket before then                                                        |
 
 ## 9. Out of scope
 

@@ -4,7 +4,7 @@ Polled Answer counts ballots, and a flaw in how it counts, or in what it accepts
 
 ## Reporting a vulnerability
 
-Email [polledanswer@alias.simpleprogramming.com.au](mailto:polledanswer@alias.simpleprogramming.com.au). Please don't open an issue or a pull request about it, since both are public.
+[Report it privately on GitHub](https://github.com/SimpleProgrammingAU/polled-answer/security/advisories/new), where only you and the maintainer can see it. If you don't have a GitHub account, or would rather not use it, email [polledanswer@alias.simpleprogramming.com.au](mailto:polledanswer@alias.simpleprogramming.com.au) instead. Please don't open an issue or a pull request about it, since both are public.
 
 Say:
 

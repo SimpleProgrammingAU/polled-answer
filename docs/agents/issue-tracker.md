@@ -10,21 +10,21 @@ KAN-10 "Polled Answer", with no label. Every ticket sits under KAN-10, or is a S
 
 ## Repo
 
-`simpleprogrammerau/polled-answer` on Bitbucket, with `main` as its main branch.
+[`SimpleProgrammingAU/polled-answer`](https://github.com/SimpleProgrammingAU/polled-answer) on GitHub, with `main` as its main branch. It's public, and it differs from the maintainer's other repos, which are on Bitbucket:
+
+- **Pull requests** are raised and readied with `gh`: `gh pr create --draft`, then `gh pr ready`. GitHub deletes a branch once it merges. Everyone can read a pull request, so its description explains the change without relying on the ticket, and leaves out the Claude session link.
+- **Commits** follow [CONTRIBUTING](../../CONTRIBUTING.md#commits), so they carry no KAN key, and no `commit-msg` hook asks for one. A pull request's title carries none either.
+- **Jira finds a change by its branch,** which still starts with the ticket's key, such as `KAN-526-publish-on-github`. GitHub's merge commit names the branch, so the key reaches `main`. The ticket gets a comment with the pull request's link.
+- **Merging** needs a pull request whose branch is up to date with `main` and has passed CI. Rules on the repository enforce that, and keep release tags from being moved or deleted.
+
+`simpleprogrammerau/polled-answer` on Bitbucket is the read-only history of development until then, with pull requests 1 to 75. Nothing is pushed there.
 
 ## Checks
 
 - **Before every push:** `pnpm check` ([CONTRIBUTING](../../CONTRIBUTING.md#getting-set-up)).
-- **A new checkout or worktree:** `pnpm install --frozen-lockfile`, then `pnpm run prepare` once, which installs the git hooks (see [Commit hook](#commit-hook)). pnpm runs `prepare` only on an install that changes something.
+- **A new checkout or worktree:** `pnpm install --frozen-lockfile`, then `pnpm run prepare` once, which installs the git hooks ([`lefthook.yml`](../../lefthook.yml)). pnpm runs `prepare` only on an install that changes something.
 - **Before a pull request goes ready:** the checks that [CONTRIBUTING's Pull requests](../../CONTRIBUTING.md#pull-requests) asks of every pull request, which run the golden tests, the cross-checks and the container test whenever the changes call for each. Its `## Checks` says which ran and what they gave. The cross-checks and the container test need Docker, or Podman with `DOCKER=podman`. The golden tests' first run on a workstation fetches about 175 MB, and the AEC refuses requests through some networks, such as a VPN ([CONTRIBUTING](../../CONTRIBUTING.md#golden-tests)).
-- **CI doesn't run yet.** [`ci.yml`](../../.github/workflows/ci.yml) is for GitHub Actions, and the repo stays on Bitbucket, where Pipelines doesn't run because of an account problem (2026-10-18), until KAN-526 publishes it on GitHub. Until then, a run by hand stands in for CI wherever these docs ask for it. Run it in the `node:26` image, on a fresh clone of the pull request's branch, at each review hold and before the pull request goes ready, and on a fresh clone of `main` before a package release is tagged. Its result goes in the hold's report and the pull request's `## Checks`. It covers Linux only, so KAN-526 sees CI pass on Windows and macOS before the repo goes public. It also leaves out CI's last step, which commits to run the git hooks, since each commit made here runs them. From the clone:
-
-    ```sh
-    podman run --rm --security-opt label=disable -v "$PWD:/work" -w /work docker.io/library/node:26 sh -c '
-      npm install --global "pnpm@$(node -p "require(\"./package.json\").packageManager.split(\"@\")[1]")" &&
-      pnpm install --frozen-lockfile &&
-      pnpm check'
-    ```
+- **CI** runs `pnpm check` on Linux, Windows and macOS for each pull request and each push to `main` ([`ci.yml`](../../.github/workflows/ci.yml)). `gh pr checks` shows how it went. It passes before each review hold and before the pull request goes ready, and on `main` before a package release is tagged.
 
 ## Phases
 
@@ -42,7 +42,7 @@ Either way, the release task runs the [golden tests](../../CONTRIBUTING.md#golde
 The API runs on the production server, at `https://api.polledanswer.com`. It's built there from a release tag, never from `main`, so a merged change reaches its callers in two steps, each with a ticket:
 
 1. **A [package release](../../CONTRIBUTING.md#package-releases) of the API,** which tags the version. If the engine has changed since its own last release, it's released with the API or before it ([ADR 0011](../adr/0011-packages-versioned-independently-and-tagged.md)).
-2. **A migration entry in the docker repository,** which checks out that tag on the server, then builds and recreates the API's container. Its README says how it's set up, under `docker-compose.polled-answer.yml`.
+2. **A migration entry in the docker repository,** which checks out that tag on the server, fetched from GitHub, then builds and recreates the API's container. Its README says how it's set up, under `docker-compose.polled-answer.yml`.
 
 So a pull request's `## Deploying` says "Nothing", with that reason, except when it changes one of these:
 
@@ -51,9 +51,9 @@ So a pull request's `## Deploying` says "Nothing", with that reason, except when
 
 The nginx repository holds the API's vhost, and the placeholder page at `https://polledanswer.com`, so a change to either is an entry there. The packages aren't published, so a package release of any other package reaches its users as a git tag, made when its release task closes.
 
-## Commit hook
+## Issues on GitHub
 
-[`.githooks/commit-msg`](../../.githooks/commit-msg), copied from word-wicket, refuses a commit whose first line doesn't start with a KAN key. Here lefthook runs it, from the `commit-msg` job in [`lefthook.yml`](../../lefthook.yml), beside the pre-commit hook that lints, formats, spell-checks and checks the links of each commit. Other KAN repos point `core.hooksPath` at `.githooks/` instead, with an `install-hooks.mjs`, but that would switch lefthook's hooks off. `pnpm run prepare`, which is `lefthook install`, installs both. Unlike word-wicket's copy, the hook starts with this repo's licence header ([README](../../README.md#licence)), and prints the subject with `printf`, since `echo` under dash lets a subject with no KAN key through. KAN-319 fixes word-wicket's copy to match.
+An outside contributor opens an issue on GitHub, and the maintainer agrees to it there. It gets a Jira ticket only when the maintainer does the work. The maintainer's own work has a Jira ticket and no issue.
 
 ## Pull requests as a triage surface
 
