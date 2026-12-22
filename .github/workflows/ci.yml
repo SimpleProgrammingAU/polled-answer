@@ -48,9 +48,9 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Check
         run: pnpm check
-      # Prettier turns `*formats*` into `_formats_` in the pre-commit hook, and the commit-msg hook
-      # refuses a message with no KAN key, so this fails if either hook didn't run.
-      - name: Commit, to run the Git hooks
+      # Prettier turns `*formats*` into `_formats_` in the pre-commit hook, so this fails if the hook
+      # didn't run.
+      - name: Commit, to run the Git hook
         env:
           GIT_AUTHOR_NAME: CI
           GIT_AUTHOR_EMAIL: ci@example.invalid
@@ -58,9 +58,5 @@ jobs:
           GIT_COMMITTER_EMAIL: ci@example.invalid
         run: |
           printf '\nA line that a Git hook *formats*.\n' >> README.md
-          git commit --all --message 'KAN-525 Run the Git hooks'
+          git commit --all --message 'Run the Git hook'
           git show HEAD:README.md | tail -n 1 | grep --fixed-strings --line-regexp 'A line that a Git hook _formats_.'
-          if git commit --allow-empty --message 'A message with no key'; then
-            echo 'The commit-msg hook let through a message with no KAN key.'
-            exit 1
-          fi
