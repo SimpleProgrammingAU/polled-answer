@@ -20,7 +20,15 @@ import { escapeToken } from './json-pointer.ts';
 import { addressLimits, countingLimits, stopTime } from './limits.ts';
 import { dialect } from './schema-rules.ts';
 import { checked, testApp } from './test-app.ts';
-import { collecting, largestComparison, lotOrder, named, options, polls } from './test-sandbox.ts';
+import {
+	collecting,
+	largestComparison,
+	lotOrder,
+	named,
+	noAddressLimits,
+	options,
+	polls,
+} from './test-sandbox.ts';
 
 interface Document {
 	readonly jsonSchemaDialect?: string;
@@ -417,39 +425,54 @@ describe('GET /health', () => {
 	});
 });
 
+/** A comparison that takes a worker a moment to count. */
+const smallComparison = {
+	rules: [polls['plurality/1'].rules],
+	options,
+	ballots: polls['plurality/1'].ballots,
+	lotOrder,
+};
+
 /**
-Serves the API on a real connection, and sends it the largest comparison it takes, some number of times at once.
-@param times - How many to send.
+Serves the API on a real connection, and sends it comparisons. No address has limits, since on a slow machine the largest comparisons would use up one's counting time before the rest arrived, and those would be refused.
+@param largest - How many times to send the largest comparison it takes, all at once.
+@param small - How many times to send a small one, all at once, after those.
 @returns The app, its address, and each answer's status, once a route is handling each comparison.
 */
-async function serveComparing(times: number) {
-	const served = await buildApp();
+async function serveComparing(largest: number, small = 0) {
+	const served = await buildApp({}, { limits: noAddressLimits });
+	onTestFinished(() => served.close());
 	const address = await served.listen({ host: '127.0.0.1', port: 0 });
-	// Fastify says so on this channel as a route's handler starts, which asks for the count at once.
-	const started = Promise.withResolvers<undefined>();
-	let handling = 0;
-	const onStart = (): void => {
-		handling += 1;
-		if (handling === times) {
-			started.resolve(undefined);
-		}
-	};
-	const channel = 'tracing:fastify.request.handler:start';
-	subscribe(channel, onStart);
-	onTestFinished(async () => {
-		unsubscribe(channel, onStart);
-		await served.close();
-	});
-	const body = largestComparison();
-	const statuses = Array.from({ length: times }, async () => {
-		const { status } = await fetch(`${address}/v1/compare`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body,
+	const send = async (times: number, body: string): Promise<Promise<number>[]> => {
+		// Fastify says so on this channel as a route's handler starts, which asks for the count at once.
+		const started = Promise.withResolvers<undefined>();
+		let handling = 0;
+		const onStart = (): void => {
+			handling += 1;
+			if (handling === times) {
+				started.resolve(undefined);
+			}
+		};
+		const channel = 'tracing:fastify.request.handler:start';
+		subscribe(channel, onStart);
+		onTestFinished(() => {
+			unsubscribe(channel, onStart);
 		});
-		return status;
-	});
-	await started.promise;
+		const statuses = Array.from({ length: times }, async () => {
+			const { status } = await fetch(`${address}/v1/compare`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body,
+			});
+			return status;
+		});
+		await started.promise;
+		return statuses;
+	};
+	const statuses = await send(largest, largestComparison());
+	if (small > 0) {
+		statuses.push(...(await send(small, JSON.stringify(smallComparison))));
+	}
 	return { served, address, statuses };
 }
 
@@ -513,14 +536,12 @@ describe('an answer that nobody reads', () => {
 		onTestFinished(() => served.close());
 		await served.listen({ host: '127.0.0.1', port: 0 });
 		expect(served.server.timeout).toBe(120_000);
-		// Shorter than a spec should wait for, and long enough for the count.
-		served.server.timeout = 1000;
 		const connected = once(served.server, 'connection') as Promise<[Socket]>;
 		const reader = connect((served.server.address() as AddressInfo).port, '127.0.0.1');
 		onTestFinished(() => {
 			reader.destroy();
 		});
-		// Control characters, which JSON writes as six bytes each, make the largest answer: more than the connection can hold unread.
+		// Control characters, which JSON writes as six bytes each, make the largest answer: more than a connection holds unread. Windows takes an answer whole all the same, however large it is, and holds back only what follows, so it's asked for three times.
 		const names = named(50).map((name) => '\u{1}'.repeat(97).concat(name.padStart(3, '0')));
 		const { rules } = polls['schulze/1'];
 		const body = JSON.stringify({
@@ -530,12 +551,18 @@ describe('an answer that nobody reads', () => {
 			lotOrder: names,
 		});
 		reader.pause();
-		reader.write(
-			`POST /v1/tally HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`,
-		);
+		const request = `POST /v1/tally HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`;
+		reader.write(request.repeat(3));
 		const [held] = await connected;
-		await once(held, 'close');
-		expect(held.bytesWritten).toBeGreaterThan(1_000_000);
+		await vi.waitFor(
+			() => {
+				expect(held.bytesWritten).toBeGreaterThan(1_000_000);
+			},
+			{ timeout: 10_000 },
+		);
+		// A spec shouldn't wait for the server's own timeout. It's shortened only now that an answer is on its way, so that it doesn't matter how long the count took.
+		held.setTimeout(1000);
+		await expect(once(held, 'close')).resolves.toBeDefined();
 	}, 15_000);
 });
 
@@ -578,24 +605,26 @@ describe('counting', () => {
 	}, 30_000);
 
 	it('leaves another address a turn when one address has filled the workers and the queue', async () => {
-		const filling = countingLimits.workers + countingLimits.queue;
-		const { served, statuses } = await serveComparing(filling);
+		// Large comparisons keep the workers busy while small ones, which the API reads in a moment, fill the queue.
+		const { served, statuses } = await serveComparing(
+			countingLimits.workers,
+			countingLimits.queue,
+		);
 		const settled: number[] = [];
 		for (const status of statuses) {
 			void (async () => {
 				settled.push(await status);
 			})();
 		}
-		const { rules, ballots } = polls['plurality/1'];
 		const { statusCode } = await served.inject({
 			method: 'POST',
 			url: '/v1/compare',
 			remoteAddress: '192.0.2.2',
-			payload: { rules: [rules], options, ballots, lotOrder },
+			payload: smallComparison,
 		});
 		expect(statusCode).toBe(200);
 		// It waited for a worker, but not for all that was waiting already.
-		expect(settled.length).toBeLessThan(filling / 2);
+		expect(settled.length).toBeLessThan(countingLimits.queue / 2);
 	}, 30_000);
 
 	it('finishes as the app closes, if it has started, and is refused if it still waits', async () => {

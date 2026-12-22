@@ -1,8 +1,5 @@
 node_modules
 
-# pnpm's store, which CI keeps in the clone so Bitbucket can cache it (bitbucket-pipelines.yml)
-.pnpm-store
-
 # Output
 dist
 

@@ -1,6 +1,6 @@
 # Contributing
 
-How to propose a change to Polled Answer, how to set up, and the conventions that lint and `pnpm check` hold the repository to. A few conventions, such as those under [Portability](#portability), are checked by hand or in review instead, as their sections say, and [package releases](#package-releases) are made by hand.
+How to propose a change to Polled Answer, how to set up, and the conventions that lint and `pnpm check` hold the repository to. A few conventions, such as some of those under [Portability](#portability), are checked in review instead, as their sections say, and [package releases](#package-releases) are made by hand.
 
 To report a vulnerability, follow [SECURITY](SECURITY.md) instead, since issues and pull requests are public.
 
@@ -29,7 +29,7 @@ Two versions of TypeScript are installed. The type check runs on TypeScript 7 (t
 
 ## Supported platforms
 
-The tooling runs on macOS, Linux and Windows. CI (Bitbucket Pipelines, in `node:26`) runs `pnpm check` on Linux for every pull request and every push to `main`. Windows isn't in CI, so it's checked by hand before each package release and at the end of each roadmap phase, unless the check is on hold ([The Windows check](#the-windows-check)). [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable between those checks. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
+The tooling runs on Linux, Windows and macOS. CI runs `pnpm check` on all three, on GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)), for every pull request and every push to `main`. It then makes a commit on each, to check that the git hooks run there. [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
 
 ## Pull requests
 
@@ -353,7 +353,7 @@ A package release gives a package a new version, by the rules in [versioning](do
 
 ### When
 
-- **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Each phase has a task for this in the maintainer's tracker, ranked last among its tasks, so its end isn't missed, as the maintainer's [release process](docs/agents/issue-tracker.md#phases) says. If a package has an `## Unreleased` section, whoever works the task raises a release PR. Either way, the maintainer runs the [Windows check](#the-windows-check), unless it's on hold.
+- **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Each phase has a task for this in the maintainer's tracker, ranked last among its tasks, so its end isn't missed, as the maintainer's [release process](docs/agents/issue-tracker.md#phases) says. If a package has an `## Unreleased` section, whoever works the task raises a release PR.
 - **In between,** whenever the maintainer asks for one, such as before deploying. It gets a task in the maintainer's tracker too, whose closing includes [tagging](#tagging-a-package-release).
 
 ### The release PR
@@ -366,7 +366,7 @@ One release PR releases each package it bumps, and changes nothing but these:
 4. For the API, regenerate the OpenAPI document, whose `info.version` is the package's version: `pnpm --filter @polledanswer/api gen:openapi`.
 5. At 1.0.0, give every export in the package `@since 1.0.0`, as [Versions](#versions) requires.
 
-Unless the [Windows check](#the-windows-check) is on hold, the maintainer runs it on the release PR's branch before it merges. The branch must be up to date with `main` for that, so the merge commit holds only what was checked, and if `main` moves before the merge, it's updated and checked again. The maintainer merges it.
+The maintainer merges it once CI passes with its branch up to date with `main`, so that the merge commit holds only what was checked. CI checks a pull request as merged with `main`, but doesn't run again when `main` moves, so if it moves before the merge, update the branch.
 
 A package release of `@polledanswer/schemas` [publishes](docs/versioning.md#schema-versions) each schema version it's the first to hold, and nothing in that version's JSON file can change afterwards, not even a description. So before the release PR is raised, review the whole file, not only what changed last, against the code that writes what it describes and the docs that code follows. Fix what the review finds first, in a PR of its own.
 
@@ -376,7 +376,7 @@ The API's 0.1.0 came before release PRs, so the PR that set them up released it,
 
 ### Tagging a package release
 
-Once the release PR merges, whoever closes its task tags the merge commit for each package it released, with an annotated tag named `<package name>@<version>`, and pushes the tags:
+Once the release PR merges, and CI passes on the merge commit, whoever closes its task tags that commit for each package it released, with an annotated tag named `<package name>@<version>`, and pushes the tags:
 
 ```sh
 git tag -a @polledanswer/api@0.2.0 <merge commit> -m "@polledanswer/api 0.2.0"
@@ -387,22 +387,11 @@ A tag is never moved or deleted ([ADR 0011](docs/adr/0011-packages-versioned-ind
 
 ## Portability
 
-The tooling runs on macOS, Linux and Windows, but CI runs it only on Linux, so a change that passes there can break Windows until the next [Windows check](#the-windows-check) finds it. These rules keep it portable, and while the check is on hold, nothing runs the tooling on Windows, so review holds code to them:
+The tooling runs on Linux, Windows and macOS, and these rules keep it portable. CI runs it on all three ([Supported platforms](#supported-platforms)), but on a fresh clone, so it can't see everything they cover, such as a file that an editor saved with other line endings. Review holds code to them too:
 
 - **Paths.** A path the tooling compares, matches or prints uses `/`. `path.join` and `path.relative` use `\` on Windows, so pass what they give through `toPosix`, and compare two files with `isSamePath`, which ignores case on Windows, as the file system there does, so `c:` matches `C:`. Both are in [`workspace.ts`](scripts/lib/workspace.ts). Turn a `file:` URL into a path with `fileURLToPath`, never from its `pathname`.
 - **Line endings.** [`.gitattributes`](.gitattributes) checks files out with LF, but an editor can save one with CRLF, and the pre-commit hook lints it before Prettier fixes it. Split text into lines with `/\r?\n/v`, and match a line's end with `\r?\n`.
 - **Byte-order marks.** [`.editorconfig`](.editorconfig) asks for UTF-8 without one, but an editor that ignores it can start a file with a byte-order mark, and Prettier keeps it. The Markdown parser leaves it out of its offsets, and `JSON.parse` fails on it, so use `readText` to read a text file you parse, and pass text from anywhere else, such as Git's output, through `withoutByteOrderMark`. Both are in [`workspace.ts`](scripts/lib/workspace.ts). JSON that others read, such as the files in `docs/methods/`, the schemas and `openapi.json`, may not start with one at all, since their parsers can fail on it too, and lint says so ([`json-plugin.ts`](eslint/json-plugin.ts)).
 - **Child processes.** Run a package's tool with `process.execPath` and the path of its JavaScript, as [`check-types.ts`](scripts/check-types.ts) runs `tsc`. On Windows, a bin on the PATH is a `.cmd` shim, which `spawn` can't start without a shell, and a shell doesn't escape arguments.
 - **Signals.** Windows can't send another process a signal, so a spec that does skips Windows, and says why.
-
-### The Windows check
-
-**On hold since 2026-12-11.** The maintainer has no working Windows machine, and is the only developer, so nobody develops on Windows meanwhile. The tooling keeps to the [Portability](#portability) rules all the same. The hold lifts once anyone can run the check: the maintainer, once they have a working Windows machine again, or a contributor who develops on Windows. Whoever lifts it deletes this paragraph, then runs the check on `main` before the next package release merges, fixing what fails in PRs of their own. A contributor who lifts it also adds themselves wherever these docs ask the maintainer for the check.
-
-CI checks only Linux, so the tooling is checked on Windows by hand ([Supported platforms](#supported-platforms)): before each [package release](#package-releases) merges, and at the end of each roadmap phase, even one that releases no package.
-
-1. Clone the release PR's branch afresh on a Windows machine, or `main` at a phase's end with no package release. Set up Node 26 as [Getting set up](#getting-set-up) says.
-2. Run `pnpm install --frozen-lockfile`, then `pnpm check`.
-3. Make a commit, to run the git hooks.
-
-Fix what fails, by the rules above, in a PR of its own, since a release PR changes nothing else. Then check again: for a package release, on the release PR's branch once it's updated from `main`.
+- **Coverage.** The tests must cover all of the code on every platform, so a branch that only one platform reaches fails CI on the others. Write the code without the branch, or take what differs as a parameter, so that the tests can reach it everywhere.
