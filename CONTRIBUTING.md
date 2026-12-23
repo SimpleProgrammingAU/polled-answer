@@ -384,7 +384,8 @@ One release PR releases each package it bumps, and changes nothing but these:
 2. Rename its changelog's `## Unreleased` section to the new version (see [Changelogs](#changelogs)).
 3. Replace each `@since Unreleased` in the package with the new version, as [Versions](#versions) says. `pnpm check` fails on any that's left, since step 2 renamed the section that allows it.
 4. For the API, regenerate the OpenAPI document, whose `info.version` is the package's version: `pnpm --filter @polledanswer/api gen:openapi`.
-5. At 1.0.0, give every export in the package `@since 1.0.0`, as [Versions](#versions) requires.
+5. For the engine, put its new version in each `engineVersion` of the response that the README shows under [Counting ballots](README.md#counting-ballots). `pnpm check` fails until it's there, since it sends the README's request to the API and compares the responses.
+6. At 1.0.0, give every export in the package `@since 1.0.0`, as [Versions](#versions) requires.
 
 The maintainer merges it once CI passes with its branch up to date with `main`, so that the merge commit holds only what was checked. CI checks a pull request as merged with `main`, but doesn't run again when `main` moves, so if it moves before the merge, update the branch.
 
