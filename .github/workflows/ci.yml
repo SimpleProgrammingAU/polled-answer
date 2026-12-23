@@ -96,5 +96,17 @@ jobs:
               sleep 30
             done
           done
+      - name: "Probe: cut the runner off from Docker Hub"
+        run: |
+          docker version --format 'Docker {{.Server.Version}}'
+          docker info --format 'Storage {{.Driver}}, mirrors {{json .RegistryConfig.Mirrors}}'
+          docker buildx ls
+          echo '127.0.0.1 registry-1.docker.io auth.docker.io index.docker.io production.cloudflare.docker.com' | sudo tee -a /etc/hosts
+          sleep 6
+          if docker pull --quiet node:26-alpine; then
+            echo '::error::Docker Hub is still reachable, so the probe proves nothing.'
+            exit 1
+          fi
+          echo 'Docker Hub is cut off.'
       - name: Container test
         run: pnpm test:container
