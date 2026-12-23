@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   check:
+    # main's ruleset requires each of these checks by its name, so renaming one needs the ruleset
+    # changed too.
     name: Check on ${{ matrix.runner }}
     strategy:
       # One platform's failure doesn't hide another's.
@@ -65,9 +67,13 @@ jobs:
   # On Linux alone, since Windows's runners run only Windows containers and macOS's have no container
   # engine. It needs no history, so the checkout is shallow.
   container:
+    # main's ruleset requires this check by its name, as it does the check's.
     name: Container test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
     steps:
       # The same commits as the check's.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -82,7 +88,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       # Docker Hub sometimes refuses a pull for a while, so the images the Dockerfile builds from are
       # fetched here, with a few tries, and the build uses them. A refusal that lasts fails this step
-      # rather than the test.
+      # rather than the test. It reads plain `FROM <image>` lines: a `--platform` flag or a stage's
+      # name there would fail this step, which names what it couldn't fetch.
       - name: Fetch the images the Dockerfile builds from
         run: |
           for image in $(sed -n 's/^FROM \([^ ]*\).*/\1/p' Dockerfile | sort -u); do
