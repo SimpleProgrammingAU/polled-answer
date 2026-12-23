@@ -35,7 +35,7 @@ Each phase ends with a Task named `Phase N: Release the phase's packages`. It's 
 - **With a release PR,** when a package's changelog has an `## Unreleased` section. The task follows the workflow, and its [release PR](../../CONTRIBUTING.md#the-release-pr) adds to three steps. Before raising it, the agent reviews the whole file of each schema version it publishes, as that section says. It asks the maintainer to merge only once CI has passed with the PR's branch up to date with `main`. Closing the task, once CI has passed on the merge commit, it [tags](../../CONTRIBUTING.md#tagging-a-package-release) that commit for each package the PR released, and pushes the tags.
 - **With nothing to release,** when no package's changelog has an `## Unreleased` section. A phase's release task then has no pull request, so it skips the workflow's steps. Whoever works it assigns it to themselves, moves it to In Progress, and confirms that no changelog has an `## Unreleased` section. Then they comment, and move the task to In Review, then Done.
 
-Either way, the release task runs the [golden tests](../../CONTRIBUTING.md#golden-tests), `pnpm test:golden`, the [cross-checks](../../CONTRIBUTING.md#cross-checks), `pnpm test:cross-checks`, and the [container test](../../CONTRIBUTING.md#container-test), `pnpm test:container`, on `main` before the release, and its pull request's `## Checks`, or its comment when it has none, says so.
+Either way, the release task goes through the [security alerts](#security-alerts) first. Then it runs the [golden tests](../../CONTRIBUTING.md#golden-tests), `pnpm test:golden`, the [cross-checks](../../CONTRIBUTING.md#cross-checks), `pnpm test:cross-checks`, and the [container test](../../CONTRIBUTING.md#container-test), `pnpm test:container`, on `main` before the release, and its pull request's `## Checks`, or its comment when it has none, says so.
 
 ## Deploying
 
@@ -61,6 +61,19 @@ A pull request here is public from its first push, draft or not, so a fix for a 
 4. **Open its pull request** in this repository once the last hold is confirmed, ready rather than draft. The maintainer merges it as soon as CI passes, then the release and the deployment follow at once, and the advisory is published.
 
 Never merge from the advisory itself. GitHub doesn't enforce the rules on `main` there, so a fix that fails on another platform could reach it.
+
+## Security alerts
+
+Dependabot opens an alert on GitHub, which only the maintainer can see, when a published vulnerability affects a dependency. It raises no pull request for one, so a person decides whether the flaw can be reached through Polled Answer, which is what puts it in [SECURITY's scope](../../SECURITY.md#scope).
+
+The maintainer watches for new alerts through GitHub's emails, and when one is looked at depends on where it is:
+
+- **A high or critical alert in what the API runs** is checked within 7 days, as a report would be. If the flaw can be reached, its fix follows [Security fixes](#security-fixes).
+- **Any other alert** waits for the phase's release task, which leaves none open without a reason. An update gets a ticket of its own in the phase, ranked above the release task.
+
+An alert is dismissed when its flaw can't be reached and there's no update to take: there's no fix, or a package that needs the dependency doesn't allow the fixed version. The dismissal's comment says why the flaw can't be reached.
+
+GitHub dismisses alerts for the [cross-checks](../../CONTRIBUTING.md#cross-checks)' images itself, through a rule in the repository's settings that names their two manifests, [`Cargo.lock`](../../packages/engine/cross-checks/images/concrete-stv/Cargo.lock) and [`requirements.txt`](../../packages/engine/cross-checks/images/pref-voting/requirements.txt). Those containers run only on a developer's computer, with no network and none of its folders, and count only the cross-checks' own polls. The release task looks through what the rule has dismissed since the last one, for anything that doesn't answer, such as a malicious package.
 
 ## Issues on GitHub
 
