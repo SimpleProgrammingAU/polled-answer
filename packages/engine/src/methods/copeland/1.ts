@@ -33,7 +33,7 @@ export function countCopeland({
 		options.map((option) => {
 			const beats = defeats.filter(({ winner }) => winner === option).length;
 			const beatenBy = defeats.filter(({ loser }) => loser === option).length;
-			return [option, subtract(integer(beats), integer(beatenBy))];
+			return [option, subtract(integer(beats), integer(Math.min(beatenBy, 1)))];
 		}),
 	);
 	const { events, elected } = countByHighestTotal(scores, lotOrder);
