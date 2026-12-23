@@ -19,7 +19,7 @@ Two kinds of pull request have no issue:
 - **The maintainer's own.** Their work is planned in a private tracker, so the pull request's description says in full what changed and why.
 - **Dependabot's.** It raises one a month at most, which updates the actions that CI runs ([`dependabot.yml`](.github/dependabot.yml)).
 
-What you contribute is under the repository's licence, [Apache-2.0](LICENSE), as its section 5 says. You keep your copyright, and there's nothing to sign.
+What you contribute is under the repository's licence, [Apache-2.0](LICENSE), as its section 5 says. You keep your copyright, and there's nothing to sign. For now, the header that lint adds to a source file names the maintainer, whoever wrote the file. It doesn't transfer your copyright, and its wording will change.
 
 ## Getting set up
 

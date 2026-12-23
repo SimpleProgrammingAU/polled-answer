@@ -19,7 +19,7 @@ Polled Answer has one maintainer, so these are promises that can be kept, rather
 
 - **Within 7 days,** a reply, saying whether it's a vulnerability, and what happens next.
 - **Within 90 days of your report,** the aim is a fix. If it will take longer, you'll hear why, and how it's going.
-- **With the fix,** the vulnerability is disclosed: the fix's pull request and its changelog entry say what it was, and credit you, unless you'd rather not be named. Please keep it private until then. The fix is released as soon as it merges, and a fix to the API is deployed to `api.polledanswer.com` at once.
+- **With the fix,** the vulnerability is disclosed: the fix's pull request and its changelog entry say what it was, and credit you, unless you'd rather not be named. Please keep it private until then, as the maintainer does: the fix is written and reviewed in private, and its pull request is opened only when it's ready to release. It's released as soon as it merges, and a fix to the API is deployed to `api.polledanswer.com` at once.
 
 ## Supported versions
 

@@ -51,6 +51,17 @@ So a pull request's `## Deploying` says "Nothing", with that reason, except when
 
 The nginx repository holds the API's vhost, and the placeholder page at `https://polledanswer.com`, so a change to either is an entry there. The packages aren't published, so a package release of any other package reaches its users as a git tag, made when its release task closes.
 
+## Security fixes
+
+A pull request here is public from its first push, draft or not, so a fix for a vulnerability that isn't public yet takes a private route, as [SECURITY](../../SECURITY.md#what-happens-next) promises:
+
+1. **Open a draft security advisory** on GitHub, or use the one that the report made, and start its temporary private fork. The fix's branch is pushed there and nowhere else, and its review holds use that branch. Until the fix is public, nothing about it goes in a public issue, pull request, branch or commit.
+2. **Check it by hand.** CI doesn't run on a temporary private fork, so `pnpm check` runs on the workstation, with whatever else [CONTRIBUTING](../../CONTRIBUTING.md#pull-requests) asks for.
+3. **Prepare the release** of each package it changes, and the docker entry when it changes the API, so that nothing waits once the fix is public.
+4. **Open its pull request** in this repository once the last hold is confirmed, ready rather than draft. The maintainer merges it as soon as CI passes, then the release and the deployment follow at once, and the advisory is published.
+
+Never merge from the advisory itself. GitHub doesn't enforce the rules on `main` there, so a fix that fails on another platform could reach it.
+
 ## Issues on GitHub
 
 An outside contributor opens an issue on GitHub, and the maintainer agrees to it there. It gets a Jira ticket only when the maintainer does the work. The maintainer's own work has a Jira ticket and no issue.
