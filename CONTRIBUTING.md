@@ -304,7 +304,7 @@ A cross-check counts the same polls with the engine and with an independent impl
 CI runs the generated polls' cross-checks on Linux, for every pull request and every push to `main`, in a check of its own that a pull request must pass to merge ([`ci.yml`](.github/workflows/ci.yml)). It picks them by the word "generated" in their titles.
 
 - **On a pull request,** the seed is always 1, so each one counts the same polls, and a difference comes from what it changed. `POLLED_ANSWER_CROSS_CHECK_SEED=1 pnpm test:cross-checks -t generated` repeats the run.
-- **On `main`,** each push has a seed of its own, taken from its commit, so new polls keep being tried. A difference there may be an old mistake that no poll had shown before. Repeat it with the seed that the job's log gives. It's fixed in a pull request of its own, and only package releases wait for the fix, unless seed 1 finds it too.
+- **On `main`,** each push has a seed of its own, taken from its commit, so new polls keep being tried. A difference there may be an old mistake that no poll had shown before. Repeat it with the seed that the job's log gives. It's fixed in a pull request of its own, and only [package releases](#tagging-a-package-release) wait for the fix, unless seed 1 finds it too.
 - **When an image doesn't build,** the change may not be the cause, since a build fetches from several hosts. CI gives each build a few tries. If they all fail, re-run the job once. If `main`'s latest run fails too, that's fixed first, in a pull request of its own, and the check stays required meanwhile, so other pull requests wait for the fix.
 
 ## Container test
@@ -402,6 +402,8 @@ Once the release PR merges, and CI passes on the merge commit, whoever closes it
 git tag -a @polledanswer/api@0.2.0 <merge commit> -m "@polledanswer/api 0.2.0"
 git push origin @polledanswer/api@0.2.0
 ```
+
+The [cross-checks](#cross-checks-in-ci) can fail on the merge commit when they passed on the release PR, since `main` counts new polls. Re-running them counts the same ones, so the difference is fixed first, in a pull request of its own. Until a version is tagged it hasn't been released, so a fix that changes the package goes under that version in its changelog, not under `## Unreleased`. The fix's merge commit is then tagged in place of the release PR's, once CI passes on it. A security fix's release doesn't wait for a difference that the fix didn't cause: its merge commit is tagged once every other check passes, as [SECURITY](SECURITY.md#what-happens-next) promises.
 
 A tag is never moved or deleted ([ADR 0011](docs/adr/0011-packages-versioned-independently-and-tagged.md)). A mistake in a package release is fixed by the next one.
 
