@@ -128,6 +128,7 @@ describe('pref_voting', () => {
 		},
 	);
 
+	// CI picks these by the word "generated" in their titles (.github/workflows/ci.yml).
 	it.each(keys)(
 		`counts generated polls under %s as the engine does (seed ${String(seed)})`,
 		(key) => {

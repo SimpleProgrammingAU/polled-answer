@@ -1,5 +1,6 @@
 # Runs `pnpm check` on each platform the tooling supports (CONTRIBUTING.md, "Supported platforms"), and
-# the container test on Linux (CONTRIBUTING.md, "Container test").
+# the container test and the generated polls' cross-checks on Linux (CONTRIBUTING.md, "Container test"
+# and "Cross-checks").
 name: CI
 
 on:
@@ -105,3 +106,63 @@ jobs:
           done
       - name: Container test
         run: pnpm test:container
+
+  # On Linux alone, for the container test's reasons. Only the generated polls are cross-checked here,
+  # since the golden datasets' files aren't.
+  cross-checks:
+    # main's ruleset requires this check by its name, as it does the check's.
+    name: Cross-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The same commits as the check's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install pnpm
+        run: npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # The builds fetch from several hosts, any of which can refuse for a while, so each image is
+      # built here, with a few tries. The cross-checks build them again, as
+      # packages/engine/cross-checks/lib/containers.ts says, which takes every step from the build
+      # cache. A refusal that lasts fails this step rather than a cross-check.
+      - name: Build the independent implementations' images
+        run: |
+          for folder in packages/engine/cross-checks/images/*/; do
+            image="$(basename "$folder")"
+            tries=1
+            until docker build --progress plain --tag "polled-answer-cross-checks/$image" --file "${folder}Containerfile" "$folder"; do
+              if [ "$tries" = 3 ]; then
+                echo "::error::Couldn't build the image $image in 3 tries. If this change didn't cause it, re-run the job."
+                exit 1
+              fi
+              tries=$((tries + 1))
+              sleep 30
+            done
+          done
+      # A pull request always counts the same polls, so that it fails for what it changed and not for
+      # the polls it drew. Each push to main counts new ones, from a seed its commit gives, so that
+      # re-running the job counts them again. The test runner passes when no title matches, so the
+      # summary has to show that polls were compared with each implementation.
+      - name: Cross-checks
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            seed=1
+          else
+            seed=$((16#${GITHUB_SHA::7}))
+          fi
+          output="$RUNNER_TEMP/cross-checks.txt"
+          POLLED_ANSWER_CROSS_CHECK_SEED="$seed" pnpm test:cross-checks -t generated | tee "$output"
+          for key in schulze/1 au-stv-senate/1; do
+            if ! grep --quiet --fixed-strings "$key: " "$output"; then
+              echo "::error::No generated poll was cross-checked under $key. Has a cross-check's title lost the word \"generated\"?"
+              exit 1
+            fi
+          done

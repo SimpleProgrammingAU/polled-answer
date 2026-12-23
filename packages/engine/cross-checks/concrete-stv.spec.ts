@@ -64,6 +64,7 @@ afterAll(() => {
 });
 
 describe('ConcreteSTV', () => {
+	// CI picks this by the word "generated" in its title (.github/workflows/ci.yml).
 	it(`counts generated polls under au-stv-senate/1 as the engine does (seed ${String(seed)})`, () => {
 		const inputs = generatedPolls(
 			'au-stv-senate/1',
