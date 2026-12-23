@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The container test (CONTRIBUTING.md, "Container test"), which `pnpm test:container` runs and `pnpm check` doesn't, since it needs Docker or Podman. Building the image the first time fetches Node's, so starting the container has 10 minutes.
+// The container test (CONTRIBUTING.md, "Container test"), which `pnpm test:container` runs and `pnpm check` doesn't, since it needs Docker or Podman. CI runs it in a job of its own. Building the image the first time fetches Node's, so starting the container has 10 minutes.
 
 import { defineConfig } from 'vitest/config';
 
