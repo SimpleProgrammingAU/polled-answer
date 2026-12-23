@@ -68,12 +68,18 @@ Dependabot opens an alert on GitHub, which only the maintainer can see, when a p
 
 The maintainer watches for new alerts through GitHub's emails, and when one is looked at depends on where it is:
 
-- **A high or critical alert in what the API runs** is checked within 7 days, as a report would be. If the flaw can be reached, its fix follows [Security fixes](#security-fixes).
-- **Any other alert** waits for the phase's release task, which leaves none open without a reason. An update gets a ticket of its own in the phase, ranked above the release task.
+- **A high or critical alert in what the API runs** is checked within 7 days, as a report would be.
+- **Any other alert** waits for the next release task, of either [kind](#phases).
 
-An alert is dismissed when its flaw can't be reached and there's no update to take: there's no fix, or a package that needs the dependency doesn't allow the fixed version. The dismissal's comment says why the flaw can't be reached.
+What happens next depends on whether the flaw can be reached:
 
-GitHub dismisses alerts for the [cross-checks](../../CONTRIBUTING.md#cross-checks)' images itself, through a rule in the repository's settings that names their two manifests, [`Cargo.lock`](../../packages/engine/cross-checks/images/concrete-stv/Cargo.lock) and [`requirements.txt`](../../packages/engine/cross-checks/images/pref-voting/requirements.txt). Those containers run only on a developer's computer, with no network and none of its folders, and count only the cross-checks' own polls. The release task looks through what the rule has dismissed since the last one, for anything that doesn't answer, such as a malicious package.
+- **If it can,** whatever its severity and whichever package has it, its fix follows [Security fixes](#security-fixes) at once. The flaw is public, but that it can be reached through Polled Answer isn't. When there's no update to take, the fix is a change here that stops the flaw being reached.
+- **If it can't, and there's an update to take,** the update gets a ticket of its own, ranked above the release task, and the release waits for it.
+- **If it can't, and there's no update to take,** the alert is dismissed, with a comment that says why the flaw can't be reached. That's when it has no fix, or a package that needs the dependency doesn't allow the fixed version.
+
+So once a release task has gone through the alerts, one stays open only while a ticket or a security fix covers it.
+
+GitHub dismisses alerts for the [cross-checks](../../CONTRIBUTING.md#cross-checks)' images itself, through a rule in the repository's settings that names their two manifests, [`Cargo.lock`](../../packages/engine/cross-checks/images/concrete-stv/Cargo.lock) and [`requirements.txt`](../../packages/engine/cross-checks/images/pref-voting/requirements.txt). Those containers run only on a developer's computer, with no network and none of its folders, and count only golden datasets and generated polls. The release task looks through what the rule has dismissed since the last one, for anything that doesn't answer, such as a malicious package.
 
 ## Issues on GitHub
 
