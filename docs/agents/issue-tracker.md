@@ -24,7 +24,7 @@ KAN-10 "Polled Answer", with no label. Every ticket sits under KAN-10, or is a S
 - **Before every push:** `pnpm check` ([CONTRIBUTING](../../CONTRIBUTING.md#getting-set-up)).
 - **A new checkout or worktree:** `pnpm install --frozen-lockfile`, then `pnpm run prepare` once, which installs the git hooks ([`lefthook.yml`](../../lefthook.yml)). pnpm runs `prepare` only on an install that changes something.
 - **Before a pull request goes ready:** the checks that [CONTRIBUTING's Pull requests](../../CONTRIBUTING.md#pull-requests) asks of every pull request, which run the golden tests and the cross-checks whenever the changes call for each. Its `## Checks` says which ran and what they gave. The cross-checks need Docker, or Podman with `DOCKER=podman`. The golden tests' first run on a workstation fetches about 175 MB, and the AEC refuses requests through some networks, such as a VPN ([CONTRIBUTING](../../CONTRIBUTING.md#golden-tests)).
-- **CI** runs `pnpm check` on Linux, Windows and macOS, and the [container test](../../CONTRIBUTING.md#container-test) on Linux, for each pull request and each push to `main` ([`ci.yml`](../../.github/workflows/ci.yml)). `gh pr checks` shows how it went. It passes before each review hold and before the pull request goes ready, and on `main` before a package release is tagged.
+- **CI** runs `pnpm check` on Linux, Windows and macOS, and the [container test](../../CONTRIBUTING.md#container-test) on Linux, for each pull request and each push to `main` ([`ci.yml`](../../.github/workflows/ci.yml)). `gh pr checks` shows how it went. It passes before each review hold and before the pull request goes ready, and on `main` before a package release is tagged. A container test that fails on `main` too, for a reason no change caused, such as a new Node 26 image, gets a Bug ticket, ranked first and fixed before anything else merges. Its check stays required meanwhile.
 
 ## Phases
 
@@ -48,6 +48,7 @@ So a pull request's `## Deploying` says "Nothing", with that reason, except when
 
 - **[`compose.yml`](../../compose.yml), or a setting.** The docker repository's fragment repeats what `compose.yml` sets, so it says what the next docker entry must change there.
 - **A git hook that's added.** Each existing checkout runs `pnpm run prepare` once. One that's removed needs nothing, since Lefthook does nothing for a hook with no jobs.
+- **A required CI job that's added, renamed or removed.** The maintainer changes the required status checks of `main`'s ruleset to match. The ruleset requires each check by its job's name, so a name it lists that no job reports leaves every pull request waiting.
 
 The nginx repository holds the API's vhost, and the placeholder page at `https://polledanswer.com`, so a change to either is an entry there. The packages aren't published, so a package release of any other package reaches its users as a git tag, made when its release task closes.
 
