@@ -36,7 +36,7 @@ Two versions of TypeScript are installed. The type check runs on TypeScript 7 (t
 
 ## Supported platforms
 
-The tooling runs on Linux, Windows and macOS. CI runs `pnpm check` on all three, on GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)), for every pull request and every push to `main`. It then makes a commit on each, to check that the pre-commit hook runs there. On Linux, it also runs the [container test](#container-test). [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
+The tooling runs on Linux, Windows and macOS. CI runs `pnpm check` on all three, on GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)), for every pull request and every push to `main`. It then makes a commit on each, to check that the pre-commit hook runs there. On Linux, it also runs the [container test](#container-test) and the [generated polls' cross-checks](#cross-checks-in-ci). [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
 
 ## Pull requests
 
@@ -46,7 +46,7 @@ Before a pull request is ready for review, it names its issue, if it has one, an
 - **The [golden tests](#golden-tests)**, `pnpm test:golden`, pass, if it changes how the engine counts (`packages/engine/src`), the golden tests, or the ballots of a [scenario](docs/methods/README.md#a-scenario) made from a golden dataset.
 - **The [cross-checks](#cross-checks)**, `pnpm test:cross-checks`, pass, if it changes how the engine counts (`packages/engine/src`) or the cross-checks (`packages/engine/cross-checks`).
 
-CI runs `pnpm check` and the [container test](#container-test) on each pull request, but not the golden tests or the cross-checks, so whoever makes the change runs those. The pull request's description says which of them ran, and what they gave: each golden test's time, and each cross-check run's seed and the summary it prints.
+CI runs `pnpm check`, the [container test](#container-test) and the generated polls' cross-checks on each pull request, but not the golden tests or the golden datasets' cross-checks, so whoever makes the change runs `pnpm test:golden` and the whole of `pnpm test:cross-checks` when the list above asks for them. The pull request's description says which of them ran, and what they gave: each golden test's time, and each cross-check run's seed and the summary it prints.
 
 ## Commits
 
@@ -290,14 +290,22 @@ A property test counts polls that [fast-check](https://fast-check.dev/) generate
 
 A cross-check counts the same polls with the engine and with an independent implementation of their voting method, and compares what the two give ([glossary](GLOSSARY.md)). [Cross-checks](docs/methods/cross-checks.md) says which implementation each spec version the engine counts is compared with, what's compared, and each difference in their rules that the comparison allows for. They're in [`packages/engine/cross-checks/`](packages/engine/cross-checks/), a file for each implementation.
 
-Neither `pnpm check` nor CI runs them. They need a container engine, which `pnpm check` doesn't assume, and the golden datasets' files, which CI doesn't have. `pnpm test:cross-checks` runs them all, and Vitest's filter picks some, such as `pnpm test:cross-checks -t schulze/1`, or `-t NT` for the Northern Territory's Senate poll. A pull request runs them before it goes ready whenever it changes what they check ([Pull requests](#pull-requests)), and so does each roadmap phase's release task, on `main`, as the maintainer's [release process](docs/agents/issue-tracker.md#phases) says.
+`pnpm check` doesn't run them, since they need a container engine. [CI](#cross-checks-in-ci) runs the generated polls' alone, since it doesn't have the golden datasets' files. `pnpm test:cross-checks` runs them all, and Vitest's filter picks some, such as `pnpm test:cross-checks -t schulze/1`, `-t NT` for the Northern Territory's Senate poll, or `-t generated` for the generated polls. A pull request runs them all before it goes ready whenever it changes what they check ([Pull requests](#pull-requests)), and so does each roadmap phase's release task, on `main`, as the maintainer's [release process](docs/agents/issue-tracker.md#phases) says.
 
 - **What they count:** each golden dataset under each spec version that names it, as its golden test reads it, and 1,000 of the property tests' polls under each spec version the engine counts, with 1,000 of their sincere polls where it has them.
 - **Containers:** each implementation runs in a container, built from the `Containerfile` in its folder of [`images/`](packages/engine/cross-checks/images/), which pins everything it installs. `DOCKER` names the program that builds and runs them, `docker` unless it's set, so `DOCKER=podman pnpm test:cross-checks` runs them with Podman. Each run builds the images, and the first build fetches about 1 GB and takes a few minutes. Later builds come from the build cache, unless a `Containerfile` changes. A build that takes more than an hour, or a container that runs for more than 20 minutes, is stopped, and its cross-check fails.
-- **The seed:** each run draws the polls from a seed of its own, and prints it with a summary of how fully each spec version's polls were compared. `POLLED_ANSWER_CROSS_CHECK_SEED` repeats a run's seed. A spec version whose polls differ fails, showing the first five of them as JSON, with their differences.
+- **The seed:** each run by hand draws the polls from a seed of its own, and prints it with a summary of how fully each spec version's polls were compared. `POLLED_ANSWER_CROSS_CHECK_SEED` repeats a run's seed. A spec version whose polls differ fails, showing the first five of them as JSON, with their differences.
 - **A difference:** each one is a mistake, in the engine or in the implementation, or a difference in their rules. A mistake in the engine is fixed. One in the implementation, or a difference in their rules, is written on the page, and the comparison allows for it. One that the spec version seems to get wrong gets a ticket of its own.
 - **A spec version the engine starts counting** doesn't type-check until [`comparisons.ts`](packages/engine/cross-checks/lib/comparisons.ts) compares it, and fails a unit test until the page has a section on it.
 - **A newer version of an implementation** is a change of its own: pin it, run the cross-checks under several seeds, and update the page.
+
+### Cross-checks in CI
+
+CI runs the generated polls' cross-checks on Linux, for every pull request and every push to `main`, in a check of its own that a pull request must pass to merge ([`ci.yml`](.github/workflows/ci.yml)). It picks them by the word "generated" in their titles.
+
+- **On a pull request,** the seed is always 1, so each one counts the same polls, and a difference comes from what it changed. `POLLED_ANSWER_CROSS_CHECK_SEED=1 pnpm test:cross-checks -t generated` repeats the run.
+- **On `main`,** each push has a seed of its own, taken from its commit, so new polls keep being tried. A difference there may be an old mistake that no poll had shown before. Repeat it with the seed that the job's log gives. It's fixed in a pull request of its own, and only [package releases](#tagging-a-package-release) wait for the fix, unless seed 1 finds it too.
+- **When an image doesn't build,** the change may not be the cause, since a build fetches from several hosts. CI gives each build a few tries. If they all fail, re-run the job once. If `main`'s latest run fails too, that's fixed first, in a pull request of its own, and the check stays required meanwhile, so other pull requests wait for the fix.
 
 ## Container test
 
@@ -394,6 +402,8 @@ Once the release PR merges, and CI passes on the merge commit, whoever closes it
 git tag -a @polledanswer/api@0.2.0 <merge commit> -m "@polledanswer/api 0.2.0"
 git push origin @polledanswer/api@0.2.0
 ```
+
+The [cross-checks](#cross-checks-in-ci) can fail on the merge commit when they passed on the release PR, since `main` counts new polls. Re-running them counts the same ones, so the difference is fixed first, in a pull request of its own. Until a version is tagged it hasn't been released, so a fix that changes the package goes under that version in its changelog, not under `## Unreleased`. The fix's merge commit is then tagged in place of the release PR's, once CI passes on it. A security fix's release doesn't wait for a difference that the fix didn't cause: its merge commit is tagged once every other check passes, as [SECURITY](SECURITY.md#what-happens-next) promises.
 
 A tag is never moved or deleted ([ADR 0011](docs/adr/0011-packages-versioned-independently-and-tagged.md)). A mistake in a package release is fixed by the next one.
 
