@@ -113,7 +113,10 @@ jobs:
     # main's ruleset requires this check by its name, as it does the check's.
     name: Cross-checks
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Longer than the images' builds and the 20 minutes a container may run for
+    # (packages/engine/cross-checks/lib/containers.ts), so that a run that never ends fails its
+    # cross-check, which names it, before the job is stopped.
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -159,6 +162,8 @@ jobs:
           else
             seed=$((16#${GITHUB_SHA::7}))
           fi
+          # The cross-checks give it only once they end.
+          echo "Seed: $seed"
           output="$RUNNER_TEMP/cross-checks.txt"
           POLLED_ANSWER_CROSS_CHECK_SEED="$seed" pnpm test:cross-checks -t generated | tee "$output"
           for key in schulze/1 au-stv-senate/1; do
