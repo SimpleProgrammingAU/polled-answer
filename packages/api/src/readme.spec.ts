@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The requests the repository's README shows a caller, each sent to the API as curl would send it, so that the README stays true. A request is a `curl` command in an `sh` block, and the `json` block after it, if there's one before the next request or heading, is the response shown for it. testApp checks every response against openapi.json.
+// The requests the repository's README shows a caller, each sent to the API as curl would send it, so that the README stays true. A request is a `curl` command in an `sh` block, and the `json` block after it, if there's one before the next request or heading, is the response shown for it. Any other code block with a `curl` or JSON fails, so none goes unchecked. testApp checks every response against openapi.json.
 
 import path from 'node:path';
 
@@ -26,7 +26,7 @@ interface ShownRequest {
 }
 
 // The next word of a shell command, after spaces or a line's `\`: in single quotes, or with nothing in it that the shell would read as more than itself.
-const nextWord = /(?:[ \t]|\\\n)*(?:'(?<quoted>[^']*)'|(?<plain>[\w.:\/=@%+,\-]+))(?=\s|$)/gvy;
+const nextWord = /(?:[ \t]|\\\r?\n)*(?:'(?<quoted>[^']*)'|(?<plain>[\w.:\/=@%+,\-]+))(?=\s|$)/gvy;
 
 // A command's words, as the shell would split it.
 function wordsOf(command: string): string[] {
@@ -75,22 +75,51 @@ function requestOf(command: string): ShownRequest {
 	};
 }
 
-// The requests a page shows, each with the response shown for it.
-function requestsIn(markdown: string): ShownRequest[] {
+// A part of a page, such as a heading, a list or a code block.
+type Part = ReturnType<typeof parseMarkdown>['children'][number];
+
+// A page's code block.
+type CodeBlock = Extract<Part, { type: 'code' }>;
+
+// Every code block in a part of a page, such as those in a list's items.
+function codeBlocksIn(part: Part): CodeBlock[] {
+	if (part.type === 'code') {
+		return [part];
+	}
+	return 'children' in part ? part.children.flatMap((child) => codeBlocksIn(child)) : [];
+}
+
+// Whether a code block has something to check, whatever language it's marked as.
+function hasCurlOrJson({ lang, value }: CodeBlock): boolean {
+	return lang?.startsWith('json') === true || /\bcurl\b|^\s*[\[\{]/v.test(value);
+}
+
+// The requests a page shows, each with the response shown for it, and every other code block that has a `curl` or JSON, which nothing here would check.
+function shownIn(markdown: string): {
+	readonly requests: readonly ShownRequest[];
+	readonly unread: readonly string[];
+} {
+	const parts = parseMarkdown(markdown, 'README.md').children;
 	const requests: ShownRequest[] = [];
-	let last: ShownRequest | undefined;
-	for (const node of parseMarkdown(markdown, 'README.md').children) {
-		if (node.type === 'heading') {
-			last = undefined;
-		} else if (node.type === 'code' && node.lang === 'sh' && node.value.startsWith('curl ')) {
-			last = requestOf(node.value);
-			requests.push(last);
-		} else if (last !== undefined && node.type === 'code' && node.lang === 'json') {
-			last.response = node.value;
-			last = undefined;
+	const read = new Set<Part>();
+	let awaiting: ShownRequest | undefined;
+	for (const part of parts) {
+		if (part.type === 'heading') {
+			awaiting = undefined;
+		} else if (part.type === 'code' && part.lang === 'sh' && part.value.startsWith('curl ')) {
+			awaiting = requestOf(part.value);
+			requests.push(awaiting);
+			read.add(part);
+		} else if (awaiting !== undefined && part.type === 'code' && part.lang === 'json') {
+			awaiting.response = part.value;
+			awaiting = undefined;
+			read.add(part);
 		}
 	}
-	return requests;
+	const unread = parts
+		.flatMap((part) => codeBlocksIn(part))
+		.filter((block) => !read.has(block) && hasCurlOrJson(block));
+	return { requests, unread: unread.map(({ value }) => value) };
 }
 
 // JSON a line at a time, with its keys in their own order, so that two that differ show where.
@@ -100,18 +129,18 @@ function laidOut(json: string): string {
 
 describe("README.md's requests", () => {
 	const readme = readText(path.resolve(import.meta.dirname, '../../../README.md'));
-	const requests = requestsIn(readme);
-	const answered = requests.filter(({ response }) => response !== undefined);
+	const { requests, unread } = shownIn(readme);
+	const withResponse = requests.filter(({ response }) => response !== undefined);
 
-	it('are every curl in it', () => {
+	it('and their responses are every code block with a curl or JSON', () => {
 		expect(
-			readme.match(/^.*\bcurl .*$/gmv),
-			'README.md has a `curl` that this spec takes for something else. Start an `sh` block with it, outside any list or quote.',
-		).toHaveLength(requests.length);
+			unread,
+			'README.md has a code block that this spec would leave unchecked. Start an `sh` block with a `curl`, and give its response in the next `json` block, under the same heading, with neither in a list or a quote.',
+		).toStrictEqual([]);
 	});
 
 	it('show the response to POST /v1/tally', () => {
-		expect(answered.map(({ name }) => name)).toContain('POST /v1/tally');
+		expect(withResponse.map(({ name }) => name)).toContain('POST /v1/tally');
 	});
 
 	it.each(requests)('succeed: $name', async ({ request }) => {
@@ -120,12 +149,15 @@ describe("README.md's requests", () => {
 		expect(statusCode, body).toBe(200);
 	});
 
-	it.each(answered)('get the response shown: $name', async ({ name, request, response = '' }) => {
-		await using api = await testApp();
-		const { body } = await api.inject(request);
-		expect(
-			laidOut(response),
-			`README.md shows a response to ${name} that the API doesn't give. Put the API's in its place, which \`pnpm format\` lays out, and check that the paragraph above it still describes it.`,
-		).toBe(laidOut(body));
-	});
+	it.each(withResponse)(
+		'get the response shown: $name',
+		async ({ name, request, response = '' }) => {
+			await using api = await testApp();
+			const { body } = await api.inject(request);
+			expect(
+				laidOut(response),
+				`README.md shows a response to ${name} that the API doesn't give. Put the API's in its place, which \`pnpm format\` lays out, and check that the paragraph above it still describes it.`,
+			).toBe(laidOut(body));
+		},
+	);
 });
