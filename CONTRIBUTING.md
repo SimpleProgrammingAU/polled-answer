@@ -6,13 +6,20 @@ To report a vulnerability, follow [SECURITY](SECURITY.md) instead, since issues 
 
 ## Proposing a change
 
-Every pull request starts with an issue, even one for a small fix. Open the issue first, saying what you'd change and why, and wait for the maintainer to agree to the change before you make it, so that nobody's work goes into a change that won't be taken. Then:
+Every pull request starts with an issue, even one for a small fix. [Open the issue](https://github.com/SimpleProgrammingAU/polled-answer/issues/new) first, saying what you'd change and why, and wait for the maintainer to agree to the change before you make it, so that nobody's work goes into a change that won't be taken. Then:
 
 1. Fork the repository, and make a branch for the change.
 2. Set up as [Getting set up](#getting-set-up) says, and make the change, keeping to the conventions below.
 3. Run what [Pull requests](#pull-requests) asks for, and open a pull request that names its issue.
 
 The maintainer reviews it and merges it.
+
+Two kinds of pull request have no issue:
+
+- **The maintainer's own.** Their work is planned in a private tracker, so the pull request's description says in full what changed and why.
+- **Dependabot's.** It raises one a month at most, which updates the actions that CI runs ([`dependabot.yml`](.github/dependabot.yml)).
+
+What you contribute is under the repository's licence, [Apache-2.0](LICENSE), as its section 5 says. You keep your copyright, and there's nothing to sign. For now, the header that lint adds to a source file names the maintainer, whoever wrote the file. It doesn't transfer your copyright, and its wording will change.
 
 ## Getting set up
 
@@ -29,11 +36,11 @@ Two versions of TypeScript are installed. The type check runs on TypeScript 7 (t
 
 ## Supported platforms
 
-The tooling runs on Linux, Windows and macOS. CI runs `pnpm check` on all three, on GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)), for every pull request and every push to `main`. It then makes a commit on each, to check that the git hooks run there. [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
+The tooling runs on Linux, Windows and macOS. CI runs `pnpm check` on all three, on GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)), for every pull request and every push to `main`. It then makes a commit on each, to check that the pre-commit hook runs there. [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
 
 ## Pull requests
 
-Before a pull request is ready for review, it names its issue, and:
+Before a pull request is ready for review, it names its issue, if it has one, and:
 
 - `pnpm check` passes.
 - **The [golden tests](#golden-tests)**, `pnpm test:golden`, pass, if it changes how the engine counts (`packages/engine/src`), the golden tests, or the ballots of a [scenario](docs/methods/README.md#a-scenario) made from a golden dataset.
@@ -42,9 +49,13 @@ Before a pull request is ready for review, it names its issue, and:
 
 Its description says which of these ran, and what they gave: each golden test's time, and each cross-check run's seed and the summary it prints.
 
-## Ticket keys
+## Commits
 
-Each commit's first line starts with the key of the ticket it's for, such as `KAN-523`, and a few code comments name one too. A key names a ticket in the maintainer's Jira, which is private, so it can't be opened from here. Nor can the pull request that a merge commit names, such as `pull request #72`, which is in the repository's private home on Bitbucket. A commit's first line says what it did, and the docs, ADRs and changelogs it changed say why.
+A commit's message is one short line that says what the commit does, such as `Give every API request 15 seconds to arrive`. The docs, ADRs and changelogs it changes, and its pull request, say why. Review holds commits to this, and no hook does. Dependabot words its own commits and pull requests.
+
+Most older commits start with a key, such as `KAN-523`, and a few docs and code comments name one too. A key names a ticket in the maintainer's Jira, which is private, so it can't be opened from here. The maintainer's branches still start with one.
+
+The repository moved to GitHub after its first 75 pull requests, which stay in its private home before then, on Bitbucket. So where a merge commit's first line reads `Merged in … (pull request #72)`, the number is one of those, and GitHub's own pull request or issue of that number, which it may link to, is something else.
 
 ## Doc comments
 
@@ -182,7 +193,7 @@ Docs and comments point at each other, and lint checks that what they point at e
 
 ### Links
 
-A relative link in Markdown, an image's included, must lead to a file or directory in the repository. One that starts with `/` starts from the repository's root. Its fragment, on a link to a Markdown file, must name a heading there by the id GitHub gives it: lowercase, with spaces as hyphens and most punctuation dropped, so `## 3. Guiding principles` is `#3-guiding-principles`. A repeated heading's id gains `-1`, `-2` and so on. A link within the file, as `#3-guiding-principles`, is checked the same way. A heading can't name its own id, as in `## Principles {#principles}`: GitHub shows the `{#principles}` as text and makes it part of the heading's id, so lint rejects it. To show the form in a heading, quote it in a code span: escaping its brace doesn't count. The ids are GitHub's because the roadmap publishes the repository there, and editors follow GitHub's; Bitbucket's web view makes its own.
+A relative link in Markdown, an image's included, must lead to a file or directory in the repository. One that starts with `/` starts from the repository's root. Its fragment, on a link to a Markdown file, must name a heading there by the id GitHub gives it: lowercase, with spaces as hyphens and most punctuation dropped, so `## 3. Guiding principles` is `#3-guiding-principles`. A repeated heading's id gains `-1`, `-2` and so on. A link within the file, as `#3-guiding-principles`, is checked the same way. A heading can't name its own id, as in `## Principles {#principles}`: GitHub shows the `{#principles}` as text and makes it part of the heading's id, so lint rejects it. To show the form in a heading, quote it in a code span: escaping its brace doesn't count. The ids are GitHub's because the repository is there, and editors follow GitHub's.
 
 External links aren't fetched, so lint stays offline and gives the same result every time.
 

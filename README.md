@@ -1,5 +1,7 @@
 # Polled Answer
 
+[![CI](https://github.com/SimpleProgrammingAU/polled-answer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SimpleProgrammingAU/polled-answer/actions/workflows/ci.yml?query=branch%3Amain)
+
 A platform for running polls, and for teaching how ballots are cast and counted under different voting methods. It counts ballots under a voting method, and explains the result: which options were excluded or elected, in what order, and why.
 
 Today it's an education API. Send it ballots, and it counts them under one voting method, or several side by side, and keeps nothing. It also describes each voting method, and serves scenarios that show how they differ. The [glossary](GLOSSARY.md) defines the words these docs use, such as poll, option and voting method.
@@ -109,7 +111,7 @@ Each package has its own version, and its own changelog from its first code. [Ve
 
 ## Contributing
 
-[CONTRIBUTING](CONTRIBUTING.md) says how to set up, how to propose a change, and the conventions that the checks hold code and docs to. To report a vulnerability, follow [SECURITY](SECURITY.md) instead, since issues and pull requests are public. The [ADRs](docs/adr) record the decisions behind the design.
+The code is [on GitHub](https://github.com/SimpleProgrammingAU/polled-answer), and so are its [issues](https://github.com/SimpleProgrammingAU/polled-answer/issues) and [pull requests](https://github.com/SimpleProgrammingAU/polled-answer/pulls). [CONTRIBUTING](CONTRIBUTING.md) says how to set up, how to propose a change, and the conventions that the checks hold code and docs to. To report a vulnerability, follow [SECURITY](SECURITY.md) instead, since issues and pull requests are public. The [ADRs](docs/adr) record the decisions behind the design.
 
 ## Licence
 

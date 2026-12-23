@@ -4,7 +4,7 @@ Polled Answer counts ballots, and a flaw in how it counts, or in what it accepts
 
 ## Reporting a vulnerability
 
-Email [polledanswer@alias.simpleprogramming.com.au](mailto:polledanswer@alias.simpleprogramming.com.au). Please don't open an issue or a pull request about it, since both are public.
+[Report it privately on GitHub](https://github.com/SimpleProgrammingAU/polled-answer/security/advisories/new), where only you and the maintainer can see it. If you don't have a GitHub account, or would rather not use it, email [polledanswer@alias.simpleprogramming.com.au](mailto:polledanswer@alias.simpleprogramming.com.au) instead. Please don't open an issue or a pull request about it, since both are public.
 
 Say:
 
@@ -19,7 +19,7 @@ Polled Answer has one maintainer, so these are promises that can be kept, rather
 
 - **Within 7 days,** a reply, saying whether it's a vulnerability, and what happens next.
 - **Within 90 days of your report,** the aim is a fix. If it will take longer, you'll hear why, and how it's going.
-- **With the fix,** the vulnerability is disclosed: the fix's pull request and its changelog entry say what it was, and credit you, unless you'd rather not be named. Please keep it private until then. The fix is released as soon as it merges, and a fix to the API is deployed to `api.polledanswer.com` at once.
+- **With the fix,** the vulnerability is disclosed: the fix's pull request and its changelog entry say what it was, and credit you, unless you'd rather not be named. Please keep it private until then, as the maintainer does: the fix is written and reviewed in private, and its pull request is opened only when it's ready to release. It's released as soon as it merges, and a fix to the API is deployed to `api.polledanswer.com` at once.
 
 ## Supported versions
 

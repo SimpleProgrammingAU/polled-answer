@@ -333,7 +333,7 @@ export default defineConfig(
 			'markdown/no-bare-urls': 'error',
 			// Only among siblings, so a heading such as "Context" may repeat under different parents.
 			'markdown/no-duplicate-headings': ['error', { checkSiblingsOnly: true }],
-			// So the docs render the same on Bitbucket, GitHub and npm.
+			// So the docs render the same on GitHub and npm.
 			'markdown/no-html': 'error',
 			// It honours a heading's own id, as in `## Title {#id}`, which GitHub doesn't, so
 			// local/markdown-links checks a link within the file as it checks one to another file. The

@@ -20,6 +20,9 @@ export default defineConfig({
 					environment: 'node',
 					include: ['*.spec.ts', 'eslint/**/*.spec.ts', 'scripts/**/*.spec.ts'],
 					exclude: [...configDefaults.exclude, 'examples.spec.ts'],
+					// Some specs run Git dozens of times, and Windows is slow to start a program: on CI's
+					// runner, one took longer than the default 5 seconds.
+					testTimeout: 30_000,
 					expect: { requireAssertions: true },
 				},
 			},

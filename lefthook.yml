@@ -24,9 +24,3 @@ pre-commit:
     # `files`, which drop a deleted file.
     - name: links
       run: git diff --cached --quiet -- '*.md' || pnpm check:links
-
-# Refuses a first line that doesn't start with a KAN key (docs/agents/issue-tracker.md, "Commit hook").
-commit-msg:
-  jobs:
-    - name: kan-key
-      run: sh .githooks/commit-msg {1}
