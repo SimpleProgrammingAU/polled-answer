@@ -1,6 +1,6 @@
 # Runs `pnpm check` on each platform the tooling supports (CONTRIBUTING.md, "Supported platforms"), and
 # the container test and the generated polls' cross-checks on Linux (CONTRIBUTING.md, "Container test"
-# and "Cross-checks").
+# and "Cross-checks in CI").
 name: CI
 
 on:
@@ -130,9 +130,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       # The builds fetch from several hosts, any of which can refuse for a while, so each image is
-      # built here, with a few tries. The cross-checks build them again, as
-      # packages/engine/cross-checks/lib/containers.ts says, which takes every step from the build
-      # cache. A refusal that lasts fails this step rather than a cross-check.
+      # built here, with a few tries. The cross-checks then run the same builds themselves
+      # (packages/engine/cross-checks/lib/containers.ts), and the build cache already has every step.
+      # A refusal that lasts fails this step rather than a cross-check.
       - name: Build the independent implementations' images
         run: |
           for folder in packages/engine/cross-checks/images/*/; do
@@ -150,7 +150,8 @@ jobs:
       # A pull request always counts the same polls, so that it fails for what it changed and not for
       # the polls it drew. Each push to main counts new ones, from a seed its commit gives, so that
       # re-running the job counts them again. The test runner passes when no title matches, so the
-      # summary has to show that polls were compared with each implementation.
+      # summary has to show that polls were compared with each implementation: the list of keys has a
+      # spec version for each, pref_voting's and then ConcreteSTV's.
       - name: Cross-checks
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then

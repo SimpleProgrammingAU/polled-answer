@@ -57,7 +57,7 @@ The nginx repository holds the API's vhost, and the placeholder page at `https:/
 A pull request here is public from its first push, draft or not, so a fix for a vulnerability that isn't public yet takes a private route, as [SECURITY](../../SECURITY.md#what-happens-next) promises:
 
 1. **Open a draft security advisory** on GitHub, or use the one that the report made, and start its temporary private fork. The fix's branch is pushed there and nowhere else, and its review holds use that branch. Until the fix is public, nothing about it goes in a public issue, pull request, branch or commit.
-2. **Check it by hand.** CI doesn't run on a temporary private fork, so `pnpm check` and the [container test](../../CONTRIBUTING.md#container-test), `DOCKER=podman pnpm test:container`, run on the workstation every time, with whatever else [CONTRIBUTING](../../CONTRIBUTING.md#pull-requests) asks for.
+2. **Check it by hand.** CI doesn't run on a temporary private fork, so `pnpm check`, the [container test](../../CONTRIBUTING.md#container-test), `DOCKER=podman pnpm test:container`, and the [generated polls' cross-checks](../../CONTRIBUTING.md#cross-checks-in-ci), `DOCKER=podman pnpm test:cross-checks -t generated`, run on the workstation every time, with whatever else [CONTRIBUTING](../../CONTRIBUTING.md#pull-requests) asks for.
 3. **Prepare the release** of each package it changes, and the docker entry when it changes the API, so that nothing waits once the fix is public.
 4. **Open its pull request** in this repository once the last hold is confirmed, ready rather than draft. The maintainer merges it as soon as CI passes, then the release and the deployment follow at once, and the advisory is published.
 

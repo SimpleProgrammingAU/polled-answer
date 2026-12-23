@@ -36,7 +36,7 @@ Two versions of TypeScript are installed. The type check runs on TypeScript 7 (t
 
 ## Supported platforms
 
-The tooling runs on Linux, Windows and macOS. CI runs `pnpm check` on all three, on GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)), for every pull request and every push to `main`. It then makes a commit on each, to check that the pre-commit hook runs there. On Linux, it also runs the [container test](#container-test). [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
+The tooling runs on Linux, Windows and macOS. CI runs `pnpm check` on all three, on GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)), for every pull request and every push to `main`. It then makes a commit on each, to check that the pre-commit hook runs there. On Linux, it also runs the [container test](#container-test) and the [generated polls' cross-checks](#cross-checks-in-ci). [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
 
 ## Pull requests
 
@@ -46,7 +46,7 @@ Before a pull request is ready for review, it names its issue, if it has one, an
 - **The [golden tests](#golden-tests)**, `pnpm test:golden`, pass, if it changes how the engine counts (`packages/engine/src`), the golden tests, or the ballots of a [scenario](docs/methods/README.md#a-scenario) made from a golden dataset.
 - **The [cross-checks](#cross-checks)**, `pnpm test:cross-checks`, pass, if it changes how the engine counts (`packages/engine/src`) or the cross-checks (`packages/engine/cross-checks`).
 
-CI runs `pnpm check`, the [container test](#container-test) and the generated polls' cross-checks on each pull request, but not the golden tests or the golden datasets' cross-checks, so whoever makes the change runs `pnpm test:golden` and the whole of `pnpm test:cross-checks`. The pull request's description says which of them ran, and what they gave: each golden test's time, and each cross-check run's seed and the summary it prints.
+CI runs `pnpm check`, the [container test](#container-test) and the generated polls' cross-checks on each pull request, but not the golden tests or the golden datasets' cross-checks, so whoever makes the change runs `pnpm test:golden` and the whole of `pnpm test:cross-checks` when the list above asks for them. The pull request's description says which of them ran, and what they gave: each golden test's time, and each cross-check run's seed and the summary it prints.
 
 ## Commits
 
