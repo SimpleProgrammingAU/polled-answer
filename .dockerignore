@@ -10,7 +10,6 @@
 !packages/api/scenarios.json
 !packages/api/src
 !packages/engine/package.json
-!packages/engine/src
 !packages/schemas/package.json
 !packages/schemas/src
 !packages/schemas/trace
