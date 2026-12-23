@@ -80,7 +80,17 @@ async function addressLogged(forwardedFor: string): Promise<string | undefined> 
 
 beforeAll(async () => {
 	// Docker waits until its own health check passes, and fails when it doesn't. Podman's first check comes 30 seconds after the start.
-	await compose(['up', '--detach', '--build', '--wait']);
+	try {
+		await compose(['up', '--detach', '--build', '--wait']);
+	} catch (error) {
+		// The API's log says why it didn't start, and afterAll removes it with the container.
+		try {
+			console.error(await logs());
+		} catch {
+			// A build that fails leaves no container, so there's no log.
+		}
+		throw error;
+	}
 });
 
 afterAll(async () => {
