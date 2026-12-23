@@ -236,8 +236,8 @@ Two kinds of poll are compared less fully, but ConcreteSTV must still give each 
   and its first round: ConcreteSTV elects every continuing option only when they're as many as the
   unfilled seats, as subsection 273(18) has it, where the spec version elects them whenever they're
   no more.
-- A poll in which three or more options tie in the order of election, and an earlier round settles
-  some of their places, is compared up to that round, whose options elected are compared in any
+- A poll in which three or more options tie in the order of election, and an earlier round tells any
+  of them apart, is compared up to the round of the tie, whose options elected are compared in any
   order: ConcreteSTV settles such a tie by an earlier round only when all of them differ there.
 @param input - The poll.
 @param counted - The engine's count.
@@ -253,9 +253,9 @@ export function concreteStvComparison(
 		return compared('none', [`ConcreteSTV couldn't count the poll: ${transcript}`]);
 	}
 	const isShort = input.options.length < input.rules.parameters.seats;
-	const tie = eventsOf(counted, 'TieBroken').find((event) => isSettledInPart(event));
-	const lastRound = isShort ? 1 : (tie?.round ?? Infinity);
 	const { quota, rounds } = senateRounds(counted.trace);
+	const tie = eventsOf(counted, 'TieBroken').find((event) => isToldApartEarlier(event, rounds));
+	const lastRound = isShort ? 1 : (tie?.round ?? Infinity);
 	const roundsCompared = rounds.filter(({ round }) => round <= lastRound);
 	const theirRounds = concreteStvRounds(transcript.counts);
 	const differences = differenceOf('The quota', quota, transcript.quota);
@@ -315,13 +315,9 @@ function roundDifferences(
 	previous: ConcreteStvCount | undefined,
 ): string[] {
 	const { totals, transfer } = round;
-	const differences = [...theirs.votes].flatMap(([option, votes]) => {
-		const ours =
-			totals !== undefined && Object.hasOwn(totals.totals, option)
-				? totals.totals[option]
-				: '0';
-		return differenceOf(`${where}, ${option}'s votes`, ours, votes);
-	});
+	const differences = [...theirs.votes].flatMap(([option, votes]) =>
+		differenceOf(`${where}, ${option}'s votes`, votesIn(round, option), votes),
+	);
 	differences.push(
 		...differenceOf(
 			`${where}, the exhausted votes`,
@@ -373,14 +369,30 @@ function roundDifferences(
 	return differences;
 }
 
-// Whether a tie broken is one of three or more options in the order of election, some of whose
-// places an earlier round settles.
-function isSettledInPart({ tieBreakPoint, order }: TieBroken): boolean {
-	return (
-		tieBreakPoint === 'tie-in-the-order-of-election' &&
-		order.length > 2 &&
-		order.some(({ settledBy }) => settledBy === 'rules')
+// Whether a tie broken is one of three or more options in the order of election whose votes weren't
+// all equal in some earlier round. What settled each place doesn't show that: an earlier round that
+// splits the tie into groups of two or more orders the groups, but leaves every place to the lot
+// order.
+function isToldApartEarlier(tie: TieBroken, rounds: readonly SenateRound[]): boolean {
+	const earlier = rounds.slice(
+		0,
+		rounds.findIndex(({ round }) => round === tie.round),
 	);
+	return (
+		tie.tieBreakPoint === 'tie-in-the-order-of-election' &&
+		tie.order.length > 2 &&
+		earlier.some((round) => {
+			const votes = new Set(tie.order.map(({ option }) => votesIn(round, option)));
+			return votes.size > 1;
+		})
+	);
+}
+
+// An option's votes after a round, or 0 when the round's totals leave it out.
+function votesIn({ totals }: SenateRound, option: OptionIdentifier): string | undefined {
+	return totals !== undefined && Object.hasOwn(totals.totals, option)
+		? totals.totals[option]
+		: '0';
 }
 
 // Orders two strings by their UTF-16 code units.
