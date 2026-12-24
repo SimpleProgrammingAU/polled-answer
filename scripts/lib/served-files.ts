@@ -19,14 +19,12 @@ import { parsed } from './versioned-pages.ts';
 /** What the files that the API serves are made from: the files in docs/methods/. */
 export type SourceFiles = Pick<MethodsFiles, 'list' | 'read'>;
 
-/** A JSON file that the API serves, made from docs/methods/. */
+/** Where a JSON file that the API serves is, and how it's written. `checkMethods` makes what it holds from docs/methods/. */
 export interface ServedFile {
 	/** Its path from the repository's root. */
 	readonly path: string;
 	/** The script in package.json that writes it, such as `gen:catalogue`. */
 	readonly script: string;
-	/** Makes what it holds, throwing when something in docs/methods/ is missing or breaks its rules. */
-	readonly make: (files: SourceFiles) => unknown;
 	/** What each level is indented by, so that Prettier keeps each field on a line of its own. Left out to write it on one line, which Prettier breaks only where it's too long. */
 	readonly indent?: string;
 }
@@ -123,24 +121,28 @@ export function sourceWriter(files: SourceFiles): (cited: readonly Citation[]) =
 
 /**
 Checks that a file that the API serves holds what's made from docs/methods/.
-@param files - The repository's files, whose docs/methods/ `methodsViolations` and `scenariosViolations` find nothing wrong with.
-@param served - The file to check, with what makes it.
+@param files - The repository's files.
+@param served - The file to check.
+@param made - What `checkMethods` makes for it.
 @returns A message when the file is missing or holds anything else, or none.
-@throws An {@link Error} of whatever kind making what it should hold does. Nothing is made when the file is missing.
 @example
 ```ts
-const served = { path: 'packages/api/catalogue.json', script: 'gen:catalogue', make: () => [] };
-servedFileViolations({ list: () => [], read: () => '[]' }, served); // []
+const served = { path: 'packages/api/catalogue.json', script: 'gen:catalogue' };
+servedFileViolations({ list: () => [], read: () => '[]' }, served, []); // []
 ```
 */
-export function servedFileViolations(files: SourceFiles, served: ServedFile): string[] {
+export function servedFileViolations(
+	files: SourceFiles,
+	served: ServedFile,
+	made: unknown,
+): string[] {
 	const text = files.read(served.path);
 	if (text === undefined) {
 		return [
 			`${served.path} is missing. Run pnpm ${served.script} to write it from docs/methods/.`,
 		];
 	}
-	return isDeepStrictEqual(parsed(text), served.make(files))
+	return isDeepStrictEqual(parsed(text), made)
 		? []
 		: [
 				`${served.path} isn't what docs/methods/ gives. Run pnpm ${served.script} to write it again, and change the files in docs/methods/ rather than it.`,

@@ -241,14 +241,15 @@ describe('methodCatalogue', () => {
 
 describe('servedCatalogue', () => {
 	it('is the catalogue, which packages/api/catalogue.json holds', () => {
-		const current = JSON.stringify(methodCatalogue(filesFrom(repo)));
+		const made = methodCatalogue(filesFrom(repo));
 		const violationsWith = (text: string) => {
 			return servedFileViolations(
 				filesFrom({ ...repo, [servedCatalogue.path]: text }),
 				servedCatalogue,
+				made,
 			);
 		};
-		expect(violationsWith(current)).toEqual([]);
+		expect(violationsWith(JSON.stringify(made))).toEqual([]);
 		expect(violationsWith('[]')).toEqual([
 			"packages/api/catalogue.json isn't what docs/methods/ gives. Run pnpm gen:catalogue to write it again, and change the files in docs/methods/ rather than it.",
 		]);

@@ -244,5 +244,4 @@ export const servedScenarios: ServedFile = {
 	path: 'packages/api/scenarios.json',
 	script: 'gen:scenarios',
 	// With no indent, so that each ballot keeps to a line of its own.
-	make: storedScenarios,
 };

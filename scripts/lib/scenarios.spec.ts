@@ -260,10 +260,10 @@ describe('the scenarios the API serves', () => {
 
 	it('are what packages/api/scenarios.json holds', () => {
 		const { path: served } = servedScenarios;
-		const current = JSON.stringify(storedScenarios(readerOf(files)));
+		const made = storedScenarios(readerOf(files));
 		const violationsWith = (text: string) =>
-			servedFileViolations(readerOf({ ...files, [served]: text }), servedScenarios);
-		expect(violationsWith(current)).toEqual([]);
+			servedFileViolations(readerOf({ ...files, [served]: text }), servedScenarios, made);
+		expect(violationsWith(JSON.stringify(made))).toEqual([]);
 		expect(violationsWith('[]')).toEqual([
 			"packages/api/scenarios.json isn't what docs/methods/ gives. Run pnpm gen:scenarios to write it again, and change the files in docs/methods/ rather than it.",
 		]);

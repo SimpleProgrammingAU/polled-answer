@@ -7,14 +7,25 @@ import { describe, expect, it } from 'vitest';
 
 import type { Reference, ReferencesFile } from '../../packages/api/src/method-files.ts';
 import {
+	baseFrom,
+	emptyBase,
+	felsenthal,
+	filesFrom,
+	list,
+	page,
+	pages,
+	plurality,
+	senate,
+	tree,
+	treeWith,
+} from './methods-tree.ts';
+import {
 	ballotTypesViolations,
 	goldenDatasetsNamedIn,
 	methodsViolations,
 	type BaseFiles,
-	type MethodsFiles,
 } from './methods.ts';
 import { referencesPage } from './references.ts';
-import type { DirectoryEntry } from './versioned-pages.ts';
 
 const directory = 'docs/methods/ballot-types';
 
@@ -24,11 +35,6 @@ function json(...ballotTypes: [id: string, name: string][]): string {
 		parameters: [],
 		ballotTypes: ballotTypes.map(([id, name]) => ({ id, name, parameters: [] })),
 	});
-}
-
-// A page with a title, then these lines.
-function page(...lines: string[]): string {
-	return ['# Ballot types, version 1', '', ...lines].join('\n');
 }
 
 // A scenario that cites this reference, with nothing else.
@@ -118,142 +124,6 @@ describe('ballotTypesViolations', () => {
 		).toHaveLength(2);
 	});
 });
-
-// An entry in the directory: a file, unless it says otherwise.
-function entry(name: string, isFile = true): DirectoryEntry {
-	return { name, isFile: () => isFile };
-}
-
-// The repository's root that the fake files sit in.
-const root = path.resolve('/repo');
-
-// Files where the branch left the main branch, by their paths from the repository's root.
-function baseFrom(files: Readonly<Record<string, string | undefined>>): BaseFiles {
-	return { files: Object.keys(files), read: (file) => files[file] };
-}
-
-// A main branch with nothing in docs/methods/.
-const emptyBase = baseFrom({});
-
-// Files by their paths from the repository's root, read as the check reads them. A path that ends in `/` is an empty directory.
-function filesFrom(
-	files: Readonly<Record<string, string | undefined>>,
-	pages: readonly string[] = [],
-	base: BaseFiles | string = emptyBase,
-): MethodsFiles {
-	return {
-		list: (directory) => {
-			const prefix = `${directory}/`;
-			const found = new Map<string, boolean>();
-			const inside = Object.keys(files).filter((name) => name.startsWith(prefix));
-			for (const file of inside) {
-				const [name = '', ...rest] = file.slice(prefix.length).split('/');
-				if (name !== '') {
-					found.set(name, rest.length === 0);
-				}
-			}
-			return [...found].map(([name, isFile]) => entry(name, isFile));
-		},
-		read: (file) => files[file],
-		pages,
-		root,
-		base,
-	};
-}
-
-// Felsenthal (2012), the reference list's first, which Plurality's catalogue entry cites.
-const felsenthal = {
-	id: 'felsenthal-2012',
-	type: 'book',
-	authors: [{ family: 'Felsenthal', given: 'Dan S.' }],
-	year: 2012,
-	title: 'Paradoxes',
-	publisher: 'Springer',
-} satisfies Reference;
-
-const list: ReferencesFile = {
-	references: [
-		felsenthal,
-		{
-			id: 'tideman-1995',
-			type: 'article',
-			authors: [{ family: 'Tideman', given: 'Nicolaus' }],
-			year: 1995,
-			title: 'The single transferable vote',
-			containerTitle: 'Journal of Economic Perspectives',
-			volume: '9',
-			pages: '27–38',
-		},
-		{
-			id: 'black-1958',
-			type: 'book',
-			authors: [{ family: 'Black', given: 'Duncan' }],
-			year: 1958,
-			title: 'The theory of committees and elections',
-			publisher: 'Cambridge University Press',
-		},
-	],
-};
-
-const plurality = {
-	name: 'Plurality',
-	family: 'plurality',
-	ballotType: 'single-choice',
-	elects: 'one',
-	criteria: [
-		{
-			criterion: 'condorcet-winner-criterion',
-			passes: false,
-			sources: [{ reference: 'felsenthal-2012', at: 'p. 52' }],
-		},
-	],
-	expectedParameters: [],
-};
-const senate = {
-	name: 'Australian Senate STV',
-	family: 'stv',
-	ballotType: 'ranked',
-	elects: 'several',
-	proportional: { value: true, sources: [{ reference: 'tideman-1995' }] },
-	criteria: [],
-	expectedParameters: [{ id: 'seats', name: 'Seats', kind: 'size' }],
-};
-
-// A valid docs/methods/, whose criteria page links to the reference it alone cites.
-const tree: Readonly<Record<string, string>> = {
-	'docs/methods/ballot-types/1.json': JSON.stringify({
-		parameters: [{ id: 'marked', name: 'Options marked', kind: 'count' }],
-		ballotTypes: [
-			{ id: 'single-choice', name: 'Single choice', parameters: [] },
-			{ id: 'ranked', name: 'Ranked', parameters: ['marked'] },
-		],
-	}),
-	'docs/methods/ballot-types/1.md': page('## Single choice', '', '## Ranked'),
-	'docs/methods/families/plurality.json': '{ "name": "Plurality voting" }',
-	'docs/methods/families/plurality.md': '# Plurality voting\n\nThe most marks win.',
-	'docs/methods/families/stv.json': '{ "name": "Single transferable vote" }',
-	'docs/methods/families/stv.md': '# Single transferable vote',
-	'docs/methods/criteria.md':
-		'# Voting criteria\n\n## Condorcet winner criterion\n\n_For voting methods that elect one._\n\nAs [Black (1958)](references.md#black-1958) put it.',
-	'docs/methods/datasets.md':
-		'# Golden datasets\n\n## Burlington mayoral election, 2009\n\nIts ballots have a Condorcet winner.',
-	'docs/methods/references.json': JSON.stringify(list),
-	'docs/methods/references.md': referencesPage(list),
-	'docs/methods/specs/plurality/method.json': JSON.stringify(plurality),
-	'docs/methods/specs/au-stv-senate/method.json': JSON.stringify(senate),
-};
-const pages = ['docs/methods/criteria.md', 'docs/methods/references.md'];
-
-// The tree with these files changed. A file that's `undefined` is left out.
-function treeWith(
-	files: Readonly<Record<string, string | undefined>>,
-): Readonly<Record<string, string>> {
-	return Object.fromEntries(
-		Object.entries({ ...tree, ...files }).filter(
-			(each): each is [string, string] => each[1] !== undefined,
-		),
-	);
-}
 
 // The violations in the valid tree, with these files changed, against this main branch. A file that's `undefined` is left out.
 function changed(

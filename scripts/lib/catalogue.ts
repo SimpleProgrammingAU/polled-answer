@@ -175,6 +175,5 @@ export function methodCatalogue(files: SourceFiles): CatalogueMethod[] {
 export const servedCatalogue: ServedFile = {
 	path: 'packages/api/catalogue.json',
 	script: 'gen:catalogue',
-	make: methodCatalogue,
 	indent: '\t',
 };
