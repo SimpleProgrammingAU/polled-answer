@@ -45,6 +45,10 @@ describe('determinism rules', () => {
 		expect(await flaggedLines('packages/engine/src/fixture.spec.ts')).toEqual(bannedLines);
 	});
 
+	it("reject what the engine's tests share too", async () => {
+		expect(await flaggedLines('packages/engine/testing/fixture.ts')).toEqual(bannedLines);
+	});
+
 	it("leave the engine's golden tests alone", async () => {
 		expect(await flaggedLines('packages/engine/golden/lib/fixture.ts')).toEqual([]);
 		expect(await flaggedLines('packages/engine/golden/fixture.spec.ts')).toEqual([]);

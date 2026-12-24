@@ -1,23 +1,19 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// What the golden tests share: counting a golden poll, with the worked examples' seed and its trace checked against trace/1, and reading from a trace what each spec version's Golden datasets section checks.
+// What the golden tests share: counting a golden poll, with the worked examples' seed and its trace checked against trace schema v1, and reading from a trace what each spec version's Golden datasets section checks.
 
 import assert from 'node:assert/strict';
 
 import type { TraceEvent } from '@polledanswer/schemas/trace/1';
-import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json' };
-import { Ajv2020 } from 'ajv/dist/2020.js';
 import { expect } from 'vitest';
 
-import { count, type Count, type CountInput, type Rules } from '../../src/count.ts';
+import type { Count, CountInput, Rules } from '../../src/count.ts';
+import { countAndCheckTrace } from '../../testing/counting.ts';
 import { lotOrderOf, workedExamplesSeed } from './lot-order.ts';
 
-const ajv = new Ajv2020({ strict: true, allErrors: true });
-const validTrace = ajv.compile(traceSchema);
-
 /**
-Counts a golden poll with the worked examples' seed's lot order, and checks its trace against trace/1.
+Counts a golden poll with the worked examples' seed's lot order, and checks its trace against trace schema v1.
 @typeParam R - The poll's rules.
 @param rules - The poll's rules.
 @param options - The poll's options, in its order.
@@ -30,9 +26,7 @@ export function countGolden<R extends Rules>(
 	ballots: CountInput<R>['ballots'],
 ): Count {
 	const lotOrder = lotOrderOf(workedExamplesSeed, options);
-	const counted = count({ rules, options, ballots, lotOrder });
-	expect(validTrace(counted.trace), JSON.stringify(validTrace.errors)).toBe(true);
-	return counted;
+	return countAndCheckTrace({ rules, options, ballots, lotOrder });
 }
 
 /** The events of a type in a count's trace, in order. */

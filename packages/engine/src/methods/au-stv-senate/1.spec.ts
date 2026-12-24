@@ -5,29 +5,27 @@
 
 import type {
 	BallotsTransferred,
-	OptionElected,
-	OptionExcluded,
 	QuotaComputed,
-	RoundStarted,
 	TieBreakPlace,
 	TieBroken,
 	TotalsComputed,
 } from '@polledanswer/schemas/trace/1';
-import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json' };
-import { Ajv2020 } from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 
 import specVersion from '../../../../../docs/methods/specs/au-stv-senate/1.json' with { type: 'json' };
-import manifest from '../../../package.json' with { type: 'json' };
-import { count, type Count, type RankedBallot } from '../../count.ts';
+import {
+	countExample,
+	exampleLotOrder,
+	optionalPreferences,
+	exampleOptions as options,
+	repeated,
+} from '../../../testing/counting.ts';
+import { declared, elected, excluded, started } from '../../../testing/events.ts';
+import type { Count, RankedBallot } from '../../count.ts';
 import { countAustralianSenateStv } from './1.ts';
 
-const ajv = new Ajv2020({ strict: true, allErrors: true });
-const validTrace = ajv.compile(traceSchema);
-
-const options = ['alice', 'bob', 'carol', 'dave'];
 // The lot order that each example's seed gives, then the options that only some polls here add.
-const lotOrder = ['bob', 'alice', 'carol', 'dave', 'erin', 'frank'];
+const lotOrder = [...exampleLotOrder, 'erin', 'frank'];
 
 // Counts a poll that fills `seats`, with optional preferences, the examples' options unless it's
 // given its own, and their lot order.
@@ -36,32 +34,17 @@ function counted(
 	ballots: readonly RankedBallot[],
 	pollOptions: readonly string[] = options,
 ): Count {
-	const result = count({
-		rules: {
-			method: 'au-stv-senate',
-			specVersion: 1,
-			parameters: { marked: { min: 1, max: 'all' }, seats },
-		},
+	const parameters = { marked: optionalPreferences, seats };
+	return countExample({ method: 'au-stv-senate', specVersion: 1, parameters }, ballots, {
 		options: pollOptions,
-		ballots,
 		lotOrder: lotOrder.filter((option) => pollOptions.includes(option)),
 	});
-	expect(validTrace(result.trace), JSON.stringify(validTrace.errors)).toBe(true);
-	return result;
 }
 
-function repeated(ballot: RankedBallot, times: number): RankedBallot[] {
-	return Array.from({ length: times }, () => ballot);
-}
-
-// The trace's events, each built from what a worked example's tables and steps give it.
+// The events that only this voting method writes, or writes in its own way.
 
 function quota(votes: string): QuotaComputed {
 	return { type: 'QuotaComputed', quota: votes };
-}
-
-function started(round: number): RoundStarted {
-	return { type: 'RoundStarted', round };
 }
 
 function transferred(
@@ -92,28 +75,6 @@ function tie(
 		round,
 		choosing: tieBreakPoint === 'tie-in-the-order-of-election' ? order.length : 1,
 		order: order.map(([option, settledBy]) => ({ option, settledBy })),
-	};
-}
-
-function excluded(option: string): OptionExcluded {
-	return { type: 'OptionExcluded', option };
-}
-
-function elected(option: string): OptionElected {
-	return { type: 'OptionElected', option };
-}
-
-const engineVersion = manifest.version;
-
-// A count's result and trace, which ends with its result.
-function declared(winners: readonly string[], events: Count['trace']['events']): Count {
-	const result = { engineVersion, elected: winners };
-	return {
-		result,
-		trace: {
-			schema: 'https://polledanswer.com/schemas/trace/1',
-			events: [...events, { type: 'ResultDeclared', result }],
-		},
 	};
 }
 

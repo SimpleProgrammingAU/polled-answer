@@ -4,7 +4,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { checkBallot, count } from '../../src/count.ts';
+import { checkBallot } from '../../src/count.ts';
+import { countAndCheckTrace } from '../../testing/counting.ts';
 import {
 	pollsBySpecVersion,
 	readBound,
@@ -24,7 +25,9 @@ describe('polls', () => {
 						expect(checkBallot({ rules, options, ballot })).toStrictEqual([]);
 					}
 					// It throws on any options, lot order or rules that it doesn't take.
-					expect(count(input).result.elected.length).toBeGreaterThanOrEqual(1);
+					expect(countAndCheckTrace(input).result.elected.length).toBeGreaterThanOrEqual(
+						1,
+					);
 				}),
 			);
 		},
