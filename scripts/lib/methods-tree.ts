@@ -73,10 +73,10 @@ Writes version 1 of the ballot types' page.
 @returns Its Markdown.
 @example
 ```ts
-page('## Ranked'); // '# Ballot types, version 1\n\n## Ranked'
+ballotTypesPage('## Ranked'); // '# Ballot types, version 1\n\n## Ranked'
 ```
 */
-export function page(...lines: string[]): string {
+export function ballotTypesPage(...lines: string[]): string {
 	return ['# Ballot types, version 1', '', ...lines].join('\n');
 }
 
@@ -96,8 +96,8 @@ export const felsenthal = {
 	publisher: 'Springer',
 } satisfies Reference;
 
-/** The reference list. */
-export const list: ReferencesFile = {
+/** The works that docs/methods/ lists in {@link tree}, each cited there. */
+export const referenceList: ReferencesFile = {
 	references: [
 		felsenthal,
 		{
@@ -178,7 +178,7 @@ export const tree: Readonly<Record<string, string>> = {
 			{ id: 'ranked', name: 'Ranked', parameters: ['marked'] },
 		],
 	}),
-	'docs/methods/ballot-types/1.md': page('## Single choice', '', '## Ranked'),
+	'docs/methods/ballot-types/1.md': ballotTypesPage('## Single choice', '', '## Ranked'),
 	'docs/methods/families/plurality.json': '{ "name": "Plurality voting" }',
 	'docs/methods/families/plurality.md': '# Plurality voting\n\nThe most marks win.',
 	'docs/methods/families/stv.json': '{ "name": "Single transferable vote" }',
@@ -187,14 +187,14 @@ export const tree: Readonly<Record<string, string>> = {
 		'# Voting criteria\n\n## Condorcet winner criterion\n\n_For voting methods that elect one._\n\nAs [Black (1958)](references.md#black-1958) put it.',
 	'docs/methods/datasets.md':
 		'# Golden datasets\n\n## Burlington mayoral election, 2009\n\nIts ballots have a Condorcet winner.',
-	'docs/methods/references.json': JSON.stringify(list),
-	'docs/methods/references.md': referencesPage(list),
+	'docs/methods/references.json': JSON.stringify(referenceList),
+	'docs/methods/references.md': referencesPage(referenceList),
 	'docs/methods/specs/plurality/method.json': JSON.stringify(plurality),
 	[entryFile]: JSON.stringify(senate),
 };
 
 /** The pages in {@link tree} whose links are checked. */
-export const pages = ['docs/methods/criteria.md', 'docs/methods/references.md'];
+export const linkedPages = ['docs/methods/criteria.md', 'docs/methods/references.md'];
 
 /**
 Leaves out each file whose text is `undefined`.

@@ -7,12 +7,12 @@ import { describe, expect, it } from 'vitest';
 
 import type { ReferencesFile } from '../../packages/api/src/method-files.ts';
 import {
+	ballotTypesPage,
 	entryFile,
 	filesFrom,
-	list,
-	page,
-	pages,
+	linkedPages,
 	plurality,
+	referenceList,
 	scenarioCiting,
 	senate,
 	tree,
@@ -42,12 +42,12 @@ const schemaError =
 
 describe('ballotTypesViolations', () => {
 	it.each([
-		['a heading for each ballot type', page('## Ranked', '', '## Scored')],
+		['a heading for each ballot type', ballotTypesPage('## Ranked', '', '## Scored')],
 		[
 			'headings among others, in the same order',
-			page('## About', '', '## Ranked', '', '## Ballots', '', '## Scored'),
+			ballotTypesPage('## About', '', '## Ranked', '', '## Ballots', '', '## Scored'),
 		],
-		['a heading underlined with dashes', page('Ranked', '------', '', '## Scored')],
+		['a heading underlined with dashes', ballotTypesPage('Ranked', '------', '', '## Scored')],
 	])('accepts %s', (_, text) => {
 		expect(violations(json(['ranked', 'Ranked'], ['scored', 'Scored']), text)).toEqual([]);
 	});
@@ -56,7 +56,7 @@ describe('ballotTypesViolations', () => {
 		expect(
 			violations(
 				json(['ranked', 'Ranked'], ['scored', 'Scored'], ['graded', 'Graded']),
-				page('## Scored', '', '## Ranked', '', '## Graded'),
+				ballotTypesPage('## Scored', '', '## Ranked', '', '## Graded'),
 			),
 		).toEqual([
 			'docs/methods/ballot-types/1.md has the ballot types\' headings in the order "Scored", "Ranked", "Graded", but docs/methods/ballot-types/1.json lists them as "Ranked", "Scored", "Graded". The page follows the JSON\'s order.',
@@ -64,7 +64,7 @@ describe('ballotTypesViolations', () => {
 	});
 
 	it('rejects a file that isn’t JSON', () => {
-		expect(violations('{ "ballotTypes": [', page())).toEqual([
+		expect(violations('{ "ballotTypes": [', ballotTypesPage())).toEqual([
 			expect.stringMatching(
 				/^docs\/methods\/ballot-types\/1\.json isn't valid JSON: SyntaxError: /v,
 			),
@@ -72,12 +72,17 @@ describe('ballotTypesViolations', () => {
 	});
 
 	it('rejects a file that breaks the schema, naming each problem', () => {
-		expect(violations(json(['Ranked', 'Ranked']), page('## Ranked'))).toEqual([schemaError]);
+		expect(violations(json(['Ranked', 'Ranked']), ballotTypesPage('## Ranked'))).toEqual([
+			schemaError,
+		]);
 	});
 
 	it('rejects a repeated identifier', () => {
 		expect(
-			violations(json(['ranked', 'Ranked'], ['ranked', 'Ranked again']), page('## Ranked')),
+			violations(
+				json(['ranked', 'Ranked'], ['ranked', 'Ranked again']),
+				ballotTypesPage('## Ranked'),
+			),
 		).toEqual([
 			'docs/methods/ballot-types/1.json: file/ballotTypes/1/id repeats "ranked", from file/ballotTypes/0/id.',
 		]);
@@ -85,20 +90,22 @@ describe('ballotTypesViolations', () => {
 
 	it('gives what the JSON holds, or nothing when it has problems', () => {
 		const text = json(['ranked', 'Ranked']);
-		expect(ballotTypesViolations(directory, 1, text, page('## Ranked')).parsed).toEqual({
+		expect(
+			ballotTypesViolations(directory, 1, text, ballotTypesPage('## Ranked')).parsed,
+		).toEqual({
 			parameters: [],
 			ballotTypes: [{ id: 'ranked', name: 'Ranked', parameters: [] }],
 		});
-		expect(ballotTypesViolations(directory, 1, '[', page()).parsed).toBeUndefined();
+		expect(ballotTypesViolations(directory, 1, '[', ballotTypesPage()).parsed).toBeUndefined();
 	});
 
 	it.each([
-		['no heading', page('Ranked ballots are lists.')],
-		['a heading in other words', page('## Ranked ballots')],
-		['a heading in another case', page('## ranked')],
-		['a heading at another level', page('### Ranked')],
-		['a heading in a code span', page('## `Ranked`')],
-		['a heading inside a code block', page('```md', '## Ranked', '```')],
+		['no heading', ballotTypesPage('Ranked ballots are lists.')],
+		['a heading in other words', ballotTypesPage('## Ranked ballots')],
+		['a heading in another case', ballotTypesPage('## ranked')],
+		['a heading at another level', ballotTypesPage('### Ranked')],
+		['a heading in a code span', ballotTypesPage('## `Ranked`')],
+		['a heading inside a code block', ballotTypesPage('```md', '## Ranked', '```')],
 	])('rejects %s', (_, text) => {
 		expect(violations(json(['ranked', 'Ranked']), text)).toEqual([
 			'docs/methods/ballot-types/1.md has no ## heading for ranked, whose name is "Ranked". Each ballot type\'s heading is its name.',
@@ -109,14 +116,14 @@ describe('ballotTypesViolations', () => {
 		expect(
 			violations(
 				json(['ranked', 'Ranked'], ['scored', 'Scored'], ['graded', 'Graded']),
-				page('## Scored'),
+				ballotTypesPage('## Scored'),
 			),
 		).toHaveLength(2);
 	});
 });
 
 // The violations in the valid tree, with these files changed. A file that's `undefined` is left out.
-function changed(files: FileTexts, onPages = pages): string[] {
+function changed(files: FileTexts, onPages = linkedPages): string[] {
 	return methodsViolations(filesFrom(treeWith(files), onPages));
 }
 
@@ -391,7 +398,7 @@ describe('methodsViolations', () => {
 
 		it('reports a reference whose identifier isn’t its heading’s id', () => {
 			const renamed = {
-				references: list.references.map((reference) => {
+				references: referenceList.references.map((reference) => {
 					return reference.id === 'black-1958'
 						? { ...reference, id: 'black-book' }
 						: reference;
@@ -413,11 +420,11 @@ describe('methodsViolations', () => {
 
 		it('reports two references that a heading would cite the same way, but not their ids', () => {
 			const twin = {
-				...list,
+				...referenceList,
 				references: [
-					...list.references,
+					...referenceList.references,
 					{
-						...list.references[0],
+						...referenceList.references[0],
 						id: 'felsenthal-other',
 						authors: [{ family: 'Felsenthal', given: 'Ann' }],
 					},
@@ -439,7 +446,9 @@ describe('methodsViolations', () => {
 				'docs/methods/references.md is missing. Run pnpm gen:references to write it from docs/methods/references.json.',
 			]);
 			expect(
-				changed({ 'docs/methods/references.md': `${referencesPage(list)}\nAn edit.\n` }),
+				changed({
+					'docs/methods/references.md': `${referencesPage(referenceList)}\nAn edit.\n`,
+				}),
 			).toEqual([
 				"docs/methods/references.md isn't the page that docs/methods/references.json gives. Run pnpm gen:references to write it again, and change the list rather than the page.",
 			]);

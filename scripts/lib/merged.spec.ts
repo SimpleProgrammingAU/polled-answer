@@ -17,10 +17,10 @@ import {
 	entryFile,
 	felsenthal,
 	filesFrom,
-	list,
-	pages,
+	linkedPages,
 	plurality,
 	ranked,
+	referenceList,
 	scenario,
 	scenarioCiting,
 	scenarioFile,
@@ -37,7 +37,7 @@ import { scenariosViolations } from './scenarios.ts';
 // The violations in the valid tree, with these files changed, against this main branch: today's, then what's changed since. A file that's `undefined` is left out.
 function changed(
 	files: FileTexts,
-	onPages = pages,
+	onPages = linkedPages,
 	base: BaseFiles | string = emptyBase,
 ): string[] {
 	const now = filesFrom(treeWith(files), onPages, base);
@@ -74,7 +74,7 @@ describe('mergedViolations', () => {
 
 	// The violations with the merged tree as the main branch, and these files changed since.
 	function since(files: Readonly<Record<string, string | undefined>>): string[] {
-		return changed({ [frameworkFile]: framework, ...files }, pages, baseFrom(merged));
+		return changed({ [frameworkFile]: framework, ...files }, linkedPages, baseFrom(merged));
 	}
 
 	const method = 'docs/methods/specs/plurality/method.json';
@@ -160,7 +160,7 @@ describe('mergedViolations', () => {
 			'docs/methods/templates/1.md',
 		];
 		const base = { files, read: (file: string) => unread.get(file) };
-		expect(changed({}, pages, base)).toEqual([
+		expect(changed({}, linkedPages, base)).toEqual([
 			`${frameworkFile} can't be read where the branch left the main branch, so nothing checks that it hasn't changed since it was merged.`,
 		]);
 	});
@@ -168,11 +168,11 @@ describe('mergedViolations', () => {
 	it('says why there’s nothing to compare with, once, whatever’s there', () => {
 		const why = "there's no origin/main or main. Fetch origin/main, or create main.";
 		const { made, violations: found } = checkMethods(
-			filesFrom(treeWith({ [scenarioFile]: '{' }), pages, why),
+			filesFrom(treeWith({ [scenarioFile]: '{' }), linkedPages, why),
 		);
 		expect(made).toBeUndefined();
 		expect(found?.filter((message) => message.includes(why))).toHaveLength(1);
-		expect(changed({}, pages, why)).toEqual([
+		expect(changed({}, linkedPages, why)).toEqual([
 			`Nothing checks that a merged version in docs/methods hasn't changed, since the files where the branch left the main branch can't be read: ${why}`,
 		]);
 	});
@@ -206,7 +206,11 @@ describe('mergedViolations', () => {
 			);
 			const now = JSON.stringify({ ...JSON.parse(entry), ballotType: 'ranked' });
 			expect(
-				changed({ [frameworkFile]: framework, ...withSpec, [method]: now }, pages, base),
+				changed(
+					{ [frameworkFile]: framework, ...withSpec, [method]: now },
+					linkedPages,
+					base,
+				),
 			).toEqual([
 				`${method}: file/ballotType is "ranked", but was "single-choice" once the voting method had a spec version. Its ballot type never changes from its first spec version: counting another makes a separate voting method.`,
 			]);
@@ -214,13 +218,19 @@ describe('mergedViolations', () => {
 
 		it('accepts an entry that hasn’t changed since', () => {
 			const base = baseFrom(treeWith({ [frameworkFile]: framework, ...withSpec }));
-			expect(changed({ [frameworkFile]: framework, ...withSpec }, pages, base)).toEqual([]);
+			expect(changed({ [frameworkFile]: framework, ...withSpec }, linkedPages, base)).toEqual(
+				[],
+			);
 		});
 
 		it('reports a ballot type, or a number elected, that changed since', () => {
 			const base = baseFrom(treeWith({ [frameworkFile]: framework, ...withSpec }));
 			expect(
-				changed({ [frameworkFile]: framework, ...withSpec, [method]: ranked }, pages, base),
+				changed(
+					{ [frameworkFile]: framework, ...withSpec, [method]: ranked },
+					linkedPages,
+					base,
+				),
 			).toEqual([
 				`${method}: file/ballotType is "ranked", but was "single-choice" once the voting method had a spec version. Its ballot type never changes from its first spec version: counting another makes a separate voting method.`,
 				`${method}: file/elects is "several", but was "one" once the voting method had a spec version. Whether it elects one or several never changes from its first spec version: the other makes a separate voting method.`,
@@ -253,7 +263,7 @@ describe('mergedViolations', () => {
 			expect(
 				changed(
 					{ [frameworkFile]: framework, ...withSpec, [method]: ranked },
-					pages,
+					linkedPages,
 					baseFrom(base),
 				),
 			).toEqual([]);
@@ -321,7 +331,7 @@ describe('mergedViolations', () => {
 
 		// The violations with the spec version and the golden datasets merged, and the golden datasets' page now this, against this main branch.
 		function datasetsNow(page: string | undefined, base: BaseFiles = mergedBase): string[] {
-			return changed({ ...merged, [datasetsFile]: page }, pages, base);
+			return changed({ ...merged, [datasetsFile]: page }, linkedPages, base);
 		}
 
 		it('accepts a golden dataset that holds what it did, and changes where they may be made', () => {
@@ -435,7 +445,7 @@ describe('mergedViolations', () => {
 				'#burlington-mayoral-election-2009',
 				'#debian-project-leader-election-2006',
 			);
-			expect(changed({ ...merged, [specFile]: page }, pages, mergedBase)).toEqual([
+			expect(changed({ ...merged, [specFile]: page }, linkedPages, mergedBase)).toEqual([
 				`${specFile} no longer names the golden dataset "burlington-mayoral-election-2009", which it named when it was merged. ${namingRule}`,
 				`${specFile} names the golden dataset "debian-project-leader-election-2006", which it didn't name when it was merged. ${namingRule}`,
 			]);
@@ -466,13 +476,13 @@ describe('mergedViolations', () => {
 				.replace('Kiss is', 'Wright is')
 				.replace('Five are', 'Four are')
 				.replace('None.', 'Towns.');
-			expect(changed({ ...withPage, [datasetsFile]: results }, pages, base)).toEqual([
+			expect(changed({ ...withPage, [datasetsFile]: results }, linkedPages, base)).toEqual([
 				`${named} has changed its Expected result part since it was merged. ${rule}`,
 			]);
 		});
 
 		it('says no more than that a merged spec version is gone', () => {
-			expect(changed({ ...merged, [specFile]: undefined }, pages, mergedBase)).toEqual([
+			expect(changed({ ...merged, [specFile]: undefined }, linkedPages, mergedBase)).toEqual([
 				`${specFile} is missing. Each spec version has a page beside its JSON.`,
 				`${specFile} is gone, though it was merged. A version's files stay, so that whatever names the version can still be checked against it (docs/methods/README.md, "Spec versions").`,
 			]);
@@ -510,7 +520,7 @@ describe('mergedViolations', () => {
 		].join('\n');
 		const merged = mergedSpec(citingPage);
 		const mergedBase = baseFrom(treeWith(merged));
-		const others = list.references.slice(1);
+		const others = referenceList.references.slice(1);
 		// A second work by Felsenthal in 2012, whose title comes after the first's.
 		const second = { ...felsenthal, id: 'felsenthal-2012b', title: 'Voting procedures' };
 		// The spec version's page with a link that gives its target in place of its reference link.
@@ -590,20 +600,26 @@ describe('mergedViolations', () => {
 		it('accepts a citation that leads where it did, a correction in place, and a changed explanatory citation', () => {
 			const corrected = withList({ ...felsenthal, title: 'Paradoxes of voting' }, ...others);
 			const explanatory = citingPage.replace('#tideman-1995', '#black-1958');
-			expect(changed(merged, pages, mergedBase)).toEqual([]);
-			expect(changed({ ...merged, ...corrected }, pages, mergedBase)).toEqual([]);
-			expect(changed({ ...merged, [specFile]: explanatory }, pages, mergedBase)).toEqual([]);
+			expect(changed(merged, linkedPages, mergedBase)).toEqual([]);
+			expect(changed({ ...merged, ...corrected }, linkedPages, mergedBase)).toEqual([]);
+			expect(
+				changed({ ...merged, [specFile]: explanatory }, linkedPages, mergedBase),
+			).toEqual([]);
 		});
 
 		it('follows a reference renamed beside a second work by the same authors in the same year', () => {
 			expect(
-				changed(renamed({ ...felsenthal, id: 'felsenthal-2012a' }), pages, mergedBase),
+				changed(
+					renamed({ ...felsenthal, id: 'felsenthal-2012a' }),
+					linkedPages,
+					mergedBase,
+				),
 			).toEqual([]);
 		});
 
 		it('reports a reference renamed with an entry that changed too, saying why', () => {
 			const entry = { ...felsenthal, id: 'felsenthal-2012a', publisher: 'Springer Cham' };
-			expect(changed(renamed(entry), pages, mergedBase)).toEqual([
+			expect(changed(renamed(entry), linkedPages, mergedBase)).toEqual([
 				`${specFile} cited the reference "felsenthal-2012" when it was merged. ${referencesFile} no longer lists "felsenthal-2012", and no reference there has the entry it had. ${identityRule}`,
 				`${specFile} cites the reference "felsenthal-2012a", which it didn't cite when it was merged. ${rule}`,
 				`${referencesFile} has changed an entry among "felsenthal-2012a", "felsenthal-2012b", the works by the same authors in the same year, while adding or removing one of them, so their citations can't follow them by their entries. Change a reference's entry in one branch, and add or remove another work by the same authors in the same year in another (docs/methods/README.md, "References").`,
@@ -618,7 +634,7 @@ describe('mergedViolations', () => {
 				lettered('Alpha', 'Bravo', 'Charlie'),
 				citing('felsenthal-2012b'),
 			);
-			expect(changed(files, pages, baseFrom(base))).toEqual([
+			expect(changed(files, linkedPages, baseFrom(base))).toEqual([
 				`${specFile} doesn't cite the reference "felsenthal-2012c", which it cited as "felsenthal-2012b" when it was merged. ${rule}`,
 				`${specFile} cites the reference "felsenthal-2012b", which it didn't cite when it was merged. ${rule}`,
 			]);
@@ -629,7 +645,7 @@ describe('mergedViolations', () => {
 			const base = treeWith(withWorks(lettered('Alpha', 'Charlie'), was));
 			const is = citing('felsenthal-2012b', 'felsenthal-2012c');
 			const files = withWorks(lettered('Aardvark', 'Alpha', 'Charlie'), is);
-			expect(changed(files, pages, baseFrom(base))).toEqual([]);
+			expect(changed(files, linkedPages, baseFrom(base))).toEqual([]);
 		});
 
 		it('reports a citation whose identifier now has another reference’s entry from then, though the page and the catalogue entry still cite it', () => {
@@ -637,7 +653,7 @@ describe('mergedViolations', () => {
 				withWorks(lettered('Bravo', 'Charlie'), citing('felsenthal-2012a')),
 			);
 			const files = withWorks(lettered('Charlie', 'Delta'), citing('felsenthal-2012a'));
-			expect(changed(files, pages, baseFrom(base))).toEqual([
+			expect(changed(files, linkedPages, baseFrom(base))).toEqual([
 				`${specFile} cited the reference "felsenthal-2012a" when it was merged. "felsenthal-2012a" now has the entry another reference had then, and no reference has the entry it had. ${identityRule}`,
 				`${method}: file/criteria/0/sources/0/reference cites the reference "felsenthal-2012a", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012a" named another work. No reference has the entry it had then, so cite that work by its identifier now, or stop citing it if it's gone. To cite the work that's "felsenthal-2012a" now, do it in a later branch, once this one has merged (docs/methods/README.md, "References").`,
 			]);
@@ -649,7 +665,7 @@ describe('mergedViolations', () => {
 		])('reports a normative citation that now leads to another reference, by %s', (_, page) => {
 			const base = baseFrom(treeWith({ ...merged, [specFile]: page }));
 			const elsewhere = page.replace('#felsenthal-2012', '#black-1958');
-			expect(changed({ ...merged, [specFile]: elsewhere }, pages, base)).toEqual(
+			expect(changed({ ...merged, [specFile]: elsewhere }, linkedPages, base)).toEqual(
 				recited('felsenthal-2012', 'black-1958'),
 			);
 		});
@@ -657,7 +673,7 @@ describe('mergedViolations', () => {
 		it('says nothing of a spec version the main branch didn’t have', () => {
 			const page = citingPage.replace('#felsenthal-2012', '#black-1958');
 			const base = baseFrom(treeWith({ [frameworkFile]: framework }));
-			expect(changed({ ...merged, [specFile]: page }, pages, base)).toEqual([]);
+			expect(changed({ ...merged, [specFile]: page }, linkedPages, base)).toEqual([]);
 		});
 
 		const files = treeWith(merged);
@@ -668,7 +684,7 @@ describe('mergedViolations', () => {
 			};
 			const base = baseFrom({ ...files, [referencesFile]: JSON.stringify(older) });
 			expect(
-				changed(renamed({ ...felsenthal, id: 'felsenthal-2012a' }), pages, base),
+				changed(renamed({ ...felsenthal, id: 'felsenthal-2012a' }), linkedPages, base),
 			).toEqual([]);
 		});
 
@@ -687,7 +703,7 @@ describe('mergedViolations', () => {
 			],
 		])('reports a reference list the main branch %s, and follows no rename', (_, base) => {
 			expect(
-				changed(renamed({ ...felsenthal, id: 'felsenthal-2012a' }), pages, base),
+				changed(renamed({ ...felsenthal, id: 'felsenthal-2012a' }), linkedPages, base),
 			).toEqual([
 				...recited('felsenthal-2012', 'felsenthal-2012a'),
 				`${referencesFile} can't be read as a list of references where the branch left the main branch, so a reference whose identifier has passed to another work since can't be told from it.`,
@@ -717,9 +733,9 @@ describe('mergedViolations', () => {
 				),
 			],
 		])('adds nothing to what’s reported of a reference list %s', (_, tree) => {
-			const reported = changed(tree, pages, emptyBase);
+			const reported = changed(tree, linkedPages, emptyBase);
 			expect(reported).not.toEqual([]);
-			expect(changed(tree, pages, mergedBase)).toEqual(reported);
+			expect(changed(tree, linkedPages, mergedBase)).toEqual(reported);
 		});
 
 		describe('a reference whose identifier passes to another work', () => {
@@ -752,7 +768,7 @@ describe('mergedViolations', () => {
 				const senateCites = ['tideman-1995', 'felsenthal-2012b', 'felsenthal-2012c'];
 				return changed(
 					{ ...works, ...entries(pluralityCites, senateCites), ...files },
-					pages,
+					linkedPages,
 					base,
 				);
 			}
@@ -800,7 +816,7 @@ describe('mergedViolations', () => {
 					'felsenthal-2012c',
 				];
 				const citing2012 = (...ids: string[]): string[] =>
-					changed({ ...works, ...entries(ids, senateCites) }, pages, mainWith());
+					changed({ ...works, ...entries(ids, senateCites) }, linkedPages, mainWith());
 				// Left as it was, it reports `felsenthal-2012b`, whose work is Charlie's, since `felsenthal-2012a` seems to cite Aardvark beside Alpha's new identifier.
 				expect(citing2012('felsenthal-2012a', 'felsenthal-2012b')).toEqual([
 					`${method}: file/criteria/0/sources/1/reference cites the reference "felsenthal-2012b", as the catalogue entry did where the branch left the main branch, when "felsenthal-2012b" named another work. ${advice}`,
@@ -866,7 +882,7 @@ describe('mergedViolations', () => {
 					citing('felsenthal-2012'),
 				);
 				const files = { ...works, ...entries(['felsenthal-2012', 'felsenthal-2012b']) };
-				expect(changed(files, pages, mainWith())).toEqual([
+				expect(changed(files, linkedPages, mainWith())).toEqual([
 					`${method}: file/criteria/0/sources/1/reference names "felsenthal-2012b", which ${referencesFile} doesn't list.`,
 				]);
 			});
@@ -919,7 +935,7 @@ describe('mergedViolations', () => {
 						...withWorks(now, page),
 						...entries(now.map(({ id }) => id)),
 					};
-					return changed(files, pages, baseFrom(base));
+					return changed(files, linkedPages, baseFrom(base));
 				}
 
 				it.each([
@@ -977,7 +993,7 @@ describe('mergedViolations', () => {
 				function removed(base: BaseFiles, ...ids: string[]): string[] {
 					const works = withWorks(after, citing('felsenthal-2012b'));
 					const senateCites = ['tideman-1995', 'felsenthal-2012a', 'felsenthal-2012b'];
-					return changed({ ...works, ...entries(ids, senateCites) }, pages, base);
+					return changed({ ...works, ...entries(ids, senateCites) }, linkedPages, base);
 				}
 
 				it('reports an entry that still cites the removed work’s identifier, which no reference has the entry of', () => {

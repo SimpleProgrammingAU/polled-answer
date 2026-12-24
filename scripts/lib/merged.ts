@@ -10,7 +10,7 @@ import type { Heading, RootContent } from 'mdast';
 
 import { readCatalogueEntry, type CatalogueEntry } from '../../packages/api/src/method-files.ts';
 import { fieldsIn, fieldsOf, itemsIn, parsed } from './json.ts';
-import { fragmentsLinkedIn, linkedFragments } from './links.ts';
+import { fragmentsLinkedFromSections, linkedFragments } from './links.ts';
 import {
 	comparableBlocks,
 	comparableSection,
@@ -341,7 +341,7 @@ interface FragmentNaming {
 }
 
 /**
-Finds the fragments each spec version's page where the branch left the main branch names in a file, there and now, by linking them from its normative sections, as `fragmentsLinkedIn` finds them.
+Finds the fragments each spec version's page where the branch left the main branch names in a file, there and now, by linking them from its normative sections, as `fragmentsLinkedFromSections` finds them.
 @param files - The files the check reads.
 @param base - The files where the branch left the main branch.
 @param target - The file the pages' links lead to, from the repository's root.
@@ -359,7 +359,7 @@ function fragmentNamings(files: MethodsFiles, base: BaseFiles, target: string): 
 				: [
 						{
 							pageFile,
-							was: fragmentsLinkedIn(
+							was: fragmentsLinkedFromSections(
 								files.root,
 								pageFile,
 								before,
@@ -369,7 +369,7 @@ function fragmentNamings(files: MethodsFiles, base: BaseFiles, target: string): 
 							is:
 								after === undefined
 									? undefined
-									: fragmentsLinkedIn(
+									: fragmentsLinkedFromSections(
 											files.root,
 											pageFile,
 											after,
@@ -794,7 +794,7 @@ function stalePageCitations(
 ): string[] {
 	const cited = (page: string): ReadonlySet<string> => {
 		return isSpecVersionPage(pageFile)
-			? fragmentsLinkedIn(root, pageFile, page, referencesPageFile, 'explanatory')
+			? fragmentsLinkedFromSections(root, pageFile, page, referencesPageFile, 'explanatory')
 			: linkedFragments(root, pageFile, page, referencesPageFile);
 	};
 	return staleCitations(cited(was), cited(is), moved).map(

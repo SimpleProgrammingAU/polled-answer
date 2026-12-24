@@ -22,7 +22,7 @@ import {
 } from '../../packages/api/src/method-files.ts';
 import type { ParameterKind } from '../../packages/api/src/parameter-format.ts';
 import { fieldsOf } from './json.ts';
-import { fragmentsLinkedIn, linkedFragments } from './links.ts';
+import { fragmentsLinkedFromSections, linkedFragments } from './links.ts';
 import {
 	customHeadingId,
 	headingsByNode,
@@ -990,7 +990,7 @@ export function goldenDatasetsNamedIn(
 	pageFile: string,
 	page: string,
 ): ReadonlySet<string> {
-	return fragmentsLinkedIn(root, pageFile, page, datasetsFile, 'normative');
+	return fragmentsLinkedFromSections(root, pageFile, page, datasetsFile, 'normative');
 }
 
 /**

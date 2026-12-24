@@ -173,10 +173,10 @@ Finds the fragments that a spec version's page links to in a file from its norma
 @example
 ```ts
 const page = '## Rules\n\nSee [it](../../references.md#zwicker-2016).\n\n## About\n\n_This section is explanatory._';
-const linked = fragmentsLinkedIn(process.cwd(), 'docs/methods/specs/borda/1.md', page, 'docs/methods/references.md', 'normative'); // new Set(['zwicker-2016'])
+const linked = fragmentsLinkedFromSections(process.cwd(), 'docs/methods/specs/borda/1.md', page, 'docs/methods/references.md', 'normative'); // new Set(['zwicker-2016'])
 ```
 */
-export function fragmentsLinkedIn(
+export function fragmentsLinkedFromSections(
 	root: string,
 	pageFile: string,
 	page: string,
