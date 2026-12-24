@@ -720,7 +720,7 @@
 		"/v1/methods": {
 			"get": {
 				"summary": "List the voting methods",
-				"description": "The method catalogue: every voting method Polled Answer describes, with its method family, its ballot type, the voting criteria it passes and fails, and its spec versions. A spec version that the engine counts can be given to the sandbox, with the `parameters` it lists. A voting method with no spec version yet is listed too. In order of the voting methods' identifiers, by character code.",
+				"description": "The method catalogue: every voting method Polled Answer describes, with its method family, its ballot type, the voting criteria it passes and fails, and its spec versions. A spec version that the engine counts can be given to the sandbox, with the `parameters` it lists. A voting method with no spec version yet is listed too. Each family, ballot type, voting criterion and spec version has a `url`, where a person can read about it. In order of the voting methods' identifiers, by character code.",
 				"parameters": [
 					{
 						"schema": {
@@ -778,7 +778,7 @@
 													},
 													"family": {
 														"type": "object",
-														"required": ["id", "name"],
+														"required": ["id", "name", "url"],
 														"properties": {
 															"id": {
 																"type": "string",
@@ -787,13 +787,17 @@
 															"name": {
 																"type": "string",
 																"description": "The method family's name, for a person to read."
+															},
+															"url": {
+																"type": "string",
+																"description": "Where to read about the method family."
 															}
 														},
 														"description": "Its method family, whose counting idea it shares."
 													},
 													"ballotType": {
 														"type": "object",
-														"required": ["id", "name"],
+														"required": ["id", "name", "url"],
 														"properties": {
 															"id": {
 																"type": "string",
@@ -802,6 +806,10 @@
 															"name": {
 																"type": "string",
 																"description": "The ballot type's name, for a person to read."
+															},
+															"url": {
+																"type": "string",
+																"description": "Where to read about the ballot type."
 															}
 														},
 														"description": "The ballot type it counts."
@@ -840,7 +848,11 @@
 															"properties": {
 																"criterion": {
 																	"type": "object",
-																	"required": ["id", "name"],
+																	"required": [
+																		"id",
+																		"name",
+																		"url"
+																	],
 																	"properties": {
 																		"id": {
 																			"type": "string",
@@ -849,6 +861,10 @@
 																		"name": {
 																			"type": "string",
 																			"description": "The voting criterion's name, for a person to read."
+																		},
+																		"url": {
+																			"type": "string",
+																			"description": "Where to read about the voting criterion."
 																		}
 																	},
 																	"description": "The voting criterion."
@@ -876,6 +892,7 @@
 															"required": [
 																"specVersion",
 																"counted",
+																"url",
 																"parameters"
 															],
 															"properties": {
@@ -886,6 +903,10 @@
 																"counted": {
 																	"type": "boolean",
 																	"description": "Whether the engine counts it, so that the sandbox takes it in a poll's rules."
+																},
+																"url": {
+																	"type": "string",
+																	"description": "Where to read it."
 																},
 																"parameters": {
 																	"type": "array",

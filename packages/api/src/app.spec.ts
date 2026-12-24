@@ -324,10 +324,11 @@ describe('openapi.json', () => {
 
 	it('leaves responses open, so a client checking against it accepts fields added later', async () => {
 		// The API as a later version might answer, with fields this document doesn't list.
-		const family = { id: 'plurality', name: 'Plurality voting', page: 'plurality.md' };
-		const ballotType = { id: 'single-choice', name: 'Single choice', version: 1 };
+		const url = 'https://example.com/';
+		const family = { id: 'plurality', name: 'Plurality voting', url, methods: 2 };
+		const ballotType = { id: 'single-choice', name: 'Single choice', url, version: 1 };
 		const source = { id: 'doe-2020', citation: 'Doe, J. (2020). Votes.', year: 2020 };
-		const criterion = { id: 'c', name: 'C', limit: 'one' };
+		const criterion = { id: 'c', name: 'C', url, limit: 'one' };
 		const votingMethod = {
 			id: 'plurality',
 			name: 'Plurality',
@@ -339,6 +340,7 @@ describe('openapi.json', () => {
 				{
 					specVersion: 1,
 					counted: true,
+					url,
 					parameters: [{ id: 'marked', name: 'Marked', kind: 'set', unit: 'options' }],
 					supersededBy: 2,
 				},
@@ -347,7 +349,7 @@ describe('openapi.json', () => {
 		};
 		const page = { items: [votingMethod], nextCursor: null, total: 1 };
 		const rules = { method: 'plurality', specVersion: 1, parameters: {}, note: 'New.' };
-		const licence = { name: 'A licence', url: 'https://example.com/', version: 2 };
+		const licence = { name: 'A licence', url, version: 2 };
 		const scenario = {
 			id: 'outing',
 			name: 'Outing',
@@ -356,7 +358,7 @@ describe('openapi.json', () => {
 			sources: [source],
 			dataset: {
 				goldenDataset: 'outing',
-				url: 'https://example.com/',
+				url,
 				credit: 'Doe',
 				licence,
 				changes: 'None.',

@@ -18,13 +18,13 @@ Polled Answer is built in the phases the [roadmap](docs/roadmap.md#5-phases) set
 
 The API is at `https://api.polledanswer.com`, under `/v1`. It needs no key, and a page on any site may call it from a browser.
 
-| Route                            | What it does                                                                                                                                  |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/methods`                | Lists the voting methods: each one's method family, ballot type and spec versions, and the voting criteria it passes and fails, with sources. |
-| `POST /v1/tally`                 | Counts ballots under one voting method's rules, and answers with the result and the trace that explains it.                                   |
-| `POST /v1/compare`               | Counts the same ballots under each of several sets of rules, and answers with each result, side by side.                                      |
-| `GET /v1/scenarios`              | Lists the scenarios: ballots chosen to show a phenomenon, such as the spoiler effect, or taken from a real election.                          |
-| `GET /v1/scenarios/{scenarioId}` | Gives one scenario, with its ballots, ready to send to `POST /v1/compare`.                                                                    |
+| Route                            | What it does                                                                                                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/methods`                | Lists the voting methods: each one's method family, ballot type and spec versions, and the voting criteria it passes and fails, with sources and links to the pages about them. |
+| `POST /v1/tally`                 | Counts ballots under one voting method's rules, and answers with the result and the trace that explains it.                                                                     |
+| `POST /v1/compare`               | Counts the same ballots under each of several sets of rules, and answers with each result, side by side.                                                                        |
+| `GET /v1/scenarios`              | Lists the scenarios: ballots chosen to show a phenomenon, such as the spoiler effect, or taken from a real election.                                                            |
+| `GET /v1/scenarios/{scenarioId}` | Gives one scenario, with its ballots, ready to send to `POST /v1/compare`.                                                                                                      |
 
 The [OpenAPI document](packages/api/openapi.json) describes each route's requests and answers in full. The [API conventions](docs/api-conventions.md) say what every route shares, such as its [errors](docs/api-conventions.md#errors), and the [limits](docs/api-conventions.md#limits) on what a request may hold and how often an address may ask. [The API's changelog](packages/api/CHANGELOG.md) lists what each version changed.
 
@@ -34,7 +34,7 @@ The [OpenAPI document](packages/api/openapi.json) describes each route's request
 curl https://api.polledanswer.com/v1/methods
 ```
 
-Each voting method in the answer gives its spec versions, and each spec version that the engine counts gives the `parameters` that `rules` takes for it.
+Each voting method in the answer gives its spec versions, and each spec version that the engine counts gives the `parameters` that `rules` takes for it. A `url` leads to the page about each spec version, family, ballot type and voting criterion.
 
 ### Counting ballots
 

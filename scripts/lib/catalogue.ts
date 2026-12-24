@@ -9,7 +9,6 @@ import {
 	readCatalogueEntry,
 	readFamilyFile,
 	readSpecVersionFile,
-	type BallotType,
 	type BallotTypesFile,
 	type FileReader,
 } from '../../packages/api/src/method-files.ts';
@@ -57,14 +56,60 @@ function versionsIn<Contents>(
 		});
 }
 
+/** Something that a page in docs/methods/ is about, or that one of its sections is. */
+type Linked = CatalogueMethod['family'];
+
+// Where a person reads this repository's files. It's the main branch, so that a page's corrections reach its readers (docs/methods/README.md, "The catalogue the API serves").
+const mainUrl = 'https://github.com/SimpleProgrammingAU/polled-answer/blob/main';
+
 /**
-Finds a ballot type in a version of the ballot types.
-@param version - The version, if there is one.
-@param id - The ballot type's identifier.
-@returns The ballot type, or nothing when the version doesn't define it.
+Gives a page's address, once it's sure that the page is there.
+@param files - The files in docs/methods/.
+@param page - The page's path from the repository's root.
+@returns The address, which anyone can open.
+@throws An {@link AssertionError} when there's no such page.
 */
-function ballotTypeIn(version: BallotTypesFile | undefined, id: string): BallotType | undefined {
-	return version?.ballotTypes.find((ballotType) => ballotType.id === id);
+function pageUrl(files: SourceFiles, page: string): string {
+	textIn(files, page);
+	return `${mainUrl}/${page}`;
+}
+
+/**
+Lists a page's `##` sections.
+@param files - The files in docs/methods/.
+@param page - The page's path from the repository's root.
+@returns Each section's id, its heading's text, and its address, in order.
+@throws An {@link AssertionError} when there's no such page, or the Markdown parser fails.
+*/
+function sectionsOf(files: SourceFiles, page: string): Linked[] {
+	const url = pageUrl(files, page);
+	return headingsIn(parseMarkdown(textIn(files, page), page))
+		.filter(({ depth }) => depth === 2)
+		.map(({ id, text }) => ({ id, name: text, url: `${url}#${id}` }));
+}
+
+/**
+Finds each ballot type's name and section in the newest version that defines it.
+@param files - The files in docs/methods/.
+@param versions - Each version of the ballot types, the oldest first.
+@returns Each ballot type, by its identifier.
+@throws An {@link AssertionError} when a version has no page, or its page has no section for one of its ballot types, or when the Markdown parser fails.
+*/
+function newestBallotTypes(
+	files: SourceFiles,
+	versions: ReadonlyMap<number, BallotTypesFile>,
+): ReadonlyMap<string, Linked> {
+	const newest = new Map<string, Linked>();
+	for (const [version, { ballotTypes }] of versions) {
+		const page = `${ballotTypesDirectory}/${String(version)}.md`;
+		const sections = sectionsOf(files, page);
+		for (const { id, name } of ballotTypes) {
+			const section = sections.find((one) => one.name === name);
+			assert.ok(section !== undefined, `${page} has no ## heading "${name}".`);
+			newest.set(id, { id, name, url: section.url });
+		}
+	}
+	return newest;
 }
 
 /**
@@ -85,7 +130,7 @@ function specVersionsOf(
 	return versionsIn(files, `${specsDirectory}/${method}`, readSpecVersionFile).map(
 		([specVersion, { ballotTypesVersion, parameters, fixedParameters }]) => {
 			const version = ballotTypes.get(ballotTypesVersion);
-			const ballotType = ballotTypeIn(version, ballotTypeId);
+			const ballotType = version?.ballotTypes.find(({ id }) => id === ballotTypeId);
 			assert.ok(
 				version !== undefined && ballotType !== undefined,
 				`${method}'s spec version ${String(specVersion)} names version ${String(ballotTypesVersion)} of the ballot types, which doesn't define "${ballotTypeId}".`,
@@ -97,6 +142,7 @@ function specVersionsOf(
 			const left = ballotType.parameters.filter((id) => !fixed.has(id));
 			return {
 				specVersion,
+				url: pageUrl(files, `${specsDirectory}/${method}/${String(specVersion)}.md`),
 				parameters: [...left.map((id) => namedBy(defined, id)), ...parameters],
 				...(fixedParameters !== undefined && { fixedParameters }),
 			};
@@ -105,18 +151,7 @@ function specVersionsOf(
 }
 
 /**
-Reads the voting criteria's names from their page, whose `##` headings they are (docs/methods/README.md, "Identifiers").
-@param page - The page's text.
-@returns Each name, by the voting criterion's identifier.
-@throws An {@link AssertionError} when the Markdown parser fails.
-*/
-function criterionNames(page: string): ReadonlyMap<string, string> {
-	const headings = headingsIn(parseMarkdown(page, criteriaFile));
-	return new Map(headings.filter(({ depth }) => depth === 2).map(({ id, text }) => [id, text]));
-}
-
-/**
-Makes the method catalogue that the API serves, packages/api/catalogue.json, from docs/methods/: each voting method, with its family, ballot type, voting criteria and sources written out, and what a poll sets under each of its spec versions (docs/methods/README.md, "The catalogue the API serves").
+Makes the method catalogue that the API serves, packages/api/catalogue.json, from docs/methods/: each voting method, with its family, ballot type, voting criteria and sources written out, what a poll sets under each of its spec versions, and where to read about each (docs/methods/README.md, "The catalogue the API serves").
 @param files - The files in docs/methods/, which `methodsViolations` finds nothing wrong with.
 @returns The voting methods, in order of their identifiers' UTF-16 code units, which is the same on every machine.
 @throws An {@link AssertionError} when a file is missing or has something wrong with it, or names what doesn't exist, or when the Markdown parser fails.
@@ -129,7 +164,9 @@ methodCatalogue({ list: () => [], read: (file) => files.get(file) }); // []
 */
 export function methodCatalogue(files: SourceFiles): CatalogueMethod[] {
 	const ballotTypes = new Map(versionsIn(files, ballotTypesDirectory, readBallotTypesFile));
-	const criteria = criterionNames(textIn(files, criteriaFile));
+	const newest = newestBallotTypes(files, ballotTypes);
+	// A voting criterion's identifier and name are its heading's (docs/methods/README.md, "Identifiers").
+	const criteria = new Map(sectionsOf(files, criteriaFile).map((one) => [one.id, one]));
 	const sourcesOf = sourceWriter(files);
 	return files
 		.list(specsDirectory)
@@ -138,20 +175,19 @@ export function methodCatalogue(files: SourceFiles): CatalogueMethod[] {
 		.map((id) => {
 			const file = `${specsDirectory}/${id}/method.json`;
 			const entry = jsonIn(files, file, readCatalogueEntry);
-			const familyFile = `${familiesDirectory}/${entry.family}.json`;
-			// Its name in the newest version that defines it.
-			const ballotType = ballotTypes
-				.values()
-				.map((version) => ballotTypeIn(version, entry.ballotType))
-				.toArray()
-				.findLast((found) => found !== undefined);
+			const family = `${familiesDirectory}/${entry.family}`;
+			const ballotType = newest.get(entry.ballotType);
 			assert.ok(ballotType !== undefined, `${file} names a ballot type nothing defines.`);
 			const { proportional } = entry;
 			return {
 				id,
 				name: entry.name,
-				family: { id: entry.family, name: jsonIn(files, familyFile, readFamilyFile).name },
-				ballotType: { id: ballotType.id, name: ballotType.name },
+				family: {
+					id: entry.family,
+					name: jsonIn(files, `${family}.json`, readFamilyFile).name,
+					url: pageUrl(files, `${family}.md`),
+				},
+				ballotType,
 				elects: entry.elects,
 				...(proportional !== undefined && {
 					proportional: {
@@ -161,7 +197,7 @@ export function methodCatalogue(files: SourceFiles): CatalogueMethod[] {
 				}),
 				criteria: entry.criteria.map(({ criterion, passes, sources }) => {
 					return {
-						criterion: { id: criterion, name: namedBy(criteria, criterion) },
+						criterion: namedBy(criteria, criterion),
 						passes,
 						sources: sourcesOf(sources),
 					};

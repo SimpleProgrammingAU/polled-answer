@@ -9,9 +9,28 @@ import path from 'node:path';
 import { countedSpecVersions } from '@polledanswer/engine';
 import { describe, expect, it } from 'vitest';
 
+import { headingsIn, parseMarkdown } from '../../../scripts/lib/markdown.ts';
+import { readText } from '../../../scripts/lib/workspace.ts';
 import type { VotingMethod } from './catalogue.ts';
 import type { Page } from './pagination.ts';
 import { testApp, type TestApp } from './test-app.ts';
+
+const root = path.resolve(import.meta.dirname, '../../..');
+
+// Where GitHub shows the main branch's files, from the repository that package.json names.
+const { repository } = JSON.parse(readText(path.join(root, 'package.json'))) as {
+	readonly repository: { readonly url: string };
+};
+const main = `${repository.url.replace(/^git\+/v, '').replace(/\.git$/v, '')}/blob/main/`;
+
+// The heading that a link leads to in this checkout: its section's, or its page's title when it names no section.
+function headingAt(url: string): string | undefined {
+	expect(url.startsWith(main), `${url} isn't in ${main}`).toBe(true);
+	const [file = '', id] = url.slice(main.length).split('#', 2);
+	const page = readText(path.join(root, file));
+	const headings = headingsIn(parseMarkdown(page, file));
+	return headings.find((heading) => id === undefined || heading.id === id)?.text;
+}
 
 // A page of the list, as a client reads it.
 async function page(api: TestApp, query = ''): Promise<Page<VotingMethod>> {
@@ -47,8 +66,16 @@ describe('GET /v1/methods', () => {
 		expect(items.find(({ id }) => id === 'au-stv-senate')).toEqual({
 			id: 'au-stv-senate',
 			name: 'Australian Senate STV',
-			family: { id: 'stv', name: 'Single transferable vote' },
-			ballotType: { id: 'ranked', name: 'Ranked' },
+			family: {
+				id: 'stv',
+				name: 'Single transferable vote',
+				url: `${main}docs/methods/families/stv.md`,
+			},
+			ballotType: {
+				id: 'ranked',
+				name: 'Ranked',
+				url: `${main}docs/methods/ballot-types/1.md#ranked`,
+			},
 			elects: 'several',
 			proportional: {
 				value: true,
@@ -65,6 +92,7 @@ describe('GET /v1/methods', () => {
 					criterion: {
 						id: 'droop-proportionality-criterion',
 						name: 'Droop proportionality criterion',
+						url: `${main}docs/methods/criteria.md#droop-proportionality-criterion`,
 					},
 					passes: false,
 					sources: [
@@ -77,6 +105,7 @@ describe('GET /v1/methods', () => {
 				{
 					specVersion: 1,
 					counted: true,
+					url: `${main}docs/methods/specs/au-stv-senate/1.md`,
 					parameters: [
 						{ id: 'marked', name: 'Options marked', kind: 'count' },
 						{ id: 'seats', name: 'Seats', kind: 'size' },
@@ -85,6 +114,25 @@ describe('GET /v1/methods', () => {
 				},
 			],
 		});
+	});
+
+	it('links each family, ballot type, voting criterion and spec version to the page or section that has its name', async () => {
+		await using api = await testApp();
+		const { items } = await page(api);
+		const names = new Map<string, string>();
+		for (const { name, family, ballotType, criteria, specVersions } of items) {
+			for (const linked of [family, ballotType, ...criteria.map((one) => one.criterion)]) {
+				names.set(linked.url, linked.name);
+			}
+			for (const { specVersion, url } of specVersions) {
+				names.set(url, `${name}, spec version ${String(specVersion)}`);
+			}
+		}
+		const headings = names
+			.keys()
+			.map((url) => [url, headingAt(url)] as const)
+			.toArray();
+		expect(new Map(headings)).toEqual(names);
 	});
 
 	it.each([1, 5, 20])('gives the same list, %i at a time', async (limit) => {

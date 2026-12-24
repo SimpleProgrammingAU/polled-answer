@@ -54,14 +54,25 @@ const firstVersion = {
 
 const senateDirectory = 'docs/methods/specs/au-stv-senate';
 
+// Where the catalogue's links lead, before each page's path from the repository's root.
+const main = 'https://github.com/SimpleProgrammingAU/polled-answer/blob/main';
+
+// A version of the ballot types' page, with a section for each of these.
+function ballotTypesPageOf(version: number, ...names: string[]): string {
+	const title = `# Ballot types, version ${String(version)}`;
+	return [title, ...names.map((name) => `## ${name}`)].join('\n\n');
+}
+
 // A valid docs/methods/, with the voting methods' directories out of order.
 const repo: Readonly<Record<string, string>> = {
 	'docs/methods/ballot-types/1.json': ballotTypes('Ranked'),
-	'docs/methods/ballot-types/1.md': '# Ballot types, version 1\n',
+	'docs/methods/ballot-types/1.md': ballotTypesPageOf(1, 'Single choice', 'Ranked'),
 	'docs/methods/criteria.md':
 		'# Voting criteria\n\n## Condorcet winner criterion\n\nText.\n\n### A part\n',
 	'docs/methods/families/plurality.json': '{ "name": "Plurality voting" }',
+	'docs/methods/families/plurality.md': '# Plurality voting\n',
 	'docs/methods/families/stv.json': '{ "name": "Single transferable vote" }',
+	'docs/methods/families/stv.md': '# Single transferable vote\n',
 	'docs/methods/references.json': JSON.stringify({
 		references: [
 			{
@@ -105,14 +116,23 @@ describe('methodCatalogue', () => {
 			{
 				id: 'au-stv-senate',
 				name: 'Australian Senate STV',
-				family: { id: 'stv', name: 'Single transferable vote' },
-				ballotType: { id: 'ranked', name: 'Ranked' },
+				family: {
+					id: 'stv',
+					name: 'Single transferable vote',
+					url: `${main}/docs/methods/families/stv.md`,
+				},
+				ballotType: {
+					id: 'ranked',
+					name: 'Ranked',
+					url: `${main}/docs/methods/ballot-types/1.md#ranked`,
+				},
 				elects: 'several',
 				proportional: { value: true, sources: [tideman] },
 				criteria: [],
 				specVersions: [
 					{
 						specVersion: 1,
+						url: `${main}/docs/methods/specs/au-stv-senate/1.md`,
 						parameters: [marked, seats],
 						fixedParameters: { equalRankings: false },
 					},
@@ -121,14 +141,23 @@ describe('methodCatalogue', () => {
 			{
 				id: 'plurality',
 				name: 'Plurality',
-				family: { id: 'plurality', name: 'Plurality voting' },
-				ballotType: { id: 'single-choice', name: 'Single choice' },
+				family: {
+					id: 'plurality',
+					name: 'Plurality voting',
+					url: `${main}/docs/methods/families/plurality.md`,
+				},
+				ballotType: {
+					id: 'single-choice',
+					name: 'Single choice',
+					url: `${main}/docs/methods/ballot-types/1.md#single-choice`,
+				},
 				elects: 'one',
 				criteria: [
 					{
 						criterion: {
 							id: 'condorcet-winner-criterion',
 							name: 'Condorcet winner criterion',
+							url: `${main}/docs/methods/criteria.md#condorcet-winner-criterion`,
 						},
 						passes: false,
 						sources: [
@@ -151,7 +180,13 @@ describe('methodCatalogue', () => {
 		const text = JSON.stringify(firstVersion);
 		const numbers = Array.from({ length: 10 }, (_, index) => String(index + 1));
 		const versions: Record<string, string> = Object.fromEntries(
-			numbers.map((number) => [`${senateDirectory}/${number}.json`, text]),
+			numbers.flatMap((number) => {
+				const file = `${senateDirectory}/${number}`;
+				return [
+					[`${file}.json`, text],
+					[`${file}.md`, '# Australian Senate STV\n'],
+				];
+			}),
 		);
 		const [listed] = methodCatalogue(filesFrom({ ...repo, ...versions }));
 		expect(listed?.specVersions.map(({ specVersion }) => specVersion)).toEqual([
@@ -169,34 +204,78 @@ describe('methodCatalogue', () => {
 			filesFrom({
 				...repo,
 				'docs/methods/ballot-types/2.json': second,
+				'docs/methods/ballot-types/2.md': ballotTypesPageOf(2, 'Ranked'),
 				[`${senateDirectory}/1.json`]: JSON.stringify(fixesNone),
 				[`${senateDirectory}/2.json`]: JSON.stringify({
 					...fixesNone,
 					ballotTypesVersion: 2,
 				}),
+				[`${senateDirectory}/2.md`]: '# Australian Senate STV, spec version 2\n',
 			}),
 		);
 		expect(listed?.specVersions).toStrictEqual([
-			{ specVersion: 1, parameters: [marked, equalRankings, seats] },
-			{ specVersion: 2, parameters: [marked, seats] },
+			{
+				specVersion: 1,
+				url: `${main}/${senateDirectory}/1.md`,
+				parameters: [marked, equalRankings, seats],
+			},
+			{
+				specVersion: 2,
+				url: `${main}/${senateDirectory}/2.md`,
+				parameters: [marked, seats],
+			},
 		]);
 	});
 
-	it("gives a ballot type's name from the newest version that defines it", () => {
+	it("gives a ballot type's name and page from the newest version that defines it", () => {
 		const files = {
 			...repo,
 			'docs/methods/ballot-types/2.json': ballotTypes('Ranked choice'),
+			'docs/methods/ballot-types/2.md': ballotTypesPageOf(
+				2,
+				'Single choice',
+				'Ranked choice',
+			),
 			'docs/methods/ballot-types/3.json': JSON.stringify({
 				parameters: [],
 				ballotTypes: [{ id: 'single-choice', name: 'Single choice', parameters: [] }],
 			}),
+			'docs/methods/ballot-types/3.md': ballotTypesPageOf(3, 'Single choice'),
 		};
 		const [listed] = methodCatalogue(filesFrom(files));
-		expect(listed?.ballotType).toEqual({ id: 'ranked', name: 'Ranked choice' });
+		expect(listed?.ballotType).toEqual({
+			id: 'ranked',
+			name: 'Ranked choice',
+			url: `${main}/docs/methods/ballot-types/2.md#ranked-choice`,
+		});
 	});
 
 	it.each([
 		['a file is missing', 'docs/methods/criteria.md', undefined, 'criteria.md is missing.'],
+		[
+			"a family's page is missing",
+			'docs/methods/families/stv.md',
+			undefined,
+			'docs/methods/families/stv.md is missing.',
+		],
+		[
+			"a spec version's page is missing",
+			`${senateDirectory}/1.md`,
+			undefined,
+			`${senateDirectory}/1.md is missing.`,
+		],
+		[
+			"a version of the ballot types' page is missing",
+			'docs/methods/ballot-types/1.md',
+			undefined,
+			'docs/methods/ballot-types/1.md is missing.',
+		],
+		[
+			'a ballot type has no section',
+			'docs/methods/ballot-types/1.md',
+			ballotTypesPageOf(1, 'Single choice', 'Ranking'),
+			'docs/methods/ballot-types/1.md has no ## heading "Ranked".',
+		],
 		[
 			'a file has something wrong with it',
 			'docs/methods/families/stv.json',

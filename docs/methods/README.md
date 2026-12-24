@@ -41,7 +41,7 @@ A family's identifier is its file name, without `.md` or `.json`, as a scenario'
 
 A voting method that follows one jurisdiction's official rules starts its identifier with that jurisdiction's code, in lowercase: the ISO 3166-1 code for a country's rules, such as `au-stv-senate` for the Australian Senate's, and the ISO 3166-2 code for a state's or a territory's, such as `au-tas-hare-clark` for Tasmania's. Another jurisdiction's rules make another voting method beside it. A voting method that follows no one jurisdiction's rules, such as `schulze`, has no code.
 
-A voting method's identifier is fixed from its first spec version, because polls name it, and so is its ballot type's. A golden dataset's is fixed once a spec version names it, because what that spec version names never changes. A scenario's is fixed once it's merged, because lessons link to it. A family's, a voting criterion's or a reference's can change, since nothing a poll freezes names a family or a voting criterion, and a spec version's citation follows a renamed reference ([References](#references)). No identifier is ever reused, apart from a reference's: when another work by the same authors in the same year moves the letter after its year on, its identifier passes to another work, and everything that cited it follows it to its new one.
+A voting method's identifier is fixed from its first spec version, because polls name it, and so is its ballot type's. A golden dataset's is fixed once a spec version names it, because what that spec version names never changes. A scenario's is fixed once it's merged, because lessons link to it. A family's, a voting criterion's or a reference's can change, since nothing a poll freezes names a family or a voting criterion, and a spec version's citation follows a renamed reference ([References](#references)). Renaming a family or a voting criterion does break the link to it in every API release already made ([The catalogue the API serves](#the-catalogue-the-api-serves)): a family's leads to no page, and a voting criterion's opens `criteria.md` at its top. No identifier is ever reused, apart from a reference's: when another work by the same authors in the same year moves the letter after its year on, its identifier passes to another work, and everything that cited it follows it to its new one.
 
 ## What each file holds
 
@@ -191,9 +191,12 @@ Each voting method there is its catalogue entry and its spec versions together, 
 
 - its family, ballot type and voting criteria have their names beside their identifiers;
 - each source has its reference in APA 7 style, as plain text, and where to read it;
-- each spec version lists the parameters a poll sets, which are its ballot type's, less those it fixes, then its own.
+- each spec version lists the parameters a poll sets, which are its ballot type's, less those it fixes, then its own;
+- its family, ballot type, voting criteria and spec versions each have a `url`, the page or section here that's about it. A ballot type's is in the newest version of the ballot types that defines it, as its name is.
 
-It leaves out `expectedParameters`, which only plan a first spec version, and each spec version's tie-break points and the versions of the pages it relies on. It doesn't say which spec versions the engine counts either. The API adds that as it starts, from the engine it runs with. [`catalogue.ts`](../../packages/api/src/catalogue.ts) has the schemas.
+Each `url` leads to the page on GitHub's `main`, whichever deployment serves it, so that its reader gets every correction to its explanations. A spec version's page, and a ballot types version's, is safe to link to there, since it stays where it is and its normative sections never change ([What never changes](#what-never-changes)). A link to a release's tag would never break, but it would show old explanations until the next release.
+
+The catalogue leaves out `expectedParameters`, which only plan a first spec version, and each spec version's tie-break points and the versions of the pages it relies on. It doesn't say which spec versions the engine counts either. The API adds that as it starts, from the engine it runs with. [`catalogue.ts`](../../packages/api/src/catalogue.ts) has the schemas.
 
 ### The scenarios the API serves
 

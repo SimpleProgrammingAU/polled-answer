@@ -5,16 +5,19 @@ import { describe, expect, it } from 'vitest';
 
 import { votingMethodsCounted, type CatalogueMethod } from './catalogue.ts';
 
+// Where everything here is read about.
+const url = 'https://example.com/';
+
 // A voting method with spec versions of these numbers, each of which sets no parameters.
 function votingMethod(id: string, ...specVersions: number[]): CatalogueMethod {
 	return {
 		id,
 		name: id,
-		family: { id: 'plurality', name: 'Plurality voting' },
-		ballotType: { id: 'single-choice', name: 'Single choice' },
+		family: { id: 'plurality', name: 'Plurality voting', url },
+		ballotType: { id: 'single-choice', name: 'Single choice', url },
 		elects: 'one',
 		criteria: [],
-		specVersions: specVersions.map((specVersion) => ({ specVersion, parameters: [] })),
+		specVersions: specVersions.map((specVersion) => ({ specVersion, url, parameters: [] })),
 	};
 }
 
@@ -49,7 +52,7 @@ describe('votingMethodsCounted', () => {
 			catalogue.map((one) => {
 				return {
 					...one,
-					specVersions: [{ specVersion: 1, counted: false, parameters: [] }],
+					specVersions: [{ specVersion: 1, counted: false, url, parameters: [] }],
 				};
 			}),
 		);

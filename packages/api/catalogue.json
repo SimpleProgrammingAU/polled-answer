@@ -4,18 +4,21 @@
 		"name": "Approval",
 		"family": {
 			"id": "approval",
-			"name": "Approval voting"
+			"name": "Approval voting",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/approval.md"
 		},
 		"ballotType": {
 			"id": "multi-choice",
-			"name": "Multi-choice"
+			"name": "Multi-choice",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#multi-choice"
 		},
 		"elects": "one",
 		"criteria": [
 			{
 				"criterion": {
 					"id": "condorcet-winner-criterion",
-					"name": "Condorcet winner criterion"
+					"name": "Condorcet winner criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-winner-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -36,7 +39,8 @@
 			{
 				"criterion": {
 					"id": "condorcet-loser-criterion",
-					"name": "Condorcet loser criterion"
+					"name": "Condorcet loser criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-loser-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -57,7 +61,8 @@
 			{
 				"criterion": {
 					"id": "mutual-majority-criterion",
-					"name": "Mutual majority criterion"
+					"name": "Mutual majority criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#mutual-majority-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -73,6 +78,7 @@
 		"specVersions": [
 			{
 				"specVersion": 1,
+				"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/specs/approval/1.md",
 				"parameters": [
 					{
 						"id": "marked",
@@ -88,11 +94,13 @@
 		"name": "ACT Hare-Clark",
 		"family": {
 			"id": "stv",
-			"name": "Single transferable vote"
+			"name": "Single transferable vote",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/stv.md"
 		},
 		"ballotType": {
 			"id": "ranked",
-			"name": "Ranked"
+			"name": "Ranked",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#ranked"
 		},
 		"elects": "several",
 		"proportional": {
@@ -109,7 +117,8 @@
 			{
 				"criterion": {
 					"id": "droop-proportionality-criterion",
-					"name": "Droop proportionality criterion"
+					"name": "Droop proportionality criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#droop-proportionality-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -135,18 +144,21 @@
 		"name": "Australian House of Representatives instant-runoff",
 		"family": {
 			"id": "stv",
-			"name": "Single transferable vote"
+			"name": "Single transferable vote",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/stv.md"
 		},
 		"ballotType": {
 			"id": "ranked",
-			"name": "Ranked"
+			"name": "Ranked",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#ranked"
 		},
 		"elects": "one",
 		"criteria": [
 			{
 				"criterion": {
 					"id": "condorcet-winner-criterion",
-					"name": "Condorcet winner criterion"
+					"name": "Condorcet winner criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-winner-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -167,7 +179,8 @@
 			{
 				"criterion": {
 					"id": "condorcet-loser-criterion",
-					"name": "Condorcet loser criterion"
+					"name": "Condorcet loser criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-loser-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -188,7 +201,8 @@
 			{
 				"criterion": {
 					"id": "mutual-majority-criterion",
-					"name": "Mutual majority criterion"
+					"name": "Mutual majority criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#mutual-majority-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -214,11 +228,13 @@
 		"name": "Australian Senate STV",
 		"family": {
 			"id": "stv",
-			"name": "Single transferable vote"
+			"name": "Single transferable vote",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/stv.md"
 		},
 		"ballotType": {
 			"id": "ranked",
-			"name": "Ranked"
+			"name": "Ranked",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#ranked"
 		},
 		"elects": "several",
 		"proportional": {
@@ -241,7 +257,8 @@
 			{
 				"criterion": {
 					"id": "droop-proportionality-criterion",
-					"name": "Droop proportionality criterion"
+					"name": "Droop proportionality criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#droop-proportionality-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -263,6 +280,7 @@
 		"specVersions": [
 			{
 				"specVersion": 1,
+				"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/specs/au-stv-senate/1.md",
 				"parameters": [
 					{
 						"id": "marked",
@@ -286,11 +304,13 @@
 		"name": "Tasmanian Hare-Clark",
 		"family": {
 			"id": "stv",
-			"name": "Single transferable vote"
+			"name": "Single transferable vote",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/stv.md"
 		},
 		"ballotType": {
 			"id": "ranked",
-			"name": "Ranked"
+			"name": "Ranked",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#ranked"
 		},
 		"elects": "several",
 		"proportional": {
@@ -308,7 +328,8 @@
 			{
 				"criterion": {
 					"id": "droop-proportionality-criterion",
-					"name": "Droop proportionality criterion"
+					"name": "Droop proportionality criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#droop-proportionality-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -334,11 +355,13 @@
 		"name": "Block voting",
 		"family": {
 			"id": "plurality",
-			"name": "Plurality voting"
+			"name": "Plurality voting",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/plurality.md"
 		},
 		"ballotType": {
 			"id": "multi-choice",
-			"name": "Multi-choice"
+			"name": "Multi-choice",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#multi-choice"
 		},
 		"elects": "several",
 		"proportional": {
@@ -356,7 +379,8 @@
 			{
 				"criterion": {
 					"id": "droop-proportionality-criterion",
-					"name": "Droop proportionality criterion"
+					"name": "Droop proportionality criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#droop-proportionality-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -382,18 +406,21 @@
 		"name": "Borda count",
 		"family": {
 			"id": "positional",
-			"name": "Positional voting"
+			"name": "Positional voting",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/positional.md"
 		},
 		"ballotType": {
 			"id": "ranked",
-			"name": "Ranked"
+			"name": "Ranked",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#ranked"
 		},
 		"elects": "one",
 		"criteria": [
 			{
 				"criterion": {
 					"id": "condorcet-winner-criterion",
-					"name": "Condorcet winner criterion"
+					"name": "Condorcet winner criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-winner-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -414,7 +441,8 @@
 			{
 				"criterion": {
 					"id": "condorcet-loser-criterion",
-					"name": "Condorcet loser criterion"
+					"name": "Condorcet loser criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-loser-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -435,7 +463,8 @@
 			{
 				"criterion": {
 					"id": "mutual-majority-criterion",
-					"name": "Mutual majority criterion"
+					"name": "Mutual majority criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#mutual-majority-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -457,6 +486,7 @@
 		"specVersions": [
 			{
 				"specVersion": 1,
+				"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/specs/borda/1.md",
 				"parameters": [
 					{
 						"id": "marked",
@@ -477,18 +507,21 @@
 		"name": "Copeland",
 		"family": {
 			"id": "condorcet",
-			"name": "Condorcet"
+			"name": "Condorcet",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/condorcet.md"
 		},
 		"ballotType": {
 			"id": "ranked",
-			"name": "Ranked"
+			"name": "Ranked",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#ranked"
 		},
 		"elects": "one",
 		"criteria": [
 			{
 				"criterion": {
 					"id": "condorcet-winner-criterion",
-					"name": "Condorcet winner criterion"
+					"name": "Condorcet winner criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-winner-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -509,7 +542,8 @@
 			{
 				"criterion": {
 					"id": "condorcet-loser-criterion",
-					"name": "Condorcet loser criterion"
+					"name": "Condorcet loser criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-loser-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -530,7 +564,8 @@
 			{
 				"criterion": {
 					"id": "mutual-majority-criterion",
-					"name": "Mutual majority criterion"
+					"name": "Mutual majority criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#mutual-majority-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -546,6 +581,7 @@
 		"specVersions": [
 			{
 				"specVersion": 1,
+				"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/specs/copeland/1.md",
 				"parameters": [
 					{
 						"id": "marked",
@@ -566,11 +602,13 @@
 		"name": "D'Hondt",
 		"family": {
 			"id": "party-list",
-			"name": "Party list"
+			"name": "Party list",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/party-list.md"
 		},
 		"ballotType": {
 			"id": "single-choice",
-			"name": "Single choice"
+			"name": "Single choice",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#single-choice"
 		},
 		"elects": "several",
 		"proportional": {
@@ -592,18 +630,21 @@
 		"name": "Instant-runoff",
 		"family": {
 			"id": "stv",
-			"name": "Single transferable vote"
+			"name": "Single transferable vote",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/stv.md"
 		},
 		"ballotType": {
 			"id": "ranked",
-			"name": "Ranked"
+			"name": "Ranked",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#ranked"
 		},
 		"elects": "one",
 		"criteria": [
 			{
 				"criterion": {
 					"id": "condorcet-winner-criterion",
-					"name": "Condorcet winner criterion"
+					"name": "Condorcet winner criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-winner-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -624,7 +665,8 @@
 			{
 				"criterion": {
 					"id": "condorcet-loser-criterion",
-					"name": "Condorcet loser criterion"
+					"name": "Condorcet loser criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-loser-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -645,7 +687,8 @@
 			{
 				"criterion": {
 					"id": "mutual-majority-criterion",
-					"name": "Mutual majority criterion"
+					"name": "Mutual majority criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#mutual-majority-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -661,6 +704,7 @@
 		"specVersions": [
 			{
 				"specVersion": 1,
+				"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/specs/instant-runoff/1.md",
 				"parameters": [
 					{
 						"id": "marked",
@@ -679,11 +723,13 @@
 		"name": "Largest remainder (Hare quota)",
 		"family": {
 			"id": "party-list",
-			"name": "Party list"
+			"name": "Party list",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/party-list.md"
 		},
 		"ballotType": {
 			"id": "single-choice",
-			"name": "Single choice"
+			"name": "Single choice",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#single-choice"
 		},
 		"elects": "several",
 		"proportional": {
@@ -705,18 +751,21 @@
 		"name": "Majority Judgment",
 		"family": {
 			"id": "highest-median",
-			"name": "Highest median"
+			"name": "Highest median",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/highest-median.md"
 		},
 		"ballotType": {
 			"id": "graded",
-			"name": "Graded"
+			"name": "Graded",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#graded"
 		},
 		"elects": "one",
 		"criteria": [
 			{
 				"criterion": {
 					"id": "condorcet-winner-criterion",
-					"name": "Condorcet winner criterion"
+					"name": "Condorcet winner criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-winner-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -737,7 +786,8 @@
 			{
 				"criterion": {
 					"id": "condorcet-loser-criterion",
-					"name": "Condorcet loser criterion"
+					"name": "Condorcet loser criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-loser-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -752,7 +802,8 @@
 			{
 				"criterion": {
 					"id": "mutual-majority-criterion",
-					"name": "Mutual majority criterion"
+					"name": "Mutual majority criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#mutual-majority-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -778,18 +829,21 @@
 		"name": "Plurality",
 		"family": {
 			"id": "plurality",
-			"name": "Plurality voting"
+			"name": "Plurality voting",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/plurality.md"
 		},
 		"ballotType": {
 			"id": "single-choice",
-			"name": "Single choice"
+			"name": "Single choice",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#single-choice"
 		},
 		"elects": "one",
 		"criteria": [
 			{
 				"criterion": {
 					"id": "condorcet-winner-criterion",
-					"name": "Condorcet winner criterion"
+					"name": "Condorcet winner criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-winner-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -810,7 +864,8 @@
 			{
 				"criterion": {
 					"id": "condorcet-loser-criterion",
-					"name": "Condorcet loser criterion"
+					"name": "Condorcet loser criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-loser-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -831,7 +886,8 @@
 			{
 				"criterion": {
 					"id": "mutual-majority-criterion",
-					"name": "Mutual majority criterion"
+					"name": "Mutual majority criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#mutual-majority-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -847,6 +903,7 @@
 		"specVersions": [
 			{
 				"specVersion": 1,
+				"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/specs/plurality/1.md",
 				"parameters": []
 			}
 		]
@@ -856,11 +913,13 @@
 		"name": "Proportional Approval",
 		"family": {
 			"id": "approval",
-			"name": "Approval voting"
+			"name": "Approval voting",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/approval.md"
 		},
 		"ballotType": {
 			"id": "multi-choice",
-			"name": "Multi-choice"
+			"name": "Multi-choice",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#multi-choice"
 		},
 		"elects": "several",
 		"proportional": {
@@ -887,18 +946,21 @@
 		"name": "Ranked Pairs",
 		"family": {
 			"id": "condorcet",
-			"name": "Condorcet"
+			"name": "Condorcet",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/condorcet.md"
 		},
 		"ballotType": {
 			"id": "ranked",
-			"name": "Ranked"
+			"name": "Ranked",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#ranked"
 		},
 		"elects": "one",
 		"criteria": [
 			{
 				"criterion": {
 					"id": "condorcet-winner-criterion",
-					"name": "Condorcet winner criterion"
+					"name": "Condorcet winner criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-winner-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -919,7 +981,8 @@
 			{
 				"criterion": {
 					"id": "condorcet-loser-criterion",
-					"name": "Condorcet loser criterion"
+					"name": "Condorcet loser criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-loser-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -934,7 +997,8 @@
 			{
 				"criterion": {
 					"id": "mutual-majority-criterion",
-					"name": "Mutual majority criterion"
+					"name": "Mutual majority criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#mutual-majority-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -950,6 +1014,7 @@
 		"specVersions": [
 			{
 				"specVersion": 1,
+				"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/specs/ranked-pairs/1.md",
 				"parameters": [
 					{
 						"id": "marked",
@@ -970,11 +1035,13 @@
 		"name": "Sainte-Laguë",
 		"family": {
 			"id": "party-list",
-			"name": "Party list"
+			"name": "Party list",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/party-list.md"
 		},
 		"ballotType": {
 			"id": "single-choice",
-			"name": "Single choice"
+			"name": "Single choice",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#single-choice"
 		},
 		"elects": "several",
 		"proportional": {
@@ -996,18 +1063,21 @@
 		"name": "Schulze",
 		"family": {
 			"id": "condorcet",
-			"name": "Condorcet"
+			"name": "Condorcet",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/condorcet.md"
 		},
 		"ballotType": {
 			"id": "ranked",
-			"name": "Ranked"
+			"name": "Ranked",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#ranked"
 		},
 		"elects": "one",
 		"criteria": [
 			{
 				"criterion": {
 					"id": "condorcet-winner-criterion",
-					"name": "Condorcet winner criterion"
+					"name": "Condorcet winner criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-winner-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -1028,7 +1098,8 @@
 			{
 				"criterion": {
 					"id": "condorcet-loser-criterion",
-					"name": "Condorcet loser criterion"
+					"name": "Condorcet loser criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-loser-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -1043,7 +1114,8 @@
 			{
 				"criterion": {
 					"id": "mutual-majority-criterion",
-					"name": "Mutual majority criterion"
+					"name": "Mutual majority criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#mutual-majority-criterion"
 				},
 				"passes": true,
 				"sources": [
@@ -1059,6 +1131,7 @@
 		"specVersions": [
 			{
 				"specVersion": 1,
+				"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/specs/schulze/1.md",
 				"parameters": [
 					{
 						"id": "marked",
@@ -1079,18 +1152,21 @@
 		"name": "Score",
 		"family": {
 			"id": "score",
-			"name": "Score voting"
+			"name": "Score voting",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/score.md"
 		},
 		"ballotType": {
 			"id": "scored",
-			"name": "Scored"
+			"name": "Scored",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#scored"
 		},
 		"elects": "one",
 		"criteria": [
 			{
 				"criterion": {
 					"id": "condorcet-winner-criterion",
-					"name": "Condorcet winner criterion"
+					"name": "Condorcet winner criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-winner-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -1111,7 +1187,8 @@
 			{
 				"criterion": {
 					"id": "condorcet-loser-criterion",
-					"name": "Condorcet loser criterion"
+					"name": "Condorcet loser criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-loser-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -1126,7 +1203,8 @@
 			{
 				"criterion": {
 					"id": "mutual-majority-criterion",
-					"name": "Mutual majority criterion"
+					"name": "Mutual majority criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#mutual-majority-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -1148,6 +1226,7 @@
 		"specVersions": [
 			{
 				"specVersion": 1,
+				"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/specs/score/1.md",
 				"parameters": [
 					{
 						"id": "marked",
@@ -1168,18 +1247,21 @@
 		"name": "STAR",
 		"family": {
 			"id": "score",
-			"name": "Score voting"
+			"name": "Score voting",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/score.md"
 		},
 		"ballotType": {
 			"id": "scored",
-			"name": "Scored"
+			"name": "Scored",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#scored"
 		},
 		"elects": "one",
 		"criteria": [
 			{
 				"criterion": {
 					"id": "condorcet-winner-criterion",
-					"name": "Condorcet winner criterion"
+					"name": "Condorcet winner criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#condorcet-winner-criterion"
 				},
 				"passes": false,
 				"sources": [
@@ -1199,11 +1281,13 @@
 		"name": "Meek STV",
 		"family": {
 			"id": "stv",
-			"name": "Single transferable vote"
+			"name": "Single transferable vote",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/families/stv.md"
 		},
 		"ballotType": {
 			"id": "ranked",
-			"name": "Ranked"
+			"name": "Ranked",
+			"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/ballot-types/1.md#ranked"
 		},
 		"elects": "several",
 		"proportional": {
@@ -1226,7 +1310,8 @@
 			{
 				"criterion": {
 					"id": "droop-proportionality-criterion",
-					"name": "Droop proportionality criterion"
+					"name": "Droop proportionality criterion",
+					"url": "https://github.com/SimpleProgrammingAU/polled-answer/blob/main/docs/methods/criteria.md#droop-proportionality-criterion"
 				},
 				"passes": true,
 				"sources": [

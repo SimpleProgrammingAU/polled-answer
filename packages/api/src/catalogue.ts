@@ -9,7 +9,7 @@ import { Type, type Static } from 'typebox';
 import { ParameterKind } from './parameter-format.ts';
 
 /**
-Something with an identifier and a name, such as a family.
+Something with an identifier, a name and somewhere to read about it, such as a family.
 @param what - What it is, such as `family`, for the descriptions.
 @param description - What it is to the voting method, for the schema's description.
 @returns Its schema.
@@ -21,6 +21,8 @@ function named(what: string, description: string) {
 			id: Type.String({ description: `The ${what}'s identifier.` }),
 			/** Its name. */
 			name: Type.String({ description: `The ${what}'s name, for a person to read.` }),
+			/** Where to read about it. */
+			url: Type.String({ description: `Where to read about the ${what}.` }),
 		},
 		{ description },
 	);
@@ -125,6 +127,8 @@ export const ListedSpecVersion = Type.Object(
 			description:
 				"Whether the engine counts it, so that the sandbox takes it in a poll's rules.",
 		}),
+		/** Where to read it. */
+		url: Type.String({ description: 'Where to read it.' }),
 		/** The parameters a poll sets: its ballot type's, less those the spec version fixes, then the spec version's own. */
 		parameters: Type.Array(PollParameter, {
 			description:
@@ -193,9 +197,10 @@ Says which spec versions of each voting method the engine counts.
 @returns The voting methods, in the same order, as `GET /methods` lists them.
 @example
 ```ts
-const method: CatalogueMethod = { id: 'plurality', name: 'Plurality', family: { id: 'plurality', name: 'Plurality voting' }, ballotType: { id: 'single-choice', name: 'Single choice' }, elects: 'one', criteria: [], specVersions: [{ specVersion: 1, parameters: [] }] };
+const url = 'https://example.com/';
+const method: CatalogueMethod = { id: 'plurality', name: 'Plurality', family: { id: 'plurality', name: 'Plurality voting', url }, ballotType: { id: 'single-choice', name: 'Single choice', url }, elects: 'one', criteria: [], specVersions: [{ specVersion: 1, url, parameters: [] }] };
 const [listed] = votingMethodsCounted([method], []);
-const specVersions = listed?.specVersions; // [{ specVersion: 1, counted: false, parameters: [] }]
+const isCounted = listed?.specVersions[0]?.counted; // false
 ```
 */
 export function votingMethodsCounted(
