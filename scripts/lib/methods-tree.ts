@@ -6,7 +6,7 @@
 import path from 'node:path';
 
 import type { Reference, ReferencesFile } from '../../packages/api/src/method-files.ts';
-import type { BaseFiles, MethodsFiles } from './methods.ts';
+import type { BaseFiles, BranchFiles } from './merged.ts';
 import { referencesPage } from './references.ts';
 
 /** Files, each one's text by its path from the repository's root, or nothing for one that isn't there. */
@@ -46,7 +46,7 @@ export function filesFrom(
 	files: FileTexts,
 	pages: readonly string[] = [],
 	base: BaseFiles | string = emptyBase,
-): MethodsFiles {
+): BranchFiles {
 	return {
 		list: (directory) => {
 			const prefix = `${directory}/`;
@@ -166,6 +166,9 @@ export const senate = {
 	expectedParameters: [{ id: 'seats', name: 'Seats', kind: 'size' }],
 };
 
+/** Where {@link senate} is, from the repository's root. */
+export const entryFile = 'docs/methods/specs/au-stv-senate/method.json';
+
 /** A docs/methods/ that breaks no rule, whose criteria page links to the reference it alone cites. */
 export const tree: Readonly<Record<string, string>> = {
 	'docs/methods/ballot-types/1.json': JSON.stringify({
@@ -187,11 +190,22 @@ export const tree: Readonly<Record<string, string>> = {
 	'docs/methods/references.json': JSON.stringify(list),
 	'docs/methods/references.md': referencesPage(list),
 	'docs/methods/specs/plurality/method.json': JSON.stringify(plurality),
-	'docs/methods/specs/au-stv-senate/method.json': JSON.stringify(senate),
+	[entryFile]: JSON.stringify(senate),
 };
 
 /** The pages in {@link tree} whose links are checked. */
 export const pages = ['docs/methods/criteria.md', 'docs/methods/references.md'];
+
+/**
+Leaves out each file whose text is `undefined`.
+@param files - What may be there.
+@returns What's left.
+*/
+function present(files: FileTexts): Readonly<Record<string, string>> {
+	return Object.fromEntries(
+		Object.entries(files).filter((each): each is [string, string] => each[1] !== undefined),
+	);
+}
 
 /**
 Gives {@link tree} with some files changed.
@@ -203,9 +217,77 @@ const isLeftOut = !Object.hasOwn(treeWith({ 'docs/methods/criteria.md': undefine
 ```
 */
 export function treeWith(files: FileTexts): Readonly<Record<string, string>> {
-	return Object.fromEntries(
-		Object.entries({ ...tree, ...files }).filter(
-			(each): each is [string, string] => each[1] !== undefined,
-		),
-	);
+	return present({ ...tree, ...files });
+}
+
+/**
+Writes a scenario that cites a reference, with nothing else.
+@param reference - The reference's identifier.
+@returns Its JSON.
+@example
+```ts
+scenarioCiting('black-1958'); // '{"sources":[{"reference":"black-1958"}]}'
+```
+*/
+export function scenarioCiting(reference: string): string {
+	return JSON.stringify({ sources: [{ reference }] });
+}
+
+/** Where {@link scenario} is, from the repository's root. */
+export const scenarioFile = 'docs/methods/scenarios/spoiler-effect.json';
+
+/** A scenario's one ballot set, counted under two voting methods. */
+export const ranked = {
+	/** Its identifier. */
+	id: 'ranked',
+	/** What it shows. */
+	description: 'Every ballot.',
+	/** Its options. */
+	options: ['Museum', 'Zoo'],
+	/** The order that breaks its ties. */
+	lotOrder: ['Zoo', 'Museum'],
+	/** Its ballots. */
+	ballots: [{ count: 2, ballot: ['Zoo', 'Museum'] }],
+	/** What each voting method elects from it. */
+	counts: [
+		{ rules: { method: 'borda', specVersion: 1, parameters: {} }, elected: ['Zoo'] },
+		{ rules: { method: 'schulze', specVersion: 1, parameters: {} }, elected: ['Zoo'] },
+	],
+};
+
+/** A scenario that breaks no rule, among the files that {@link scenarioTreeWith} gives. */
+export const scenario = {
+	/** Its name. */
+	name: 'Spoiler effect',
+	/** What it shows. */
+	shows: 'It spoils.',
+	/** How its ballots show it. */
+	explanation: 'One option spoils another.',
+	/** The citations that support it. */
+	sources: [{ reference: 'black-1958' }],
+	/** Its ballot sets. */
+	ballotSets: [ranked],
+};
+
+/**
+Gives the files that the scenarios name, with only what the scenarios' checks read in them, and some others.
+@param files - The files to change or add. One that's `undefined` is left out.
+@returns Every file that's left.
+@example
+```ts
+const isAdded = Object.hasOwn(scenarioTreeWith({ [scenarioFile]: '{}' }), scenarioFile); // true
+```
+*/
+export function scenarioTreeWith(files: FileTexts): Readonly<Record<string, string>> {
+	return present({
+		'docs/methods/references.json': '{ "references": [{ "id": "black-1958" }] }',
+		'docs/methods/datasets.md': '# Golden datasets\n\n## Debian 2006\n\n### A part\n',
+		'docs/methods/specs/borda/method.json': '{ "ballotType": "ranked" }',
+		'docs/methods/specs/borda/1.json': '{}',
+		'docs/methods/specs/schulze/method.json': '{ "ballotType": "ranked" }',
+		'docs/methods/specs/schulze/1.json': '{}',
+		'docs/methods/specs/plurality/method.json': '{ "ballotType": "single-choice" }',
+		'docs/methods/specs/plurality/1.json': '{}',
+		...files,
+	});
 }

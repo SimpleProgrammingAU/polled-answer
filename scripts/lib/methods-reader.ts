@@ -5,7 +5,7 @@ import { globSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { mainHistory } from './git.ts';
-import type { BaseFiles, MethodsFiles } from './methods.ts';
+import type { BaseFiles, BranchFiles } from './merged.ts';
 import { readText, toPosix, withoutByteOrderMark } from './workspace.ts';
 
 /**
@@ -30,7 +30,7 @@ function baseFiles(root: string): BaseFiles | string {
 }
 
 /**
-Gives the checks of docs/methods/ the repository's files (scripts/lib/methods.ts, scripts/lib/scenarios.ts, scripts/lib/served-files.ts), with Git's copies where this branch left the main branch, `origin/main` or else `main`.
+Gives the checks of docs/methods/ the repository's files (scripts/lib/methods-check.ts, scripts/lib/served-files.ts), with Git's copies where this branch left the main branch, `origin/main` or else `main`.
 @param root - The repository's root, an absolute path.
 @returns The files, each read only when it's asked for.
 @throws An {@link Error} with what Git says when it can't read where the branch left the main branch.
@@ -40,7 +40,7 @@ const files = methodsFilesIn(process.cwd());
 const family = files.read('docs/methods/families/stv.json'); // '{ "name": "Single transferable vote" }\n'
 ```
 */
-export function methodsFilesIn(root: string): MethodsFiles {
+export function methodsFilesIn(root: string): BranchFiles {
 	return {
 		list: (directory) => {
 			const full = path.join(root, directory);

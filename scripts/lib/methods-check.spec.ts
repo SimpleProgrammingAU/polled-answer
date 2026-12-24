@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { checkMethods } from './methods-check.ts';
-import { filesFrom, pages, treeWith, type FileTexts } from './methods-tree.ts';
+import { baseFrom, filesFrom, pages, treeWith, type FileTexts } from './methods-tree.ts';
 
 // What the check gives for the valid tree with these files changed.
 function checked(files: FileTexts) {
@@ -100,5 +100,16 @@ describe('checkMethods', () => {
 		for (const [index, message] of messages.entries()) {
 			expect(violations?.[index]).toMatch(message);
 		}
+	});
+
+	it('makes nothing when something merged has changed, though it breaks no rule of today’s', () => {
+		const files = treeWith(withScenario);
+		const file = 'docs/methods/tie-breaks/1.md';
+		const base = baseFrom({ ...files, [file]: `${String(files[file])}\n\nTies happen.` });
+		const { made, violations } = checkMethods(filesFrom(files, pages, base));
+		expect(made).toBeUndefined();
+		expect(violations).toEqual([
+			`${file}'s normative section "About tie-breaks" has changed since it was merged. A normative section never changes: a change is a new version (docs/methods/README.md, "What never changes").`,
+		]);
 	});
 });

@@ -4,7 +4,6 @@
 // The scenarios in docs/methods/scenarios/ (docs/methods/README.md, "A scenario"): the rules `pnpm check:methods` holds them to, and the list the API serves. Whether each shows what it says it shows is for scripts/scenarios.spec.ts, which counts them.
 
 import path from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 
 import {
 	identifierPattern,
@@ -26,16 +25,6 @@ import { jsonIn, sourceWriter, type ServedFile, type SourceFiles } from './serve
 
 // A scenario's file: its identifier, in lowercase kebab-case, then `.json`.
 const scenarioFileName = new RegExp(String.raw`${identifierPattern.slice(0, -1)}\.json$`, 'v');
-
-// The parts of a ballot set that never change once it's merged, with what each is called in a message.
-const frozenParts = {
-	options: 'options',
-	lotOrder: 'lot order',
-	ballots: 'ballots',
-} as const;
-
-const neverChanges =
-	'A merged scenario stays, with the same ballot sets, since lessons link to it and quote its numbers: other ballots make another scenario (docs/methods/README.md, "A scenario")';
 
 /** What exists, for checking what the scenarios name. */
 interface Existing {
@@ -114,80 +103,15 @@ function namedViolations(
 }
 
 /**
-Reads a scenario's ballot sets without its schema, so that one from the main branch that an older schema accepted can still be compared.
-@param json - The scenario's text.
-@returns Each ballot set's fields, by its identifier.
-*/
-function ballotSetsIn(json: string): ReadonlyMap<unknown, Readonly<Record<string, unknown>>> {
-	return new Map(
-		itemsIn(fieldsOf(json).ballotSets).map((each) => {
-			const ballotSet = fieldsIn(each);
-			return [ballotSet.id, ballotSet];
-		}),
-	);
-}
-
-/**
-Checks that a merged scenario still has each of its ballot sets, with the same options, lot order and ballots.
-@param file - The scenario's path from the repository's root, for the messages.
-@param before - Its text where the branch left the main branch.
-@param after - Its text now, or nothing when it's gone.
-@returns A message for each change, or none.
-*/
-function changedViolations(file: string, before: string, after: string | undefined): string[] {
-	if (after === undefined) {
-		return [`${file} is gone, though it was merged. ${neverChanges}.`];
-	}
-	const now = ballotSetsIn(after);
-	return [...ballotSetsIn(before)].flatMap(([id, was]) => {
-		const is = now.get(id);
-		if (is === undefined) {
-			return [
-				`${file} no longer has the ballot set "${String(id)}", which it had when it was merged. ${neverChanges}.`,
-			];
-		}
-		return Object.entries(frozenParts)
-			.filter(([part]) => !isDeepStrictEqual(was[part], is[part]))
-			.map(
-				([, called]) =>
-					`${file}'s ballot set "${String(id)}" has changed its ${called} since it was merged. ${neverChanges}.`,
-			);
-	});
-}
-
-/**
-Checks that no merged scenario has gone or changed its ballot sets, by comparing each one where the branch left the main branch with what's there now.
-@param files - The files the check reads.
-@returns A message for each change, and for each scenario that can't be read where the branch left the main branch, or none. When nothing there can be read, `methodsViolations` says why.
-*/
-function unchangedViolations(files: MethodsFiles): string[] {
-	const { base } = files;
-	if (typeof base === 'string') {
-		return [];
-	}
-	return base.files
-		.filter((file) => path.posix.dirname(file) === scenariosDirectory)
-		.flatMap((file) => {
-			const before = base.read(file);
-			return before === undefined
-				? [
-						`${file} can't be read where the branch left the main branch, so nothing checks that it hasn't changed since it was merged.`,
-					]
-				: changedViolations(file, before, files.read(file));
-		});
-}
-
-/**
-Checks the scenarios in docs/methods/scenarios/ (docs/methods/README.md, "A scenario"). The directory holds only each scenario's `<scenario>.json`, named for its identifier in lowercase kebab-case, which `readScenarioFile` finds nothing wrong with. The references, the golden dataset and the spec versions it names exist, and each of its ballot sets is counted under voting methods that count one ballot type. No merged scenario has gone, or changed a ballot set's options, lot order or ballots, since the branch left the main branch.
+Checks the scenarios in docs/methods/scenarios/ (docs/methods/README.md, "A scenario"). The directory holds only each scenario's `<scenario>.json`, named for its identifier in lowercase kebab-case, which `readScenarioFile` finds nothing wrong with. The references, the golden dataset and the spec versions it names exist, and each of its ballot sets is counted under voting methods that count one ballot type. What never changes once a scenario is merged is in scripts/lib/merged.ts.
 @param files - The files the check reads.
 @returns A message for each problem, or none.
 @throws An {@link AssertionError} when the Markdown parser fails.
 @example
 ```ts
-const base = { files: ['docs/methods/scenarios/spoiler-effect.json'], read: () => '{}' };
 const none = new Map<string, string>();
-const violations = scenariosViolations({ list: () => [], read: (file) => none.get(file), pages: [], root: process.cwd(), base });
-const [gone] = violations; // 'docs/methods/scenarios/spoiler-effect.json is gone, though it was merged. A merged scenario stays, with the same ballot sets, since lessons link to it and quote its numbers: other ballots make another scenario (docs/methods/README.md, "A scenario").'
+const list = () => [{ name: 'Spoiler.json', isFile: () => true }];
+const violations = scenariosViolations({ list, read: (file) => none.get(file), pages: [], root: process.cwd() }); // ["docs/methods/scenarios/Spoiler.json isn't a scenario. docs/methods/scenarios holds only each scenario's JSON, named for its identifier in lowercase kebab-case."]
 ```
 */
 export function scenariosViolations(files: MethodsFiles): string[] {
@@ -197,20 +121,17 @@ export function scenariosViolations(files: MethodsFiles): string[] {
 		references: new Set(itemsIn(references).map((reference) => fieldsIn(reference).id)),
 		datasets: new Set(headings.filter(({ depth }) => depth === 2).map(({ id }) => id)),
 	};
-	return [
-		...files.list(scenariosDirectory).flatMap(({ name }) => {
-			const file = `${scenariosDirectory}/${name}`;
-			const json = files.read(file);
-			if (json === undefined || !scenarioFileName.test(name)) {
-				return [
-					`${file} isn't a scenario. ${scenariosDirectory} holds only each scenario's JSON, named for its identifier in lowercase kebab-case.`,
-				];
-			}
-			const { contents: scenario, problems } = readScenarioFile(file, json);
-			return problems ?? namedViolations(files, file, scenario, existing);
-		}),
-		...unchangedViolations(files),
-	];
+	return files.list(scenariosDirectory).flatMap(({ name }) => {
+		const file = `${scenariosDirectory}/${name}`;
+		const json = files.read(file);
+		if (json === undefined || !scenarioFileName.test(name)) {
+			return [
+				`${file} isn't a scenario. ${scenariosDirectory} holds only each scenario's JSON, named for its identifier in lowercase kebab-case.`,
+			];
+		}
+		const { contents: scenario, problems } = readScenarioFile(file, json);
+		return problems ?? namedViolations(files, file, scenario, existing);
+	});
 }
 
 /**

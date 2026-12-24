@@ -6,7 +6,8 @@
 import type { CatalogueMethod } from '../../packages/api/src/catalogue.ts';
 import type { StoredScenario } from '../../packages/api/src/scenario.ts';
 import { methodCatalogue } from './catalogue.ts';
-import { methodsViolations, type MethodsFiles } from './methods.ts';
+import { mergedViolations, type BranchFiles } from './merged.ts';
+import { methodsViolations } from './methods.ts';
 import { scenariosViolations, storedScenarios } from './scenarios.ts';
 
 /** What the files that the API serves hold, made from docs/methods/. */
@@ -34,7 +35,7 @@ export type MethodsCheck =
 
 /**
 Checks docs/methods/ against every rule its files have, and makes what the API serves from it once nothing breaks them. Making it depends on those rules, so nothing is made otherwise.
-@param files - The repository's files.
+@param files - The repository's files, and those where the branch left the main branch.
 @returns What's made, or a message for each problem.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
 @throws An {@link Error} with what Git says when it can't read a file where the branch left the main branch.
@@ -44,8 +45,12 @@ const base = { files: [], read: () => '{}' };
 const { violations } = checkMethods({ list: () => [], read: () => '{}', pages: [], root: process.cwd(), base }); // ['docs/methods/references.json: file/references is missing.']
 ```
 */
-export function checkMethods(files: MethodsFiles): MethodsCheck {
-	const violations = [...methodsViolations(files), ...scenariosViolations(files)];
+export function checkMethods(files: BranchFiles): MethodsCheck {
+	const violations = [
+		...methodsViolations(files),
+		...scenariosViolations(files),
+		...mergedViolations(files),
+	];
 	return violations.length === 0
 		? { made: { catalogue: methodCatalogue(files), scenarios: storedScenarios(files) } }
 		: { violations };

@@ -3,31 +3,19 @@
 
 import { describe, expect, it } from 'vitest';
 
-import type { BaseFiles } from './methods.ts';
+import {
+	scenarioFile as file,
+	filesFrom,
+	ranked,
+	scenario,
+	scenarioTreeWith,
+	type FileTexts,
+} from './methods-tree.ts';
 import { scenariosViolations, servedScenarios, storedScenarios } from './scenarios.ts';
-import { servedFileViolations, type SourceFiles } from './served-files.ts';
+import { servedFileViolations } from './served-files.ts';
 
 const directory = 'docs/methods/scenarios';
-const file = `${directory}/spoiler-effect.json`;
 
-const ranked = {
-	id: 'ranked',
-	description: 'Every ballot.',
-	options: ['Museum', 'Zoo'],
-	lotOrder: ['Zoo', 'Museum'],
-	ballots: [{ count: 2, ballot: ['Zoo', 'Museum'] }],
-	counts: [
-		{ rules: { method: 'borda', specVersion: 1, parameters: {} }, elected: ['Zoo'] },
-		{ rules: { method: 'schulze', specVersion: 1, parameters: {} }, elected: ['Zoo'] },
-	],
-};
-const scenario = {
-	name: 'Spoiler effect',
-	shows: 'It spoils.',
-	explanation: 'One option spoils another.',
-	sources: [{ reference: 'black-1958' }],
-	ballotSets: [ranked],
-};
 const dataset = {
 	goldenDataset: 'debian-2006',
 	url: 'https://example.com/ballots',
@@ -36,55 +24,13 @@ const dataset = {
 	changes: 'None.',
 };
 
-const entry = (ballotType: string) => JSON.stringify({ ballotType });
-
-// The files the scenarios name, and these.
-function treeWith(
-	files: Readonly<Record<string, string | undefined>>,
-): Readonly<Record<string, string | undefined>> {
-	return {
-		'docs/methods/references.json': '{ "references": [{ "id": "black-1958" }] }',
-		'docs/methods/datasets.md': '# Golden datasets\n\n## Debian 2006\n\n### A part\n',
-		'docs/methods/specs/borda/method.json': entry('ranked'),
-		'docs/methods/specs/borda/1.json': '{}',
-		'docs/methods/specs/schulze/method.json': entry('ranked'),
-		'docs/methods/specs/schulze/1.json': '{}',
-		'docs/methods/specs/plurality/method.json': entry('single-choice'),
-		'docs/methods/specs/plurality/1.json': '{}',
-		...files,
-	};
-}
-
-// A main branch with no files.
-const emptyBase: BaseFiles = { files: [], read: () => expect.fail('Nothing is there.') };
-
-// What lists and reads these files, as the check reads the repository's.
-function readerOf(files: Readonly<Record<string, string | undefined>>): SourceFiles {
-	return {
-		list: (listed) => {
-			const names = Object.keys(files)
-				.filter((each) => each.startsWith(`${listed}/`) && files[each] !== undefined)
-				.map((each) => String(each.slice(listed.length + 1).split('/', 1)[0]));
-			return names.map((name) => ({ name, isFile: () => name.includes('.') }));
-		},
-		read: (each) => files[each],
-	};
-}
-
-// The violations in a repository with these files, in a branch that left the main branch when it had these.
-function violations(
-	changed: Readonly<Record<string, string | undefined>>,
-	base: BaseFiles | string = emptyBase,
-): string[] {
-	const files = readerOf(treeWith(changed));
-	return scenariosViolations({ ...files, pages: [], root: process.cwd(), base });
+// The violations in a repository with these files.
+function violations(changed: FileTexts): string[] {
+	return scenariosViolations(filesFrom(scenarioTreeWith(changed)));
 }
 
 // The violations with this scenario alone.
 const violationsOf = (value: unknown) => violations({ [file]: JSON.stringify(value) });
-
-const stays =
-	'A merged scenario stays, with the same ballot sets, since lessons link to it and quote its numbers: other ballots make another scenario (docs/methods/README.md, "A scenario").';
 
 describe('scenariosViolations', () => {
 	it.each([
@@ -168,60 +114,6 @@ describe('scenariosViolations', () => {
 			`${file}: file/ballotSets/0/counts has voting methods that count different ballot types: ranked, single-choice. One ballot set's ballots have one ballot type.`,
 		]);
 	});
-
-	describe('once a scenario is merged', () => {
-		const base: BaseFiles = {
-			files: [file, 'docs/methods/criteria.md', 'docs/methods/scenarios.md'],
-			read: (each) => (each === file ? JSON.stringify(scenario) : expect.fail(each)),
-		};
-		const since = (value: unknown) => violations({ [file]: JSON.stringify(value) }, base);
-
-		it('accepts a correction to anything but its ballot sets’ ballots, and another ballot set', () => {
-			const corrected = {
-				...ranked,
-				description: 'All ballots.',
-				counts: [ranked.counts[0]],
-			};
-			const another = { ...ranked, id: 'another' };
-			expect(
-				since({ ...scenario, name: 'Spoilers', ballotSets: [another, corrected] }),
-			).toEqual([]);
-		});
-
-		it('reports one that’s gone', () => {
-			expect(violations({}, base)).toEqual([
-				`${file} is gone, though it was merged. ${stays}`,
-			]);
-		});
-
-		it('reports a ballot set that’s gone, or renamed', () => {
-			expect(since({ ...scenario, ballotSets: [{ ...ranked, id: 'all-ballots' }] })).toEqual([
-				`${file} no longer has the ballot set "ranked", which it had when it was merged. ${stays}`,
-			]);
-		});
-
-		it.each([
-			['options', { options: ['Zoo', 'Museum'] }],
-			['lot order', { lotOrder: ['Museum', 'Zoo'] }],
-			['ballots', { ballots: [{ count: 3, ballot: ['Zoo', 'Museum'] }] }],
-		])('reports a ballot set that’s changed its %s', (part, change) => {
-			expect(since({ ...scenario, ballotSets: [{ ...ranked, ...change }] })).toEqual([
-				`${file}'s ballot set "ranked" has changed its ${part} since it was merged. ${stays}`,
-			]);
-		});
-
-		it('reports one it can’t read where the branch left the main branch', () => {
-			const none = new Map<string, string>();
-			const unreadable = { files: [file], read: (each: string) => none.get(each) };
-			expect(violations({ [file]: JSON.stringify(scenario) }, unreadable)).toEqual([
-				`${file} can't be read where the branch left the main branch, so nothing checks that it hasn't changed since it was merged.`,
-			]);
-		});
-
-		it('leaves it to methodsViolations to say that nothing there can be read', () => {
-			expect(violations({}, 'There is no main branch.')).toEqual([]);
-		});
-	});
 });
 
 describe('the scenarios the API serves', () => {
@@ -243,7 +135,7 @@ describe('the scenarios the API serves', () => {
 		'Black, D. (1958). The theory of committees and elections. Cambridge University Press.';
 
 	it('are each scenario, by identifier, with its sources written out', () => {
-		expect(storedScenarios(readerOf(files))).toEqual([
+		expect(storedScenarios(filesFrom(files))).toEqual([
 			{
 				...scenario,
 				id: 'centre-squeeze',
@@ -260,9 +152,9 @@ describe('the scenarios the API serves', () => {
 
 	it('are what packages/api/scenarios.json holds', () => {
 		const { path: served } = servedScenarios;
-		const made = storedScenarios(readerOf(files));
+		const made = storedScenarios(filesFrom(files));
 		const violationsWith = (text: string) =>
-			servedFileViolations(readerOf({ ...files, [served]: text }), servedScenarios, made);
+			servedFileViolations(filesFrom({ ...files, [served]: text }), servedScenarios, made);
 		expect(violationsWith(JSON.stringify(made))).toEqual([]);
 		expect(violationsWith('[]')).toEqual([
 			"packages/api/scenarios.json isn't what docs/methods/ gives. Run pnpm gen:scenarios to write it again, and change the files in docs/methods/ rather than it.",
