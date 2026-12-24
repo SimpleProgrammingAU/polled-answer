@@ -227,6 +227,16 @@ describe('count', () => {
 		});
 	});
 
+	it('refuses ballots in a Map, rather than counting its entries', () => {
+		const ballots = new Map([
+			[0, 'alice'],
+			[1, 'alice'],
+		]) as unknown as string[];
+		expect(() => count(pluralityCount({ ballots }))).toThrow(
+			expect.objectContaining({ name: 'InvalidInputError', path: '/ballots' }),
+		);
+	});
+
 	it('fails on a Score ballot with a score above the scale, at that score', () => {
 		const rules: ScoreRules = {
 			method: 'score',

@@ -171,7 +171,7 @@ all before it groups any, and refuses the first that's invalid.
 @param input - The poll's ballots, the ballots its spec version counts, and its parameters and options.
 @returns Each group of ballots that mean the same, once, in the order in which each first appears.
 @throws An {@link InvalidBallotError} when a ballot breaks a rule of its ballot type, for the first that does.
-@throws An {@link InvalidInputError} when the poll's parameters aren't the ones its spec version takes, as {@link ballotChecker} says.
+@throws An {@link InvalidInputError} when the poll's parameters aren't the ones its spec version takes, as {@link ballotChecker} says, or its ballots aren't an array.
 @throws A {@link RangeError} when the spec version fixes a parameter that the ballot type doesn't take, which is a bug in the engine.
 @example
 ```ts
@@ -182,17 +182,26 @@ export function validBallots<Ballot>({
 	ballots,
 	...against
 }: ValidBallotsInput<Ballot>): ValidBallots<Ballot> {
-	const check = ballotChecker(against);
+	checkEvery(ballots, ballotChecker(against));
+	// Each ballot has just been checked to be its ballot type's shape, which is what this takes.
+	const keyOf = ballotTypes[against.counted.ballotType].keyOf as (ballot: Ballot) => string;
+	const groups: readonly IdenticalBallots<Ballot>[] = groupBallots(ballots, keyOf);
+	return groups as ValidBallots<Ballot>;
+}
+
+// Refuses the first of a poll's ballots that's invalid, and ballots that aren't an array: a Map's
+// entries, which this would check, aren't what iterating it gives, which would then be grouped.
+function checkEvery(ballots: unknown, check: ReturnType<typeof ballotChecker>): void {
+	if (!isList(ballots)) {
+		const message = `A poll's ballots are an array, not ${kindOf(ballots)}.`;
+		throw new InvalidInputError({ path: '/ballots', message });
+	}
 	for (const [index, ballot] of ballots.entries()) {
 		const problems = check(ballot);
 		if (problems.length > 0) {
 			throw new InvalidBallotError({ index, problems });
 		}
 	}
-	// Each ballot has just been checked to be its ballot type's shape, which is what this takes.
-	const keyOf = ballotTypes[against.counted.ballotType].keyOf as (ballot: Ballot) => string;
-	const groups: readonly IdenticalBallots<Ballot>[] = groupBallots(ballots, keyOf);
-	return groups as ValidBallots<Ballot>;
 }
 
 /**

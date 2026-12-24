@@ -4,7 +4,8 @@ Changes to the tally engine, by its `version`. A result records the engine versi
 
 ## Unreleased
 
-- `count` checks each ballot once, before it groups those that mean the same, and no voting method's count checks them again. No result, trace or error changes.
+- `count` checks each ballot once, before it groups those that mean the same, and no voting method's count checks them again. No result or trace changes.
+- `count` refuses ballots that aren't an array, such as a `Map` or a `Set`, which its types already rule out, with an `InvalidInputError` at `/ballots`.
 
 ## 0.2.0
 

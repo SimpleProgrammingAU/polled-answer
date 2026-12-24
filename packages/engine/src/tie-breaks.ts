@@ -80,7 +80,7 @@ option with the lowest total can end each round this way.
 @param round - The round, from 1.
 @param breakTie - Puts options that tie in order, best first, each with what settled its place. It's asked only when two or more tie.
 @returns The option excluded, and the events that exclude it.
-@throws A {@link RangeError} when no option is last, so there's none to exclude.
+@throws A {@link RangeError} when no option is last, so there's none to exclude, or whatever `breakTie` throws, such as {@link byLotOrder}'s when the lot order doesn't hold each tied option exactly once.
 @example
 ```ts
 const { option } = excludeLast(new Set(['alice', 'carol']), 2, (tied) => byLotOrder(tied, ['bob', 'carol', 'alice'])); // 'alice'

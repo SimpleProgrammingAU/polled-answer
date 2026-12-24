@@ -804,6 +804,25 @@ describe('validBallots', () => {
 		expect(() => validBallots(input)).toThrow(expect.objectContaining({ index: 1, problems }));
 	});
 
+	it.each([
+		['a Map', new Map([[0, 'alice']])],
+		['a Set', new Set(['alice'])],
+		['a string', 'alice'],
+		['undefined', undefined],
+	])('refuses ballots in %s, whatever it holds', (kind, held) => {
+		const input = {
+			counted: counted('single-choice'),
+			parameters: {},
+			options,
+			ballots: held as unknown as readonly string[],
+		};
+		const message = `A poll's ballots are an array, not ${kind}.`;
+		expect(() => validBallots(input)).toThrow(
+			new InvalidInputError({ path: '/ballots', message }),
+		);
+		expect(() => validBallots(input)).toThrow(expect.objectContaining({ path: '/ballots' }));
+	});
+
 	it('is the only maker of what a spec version counts, so ballots that nothing has checked are a type error', () => {
 		const unchecked = [{ ballot: 'erin', size: integer(1) }];
 		// @ts-expect-error -- Nothing has checked these ballots, whose shape is right.

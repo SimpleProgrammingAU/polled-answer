@@ -70,7 +70,7 @@ ballot, as {@link checkBallot} does, and fails on the first that's invalid rathe
 @param input - The poll's rules and options, its ballots, and its lot order.
 @returns The result, and the trace that explains it.
 @throws An {@link InvalidBallotError} when a ballot breaks a rule of its ballot type, with the poll's parameters.
-@throws An {@link InvalidInputError} when the poll has no options, repeats one or has an identifier that's empty or isn't a string, the lot order isn't the poll's options once each, the engine counts no such spec version of the voting method, or the poll's parameters aren't the ones its spec version takes, in the parameter format, saying where in the input.
+@throws An {@link InvalidInputError} when the poll has no options, repeats one or has an identifier that's empty or isn't a string, the lot order isn't the poll's options once each, the ballots aren't an array, the engine counts no such spec version of the voting method, or the poll's parameters aren't the ones its spec version takes, in the parameter format, saying where in the input.
 @throws A {@link RangeError} of any other kind only from a bug in the engine.
 @example
 ```ts
