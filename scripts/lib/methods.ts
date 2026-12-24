@@ -5,7 +5,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import { slug } from 'github-slugger';
-import type { Heading, Nodes, RootContent } from 'mdast';
+import type { Heading, RootContent } from 'mdast';
 
 import {
 	fixedParameterErrors,
@@ -22,17 +22,26 @@ import {
 	type SpecVersionFile,
 } from '../../packages/api/src/method-files.ts';
 import type { ParameterKind } from '../../packages/api/src/parameter-format.ts';
-import { isAt, linkTarget } from './links.ts';
+import { fieldsIn, fieldsOf } from './json.ts';
+import { fragmentsLinkedIn, linkedFragments } from './links.ts';
 import {
 	comparableBlocks,
 	customHeadingId,
 	headingsByNode,
+	nodesIn,
 	parseMarkdown,
 	sectionsIn,
 	textOf,
 	writtenText,
 } from './markdown.ts';
-import { headingIds, referencesPage, repeatedCitations } from './references.ts';
+import {
+	citationsOf,
+	headingIds,
+	referencesCitedBy,
+	referencesPage,
+	repeatedCitations,
+	sameYearStem,
+} from './references.ts';
 import {
 	unchangedViolations,
 	versionedDirectoryCheck,
@@ -561,45 +570,6 @@ function referencesCheck(files: MethodsFiles): {
 	};
 }
 
-/** A reference that a JSON file in docs/methods/ cites, a catalogue entry or a scenario, with a JSON Pointer to the citation. */
-interface SourceCitation {
-	/** Where the citation is in the file, such as `file/criteria/0/sources/1/reference`. */
-	readonly pointer: string;
-	/** The reference's identifier. */
-	readonly reference: string;
-}
-
-/**
-Lists the references in a list of sources, read as `citationsOf` reads them.
-@param sources - The list, as parsed, whatever its type.
-@param pointer - A JSON Pointer to the list, such as `file/proportional/sources`.
-@returns Each source's reference that's a string, with a JSON Pointer to it, in the list's order.
-*/
-function sourceCitations(sources: unknown, pointer: string): SourceCitation[] {
-	return itemsIn(sources).flatMap((source, index) => {
-		const { reference } = fieldsIn(source);
-		return typeof reference === 'string'
-			? [{ pointer: `${pointer}/${String(index)}/reference`, reference }]
-			: [];
-	});
-}
-
-/**
-Lists each reference that a catalogue entry or a scenario cites, with a JSON Pointer to the citation. It reads the file without today's schema, so that one from where the branch left the main branch, which an older schema accepted, can still be compared, and it leaves out a citation whose reference isn't a string.
-@param contents - The catalogue entry or scenario, as parsed, whatever its shape.
-@returns The citations, in the file's order.
-*/
-function citationsOf(contents: unknown): SourceCitation[] {
-	const { proportional, criteria, sources } = fieldsIn(contents);
-	return [
-		...sourceCitations(sources, 'file/sources'),
-		...sourceCitations(fieldsIn(proportional).sources, 'file/proportional/sources'),
-		...itemsIn(criteria).flatMap((criterion, index) =>
-			sourceCitations(fieldsIn(criterion).sources, `file/criteria/${String(index)}/sources`),
-		),
-	];
-}
-
 /**
 Checks what a catalogue entry names against what exists: its family, its ballot type, each voting criterion and each reference it cites.
 @param file - The entry's path from the repository's root, for the messages.
@@ -917,52 +887,6 @@ function criteriaLinkViolations(
 }
 
 /**
-Reads a JSON object's fields, whatever else is wrong with it, so that two fields can be compared even when today's schema rejects the rest.
-@param json - The text.
-@returns Its fields, or none when it isn't a JSON object.
-@example
-```ts
-const { name } = fieldsOf('{ "name": "Spoiler effect" }'); // 'Spoiler effect'
-```
-*/
-export function fieldsOf(json: string): Readonly<Record<string, unknown>> {
-	let value: unknown;
-	try {
-		value = JSON.parse(json);
-	} catch {
-		return {};
-	}
-	return fieldsIn(value);
-}
-
-/**
-Reads a parsed JSON value's fields, whatever their values.
-@param value - The value, of any type.
-@returns Its fields, or none when it isn't an object.
-@example
-```ts
-fieldsIn('Spoiler effect'); // {}
-```
-*/
-export function fieldsIn(value: unknown): Readonly<Record<string, unknown>> {
-	// An object's fields, read by name, whatever their values.
-	return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
-}
-
-/**
-Reads a parsed JSON value's items, whatever their values.
-@param value - The value, of any type.
-@returns Its items, or none when it isn't an array.
-@example
-```ts
-itemsIn('Spoiler effect'); // []
-```
-*/
-export function itemsIn(value: unknown): readonly unknown[] {
-	return Array.isArray(value) ? value : [];
-}
-
-/**
 Checks that a voting method's ballot type, and whether it elects one winner or several, are what they were where the branch left the main branch, when it had a spec version there (docs/methods/README.md, "A catalogue entry").
 @param file - The catalogue entry's path from the repository's root.
 @param entry - The catalogue entry, which has its shape.
@@ -1063,88 +987,6 @@ function catalogueCheck(
 		citedReferences,
 		isComplete,
 	};
-}
-
-/**
-Lists a node in a Markdown tree and every node within it.
-@param node - Where to start, such as a page's tree.
-@returns It, then the nodes within it, in the order they're written.
-*/
-function nodesIn(node: Nodes): Nodes[] {
-	return 'children' in node
-		? [node, ...node.children.flatMap((child) => nodesIn(child))]
-		: [node];
-}
-
-/**
-Lists every link and link definition in a Markdown tree.
-@param node - The tree, or a node in it.
-@returns Each link's target, as written.
-*/
-function linkTargets(node: Nodes): string[] {
-	return nodesIn(node).flatMap((each) =>
-		each.type === 'link' || each.type === 'definition' ? [each.url] : [],
-	);
-}
-
-/**
-Lists where the links in part of a page lead, as a reader follows them: a link to its own target, and a reference link to its definition's, wherever on the page that is. A definition leads nowhere by itself, and nor does a reference link that the page doesn't define.
-@param node - The part of the page.
-@param definitions - The targets of the page's link definitions, by their identifiers.
-@returns Each target, as written.
-*/
-function followedLinkTargets(node: Nodes, definitions: ReadonlyMap<string, string>): string[] {
-	return nodesIn(node).flatMap((each) => {
-		if (each.type === 'link') {
-			return [each.url];
-		}
-		const url = each.type === 'linkReference' ? definitions.get(each.identifier) : undefined;
-		return url === undefined ? [] : [url];
-	});
-}
-
-/**
-Finds the fragments that links in a page name in a file, as `references.md#<id>` names a reference, worked out as the link rules work out a link (scripts/lib/links.ts).
-@param root - The repository's root, an absolute path.
-@param pageFile - The page's path from the repository's root.
-@param urls - The links' targets, as written in the page.
-@param file - The file the links lead to, from the repository's root.
-@returns The fragments, decoded.
-*/
-function fragmentsIn(
-	root: string,
-	pageFile: string,
-	urls: readonly string[],
-	file: string,
-): ReadonlySet<string> {
-	const from = path.join(root, pageFile);
-	const to = path.join(root, file);
-	const linked = new Set<string>();
-	for (const url of urls) {
-		const target = linkTarget(root, from, url);
-		if (target?.fragment !== undefined && isAt(target, to)) {
-			linked.add(target.fragment);
-		}
-	}
-	return linked;
-}
-
-/**
-Finds the fragments that a page's links name in a file, as `fragmentsIn` does.
-@param root - The repository's root, an absolute path.
-@param pageFile - The page's path from the repository's root.
-@param page - The page's text.
-@param file - The file the links lead to, from the repository's root.
-@returns The fragments, decoded.
-@throws An {@link AssertionError} when the Markdown parser fails.
-*/
-function linkedFragments(
-	root: string,
-	pageFile: string,
-	page: string,
-	file: string,
-): ReadonlySet<string> {
-	return fragmentsIn(root, pageFile, linkTargets(parseMarkdown(page, pageFile)), file);
 }
 
 /**
@@ -1250,39 +1092,6 @@ function isSpecVersionPage(file: string): boolean {
 	return (
 		isVotingMethodFile(file) && versionFileName(path.posix.basename(file))?.extension === 'md'
 	);
-}
-
-/**
-Finds the fragments that a spec version's page links to in a file from its normative sections, or from its explanatory ones, whether a link gives its target or refers to a definition elsewhere on the page. Only a normative section's links name what they lead to, as a page names a golden dataset by linking `datasets.md#<id>` from one.
-@param root - The repository's root, an absolute path, which the page's links resolve against.
-@param pageFile - The page's path from the repository's root.
-@param page - The page's text.
-@param target - The file the links lead to, from the repository's root.
-@param sections - Which of the page's sections to read the links in.
-@returns The fragments the links lead to, decoded.
-@throws An {@link AssertionError} when the Markdown parser fails.
-*/
-function fragmentsLinkedIn(
-	root: string,
-	pageFile: string,
-	page: string,
-	target: string,
-	sections: 'normative' | 'explanatory',
-): ReadonlySet<string> {
-	const tree = parseMarkdown(page, pageFile);
-	// A reference link follows the first definition of its identifier, so each later one is set first.
-	const definitions = new Map(
-		nodesIn(tree)
-			.flatMap((node) =>
-				node.type === 'definition' ? [[node.identifier, node.url] as const] : [],
-			)
-			.toReversed(),
-	);
-	const urls = sectionsIn(tree)
-		.filter(({ isExplanatory }) => isExplanatory === (sections === 'explanatory'))
-		.flatMap(({ heading, blocks }) => [heading, ...blocks])
-		.flatMap((node) => followedLinkTargets(node, definitions));
-	return fragmentsIn(root, pageFile, urls, target);
 }
 
 /**
@@ -1603,18 +1412,6 @@ function citationViolations(
 /** Each identifier that's passed to another work since the branch left the main branch, with the identifier the work it named then has now, or nothing when no identifier has it. */
 type MovedReferences = ReadonlyMap<string, string | undefined>;
 
-// The letter after a reference's year, as in `zwicker-2016a`, or after `n.d.`, as in `aec-nd-a`, which tells it from another work by the same authors in the same year.
-const yearLetter = /(?<=\d)[a-z]$|(?<=-nd)-[a-z]$/v;
-
-/**
-The part of a reference's identifier that it shares with every other work by the same authors in the same year: all of it but the letter after the year.
-@param id - The identifier, such as `zwicker-2016a`.
-@returns The part, such as `zwicker-2016`.
-*/
-function sameYearStem(id: string): string {
-	return id.replace(yearLetter, '');
-}
-
 /**
 Whether a reference list has an entry, under any identifier.
 @param entries - Each reference's entry, by its identifier.
@@ -1769,15 +1566,6 @@ function followedCitationsCheck(
 				? stalePageCitations(files.root, file, was, is, moved)
 				: staleSourceCitations(file, kind, was, is, moved);
 		});
-}
-
-/**
-Lists the references that citations cite.
-@param citations - The citations, as `citationsOf` lists them.
-@returns The references' identifiers.
-*/
-function referencesCitedBy(citations: readonly SourceCitation[]): ReadonlySet<string> {
-	return new Set(citations.map(({ reference }) => reference));
 }
 
 /**

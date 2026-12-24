@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Person, Reference, ReferencesFile } from '../../packages/api/src/method-files.ts';
+import { fieldsIn, itemsIn } from './json.ts';
 import { headingsIn, parseMarkdown, textOf } from './markdown.ts';
 
 // The months, for the date a webpage was read.
@@ -477,4 +478,76 @@ export function headingIds(file: ReferencesFile): ReadonlyMap<string, string> {
 	return new Map(
 		cited(file).map(({ reference }, index) => [reference.id, String(headings[index]?.id)]),
 	);
+}
+
+/** A reference that a JSON file in docs/methods/ cites, a catalogue entry or a scenario, with a JSON Pointer to the citation. */
+export interface SourceCitation {
+	/** Where the citation is in the file, such as `file/criteria/0/sources/1/reference`. */
+	readonly pointer: string;
+	/** The reference's identifier. */
+	readonly reference: string;
+}
+
+/**
+Lists the references in a list of sources, read as `citationsOf` reads them.
+@param sources - The list, as parsed, whatever its type.
+@param pointer - A JSON Pointer to the list, such as `file/proportional/sources`.
+@returns Each source's reference that's a string, with a JSON Pointer to it, in the list's order.
+*/
+function sourceCitations(sources: unknown, pointer: string): SourceCitation[] {
+	return itemsIn(sources).flatMap((source, index) => {
+		const { reference } = fieldsIn(source);
+		return typeof reference === 'string'
+			? [{ pointer: `${pointer}/${String(index)}/reference`, reference }]
+			: [];
+	});
+}
+
+/**
+Lists each reference that a catalogue entry or a scenario cites, with a JSON Pointer to the citation. It reads the file without today's schema, so that one from where the branch left the main branch, which an older schema accepted, can still be compared, and it leaves out a citation whose reference isn't a string.
+@param contents - The catalogue entry or scenario, as parsed, whatever its shape.
+@returns The citations, in the file's order.
+@example
+```ts
+const citations = citationsOf({ sources: [{ reference: 'black-1958' }] }); // [{ pointer: 'file/sources/0/reference', reference: 'black-1958' }]
+```
+*/
+export function citationsOf(contents: unknown): SourceCitation[] {
+	const { proportional, criteria, sources } = fieldsIn(contents);
+	return [
+		...sourceCitations(sources, 'file/sources'),
+		...sourceCitations(fieldsIn(proportional).sources, 'file/proportional/sources'),
+		...itemsIn(criteria).flatMap((criterion, index) =>
+			sourceCitations(fieldsIn(criterion).sources, `file/criteria/${String(index)}/sources`),
+		),
+	];
+}
+
+/**
+Lists the references that citations cite.
+@param citations - The citations, as `citationsOf` lists them.
+@returns The references' identifiers.
+@example
+```ts
+const cited = referencesCitedBy([{ pointer: 'file/sources/0/reference', reference: 'black-1958' }]); // new Set(['black-1958'])
+```
+*/
+export function referencesCitedBy(citations: readonly SourceCitation[]): ReadonlySet<string> {
+	return new Set(citations.map(({ reference }) => reference));
+}
+
+// The letter after a reference's year, as in `zwicker-2016a`, or after `n.d.`, as in `aec-nd-a`, which tells it from another work by the same authors in the same year.
+const yearLetter = /(?<=\d)[a-z]$|(?<=-nd)-[a-z]$/v;
+
+/**
+The part of a reference's identifier that it shares with every other work by the same authors in the same year: all of it but the letter after the year.
+@param id - The identifier, such as `zwicker-2016a`.
+@returns The part, such as `zwicker-2016`.
+@example
+```ts
+sameYearStem('zwicker-2016a'); // 'zwicker-2016'
+```
+*/
+export function sameYearStem(id: string): string {
+	return id.replace(yearLetter, '');
 }

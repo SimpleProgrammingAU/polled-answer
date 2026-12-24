@@ -3,8 +3,16 @@
 
 // Where a link in Markdown leads, worked out as the link rules (eslint/markdown-links.ts) and `pnpm check:methods` both need it.
 
+import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import {
+	followedLinkTargets,
+	linkTargets,
+	nodesIn,
+	parseMarkdown,
+	sectionsIn,
+} from './markdown.ts';
 import { isSamePath } from './workspace.ts';
 
 /** Where a relative link leads. */
@@ -103,4 +111,90 @@ isAt(linkTarget(root, path.join(root, 'docs/roadmap.md'), '/docs/methods/README.
 */
 export function isAt(target: Target | undefined, file: string): boolean {
 	return target?.file !== undefined && isSamePath(target.file, file);
+}
+
+/**
+Finds the fragments that links in a page name in a file, as `references.md#<id>` names a reference.
+@param root - The repository's root, an absolute path.
+@param pageFile - The page's path from the repository's root.
+@param urls - The links' targets, as written in the page.
+@param file - The file the links lead to, from the repository's root.
+@returns The fragments, decoded.
+*/
+function fragmentsIn(
+	root: string,
+	pageFile: string,
+	urls: readonly string[],
+	file: string,
+): ReadonlySet<string> {
+	const from = path.join(root, pageFile);
+	const to = path.join(root, file);
+	const linked = new Set<string>();
+	for (const url of urls) {
+		const target = linkTarget(root, from, url);
+		if (target?.fragment !== undefined && isAt(target, to)) {
+			linked.add(target.fragment);
+		}
+	}
+	return linked;
+}
+
+/**
+Finds the fragments that a page's links name in a file, as `fragmentsIn` does.
+@param root - The repository's root, an absolute path.
+@param pageFile - The page's path from the repository's root.
+@param page - The page's text.
+@param file - The file the links lead to, from the repository's root.
+@returns The fragments, decoded.
+@throws An {@link AssertionError} when the Markdown parser fails.
+@example
+```ts
+const linked = linkedFragments(process.cwd(), 'docs/roadmap.md', 'See [Zwicker (2016)](methods/references.md#zwicker-2016).', 'docs/methods/references.md'); // new Set(['zwicker-2016'])
+```
+*/
+export function linkedFragments(
+	root: string,
+	pageFile: string,
+	page: string,
+	file: string,
+): ReadonlySet<string> {
+	return fragmentsIn(root, pageFile, linkTargets(parseMarkdown(page, pageFile)), file);
+}
+
+/**
+Finds the fragments that a spec version's page links to in a file from its normative sections, or from its explanatory ones, whether a link gives its target or refers to a definition elsewhere on the page. Only a normative section's links name what they lead to, as a page names a golden dataset by linking `datasets.md#<id>` from one.
+@param root - The repository's root, an absolute path, which the page's links resolve against.
+@param pageFile - The page's path from the repository's root.
+@param page - The page's text.
+@param target - The file the links lead to, from the repository's root.
+@param sections - Which of the page's sections to read the links in.
+@returns The fragments the links lead to, decoded.
+@throws An {@link AssertionError} when the Markdown parser fails.
+@example
+```ts
+const page = '## Rules\n\nSee [it](../../references.md#zwicker-2016).\n\n## About\n\n_This section is explanatory._';
+const linked = fragmentsLinkedIn(process.cwd(), 'docs/methods/specs/borda/1.md', page, 'docs/methods/references.md', 'normative'); // new Set(['zwicker-2016'])
+```
+*/
+export function fragmentsLinkedIn(
+	root: string,
+	pageFile: string,
+	page: string,
+	target: string,
+	sections: 'normative' | 'explanatory',
+): ReadonlySet<string> {
+	const tree = parseMarkdown(page, pageFile);
+	// A reference link follows the first definition of its identifier, so each later one is set first.
+	const definitions = new Map(
+		nodesIn(tree)
+			.flatMap((node) =>
+				node.type === 'definition' ? [[node.identifier, node.url] as const] : [],
+			)
+			.toReversed(),
+	);
+	const urls = sectionsIn(tree)
+		.filter(({ isExplanatory }) => isExplanatory === (sections === 'explanatory'))
+		.flatMap(({ heading, blocks }) => [heading, ...blocks])
+		.flatMap((node) => followedLinkTargets(node, definitions));
+	return fragmentsIn(root, pageFile, urls, target);
 }

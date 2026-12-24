@@ -12,9 +12,9 @@ import {
 	type Citation,
 	type FileReader,
 } from '../../packages/api/src/method-files.ts';
+import { parsed } from './json.ts';
 import { referencesFile, type MethodsFiles } from './methods.ts';
 import { plainReferences, referenceUrl } from './references.ts';
-import { parsed } from './versioned-pages.ts';
 
 /** What the files that the API serves are made from: the files in docs/methods/. */
 export type SourceFiles = Pick<MethodsFiles, 'list' | 'read'>;

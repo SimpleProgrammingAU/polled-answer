@@ -13,12 +13,10 @@ import {
 	type ScenarioFile,
 } from '../../packages/api/src/method-files.ts';
 import type { StoredScenario } from '../../packages/api/src/scenario.ts';
+import { fieldsIn, fieldsOf, itemsIn } from './json.ts';
 import { headingsIn, parseMarkdown } from './markdown.ts';
 import {
 	datasetsFile,
-	fieldsIn,
-	fieldsOf,
-	itemsIn,
 	referencesFile,
 	scenariosDirectory,
 	specsDirectory,

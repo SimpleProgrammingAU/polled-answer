@@ -10,6 +10,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { Heading } from 'mdast';
 
+import { parsed } from './json.ts';
 import { comparableSection, parseMarkdown, sectionsIn, textOf, writtenText } from './markdown.ts';
 
 /** An entry in a directory, as `readdirSync` gives it with `withFileTypes`. */
@@ -292,23 +293,6 @@ export function normativeSections(pageFile: string, page: string): NormativeSect
 			const heading = textOf(section.heading);
 			return { heading, comparable: comparableSection(section) };
 		});
-}
-
-/**
-Parses JSON, or gives nothing when it isn't JSON, such as a file with a merge conflict in it.
-@param json - The text.
-@returns What it holds, or nothing.
-@example
-```ts
-const { version } = parsed('{ "version": 1 }') as { version: number }; // 1
-```
-*/
-export function parsed(json: string): unknown {
-	try {
-		return JSON.parse(json) as unknown;
-	} catch {
-		return undefined;
-	}
 }
 
 // Where docs/methods/README.md says what never changes.
