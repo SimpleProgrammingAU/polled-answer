@@ -119,20 +119,18 @@ describe('GET /v1/methods', () => {
 	it('links each family, ballot type, voting criterion and spec version to the page or section that has its name', async () => {
 		await using api = await testApp();
 		const { items } = await page(api);
-		const names = new Map<string, string>();
-		for (const { name, family, ballotType, criteria, specVersions } of items) {
-			for (const linked of [family, ballotType, ...criteria.map((one) => one.criterion)]) {
-				names.set(linked.url, linked.name);
-			}
-			for (const { specVersion, url } of specVersions) {
-				names.set(url, `${name}, spec version ${String(specVersion)}`);
-			}
-		}
-		const headings = names
-			.keys()
-			.map((url) => [url, headingAt(url)] as const)
-			.toArray();
-		expect(new Map(headings)).toEqual(names);
+		const links = items.flatMap(({ name, family, ballotType, criteria, specVersions }) => {
+			const versions = specVersions.map(({ specVersion, url }) => {
+				const title = `${name}, spec version ${String(specVersion)}`;
+				return { name: title, url };
+			});
+			const named = [family, ballotType, ...criteria.map(({ criterion }) => criterion)];
+			return [...named.map((one) => ({ name: one.name, url: one.url })), ...versions];
+		});
+		// Each page is read once, however many voting methods link to it.
+		const urls = new Set(links.map(({ url }) => url));
+		const headings = new Map(urls.values().map((url) => [url, headingAt(url)]));
+		expect(links.map(({ url }) => ({ name: headings.get(url), url }))).toEqual(links);
 	});
 
 	it.each([1, 5, 20])('gives the same list, %i at a time', async (limit) => {
