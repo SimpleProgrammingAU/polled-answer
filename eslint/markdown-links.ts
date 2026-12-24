@@ -11,17 +11,15 @@ import { isAt, linkTarget, type Target } from '../scripts/lib/links.ts';
 import {
 	customHeadingId,
 	headingsByNode,
-	headingsIn,
 	headingWords,
 	idsWithoutCustomIds,
-	type PageHeading,
 } from '../scripts/lib/markdown.ts';
 import { isSamePath, toPosix } from '../scripts/lib/workspace.ts';
 import {
 	citationsIn,
 	hasFragment,
 	headingsNamed,
-	headingsOf,
+	headingsReader,
 	proseOf,
 	sectionHeading,
 	type AdrCitation,
@@ -83,26 +81,14 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 			// Where each link definition leads, by its label.
 			const definitions = new Map<string, Target | undefined>();
 			const references: LinkReference[] = [];
-			// The headings of the file being linted, once a link needs them.
-			let ownHeadings: readonly PageHeading[] | undefined;
 
 			const display = (file: string): string => toPosix(path.relative(root, file));
 
 			/**
-			Reads a file's headings. The file being linted is read as it is, which in an editor may
-			not be saved yet.
-			@param file - An absolute path.
-			@returns Its headings, or nothing when there's no such file.
-			@throws An {@link AssertionError} when the Markdown parser fails on another file, which it
-			does on no text.
+			Reads a file's headings, from its absolute path. The file being linted is read as it is,
+			which in an editor may not be saved yet.
 			*/
-			const headingsAt = (file: string): readonly PageHeading[] | undefined => {
-				if (!isSamePath(file, context.filename)) {
-					return headingsOf(file);
-				}
-				ownHeadings ??= headingsIn(sourceCode.ast);
-				return ownHeadings;
-			};
+			const headingsAt = headingsReader(context.filename, sourceCode.ast);
 
 			/**
 			Says whether a file is outside the repository.

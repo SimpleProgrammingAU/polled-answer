@@ -3,15 +3,16 @@
 
 // What the link and citation rules share: the headings and ADRs they check against, and the forms
 // a citation takes (CONTRIBUTING.md, "Links and citations"). Files are read each time a file is
-// linted, so an editor sees a renamed heading at once.
+// linted, so an editor sees a renamed heading at once, and the file being linted is read as the
+// editor has it, saved or not.
 
 import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import type { Nodes } from 'mdast';
+import type { Nodes, Root } from 'mdast';
 
 import { headingsIn, parseMarkdown, textOf, type PageHeading } from '../scripts/lib/markdown.ts';
-import { readText } from '../scripts/lib/workspace.ts';
+import { isSamePath, readText } from '../scripts/lib/workspace.ts';
 import type { Match } from './prose.ts';
 
 /** Where a citation sits in the text it was found in. */
@@ -125,6 +126,38 @@ export function headingsOf(file: string): PageHeading[] | undefined {
 	return statSync(file, { throwIfNoEntry: false })?.isFile() === true
 		? headingsIn(parseMarkdown(readText(file), file))
 		: undefined;
+}
+
+/**
+Makes the function that reads files' headings for a rule linting one file. It reads the file being
+linted as it is, which in an editor may not be saved yet, and any other file as {@link headingsOf}
+does.
+@param filename - The file being linted.
+@param tree - Its Markdown tree, or nothing when it's code, whose headings nothing cites or links.
+@returns A function that gives a file's headings, in order, or nothing when there's no such file,
+and throws an {@link AssertionError} when the Markdown parser fails on another file, which it does
+on no text.
+@example
+```ts
+import type { RootContent } from 'mdast';
+const guide: RootContent = { type: 'heading', depth: 1, children: [{ type: 'text', value: 'Guide' }] };
+const headingsAt = headingsReader('docs/guide.md', { type: 'root', children: [guide] });
+headingsAt('docs/guide.md'); // [{ depth: 1, text: 'Guide', id: 'guide' }]
+```
+*/
+export function headingsReader(
+	filename: string,
+	tree: Root | undefined,
+): (file: string) => readonly PageHeading[] | undefined {
+	// The headings of the file being linted, once a rule needs them.
+	let own: readonly PageHeading[] | undefined;
+	return (file) => {
+		if (tree === undefined || !isSamePath(file, filename)) {
+			return headingsOf(file);
+		}
+		own ??= headingsIn(tree);
+		return own;
+	};
 }
 
 /**
