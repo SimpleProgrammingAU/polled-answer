@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import type { RankedBallot } from './ballots.ts';
+import type { IdenticalBallots, RankedBallot } from './ballots.ts';
 import {
 	countHeadToHead,
 	defeatsIn,
@@ -44,7 +44,10 @@ describe('countHeadToHead', () => {
 	});
 
 	it('ranks each option a ballot ranks above each it ranks lower and each it leaves unranked', () => {
-		const counts = countHeadToHead(['alice', 'bob', 'carol', 'dave'], [['bob', 'alice']]);
+		const counts = countHeadToHead(
+			['alice', 'bob', 'carol', 'dave'],
+			[{ ballot: ['bob', 'alice'], size: 1n }],
+		);
 		expect(listed(counts)).toStrictEqual([
 			[
 				'alice',
@@ -82,7 +85,10 @@ describe('countHeadToHead', () => {
 	});
 
 	it('ranks neither of two options in one group above the other', () => {
-		const counts = countHeadToHead(['alice', 'bob', 'carol'], [[['alice', 'bob'], 'carol']]);
+		const counts = countHeadToHead(
+			['alice', 'bob', 'carol'],
+			[{ ballot: [['alice', 'bob'], 'carol'], size: 1n }],
+		);
 		expect(listed(counts)).toStrictEqual([
 			[
 				'alice',
@@ -108,42 +114,21 @@ describe('countHeadToHead', () => {
 		]);
 	});
 
-	it('counts each ballot once, whether or not another means the same', () => {
-		const ballots: RankedBallot[] = [
-			[['alice', 'bob'], 'carol'],
-			['carol'],
-			[['bob', 'alice'], 'carol'],
-			['carol'],
-			['carol'],
+	it('counts every ballot of each group', () => {
+		const ballots: IdenticalBallots<RankedBallot, bigint>[] = [
+			{ ballot: [['alice', 'bob'], 'carol'], size: 2n },
+			{ ballot: ['carol'], size: 3n },
 		];
 		const counts = countHeadToHead(['alice', 'bob', 'carol'], ballots);
 		expect(counts.get('carol')?.get('alice')).toBe(3n);
 		expect(counts.get('alice')?.get('carol')).toBe(2n);
 		expect(counts.get('bob')?.get('carol')).toBe(2n);
 	});
-
-	it("refuses a ballot that ranks an option that isn't the poll's", () => {
-		expect(() => countHeadToHead(['alice', 'bob'], [['alice'], ['bob', 'erin']])).toThrow(
-			`A ballot ranks "erin", which isn't one of the poll's options.`,
-		);
-	});
-
-	it.each<[string, RankedBallot]>([
-		['one at a time', ['alice', 'bob', 'alice']],
-		['in a group', ['alice', ['bob', 'alice']]],
-	])(
-		'refuses a ballot that ranks an option twice, %s, rather than count it twice or once',
-		(_, ballot) => {
-			expect(() => countHeadToHead(['alice', 'bob'], [ballot])).toThrow(
-				'A ballot ranks "alice" twice.',
-			);
-		},
-	);
 });
 
 describe('headToHeadCountsComputed', () => {
 	it('writes each count as a decimal string, under each option, __proto__ included', () => {
-		const counts = countHeadToHead(['__proto__', 'bob'], [['__proto__'], ['__proto__']]);
+		const counts = countHeadToHead(['__proto__', 'bob'], [{ ballot: ['__proto__'], size: 2n }]);
 		const event = headToHeadCountsComputed(counts);
 		expect(JSON.stringify(event)).toBe(
 			'{"type":"HeadToHeadCountsComputed","headToHeadCounts":{"__proto__":{"bob":"2"},"bob":{"__proto__":"0"}}}',

@@ -8,7 +8,7 @@ import type {
 	TraceEvent,
 } from '@polledanswer/schemas/trace/1';
 
-import { groupBallots, rankedKey, type RankedBallot } from '../../ballots.ts';
+import type { RankedBallot } from '../../ballots.ts';
 import {
 	compareFractions,
 	fraction,
@@ -17,15 +17,16 @@ import {
 	type Fraction,
 } from '../../fraction.ts';
 import { add, integer, subtract, type Integer } from '../../integer.ts';
-import type { MethodCount, SpecVersion } from '../../method-count.ts';
-import type { AustralianSenateStvRules, CountInput } from '../../rules.ts';
+import type { MethodCount, SpecVersion, ValidCountInput } from '../../method-count.ts';
+import type { AustralianSenateStvRules } from '../../rules.ts';
 import { byLotOrder } from '../../tie-breaks.ts';
 import { writtenTotals } from '../../totals.ts';
 
 /**
-Counts a poll under Australian Senate STV's spec version 1 (docs/methods/specs/au-stv-senate/1.md),
-in rounds, to fill its seats. Round 1 counts first preferences, and each later round makes one
-transfer: an elected option's surplus, at the transfer value the surplus divided by its ballots
+Australian Senate STV's spec version 1 (docs/methods/specs/au-stv-senate/1.md), as the engine counts
+it: ranked ballots, with `equalRankings` fixed at `false`, and the parameter `seats` added. It
+counts in rounds, to fill its seats. Round 1 counts first preferences, and each later round makes
+one transfer: an elected option's surplus, at the transfer value the surplus divided by its ballots
 gives, or one parcel of an excluded option's ballots, at the transfer value they carry. Transfer
 values are exact fractions, and a transfer rounds down only the votes it gives each option and the
 exhausted votes it adds. An option is elected when its votes reach the quota, when the continuing
@@ -33,25 +34,21 @@ options are no more than the unfilled seats, or as the one with more votes of th
 last seat. Otherwise the option with the fewest votes is excluded. At the tie-break points Tie for
 exclusion and Tie in the order of election, the earlier rounds and then the lot order break a tie,
 and at Tie for the last seat, the lot order alone.
-@param input - The poll's rules and options, its ballots, and its lot order.
-@returns The count's events, up to its result, and the options it elects, in their order of election.
-@throws A {@link RangeError} when a ballot ranks no option, ranks options equally or ranks an option that isn't one of the poll's, anywhere in its ranking, rather than counting it some other way (ADR 0013), when the lot order leaves out one of the poll's options or holds one twice, or when `seats` isn't a safe integer of at least 1.
 @example
 ```ts
-const { elected } = countAustralianSenateStv({ rules: { method: 'au-stv-senate', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, seats: 2 } }, options: ['alice', 'bob', 'carol'], ballots: [['alice', 'bob'], ['alice', 'bob'], ['alice', 'bob'], ['bob'], ['carol']], lotOrder: ['bob', 'alice', 'carol'] }); // ['alice', 'bob']
+import { count } from '@polledanswer/engine';
+const { result } = count({ rules: { method: 'au-stv-senate', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, seats: 2 } }, options: ['alice', 'bob', 'carol'], ballots: [['alice', 'bob'], ['alice', 'bob'], ['alice', 'bob'], ['bob'], ['carol']], lotOrder: ['bob', 'alice', 'carol'] });
+const { elected } = result; // ['alice', 'bob']
 ```
 */
-export function countAustralianSenateStv(input: CountInput<AustralianSenateStvRules>): MethodCount {
-	const senateCount = new SenateCount(input);
-	return senateCount.count();
-}
-
-/** Australian Senate STV's spec version 1, as the engine counts it: ranked ballots, with `equalRankings` fixed at `false`, and the parameter `seats` added. */
 export const australianSenateStv1: SpecVersion<AustralianSenateStvRules> = {
 	ballotType: 'ranked',
 	fixedParameters: { equalRankings: false },
 	addedParameters: [{ id: 'seats', kind: 'size' }],
-	count: countAustralianSenateStv,
+	count(input) {
+		const senateCount = new SenateCount(input);
+		return senateCount.count();
+	},
 };
 
 // Ballots that mean the same, where the count has placed them: one of their rankings, how many
@@ -112,7 +109,7 @@ class SenateCount {
 	// a missing entry included, for which it finds nothing.
 	readonly #byOption: ReadonlyMap<RankedBallot[number] | undefined, Holding>;
 	// The ballots before round 1, each group placed before the first option it ranks.
-	readonly #unplaced: Placed[] = [];
+	readonly #unplaced: readonly Placed[];
 	readonly #quota: Integer;
 	readonly #events: TraceEvent[] = [];
 	// The options elected, in their order of election.
@@ -124,19 +121,8 @@ class SenateCount {
 	#exhaustedVotes = integer(0);
 	#votesLostToRounding = integer(0);
 
-	constructor({ rules, options, ballots, lotOrder }: CountInput<AustralianSenateStvRules>) {
+	constructor({ rules, options, ballots, lotOrder }: ValidCountInput<AustralianSenateStvRules>) {
 		const { seats } = rules.parameters;
-		// A caller in JavaScript, or with JSON, could pass anything, and `count` checks neither of
-		// these before it calls the spec version's count.
-		if (!Number.isSafeInteger(seats) || seats < 1) {
-			throw new RangeError(
-				`The parameter seats must be a safe integer of at least 1, not ${String(seats)}.`,
-			);
-		}
-		const lots = new Set(lotOrder);
-		if (lots.size !== lotOrder.length || options.some((option) => !lots.has(option))) {
-			throw new RangeError("The lot order must hold each of the poll's options once.");
-		}
 		this.#seats = seats;
 		this.#lotOrder = lotOrder;
 		this.#holdings = options.map((option): Holding => {
@@ -152,10 +138,13 @@ class SenateCount {
 		this.#byOption = new Map<RankedBallot[number] | undefined, Holding>(
 			this.#holdings.map((holding) => [holding.option, holding]),
 		);
-		for (const { ballot, size } of groupBallots(ballots, rankedKey)) {
-			checkRanking(ballot, this.#byOption);
-			this.#unplaced.push({ ranking: ballot, size, at: -1 });
-		}
+		this.#unplaced = ballots.map(({ ballot, size }): Placed => {
+			return {
+				ranking: ballot,
+				size,
+				at: -1,
+			};
+		});
 		// Step 1: the ballots divided by one more than the seats, rounded down, plus 1. The seats are
 		// added to as an Integer, since one more than the largest safe integer isn't one.
 		const one = integer(1);
@@ -415,8 +404,8 @@ class SenateCount {
 	}
 
 	// The continuing option that ballots rank highest after their place, with its place in their
-	// ranking, or `undefined` when they rank none, so that they're exhausted. `checkRanking` has made
-	// sure that every entry is one of the poll's options, never a group.
+	// ranking, or `undefined` when they rank none, so that they're exhausted. Each ballot is valid, so
+	// every entry is one of the poll's options, never a group.
 	#nextPlace({
 		ranking,
 		at,
@@ -492,28 +481,4 @@ function ballotsIn(groups: readonly Placed[]): Integer {
 		ballots = add(ballots, size);
 	}
 	return ballots;
-}
-
-// Refuses a ranking that ranks no option, ranks options equally, or ranks an option that isn't one
-// of the poll's, wherever in the ranking it does, before the count reads any of it, so that the
-// count fails rather than counting it some other way (ADR 0013).
-function checkRanking(
-	ranking: RankedBallot,
-	pollOptions: ReadonlyMap<RankedBallot[number] | undefined, unknown>,
-): void {
-	if (ranking.length === 0) {
-		throw new RangeError('A ballot ranks no option, so it has no first preference to count.');
-	}
-	for (const entry of ranking) {
-		if (typeof entry !== 'string') {
-			throw new RangeError(
-				"A ballot ranks options equally, which Australian Senate STV's spec version 1 doesn't allow.",
-			);
-		}
-		if (!pollOptions.has(entry)) {
-			throw new RangeError(
-				`A ballot ranks ${JSON.stringify(entry)}, which isn't one of the poll's options.`,
-			);
-		}
-	}
 }

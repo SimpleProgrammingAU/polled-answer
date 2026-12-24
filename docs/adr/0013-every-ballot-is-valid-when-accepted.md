@@ -14,7 +14,7 @@ Polled Answer checks every ballot against its ballot type's validity rules and i
 ## Consequences
 
 - From phase 5, the API checks a ballot against its ballot type's rules and its voting method's before it accepts the ballot or issues a receipt.
-- Phase 3's engine fails on an invalid ballot.
+- Phase 3's engine fails on an invalid ballot. Its `checkBallot`, which the API calls, and its `count` share one check, and nothing after it checks a ballot again, so a bug in that check could let an invalid ballot change a result rather than stop the count.
 - A ballot accepted by mistake, such as through a bug in the API's checks, stops the count, because nothing in a poll's log is ever removed. The operator publishes an incident record, and the organisation decides what happens to the poll, as it does after any other incident, so the bug never decides which ballots count.
 - Each golden dataset converts its source's ballots as the source's official rules treat them, such as Burlington's overvotes, and records the source's informal count beside it.
 - An abstention, if a poll offers one, is a valid choice that its rules define, recorded and included in turnout, never an invalid ballot. Phase 5 decides whether polls offer one.

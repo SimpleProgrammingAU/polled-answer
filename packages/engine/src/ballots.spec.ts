@@ -5,11 +5,13 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
+	gradedKey,
 	groupBallots,
 	multiChoiceKey,
 	rankedKey,
 	scoredKey,
 	singleChoiceKey,
+	type GradedBallot,
 	type MultiChoiceBallot,
 	type RankedBallot,
 	type ScoredBallot,
@@ -56,6 +58,20 @@ describe('groupBallots', () => {
 			{ ballot: { alice: 5, bob: 0 }, size: 2n },
 			{ ballot: { alice: 5, bob: 1 }, size: 1n },
 			{ ballot: { alice: 5 }, size: 1n },
+		]);
+	});
+
+	it('groups graded ballots whatever order their members are in, but not when a grade differs', () => {
+		const ballots: GradedBallot[] = [
+			{ alice: 'Good', bob: 'Poor' },
+			{ bob: 'Poor', alice: 'Good' },
+			{ alice: 'Poor', bob: 'Good' },
+			{ alice: 'Good' },
+		];
+		expect(groupBallots(ballots, gradedKey)).toStrictEqual([
+			{ ballot: { alice: 'Good', bob: 'Poor' }, size: 2n },
+			{ ballot: { alice: 'Poor', bob: 'Good' }, size: 1n },
+			{ ballot: { alice: 'Good' }, size: 1n },
 		]);
 	});
 
@@ -127,6 +143,10 @@ describe('the keys', () => {
 		expect(multiChoiceKey(['alice'])).not.toBe(multiChoiceKey(['alice', 'bob']));
 		expect(scoredKey({ alice: 1, bob: 2 })).toBe(scoredKey({ bob: 2, alice: 1 }));
 		expect(scoredKey({ alice: 1, bob: 2 })).not.toBe(scoredKey({ alice: 2, bob: 1 }));
+		expect(gradedKey({ alice: 'Good', bob: 'Poor' })).toBe(
+			gradedKey({ bob: 'Poor', alice: 'Good' }),
+		);
+		expect(gradedKey({ alice: 'Good' })).not.toBe(gradedKey({ alice: 'Poor' }));
 		expect(rankedKey([['bob', 'carol'], 'alice'])).toBe(rankedKey([['carol', 'bob'], 'alice']));
 		expect(rankedKey(['alice', 'bob'])).not.toBe(rankedKey(['bob', 'alice']));
 		expect(rankedKey(['alice', 'bob'])).not.toBe(rankedKey([['alice', 'bob']]));

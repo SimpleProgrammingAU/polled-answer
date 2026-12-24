@@ -14,15 +14,12 @@ import { describe, expect, it } from 'vitest';
 import {
 	countExample,
 	fullPreferences,
-	exampleLotOrder as lotOrder,
 	optionalPreferences,
-	exampleOptions as options,
 	repeated,
 	type ExamplePoll,
 } from '../../../testing/counting.ts';
 import { declared, elected, excluded, started } from '../../../testing/events.ts';
 import type { Count, CountValue, RankedBallot } from '../../count.ts';
-import { countInstantRunoff } from './1.ts';
 
 // Counts a poll with the examples' options and lot order, and optional preferences, unless it's
 // given its own.
@@ -304,45 +301,6 @@ describe("Instant-runoff's spec version 1", () => {
 	it('elects the only option of a poll with one, in round 1', () => {
 		expect(counted([['alice']], { options: ['alice'] })).toStrictEqual(
 			declared('alice', [started(1), totalled({ alice: '1' }, '0'), elected('alice')]),
-		);
-	});
-});
-
-describe('countInstantRunoff', () => {
-	const rules = {
-		method: 'instant-runoff',
-		specVersion: 1,
-		parameters: { marked: optionalPreferences },
-	} as const;
-
-	// In each poll, `alice` has a majority in round 1, so a count that read only the rankings it
-	// needed would elect her without reaching the ballot's second entry.
-	it.each([
-		['first', [['alice', 'bob'], 'carol']],
-		['below an option it reaches', ['alice', ['bob', 'carol']]],
-	])(
-		'refuses a ballot that ranks options equally, %s, rather than counting it some other way',
-		(_, ballot) => {
-			const ballots = [ballot, ['alice'], ['bob']];
-			expect(() => countInstantRunoff({ rules, options, ballots, lotOrder })).toThrow(
-				"A ballot ranks options equally, which Instant-runoff's spec version 1 doesn't allow.",
-			);
-		},
-	);
-
-	it.each([
-		['first', ['erin', 'alice']],
-		['below an option it reaches', ['alice', 'erin']],
-	])("refuses a ballot that ranks an option that isn't the poll's, %s", (_, ballot) => {
-		const ballots = [ballot, ['alice'], ['bob']];
-		expect(() => countInstantRunoff({ rules, options, ballots, lotOrder })).toThrow(
-			`A ballot ranks "erin", which isn't one of the poll's options.`,
-		);
-	});
-
-	it('refuses a poll with no options', () => {
-		expect(() => countInstantRunoff({ rules, options: [], ballots: [], lotOrder: [] })).toThrow(
-			'A count needs at least one option to elect.',
 		);
 	});
 });

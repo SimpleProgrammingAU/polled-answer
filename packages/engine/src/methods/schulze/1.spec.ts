@@ -11,9 +11,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	countExample,
 	fullPreferences,
-	exampleLotOrder as lotOrder,
 	optionalPreferences,
-	exampleOptions as options,
 	repeated,
 	type RankedExamplePoll,
 } from '../../../testing/counting.ts';
@@ -26,7 +24,6 @@ import {
 	type Table,
 } from '../../../testing/events.ts';
 import type { Count, RankedBallot } from '../../count.ts';
-import { countSchulze } from './1.ts';
 
 // Counts a poll with the examples' options and lot order, with optional preferences and no equal
 // rankings, unless it's given its own.
@@ -240,27 +237,6 @@ describe("Schulze's spec version 1", () => {
 				strengths({ alice: {} }),
 				elected('alice'),
 			]),
-		);
-	});
-});
-
-describe('countSchulze', () => {
-	const rules = {
-		method: 'schulze',
-		specVersion: 1,
-		parameters: { marked: optionalPreferences, equalRankings: true },
-	} as const;
-
-	it("refuses a ballot that ranks an option that isn't the poll's", () => {
-		const ballots = [['alice'], ['bob', 'erin']];
-		expect(() => countSchulze({ rules, options, ballots, lotOrder })).toThrow(
-			`A ballot ranks "erin", which isn't one of the poll's options.`,
-		);
-	});
-
-	it('refuses a poll with no options', () => {
-		expect(() => countSchulze({ rules, options: [], ballots: [], lotOrder: [] })).toThrow(
-			'A count needs at least one option to elect.',
 		);
 	});
 });

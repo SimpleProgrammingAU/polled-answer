@@ -9,15 +9,12 @@ import { describe, expect, it } from 'vitest';
 import {
 	countExample,
 	fullPreferences,
-	exampleLotOrder as lotOrder,
 	optionalPreferences,
-	exampleOptions as options,
 	repeated,
 	type RankedExamplePoll,
 } from '../../../testing/counting.ts';
 import { declared, elected, headToHead, tieForFirst } from '../../../testing/events.ts';
 import type { Count, RankedBallot } from '../../count.ts';
-import { countRankedPairs } from './1.ts';
 
 // Counts a poll with the examples' options and lot order, with optional preferences and no equal
 // rankings, unless it's given its own.
@@ -348,27 +345,6 @@ describe("Ranked Pairs' spec version 1", () => {
 	it('elects the only option of a poll with one, which has no defeats', () => {
 		expect(counted([['alice']], { options: ['alice'] })).toStrictEqual(
 			declared('alice', [headToHead({ alice: {} }), elected('alice')]),
-		);
-	});
-});
-
-describe('countRankedPairs', () => {
-	const rules = {
-		method: 'ranked-pairs',
-		specVersion: 1,
-		parameters: { marked: optionalPreferences, equalRankings: true },
-	} as const;
-
-	it("refuses a ballot that ranks an option that isn't the poll's", () => {
-		const ballots = [['alice'], ['bob', 'erin']];
-		expect(() => countRankedPairs({ rules, options, ballots, lotOrder })).toThrow(
-			`A ballot ranks "erin", which isn't one of the poll's options.`,
-		);
-	});
-
-	it('refuses a poll with no options', () => {
-		expect(() => countRankedPairs({ rules, options: [], ballots: [], lotOrder: [] })).toThrow(
-			'A count needs at least one option to elect.',
 		);
 	});
 });

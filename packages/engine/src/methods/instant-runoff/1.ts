@@ -3,83 +3,80 @@
 
 import type { OptionIdentifier, TieBreakPlace, TraceEvent } from '@polledanswer/schemas/trace/1';
 
-import { groupBallots, rankedKey, type RankedBallot } from '../../ballots.ts';
+import type { RankedBallot } from '../../ballots.ts';
 import { add, integer, multiply, type Integer } from '../../integer.ts';
-import type { MethodCount, SpecVersion } from '../../method-count.ts';
-import type { CountInput, InstantRunoffRules } from '../../rules.ts';
-import { byLotOrder } from '../../tie-breaks.ts';
+import type { SpecVersion } from '../../method-count.ts';
+import type { InstantRunoffRules } from '../../rules.ts';
+import { byLotOrder, excludeLast } from '../../tie-breaks.ts';
 import { totalsComputed, writtenTotals } from '../../totals.ts';
 
 /**
-Counts a poll under Instant-runoff's spec version 1 (docs/methods/specs/instant-runoff/1.md), in
-rounds. In each round, every ballot counts for the continuing option it ranks highest, and a ballot
-that ranks none is exhausted. An option is elected when it's the only continuing option, or when
-twice its total is greater than the continuing ballots, so the count needs no fractions. Otherwise
-the option with the lowest total is excluded, which the spec version calls eliminating it, and its
+Instant-runoff's spec version 1 (docs/methods/specs/instant-runoff/1.md), as the engine counts it:
+ranked ballots, with `equalRankings` fixed at `false`, and no parameter added. It counts in rounds.
+In each round, every ballot counts for the continuing option it ranks highest, and a ballot that
+ranks none is exhausted. An option is elected when it's the only continuing option, or when twice
+its total is greater than the continuing ballots, so the count needs no fractions. Otherwise the
+option with the lowest total is excluded, which the spec version calls eliminating it, and its
 ballots count for the continuing options they rank next. At its tie-break point Tie for last, the
 earlier rounds, then the lot order, choose which option is excluded.
-@param input - The poll's rules and options, its ballots, and its lot order.
-@returns The count's events, up to its result, and the option it elects.
-@throws A {@link RangeError} when a ballot ranks options equally or ranks an option that isn't one of the poll's, anywhere in its ranking, rather than counting it some other way (ADR 0013), when the poll has no options, or when the lot order leaves out an option that ties for last.
 @example
 ```ts
-const { elected } = countInstantRunoff({ rules: { method: 'instant-runoff', specVersion: 1, parameters: { marked: { min: 1, max: 'all' } } }, options: ['alice', 'bob', 'carol'], ballots: [['alice'], ['bob', 'alice'], ['carol', 'bob'], ['carol']], lotOrder: ['bob', 'alice', 'carol'] }); // ['carol']
+import { count } from '@polledanswer/engine';
+const { result } = count({ rules: { method: 'instant-runoff', specVersion: 1, parameters: { marked: { min: 1, max: 'all' } } }, options: ['alice', 'bob', 'carol'], ballots: [['alice'], ['bob', 'alice'], ['carol', 'bob'], ['carol']], lotOrder: ['bob', 'alice', 'carol'] });
+const { elected } = result; // ['carol']
 ```
 */
-export function countInstantRunoff({
-	options,
-	ballots,
-	lotOrder,
-}: CountInput<InstantRunoffRules>): MethodCount {
-	const pollOptions = new Set(options);
-	// The ballots that count for each continuing option, in the poll's order, which the trace follows.
-	const countingFor = new Map(
-		options.map((option): [OptionIdentifier, Placed[]] => [option, []]),
-	);
-	// Each group of ballots that mean the same, placed before the first option it ranks.
-	const unplaced: Placed[] = [];
-	for (const { ballot, size } of groupBallots(ballots, rankedKey)) {
-		checkRanking(ballot, pollOptions);
-		unplaced.push({ ranking: ballot, size, at: -1 });
-	}
-	let { exhausted } = moveOn(unplaced, countingFor);
-	const events: TraceEvent[] = [];
-	// Each earlier round's totals, which a tie for last looks back on.
-	const earlier: ReadonlyMap<OptionIdentifier, Integer>[] = [];
-	let excluded: Excluded | undefined;
-	for (let round = 1; ; round += 1) {
-		events.push({ type: 'RoundStarted', round });
-		if (excluded?.ballots !== undefined && excluded.ballots.length > 0) {
-			const moved = moveOn(excluded.ballots, countingFor);
-			exhausted = add(exhausted, moved.exhausted);
-			events.push({
-				type: 'BallotsTransferred',
-				from: excluded.option,
-				received: writtenTotals(moved.received),
-				exhausted: String(moved.exhausted),
-			});
-		}
-		const totals = totalsOf(countingFor);
-		events.push({ ...totalsComputed(totals), exhaustedBallots: String(exhausted) });
-		const elected = electedIn(totals);
-		if (elected !== undefined) {
-			events.push({ type: 'OptionElected', option: elected });
-			return { events, elected: [elected] };
-		}
-		const exclusion = excludedIn(round, totals, earlier, lotOrder);
-		events.push(...exclusion.events);
-		excluded = { option: exclusion.option, ballots: countingFor.get(exclusion.option) };
-		countingFor.delete(exclusion.option);
-		earlier.push(totals);
-	}
-}
-
-/** Instant-runoff's spec version 1, as the engine counts it: ranked ballots, with `equalRankings` fixed at `false`, and no parameter added. */
 export const instantRunoff1: SpecVersion<InstantRunoffRules> = {
 	ballotType: 'ranked',
 	fixedParameters: { equalRankings: false },
 	addedParameters: [],
-	count: countInstantRunoff,
+	count({ options, ballots, lotOrder }) {
+		// The ballots that count for each continuing option, in the poll's order, which the trace follows.
+		const countingFor = new Map(
+			options.map((option): [OptionIdentifier, Placed[]] => [option, []]),
+		);
+		// Each group of ballots that mean the same, placed before the first option it ranks.
+		const unplaced = ballots.map(({ ballot, size }): Placed => {
+			return {
+				ranking: ballot,
+				size,
+				at: -1,
+			};
+		});
+		let { exhausted } = moveOn(unplaced, countingFor);
+		const events: TraceEvent[] = [];
+		// Each earlier round's totals, which a tie for last looks back on.
+		const earlier: ReadonlyMap<OptionIdentifier, Integer>[] = [];
+		let excluded: Excluded | undefined;
+		for (let round = 1; ; round += 1) {
+			events.push({ type: 'RoundStarted', round });
+			if (excluded?.ballots !== undefined && excluded.ballots.length > 0) {
+				const moved = moveOn(excluded.ballots, countingFor);
+				exhausted = add(exhausted, moved.exhausted);
+				events.push({
+					type: 'BallotsTransferred',
+					from: excluded.option,
+					received: writtenTotals(moved.received),
+					exhausted: String(moved.exhausted),
+				});
+			}
+			const totals = totalsOf(countingFor);
+			events.push({ ...totalsComputed(totals), exhaustedBallots: String(exhausted) });
+			const elected = electedIn(totals);
+			if (elected !== undefined) {
+				events.push({ type: 'OptionElected', option: elected });
+				return { events, elected: [elected] };
+			}
+			// A tie for last looks back on the earlier rounds, then to the lot order.
+			const exclusion = excludeLast(lowestOf(totals), round, (tied) =>
+				tieForLast(tied, earlier, lotOrder),
+			);
+			events.push(...exclusion.events);
+			excluded = { option: exclusion.option, ballots: countingFor.get(exclusion.option) };
+			countingFor.delete(exclusion.option);
+			earlier.push(totals);
+		}
+	},
 };
 
 // Ballots that mean the same, where the count has placed them: one of their rankings, how many
@@ -102,24 +99,6 @@ interface Excluded {
 interface Moved {
 	readonly received: ReadonlyMap<OptionIdentifier, Integer>;
 	readonly exhausted: Integer;
-}
-
-// Refuses a ranking that ranks options equally or ranks an option that isn't one of the poll's,
-// wherever in the ranking it does, before the count reads any of it, so that the count fails
-// rather than counting it some other way (ADR 0013).
-function checkRanking(ranking: RankedBallot, pollOptions: ReadonlySet<OptionIdentifier>): void {
-	for (const entry of ranking) {
-		if (typeof entry !== 'string') {
-			throw new RangeError(
-				"A ballot ranks options equally, which Instant-runoff's spec version 1 doesn't allow.",
-			);
-		}
-		if (!pollOptions.has(entry)) {
-			throw new RangeError(
-				`A ballot ranks ${JSON.stringify(entry)}, which isn't one of the poll's options.`,
-			);
-		}
-	}
 }
 
 // Moves ballots to the continuing option each ranks highest after its place, adding them to the
@@ -145,8 +124,8 @@ function moveOn(ballots: readonly Placed[], countingFor: Map<OptionIdentifier, P
 
 // The continuing option that ballots rank highest after their place, with its place in their
 // ranking, or `undefined` when they rank none, so that they're exhausted. An option excluded
-// earlier is passed over. `checkRanking` has made sure that every entry is one of the poll's
-// options, never a group.
+// earlier is passed over. Each ballot is valid, so every entry is one of the poll's options, never a
+// group.
 function nextPlace(
 	{ ranking, at }: Placed,
 	countingFor: ReadonlyMap<OptionIdentifier, unknown>,
@@ -192,30 +171,6 @@ function electedIn(totals: ReadonlyMap<OptionIdentifier, Integer>): OptionIdenti
 		}
 	}
 	return undefined;
-}
-
-// The option a round excludes, the one with the lowest total, and the events that exclude it: a
-// `TieBroken` when two or more share that total, then the `OptionExcluded`.
-function excludedIn(
-	round: number,
-	totals: ReadonlyMap<OptionIdentifier, Integer>,
-	earlier: readonly ReadonlyMap<OptionIdentifier, Integer>[],
-	lotOrder: readonly OptionIdentifier[],
-): { readonly option: OptionIdentifier; readonly events: readonly TraceEvent[] } {
-	const tied = lowestOf(totals);
-	// When two or more options share the lowest total, Tie for last puts them in order, ending with
-	// the one it excludes. An option alone at the lowest total is excluded with no tie-break.
-	const order = tied.size > 1 ? tieForLast(tied, earlier, lotOrder) : [];
-	const [alone] = tied;
-	const option = order.at(-1)?.option ?? alone;
-	if (option === undefined) {
-		throw new RangeError('A count needs at least one option to elect.');
-	}
-	const tieBroken: TraceEvent[] =
-		order.length > 0
-			? [{ type: 'TieBroken', tieBreakPoint: 'tie-for-last', round, choosing: 1, order }]
-			: [];
-	return { option, events: [...tieBroken, { type: 'OptionExcluded', option }] };
 }
 
 // Breaks a tie for last (docs/methods/specs/instant-runoff/1.md, "Tie for last"): the tied options,

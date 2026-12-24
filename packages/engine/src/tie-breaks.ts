@@ -63,3 +63,50 @@ export function electFirst(
 	events.push({ type: 'OptionElected', option: earliest.option });
 	return { events, elected: [earliest.option] };
 }
+
+/** The option a round excludes, and the events that exclude it. */
+export interface Exclusion {
+	/** The option excluded. */
+	readonly option: OptionIdentifier;
+	/** The events that exclude it: a `TieBroken` when there's a tie, then its `OptionExcluded`. */
+	readonly events: readonly TraceEvent[];
+}
+
+/**
+Excludes the option that a round puts last, or, when two or more tie for last, the one that the
+tie-break puts last of them, at the tie-break point Tie for last. A count whose rounds exclude the
+option with the lowest total can end each round this way.
+@param last - The options that the round puts last, such as those with the lowest total.
+@param round - The round, from 1.
+@param breakTie - Puts options that tie in order, best first, each with what settled its place. It's asked only when two or more tie.
+@returns The option excluded, and the events that exclude it.
+@throws A {@link RangeError} when no option is last, so there's none to exclude.
+@example
+```ts
+const { option } = excludeLast(new Set(['alice', 'carol']), 2, (tied) => byLotOrder(tied, ['bob', 'carol', 'alice'])); // 'alice'
+```
+*/
+export function excludeLast(
+	last: ReadonlySet<OptionIdentifier>,
+	round: number,
+	breakTie: (tied: ReadonlySet<OptionIdentifier>) => readonly TieBreakPlace[],
+): Exclusion {
+	const order = last.size > 1 ? breakTie(last) : [];
+	const [alone] = last;
+	const option = order.at(-1)?.option ?? alone;
+	if (option === undefined) {
+		throw new RangeError('A round needs at least one option to exclude.');
+	}
+	const events: TraceEvent[] = [];
+	if (order.length > 0) {
+		events.push({
+			type: 'TieBroken',
+			tieBreakPoint: 'tie-for-last',
+			round,
+			choosing: 1,
+			order,
+		});
+	}
+	events.push({ type: 'OptionExcluded', option });
+	return { option, events };
+}

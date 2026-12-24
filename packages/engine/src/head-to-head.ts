@@ -8,7 +8,7 @@ import type {
 	OptionIdentifier,
 } from '@polledanswer/schemas/trace/1';
 
-import { groupBallots, rankedKey, type RankedBallot } from './ballots.ts';
+import type { IdenticalBallots, RankedBallot } from './ballots.ts';
 import { add, integer, type Integer } from './integer.ts';
 import { writtenTotals } from './totals.ts';
 
@@ -44,19 +44,19 @@ Counts each option's head-to-head count over each other option, as Schulze's, Ra
 Copeland's spec versions 1 each do first (docs/methods/specs/schulze/1.md, "Counting"). A ballot
 ranks one option above another when it ranks the first higher than the second, or ranks the first
 and leaves the second unranked. It ranks neither of two options in one group above the other, nor
-either of two it leaves unranked. It handles each group of ballots that mean the same once.
+either of two it leaves unranked. It handles each group of ballots that mean the same once. It takes
+the ballots as valid, and doesn't check them again.
 @param options - The poll's options, each once, in the order the counts are to follow.
-@param ballots - The poll's ranked ballots.
+@param ballots - The poll's ranked ballots, each valid, in groups that each mean the same.
 @returns Each option's head-to-head count over each other option, `0` included.
-@throws A {@link RangeError} when a ballot ranks an option that isn't one of the poll's, or ranks one twice, rather than counting it some other way (ADR 0013).
 @example
 ```ts
-const counts = countHeadToHead(['alice', 'bob', 'carol'], [['alice'], [['bob', 'carol'], 'alice']]); // new Map([['alice', new Map([['bob', 1n], ['carol', 1n]])], ['bob', new Map([['alice', 1n], ['carol', 0n]])], ['carol', new Map([['alice', 1n], ['bob', 0n]])]])
+const counts = countHeadToHead(['alice', 'bob', 'carol'], [{ ballot: ['alice'], size: 2n }, { ballot: [['bob', 'carol'], 'alice'], size: 1n }]); // new Map([['alice', new Map([['bob', 2n], ['carol', 2n]])], ['bob', new Map([['alice', 1n], ['carol', 0n]])], ['carol', new Map([['alice', 1n], ['bob', 0n]])]])
 ```
 */
 export function countHeadToHead(
 	options: readonly OptionIdentifier[],
-	ballots: readonly RankedBallot[],
+	ballots: readonly IdenticalBallots<RankedBallot, bigint>[],
 ): HeadToHeadCounts {
 	const zero = integer(0);
 	const counts = new Map(
@@ -65,8 +65,9 @@ export function countHeadToHead(
 			return [option, new Map(others.map((other) => [other, zero]))];
 		}),
 	);
-	for (const { ballot, size } of groupBallots(ballots, rankedKey)) {
-		const placeOf = placesOf(ballot, counts);
+	for (const { ballot, size } of ballots) {
+		const ballotCount = integer(size);
+		const placeOf = placesOf(ballot);
 		for (const [option, over] of counts) {
 			const place = placeOf.get(option);
 			if (place === undefined) {
@@ -75,7 +76,7 @@ export function countHeadToHead(
 			for (const [other, count] of over) {
 				const otherPlace = placeOf.get(other);
 				if (otherPlace === undefined || otherPlace > place) {
-					over.set(other, add(count, size));
+					over.set(other, add(count, ballotCount));
 				}
 			}
 		}
@@ -129,24 +130,12 @@ export function defeatsIn<N extends bigint>(counts: HeadToHeadCounts<N>): Defeat
 }
 
 // Each option a ballot ranks, with its place in the ranking, from 0, where options in one group share
-// a place. Refuses an option that isn't the poll's, or one ranked twice, before the count reads any
-// of the ballot (ADR 0013).
-function placesOf(
-	ranking: RankedBallot,
-	pollOptions: ReadonlyMap<OptionIdentifier, unknown>,
-): Map<OptionIdentifier, number> {
+// a place.
+function placesOf(ranking: RankedBallot): Map<OptionIdentifier, number> {
 	const placeOf = new Map<OptionIdentifier, number>();
 	for (const [place, entry] of ranking.entries()) {
 		const ranked = typeof entry === 'string' ? [entry] : entry;
 		for (const option of ranked) {
-			if (!pollOptions.has(option)) {
-				throw new RangeError(
-					`A ballot ranks ${JSON.stringify(option)}, which isn't one of the poll's options.`,
-				);
-			}
-			if (placeOf.has(option)) {
-				throw new RangeError(`A ballot ranks ${JSON.stringify(option)} twice.`);
-			}
 			placeOf.set(option, place);
 		}
 	}

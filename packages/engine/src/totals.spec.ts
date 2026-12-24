@@ -4,10 +4,10 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import type { ScoredBallot } from './ballots.ts';
+import { groupBallots, scoredKey, type ScoredBallot } from './ballots.ts';
 import { sumTotals, totalsComputed, writtenTotals } from './totals.ts';
 
-// Each scored ballot's members, as Score marks them.
+// Each scored ballot's members, as Score marks them, with the ballots grouped as a count groups them.
 function scored(
 	options: readonly string[],
 	ballots: readonly ScoredBallot[],
@@ -15,8 +15,7 @@ function scored(
 ): Map<string, bigint> {
 	return sumTotals({
 		options,
-		ballots,
-		keyOf: JSON.stringify,
+		ballots: groupBallots(ballots, scoredKey),
 		marksOf: (ballot) => Object.entries(ballot),
 		unmarked,
 	});
@@ -38,12 +37,14 @@ describe('sumTotals', () => {
 		]);
 	});
 
-	it('gives the options a ballot leaves unmarked what a function of the ballot gives, once for each group of ballots that mean the same', () => {
+	it('gives the options a ballot leaves unmarked what a function of the ballot gives, once for each group of ballots', () => {
 		const asked: (readonly string[])[] = [];
 		const totals = sumTotals({
 			options: ['alice', 'bob', 'carol'],
-			ballots: [['alice'], ['bob', 'carol'], ['alice']],
-			keyOf: JSON.stringify,
+			ballots: [
+				{ ballot: ['alice'], size: 2n },
+				{ ballot: ['bob', 'carol'], size: 1n },
+			],
 			marksOf: (ballot) => ballot.map((option) => [option, 2] as const),
 			unmarked: (ballot) => {
 				asked.push(ballot);
@@ -66,26 +67,6 @@ describe('sumTotals', () => {
 			['constructor', 1n],
 			['toString', -1n],
 		]);
-	});
-
-	it("refuses a ballot that marks an option that isn't the poll's, rather than skip it", () => {
-		expect(() => scored(['alice'], [{ erin: 1 }])).toThrow(RangeError);
-		expect(() => scored(['alice'], [JSON.parse('{ "__proto__": 1 }') as ScoredBallot])).toThrow(
-			RangeError,
-		);
-	});
-
-	it('refuses a ballot that marks an option twice, rather than count it twice or once', () => {
-		const ballots = [['alice', 'alice']];
-		expect(() => {
-			return sumTotals({
-				options: ['alice', 'bob'],
-				ballots,
-				keyOf: JSON.stringify,
-				marksOf: (ballot) => ballot.map((option) => [option, 1] as const),
-				unmarked: 0,
-			});
-		}).toThrow(RangeError);
 	});
 
 	it('gives the totals that adding up each ballot on its own gives', () => {
@@ -120,8 +101,7 @@ describe('sumTotals', () => {
 		expect(() => {
 			return sumTotals({
 				options: ['alice', 'bob'],
-				ballots: [['alice']],
-				keyOf: JSON.stringify,
+				ballots: [{ ballot: ['alice'], size: 1n }],
 				marksOf: (ballot) => ballot.map((option) => [option, 1] as const),
 				unmarked: () => 0.5,
 			});

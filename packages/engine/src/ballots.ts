@@ -37,12 +37,13 @@ export type GradedBallot = Readonly<Record<OptionIdentifier, string>>;
 /**
 Ballots that mean the same, which a count handles once: one of them, and how many there are.
 @typeParam Ballot - The ballot type's shape.
+@typeParam N - What their number is: an `Integer`, as {@link groupBallots} counts them, or any `bigint`.
 */
-export interface IdenticalBallots<Ballot> {
+export interface IdenticalBallots<Ballot, N extends bigint = Integer> {
 	/** One of the ballots, which stands for them all. */
 	readonly ballot: Ballot;
 	/** How many of the poll's ballots mean the same as it: at least 1. */
-	readonly size: Integer;
+	readonly size: N;
 }
 
 /**
@@ -115,7 +116,21 @@ const isSame = scoredKey({ bob: 0, alice: 5 }) === scoredKey({ alice: 5, bob: 0 
 ```
 */
 export function scoredKey(ballot: ScoredBallot): string {
-	return JSON.stringify(Object.entries(ballot).toSorted(([a], [b]) => byCodeUnits(a, b)));
+	return membersKey(ballot);
+}
+
+/**
+What a graded ballot means, as {@link groupBallots} groups by: the options it grades, each with its
+grade, in an order of their own, so that the order of the ballot's members makes no difference.
+@param ballot - A graded ballot.
+@returns Its key.
+@example
+```ts
+const isSame = gradedKey({ bob: 'Poor', alice: 'Good' }) === gradedKey({ alice: 'Good', bob: 'Poor' }); // true
+```
+*/
+export function gradedKey(ballot: GradedBallot): string {
+	return membersKey(ballot);
 }
 
 /**
@@ -133,6 +148,11 @@ export function rankedKey(ballot: RankedBallot): string {
 	return JSON.stringify(
 		ballot.map((entry) => (typeof entry === 'string' ? entry : entry.toSorted(byCodeUnits))),
 	);
+}
+
+// An object's members, each name with its value, in an order of their own.
+function membersKey(ballot: ScoredBallot | GradedBallot): string {
+	return JSON.stringify(Object.entries(ballot).toSorted(([a], [b]) => byCodeUnits(a, b)));
 }
 
 // Orders two identifiers by their UTF-16 code units. Any fixed order would do for a key, and this one

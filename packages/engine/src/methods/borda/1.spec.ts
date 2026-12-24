@@ -7,16 +7,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	countExample,
+	exampleOptions,
 	fullPreferences,
-	exampleLotOrder as lotOrder,
 	optionalPreferences,
-	exampleOptions as options,
 	repeated,
 	type RankedExamplePoll,
 } from '../../../testing/counting.ts';
 import { declared, elected, tieForFirst, totalled } from '../../../testing/events.ts';
 import type { Count, RankedBallot } from '../../count.ts';
-import { countBorda } from './1.ts';
 
 // Counts a poll with the examples' options and lot order, with optional preferences and no equal
 // rankings, unless it's given its own.
@@ -108,46 +106,13 @@ describe("The Borda count's spec version 1", () => {
 		['one option, below no other', ['carol'], [-1, -1, 3, -1]],
 	])('gives a ballot that ranks %s the points its table gives', (_, ballot, points) => {
 		const { trace } = counted([ballot], { canRankEqually: true });
-		const written = options.map((option, at): [string, string] => [option, String(points[at])]);
+		const written = exampleOptions.map((option, at) => [option, String(points[at])] as const);
 		expect(trace.events[0]).toStrictEqual(totalled(Object.fromEntries(written)));
 	});
 
 	it('elects the only option of a poll with one, with a Borda score of 0', () => {
 		expect(counted([['alice'], ['alice']], { options: ['alice'] })).toStrictEqual(
 			declared('alice', [totalled({ alice: '0' }), elected('alice')]),
-		);
-	});
-});
-
-describe('countBorda', () => {
-	const rules = {
-		method: 'borda',
-		specVersion: 1,
-		parameters: { marked: optionalPreferences, equalRankings: true },
-	} as const;
-
-	it("refuses a ballot that ranks an option that isn't the poll's", () => {
-		const ballots = [['alice'], ['bob', 'erin']];
-		expect(() => countBorda({ rules, options, ballots, lotOrder })).toThrow(
-			`A ballot marks "erin", which isn't one of the poll's options.`,
-		);
-	});
-
-	it.each([
-		['one at a time', ['alice', 'bob', 'alice']],
-		['in a group', ['alice', ['bob', 'alice']]],
-	])(
-		'refuses a ballot that ranks an option twice, %s, rather than count it twice or once',
-		(_, ballot) => {
-			expect(() => countBorda({ rules, options, ballots: [ballot], lotOrder })).toThrow(
-				'A ballot marks "alice" twice.',
-			);
-		},
-	);
-
-	it('refuses a poll with no options', () => {
-		expect(() => countBorda({ rules, options: [], ballots: [], lotOrder: [] })).toThrow(
-			'A count needs at least one option to elect.',
 		);
 	});
 });

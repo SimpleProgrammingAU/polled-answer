@@ -15,56 +15,49 @@ import {
 	type Defeat,
 } from '../../head-to-head.ts';
 import { subtract, type Integer } from '../../integer.ts';
-import type { MethodCount, SpecVersion } from '../../method-count.ts';
-import type { CountInput, RankedPairsRules } from '../../rules.ts';
+import type { SpecVersion } from '../../method-count.ts';
+import type { RankedPairsRules } from '../../rules.ts';
 import { byLotOrder, electFirst } from '../../tie-breaks.ts';
 
 /**
-Counts a poll under Ranked Pairs' spec version 1 (docs/methods/specs/ranked-pairs/1.md). From each
-option's head-to-head count over each other, one option beats another when its count over the other
-is greater, which is a defeat of the other, and the defeat's margin is the first count less the
-second. The defeats are taken from the largest margin to the smallest, and each is kept unless it
-closes a cycle with the defeats kept before it, when it's set aside. Equally strong defeats, those
-with the same margin, are taken together: those that close a cycle with the defeats kept before them
-are set aside, and the rest are all kept unless, all kept, some would close a cycle. Then, at the
-tie-break point Equally strong defeats, the lot order puts their options in order, which orders the
-defeats. The option that no kept defeat beats is elected. Every count only subtracts and compares
-whole numbers of ballots, so it needs no fractions. At its tie-break point Tie for first, the lot
-order alone breaks a tie between two or more options that no kept defeat beats.
-@param input - The poll's rules and options, its ballots, and its lot order.
-@returns The count's events, up to its result, and the option it elects.
-@throws A {@link RangeError} when a ballot ranks an option that isn't one of the poll's, or ranks one twice, rather than counting it some other way (ADR 0013), when the poll has no options, or when the lot order leaves out an option that ties.
+Ranked Pairs' spec version 1 (docs/methods/specs/ranked-pairs/1.md), as the engine counts it: ranked
+ballots, with no parameter fixed or added. From each option's head-to-head count over each other,
+one option beats another when its count over the other is greater, which is a defeat of the other,
+and the defeat's margin is the first count less the second. The defeats are taken from the largest
+margin to the smallest, and each is kept unless it closes a cycle with the defeats kept before it,
+when it's set aside. Equally strong defeats, those with the same margin, are taken together: those
+that close a cycle with the defeats kept before them are set aside, and the rest are all kept
+unless, all kept, some would close a cycle. Then, at the tie-break point Equally strong defeats, the
+lot order puts their options in order, which orders the defeats. The option that no kept defeat
+beats is elected. Every count only subtracts and compares whole numbers of ballots, so it needs no
+fractions. At its tie-break point Tie for first, the lot order alone breaks a tie between two or
+more options that no kept defeat beats.
 @example
 ```ts
-const { elected } = countRankedPairs({ rules: { method: 'ranked-pairs', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, equalRankings: false } }, options: ['alice', 'bob', 'carol'], ballots: [['alice', 'bob'], ['bob', 'carol'], ['carol', 'alice'], ['alice']], lotOrder: ['bob', 'alice', 'carol'] }); // ['alice']
+import { count } from '@polledanswer/engine';
+const { result } = count({ rules: { method: 'ranked-pairs', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, equalRankings: false } }, options: ['alice', 'bob', 'carol'], ballots: [['alice', 'bob'], ['bob', 'carol'], ['carol', 'alice'], ['alice']], lotOrder: ['bob', 'alice', 'carol'] });
+const { elected } = result; // ['alice']
 ```
 */
-export function countRankedPairs({
-	options,
-	ballots,
-	lotOrder,
-}: CountInput<RankedPairsRules>): MethodCount {
-	const counts = countHeadToHead(options, ballots);
-	const kept: Kept = {
-		chains: new Map(options.map((option) => [option, new Set<OptionIdentifier>()])),
-		beaten: new Set(),
-	};
-	const events: TraceEvent[] = [headToHeadCountsComputed(counts)];
-	const groups = byMargin(defeatsIn(counts));
-	for (const [margin, defeats] of groups) {
-		events.push(...takeEquallyStrong(margin, defeats, kept, lotOrder));
-	}
-	const unbeaten = new Set(options.filter((option) => !kept.beaten.has(option)));
-	const electing = electFirst(unbeaten, lotOrder);
-	return { events: [...events, ...electing.events], elected: electing.elected };
-}
-
-/** Ranked Pairs' spec version 1, as the engine counts it: ranked ballots, with no parameter fixed or added. */
 export const rankedPairs1: SpecVersion<RankedPairsRules> = {
 	ballotType: 'ranked',
 	fixedParameters: {},
 	addedParameters: [],
-	count: countRankedPairs,
+	count({ options, ballots, lotOrder }) {
+		const counts = countHeadToHead(options, ballots);
+		const kept: Kept = {
+			chains: new Map(options.map((option) => [option, new Set<OptionIdentifier>()])),
+			beaten: new Set(),
+		};
+		const events: TraceEvent[] = [headToHeadCountsComputed(counts)];
+		const groups = byMargin(defeatsIn(counts));
+		for (const [margin, defeats] of groups) {
+			events.push(...takeEquallyStrong(margin, defeats, kept, lotOrder));
+		}
+		const unbeaten = new Set(options.filter((option) => !kept.beaten.has(option)));
+		const electing = electFirst(unbeaten, lotOrder);
+		return { events: [...events, ...electing.events], elected: electing.elected };
+	},
 };
 
 // The defeats kept so far: the options each option leads to through a chain of them, each defeat's

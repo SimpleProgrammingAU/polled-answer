@@ -2,6 +2,10 @@
 
 Changes to the tally engine, by its `version`. A result records the engine version that counted it, and what an engine version counts never changes ([versioning](../../docs/versioning.md#engine-versions)).
 
+## Unreleased
+
+- `count` checks each ballot once, before it groups those that mean the same, and no voting method's count checks them again. No result, trace or error changes.
+
 ## 0.2.0
 
 - `countedSpecVersions`, which lists each spec version the engine counts, as `{ method, specVersion, ballotType }`, and `BallotTypeId`, the type of its `ballotType`.

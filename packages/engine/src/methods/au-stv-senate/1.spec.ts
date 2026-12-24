@@ -22,7 +22,6 @@ import {
 } from '../../../testing/counting.ts';
 import { declared, elected, excluded, started } from '../../../testing/events.ts';
 import type { Count, RankedBallot } from '../../count.ts';
-import { countAustralianSenateStv } from './1.ts';
 
 // The lot order that each example's seed gives, then the options that only some polls here add.
 const lotOrder = [...exampleLotOrder, 'erin', 'frank'];
@@ -612,45 +611,5 @@ describe("Australian Senate STV's spec version 1", () => {
 			}
 		}
 		expect(reached).toStrictEqual(new Set(declaredPoints));
-	});
-
-	describe('when called directly, without the checks count makes', () => {
-		const rules = {
-			method: 'au-stv-senate',
-			specVersion: 1,
-			parameters: { marked: { min: 1, max: 'all' }, seats: 1 },
-		} as const;
-
-		it.each([
-			['ranks no option', []],
-			['ranks options equally', [['alice', 'bob']]],
-			['ranks an option that is not one of the poll’s', ['alice', 'erin']],
-		])('refuses a ballot that %s, rather than counting it some other way', (_, ballot) => {
-			const input = {
-				rules,
-				options,
-				ballots: [['alice'], ballot as RankedBallot],
-				lotOrder,
-			};
-			expect(() => countAustralianSenateStv(input)).toThrow(RangeError);
-		});
-
-		it.each([0, 1.5])('refuses seats of %s', (seats) => {
-			const input = {
-				rules: { ...rules, parameters: { ...rules.parameters, seats } },
-				options,
-				ballots: [['alice']],
-				lotOrder,
-			};
-			expect(() => countAustralianSenateStv(input)).toThrow(RangeError);
-		});
-
-		it.each([
-			['leaves out an option', ['bob', 'alice', 'carol']],
-			['holds an option twice', ['bob', 'alice', 'carol', 'dave', 'alice']],
-		])('refuses a lot order that %s, rather than breaking a tie without it', (_, order) => {
-			const input = { rules, options, ballots: [['alice']], lotOrder: order };
-			expect(() => countAustralianSenateStv(input)).toThrow(RangeError);
-		});
 	});
 });
