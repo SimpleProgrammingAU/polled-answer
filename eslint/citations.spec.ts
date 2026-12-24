@@ -161,6 +161,28 @@ describe('citations in Markdown', () => {
 		expect(messageIds(text, 'docs/page.md')).toEqual(expected);
 	});
 
+	it.each([
+		['accepts a heading the text has but the saved file lacks', 'docs/guide.md', 'Run', []],
+		[
+			'rejects a heading the saved file has but the text lacks',
+			'docs/guide.md',
+			'Running',
+			['missingHeading'],
+		],
+		["accepts a heading of a file that isn't saved at all", 'docs/page.md', 'Run', []],
+		[
+			"rejects a missing heading of a file that isn't saved at all",
+			'docs/page.md',
+			'Gone',
+			['missingHeading'],
+		],
+	])('%s, cited in the file being linted', (_description, file, heading, expected) => {
+		// The headings as they are being edited: the guide on disk has `Running`, not `Run`, and the
+		// page isn't on disk.
+		const text = source('# Guide', '', '## Run', '', `See ${file}, "${heading}".`);
+		expect(messageIds(text, file)).toEqual(expected);
+	});
+
 	it('reports a missing ADR in a list over two lines of a blockquote at its number', () => {
 		const text = '> See ADRs 0001\n> and 0003.';
 		const messages = lintInFixture(text, 'docs/page.md', { citations: citations(fixtureRoot) });
