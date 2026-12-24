@@ -7,7 +7,7 @@ import manifest from '../package.json' with { type: 'json' };
 import { InvalidInputError } from './invalid-input.ts';
 import type { BallotInput, CountInput, Rules } from './rules.ts';
 import { specVersionOf } from './spec-versions.ts';
-import { ballotChecker, type BallotProblem } from './validity.ts';
+import { ballotChecker, validBallots, type BallotProblem } from './validity.ts';
 
 export type {
 	GradedBallot,
@@ -50,6 +50,7 @@ export {
 } from './methods/au-stv-senate/1-papers.ts';
 export type { BallotProblem, BallotTypeId, ValidityRule } from './validity.ts';
 export { countedSpecVersions, type CountedSpecVersion } from './spec-versions.ts';
+export { InvalidBallotError, type InvalidBallotOptions } from './invalid-ballot.ts';
 export { InvalidInputError, type InvalidInputOptions } from './invalid-input.ts';
 
 /** A count: the result it gives, and the trace that explains it step by step. */
@@ -58,49 +59,6 @@ export interface Count {
 	readonly result: Result;
 	/** The count's events, ending with its result, as trace schema v1 gives them. */
 	readonly trace: Trace;
-}
-
-/** Which of a count's ballots is invalid, and why, as an {@link InvalidBallotError} holds them. */
-export interface InvalidBallotOptions extends ErrorOptions {
-	/** The ballot's place in the count's ballots, counting from 0. */
-	readonly index: number;
-	/** Every rule the ballot breaks, as {@link checkBallot} gives them. */
-	readonly problems: readonly BallotProblem[];
-}
-
-/**
-What a count throws when one of its ballots is invalid, so that it fails rather than counting the
-ballot or skipping it (ADR 0013). It's an {@link InvalidInputError} at the ballot, `/ballots/<index>`,
-whose problems each say where in the ballot they are.
-@example
-```ts
-const error = new InvalidBallotError({ index: 2, problems: [{ rule: 'shape', path: '', message: 'A single-choice ballot is a string, not an array.' }] });
-const { index } = error; // 2
-const { path } = error; // '/ballots/2'
-```
-*/
-export class InvalidBallotError extends InvalidInputError {
-	/** The ballot's place in the count's ballots, counting from 0. */
-	readonly index: number;
-	/** Every rule the ballot breaks, as {@link checkBallot} gives them. */
-	readonly problems: readonly BallotProblem[];
-
-	/**
-	Makes the error for an invalid ballot.
-	@param options - Which ballot it is, and every rule it breaks.
-	*/
-	constructor(options: InvalidBallotOptions) {
-		const why = options.problems.map(({ message }) => message).join(' ');
-		const at = String(options.index);
-		super({
-			...options,
-			path: `/ballots/${at}`,
-			message: `The ballot at index ${at} is invalid. ${why}`,
-		});
-		this.name = 'InvalidBallotError';
-		this.index = options.index;
-		this.problems = options.problems;
-	}
 }
 
 /**
@@ -112,7 +70,7 @@ ballot, as {@link checkBallot} does, and fails on the first that's invalid rathe
 @param input - The poll's rules and options, its ballots, and its lot order.
 @returns The result, and the trace that explains it.
 @throws An {@link InvalidBallotError} when a ballot breaks a rule of its ballot type, with the poll's parameters.
-@throws An {@link InvalidInputError} when the poll has no options, repeats one or has an identifier that's empty or isn't a string, the lot order isn't the poll's options once each, the engine counts no such spec version of the voting method, or the poll's parameters aren't the ones its spec version takes, in the parameter format, saying where in the input.
+@throws An {@link InvalidInputError} when the poll has no options, repeats one or has an identifier that's empty or isn't a string, the lot order isn't the poll's options once each, the ballots aren't an array, the engine counts no such spec version of the voting method, or the poll's parameters aren't the ones its spec version takes, in the parameter format, saying where in the input.
 @throws A {@link RangeError} of any other kind only from a bug in the engine.
 @example
 ```ts
@@ -121,18 +79,18 @@ const { elected } = result; // ['carol']
 ```
 */
 export function count<R extends Rules>(input: CountInput<R>): Count {
-	const { rules, options, ballots, lotOrder } = input;
+	const { rules, options, lotOrder } = input;
 	checkOptions(options);
 	checkLotOrder(options, lotOrder);
 	const specVersion = specVersionOf(rules);
-	const check = ballotChecker({ counted: specVersion, parameters: rules.parameters, options });
-	for (const [index, ballot] of ballots.entries()) {
-		const problems = check(ballot);
-		if (problems.length > 0) {
-			throw new InvalidBallotError({ index, problems });
-		}
-	}
-	const { events, elected } = specVersion.count(input);
+	const { parameters } = rules;
+	const ballots = validBallots({
+		counted: specVersion,
+		parameters,
+		options,
+		ballots: input.ballots,
+	});
+	const { events, elected } = specVersion.count({ rules, options, ballots, lotOrder });
 	const result: Result = { engineVersion: manifest.version, elected };
 	return {
 		result,

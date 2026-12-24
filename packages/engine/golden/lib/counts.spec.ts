@@ -5,12 +5,10 @@
 
 import { describe, expect, it } from 'vitest';
 
-import type { CountValue, RankedBallot } from '../../src/count.ts';
+import { countExample, optionalPreferences as marked, repeated } from '../../testing/counting.ts';
 import {
-	countGolden,
 	defeatsIn,
 	defeatsTaken,
-	eventsOf,
 	headToHeadCountsIn,
 	headToHeadCountsOf,
 	roundsIn,
@@ -20,12 +18,7 @@ import {
 	type Beat,
 } from './counts.ts';
 
-const marked: CountValue = { min: 1, max: 'all' };
 const options = ['alice', 'bob', 'carol'];
-
-function repeated(ballot: RankedBallot, times: number): RankedBallot[] {
-	return Array.from({ length: times }, () => ballot);
-}
 
 // Alice beats Bob 5–2 and Carol 4–3, and Bob beats Carol 6–1. Borda gives Alice 4, Bob 2 and Carol −6.
 const ballots = [
@@ -39,15 +32,13 @@ const beats: readonly Beat[] = [
 	['bob', 'carol', 6, 1],
 ];
 
-describe('countGolden', () => {
-	it('counts a poll with the lot order of the worked examples', () => {
-		const counted = countGolden(
+describe('totalsIn', () => {
+	it("gives a Borda count's scores as scoresOf writes them", () => {
+		const counted = countExample(
 			{ method: 'borda', specVersion: 1, parameters: { marked, equalRankings: false } },
-			options,
 			ballots,
+			{ options },
 		);
-		expect(counted.result.elected).toStrictEqual(['alice']);
-		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(totalsIn(counted)).toStrictEqual(
 			scoresOf([
 				['alice', 4],
@@ -81,10 +72,10 @@ describe('headToHeadCountsOf', () => {
 	});
 
 	it("matches a count's", () => {
-		const counted = countGolden(
+		const counted = countExample(
 			{ method: 'schulze', specVersion: 1, parameters: { marked, equalRankings: false } },
-			options,
 			ballots,
+			{ options },
 		);
 		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(options, beats));
 	});
@@ -107,14 +98,14 @@ describe('defeatsTaken', () => {
 	});
 
 	it("matches a Ranked Pairs count's", () => {
-		const counted = countGolden(
+		const counted = countExample(
 			{
 				method: 'ranked-pairs',
 				specVersion: 1,
 				parameters: { marked, equalRankings: false },
 			},
-			options,
 			ballots,
+			{ options },
 		);
 		expect(defeatsIn(counted)).toStrictEqual(defeatsTaken(beats));
 		expect(defeatsIn(counted)).toStrictEqual([
@@ -146,10 +137,10 @@ describe('roundsOf', () => {
 	});
 
 	it("matches an instant-runoff count's", () => {
-		const counted = countGolden(
+		const counted = countExample(
 			{ method: 'instant-runoff', specVersion: 1, parameters: { marked } },
-			options,
 			[...repeated(['alice'], 3), ...repeated(['bob', 'alice'], 3), ['carol', 'bob']],
+			{ options },
 		);
 		expect(roundsIn(counted)).toStrictEqual(
 			roundsOf([

@@ -6,7 +6,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { count, type CountInput, type RankedBallot } from '../src/count.ts';
+import type { CountInput, RankedBallot } from '../src/count.ts';
+import { countAndCheckTrace } from '../testing/counting.ts';
 import { polls, type OpenRankedRules } from './lib/polls.ts';
 
 // Polls under each voting method that counts ranked ballots and whose spec version 1 fixes neither
@@ -25,7 +26,7 @@ describe('Australian Senate STV counts', () => {
 		fc.assert(
 			fc.property(polls['au-stv-senate/1'], (input) => {
 				const ballots = BigInt(input.ballots.length);
-				for (const event of count(input).trace.events) {
+				for (const event of countAndCheckTrace(input).trace.events) {
 					if (event.type !== 'TotalsComputed') {
 						continue;
 					}
@@ -44,7 +45,7 @@ describe('Australian Senate STV counts', () => {
 	it('elect as many options as there are seats, or every option when there are no more, each once', () => {
 		fc.assert(
 			fc.property(polls['au-stv-senate/1'], (input) => {
-				const { elected } = count(input).result;
+				const { elected } = countAndCheckTrace(input).result;
 				const { seats } = input.rules.parameters;
 				expect(elected).toHaveLength(Math.min(seats, input.options.length));
 				const distinct = new Set(elected);
@@ -96,7 +97,7 @@ describe('Schulze strengths', () => {
 					);
 					expected.set(from, Object.fromEntries(row));
 				}
-				const strengths = count(input).trace.events.find(
+				const strengths = countAndCheckTrace(input).trace.events.find(
 					({ type }) => type === 'StrengthsComputed',
 				);
 				const event = {
@@ -127,7 +128,7 @@ describe('head-to-head counts', () => {
 						);
 						expected.set(option, Object.fromEntries(row));
 					}
-					const [first] = count(input).trace.events;
+					const [first] = countAndCheckTrace(input).trace.events;
 					const event = {
 						type: 'HeadToHeadCountsComputed',
 						headToHeadCounts: Object.fromEntries(expected),
@@ -144,7 +145,9 @@ describe('head-to-head counts', () => {
 // The totals of a count whose trace has one `TotalsComputed`: the Borda scores, or the Copeland
 // scores.
 function totalsOf(input: CountInput): Readonly<Record<string, string>> {
-	const event = count(input).trace.events.find(({ type }) => type === 'TotalsComputed');
+	const event = countAndCheckTrace(input).trace.events.find(
+		({ type }) => type === 'TotalsComputed',
+	);
 	if (event?.type !== 'TotalsComputed') {
 		throw new Error("The count's trace has no TotalsComputed.");
 	}

@@ -3,12 +3,11 @@
 
 // The golden test of the Glasgow City Council election, Govan, 2007 (docs/methods/datasets.md): its ballots, as PrefLib's file gives them, counted as an election of one under each spec version that names it, against what that spec version's Golden datasets section records. Its three leading options go round in a cycle, so it's the one golden poll that reaches a tie-break point, under Copeland, which the worked examples' seed breaks.
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
-import { readText } from '../../../scripts/lib/workspace.ts';
-import type { CountValue, RankedBallot } from '../src/count.ts';
+import type { Count, RankedBallot } from '../src/count.ts';
+import { countAndCheckTrace } from '../testing/counting.ts';
 import {
-	countGolden,
 	defeatsIn,
 	defeatsTaken,
 	eventsOf,
@@ -19,15 +18,13 @@ import {
 	type Beat,
 } from './lib/counts.ts';
 import { goldenFile } from './lib/files.ts';
-import { goldenTests, type SpecVersionKey } from './lib/golden-tests.ts';
+import { goldenBallotSet } from './lib/golden-ballots.ts';
+import { goldenTests, type GoldenKey } from './lib/golden-tests.ts';
 import { lotOf, workedExamplesSeed } from './lib/lot-order.ts';
-import { preflibBallots, readPreflib, type PreflibFile } from './lib/preflib.ts';
 
 const golden = goldenTests['glasgow-city-council-election-govan-2007'];
 const { dataset, specVersions } = golden;
 const [ballotsFile] = golden.files;
-
-const parameters = { marked: { min: 1, max: 'all' } as CountValue, equalRankings: false };
 
 // The head-to-head counts, which Schulze's, Ranked Pairs' and Copeland's spec versions 1 each give in their Golden datasets sections.
 const beats: readonly Beat[] = [
@@ -135,21 +132,10 @@ const bordaScores = [
 	['Alan L Hughes', -18_234],
 ] as const;
 
-// The poll, once its file is read.
-const poll = {
-	file: { alternatives: [], lines: [] } as PreflibFile,
-	options: [] as readonly string[],
-	ballots: [] as RankedBallot[],
-};
-
-async function readPoll(): Promise<typeof poll> {
-	const file = readPreflib(readText(await goldenFile(dataset, ballotsFile)));
-	return { file, options: file.alternatives, ballots: preflibBallots(file) };
-}
-
-beforeAll(async () => {
-	Object.assign(poll, await readPoll());
-});
+// Each test that asks for the ballot set gets the same one, whose file is read once.
+const it = test.extend('ballotSet', { scope: 'file' }, async () =>
+	goldenBallotSet(dataset, await goldenFile(dataset, ballotsFile)),
+);
 
 // Whether a ballot ranks each option at most once, as the Conversion says every ballot does.
 function hasNoOptionTwice(ballot: RankedBallot): boolean {
@@ -157,14 +143,12 @@ function hasNoOptionTwice(ballot: RankedBallot): boolean {
 	return ranked.size === ballot.length;
 }
 
-const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
-	'schulze/1': () => {
-		const counted = countGolden(
-			{ method: 'schulze', specVersion: 1, parameters },
-			poll.options,
-			poll.ballots,
-		);
-		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(poll.options, beats));
+// What each spec version's count of the poll is to give.
+const checks: Readonly<
+	Record<GoldenKey<typeof dataset>, (counted: Count, options: readonly string[]) => void>
+> = {
+	'schulze/1': (counted, options) => {
+		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(options, beats));
 		const [computed] = eventsOf(counted, 'StrengthsComputed');
 		for (const [over, under, winnerCount, loserCount] of strengths) {
 			expect(computed?.strengths[over]?.[under]).toStrictEqual({
@@ -175,26 +159,16 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['John Flanagan']);
 	},
-	'ranked-pairs/1': () => {
-		const counted = countGolden(
-			{ method: 'ranked-pairs', specVersion: 1, parameters },
-			poll.options,
-			poll.ballots,
-		);
-		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(poll.options, beats));
+	'ranked-pairs/1': (counted, options) => {
+		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(options, beats));
 		expect(defeatsIn(counted)).toStrictEqual(
 			defeatsTaken(beats, [['Allison Hunter', 'Stephen Dornan']]),
 		);
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Stephen Dornan']);
 	},
-	'copeland/1': () => {
-		const counted = countGolden(
-			{ method: 'copeland', specVersion: 1, parameters },
-			poll.options,
-			poll.ballots,
-		);
-		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(poll.options, beats));
+	'copeland/1': (counted, options) => {
+		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(options, beats));
 		expect(totalsIn(counted)).toStrictEqual(scoresOf(copelandScores));
 		for (const [option, lot] of lots) {
 			expect(lotOf(workedExamplesSeed, option)).toBe(lot);
@@ -209,12 +183,7 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 		]);
 		expect(counted.result.elected).toStrictEqual(['Stephen Dornan']);
 	},
-	'borda/1': () => {
-		const counted = countGolden(
-			{ method: 'borda', specVersion: 1, parameters },
-			poll.options,
-			poll.ballots,
-		);
+	'borda/1': (counted) => {
 		expect(totalsIn(counted)).toStrictEqual(scoresOf(bordaScores));
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Allison Hunter']);
@@ -222,23 +191,22 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 };
 
 describe(dataset, () => {
-	it('reads its ballots as the Conversion says', () => {
-		expect(poll.ballots.length).toBe(9560);
-		expect(poll.file.lines.length).toBe(2306);
-		expect(poll.ballots.filter((ballot) => ballot.length === poll.options.length).length).toBe(
-			369,
+	it('reads its ballots as the Conversion says', ({ ballotSet }) => {
+		const { options, ballots, read } = ballotSet;
+		expect(ballots.length).toBe(9560);
+		expect(read.lines.length).toBe(2306);
+		expect(ballots.filter((ballot) => ballot.length === options.length).length).toBe(369);
+		expect(ballots.every((ballot) => ballot.every((entry) => typeof entry === 'string'))).toBe(
+			true,
 		);
-		expect(
-			poll.ballots.every((ballot) => ballot.every((entry) => typeof entry === 'string')),
-		).toBe(true);
-		expect(poll.ballots.every((ballot) => hasNoOptionTwice(ballot))).toBe(true);
+		expect(ballots.every((ballot) => hasNoOptionTwice(ballot))).toBe(true);
 	});
 
 	it('is counted under every spec version that names it, and no other', () => {
 		expect(Object.keys(checks)).toStrictEqual([...specVersions]);
 	});
 
-	it.each(specVersions)('gives %s its expected result', (key) => {
-		checks[key]?.();
+	it.for(specVersions)('gives %s its expected result', (key, { ballotSet }) => {
+		checks[key](countAndCheckTrace(ballotSet.pollUnder(key)), ballotSet.options);
 	});
 });

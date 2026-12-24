@@ -5,29 +5,26 @@
 
 import type {
 	BallotsTransferred,
-	OptionElected,
-	OptionExcluded,
 	QuotaComputed,
-	RoundStarted,
 	TieBreakPlace,
 	TieBroken,
 	TotalsComputed,
 } from '@polledanswer/schemas/trace/1';
-import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json' };
-import { Ajv2020 } from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 
 import specVersion from '../../../../../docs/methods/specs/au-stv-senate/1.json' with { type: 'json' };
-import manifest from '../../../package.json' with { type: 'json' };
-import { count, type Count, type RankedBallot } from '../../count.ts';
-import { countAustralianSenateStv } from './1.ts';
+import {
+	countExample,
+	exampleLotOrder,
+	optionalPreferences,
+	exampleOptions as options,
+	repeated,
+} from '../../../testing/counting.ts';
+import { declared, elected, excluded, started } from '../../../testing/events.ts';
+import type { Count, RankedBallot } from '../../count.ts';
 
-const ajv = new Ajv2020({ strict: true, allErrors: true });
-const validTrace = ajv.compile(traceSchema);
-
-const options = ['alice', 'bob', 'carol', 'dave'];
 // The lot order that each example's seed gives, then the options that only some polls here add.
-const lotOrder = ['bob', 'alice', 'carol', 'dave', 'erin', 'frank'];
+const lotOrder = [...exampleLotOrder, 'erin', 'frank'];
 
 // Counts a poll that fills `seats`, with optional preferences, the examples' options unless it's
 // given its own, and their lot order.
@@ -36,32 +33,17 @@ function counted(
 	ballots: readonly RankedBallot[],
 	pollOptions: readonly string[] = options,
 ): Count {
-	const result = count({
-		rules: {
-			method: 'au-stv-senate',
-			specVersion: 1,
-			parameters: { marked: { min: 1, max: 'all' }, seats },
-		},
+	const parameters = { marked: optionalPreferences, seats };
+	return countExample({ method: 'au-stv-senate', specVersion: 1, parameters }, ballots, {
 		options: pollOptions,
-		ballots,
 		lotOrder: lotOrder.filter((option) => pollOptions.includes(option)),
 	});
-	expect(validTrace(result.trace), JSON.stringify(validTrace.errors)).toBe(true);
-	return result;
 }
 
-function repeated(ballot: RankedBallot, times: number): RankedBallot[] {
-	return Array.from({ length: times }, () => ballot);
-}
-
-// The trace's events, each built from what a worked example's tables and steps give it.
+// The events that only this voting method writes, or writes in its own way.
 
 function quota(votes: string): QuotaComputed {
 	return { type: 'QuotaComputed', quota: votes };
-}
-
-function started(round: number): RoundStarted {
-	return { type: 'RoundStarted', round };
 }
 
 function transferred(
@@ -92,28 +74,6 @@ function tie(
 		round,
 		choosing: tieBreakPoint === 'tie-in-the-order-of-election' ? order.length : 1,
 		order: order.map(([option, settledBy]) => ({ option, settledBy })),
-	};
-}
-
-function excluded(option: string): OptionExcluded {
-	return { type: 'OptionExcluded', option };
-}
-
-function elected(option: string): OptionElected {
-	return { type: 'OptionElected', option };
-}
-
-const engineVersion = manifest.version;
-
-// A count's result and trace, which ends with its result.
-function declared(winners: readonly string[], events: Count['trace']['events']): Count {
-	const result = { engineVersion, elected: winners };
-	return {
-		result,
-		trace: {
-			schema: 'https://polledanswer.com/schemas/trace/1',
-			events: [...events, { type: 'ResultDeclared', result }],
-		},
 	};
 }
 
@@ -651,45 +611,5 @@ describe("Australian Senate STV's spec version 1", () => {
 			}
 		}
 		expect(reached).toStrictEqual(new Set(declaredPoints));
-	});
-
-	describe('when called directly, without the checks count makes', () => {
-		const rules = {
-			method: 'au-stv-senate',
-			specVersion: 1,
-			parameters: { marked: { min: 1, max: 'all' }, seats: 1 },
-		} as const;
-
-		it.each([
-			['ranks no option', []],
-			['ranks options equally', [['alice', 'bob']]],
-			['ranks an option that is not one of the poll’s', ['alice', 'erin']],
-		])('refuses a ballot that %s, rather than counting it some other way', (_, ballot) => {
-			const input = {
-				rules,
-				options,
-				ballots: [['alice'], ballot as RankedBallot],
-				lotOrder,
-			};
-			expect(() => countAustralianSenateStv(input)).toThrow(RangeError);
-		});
-
-		it.each([0, 1.5])('refuses seats of %s', (seats) => {
-			const input = {
-				rules: { ...rules, parameters: { ...rules.parameters, seats } },
-				options,
-				ballots: [['alice']],
-				lotOrder,
-			};
-			expect(() => countAustralianSenateStv(input)).toThrow(RangeError);
-		});
-
-		it.each([
-			['leaves out an option', ['bob', 'alice', 'carol']],
-			['holds an option twice', ['bob', 'alice', 'carol', 'dave', 'alice']],
-		])('refuses a lot order that %s, rather than breaking a tie without it', (_, order) => {
-			const input = { rules, options, ballots: [['alice']], lotOrder: order };
-			expect(() => countAustralianSenateStv(input)).toThrow(RangeError);
-		});
 	});
 });

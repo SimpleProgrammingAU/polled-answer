@@ -3,6 +3,21 @@
 
 import type { OptionIdentifier } from '@polledanswer/schemas/trace/1';
 
+import {
+	gradedKey,
+	groupBallots,
+	multiChoiceKey,
+	rankedKey,
+	scoredKey,
+	singleChoiceKey,
+	type GradedBallot,
+	type IdenticalBallots,
+	type MultiChoiceBallot,
+	type RankedBallot,
+	type ScoredBallot,
+	type SingleChoiceBallot,
+} from './ballots.ts';
+import { InvalidBallotError } from './invalid-ballot.ts';
 import { InvalidInputError } from './invalid-input.ts';
 
 /** A ballot type's identifier, as ballot types version 1's `1.json` gives it. */
@@ -129,6 +144,67 @@ export function ballotChecker({
 }
 
 /**
+A poll's ballots, every one of them valid, in groups that each mean the same. Only
+{@link validBallots} makes them, so a spec version's count, which takes them, never meets an invalid
+ballot, and never checks for one (ADR 0013).
+@typeParam Ballot - The ballot type's shape.
+*/
+export type ValidBallots<Ballot> = readonly IdenticalBallots<Ballot>[] & {
+	/** Only in the type, never at runtime: what keeps ballots that nothing has checked from passing as {@link ValidBallots}. */
+	readonly validBallotsBrand: never;
+};
+
+/**
+What {@link validBallots} checks, and what it checks them against.
+@typeParam Ballot - The ballot type's shape.
+*/
+export interface ValidBallotsInput<Ballot> extends CheckerInput {
+	/** The poll's ballots. */
+	readonly ballots: readonly Ballot[];
+}
+
+/**
+Checks every one of a poll's ballots, as {@link ballotChecker} does, then groups those that mean the
+same, as their ballot type says, for the poll's spec version to count each group once. It checks them
+all before it groups any, and refuses the first that's invalid.
+@typeParam Ballot - The ballot type's shape.
+@param input - The poll's ballots, the ballots its spec version counts, and its parameters and options.
+@returns Each group of ballots that mean the same, once, in the order in which each first appears.
+@throws An {@link InvalidBallotError} when a ballot breaks a rule of its ballot type, for the first that does.
+@throws An {@link InvalidInputError} when the poll's parameters aren't the ones its spec version takes, as {@link ballotChecker} says, or its ballots aren't an array.
+@throws A {@link RangeError} when the spec version fixes a parameter that the ballot type doesn't take, which is a bug in the engine.
+@example
+```ts
+const groups = validBallots({ counted: { ballotType: 'multi-choice', fixedParameters: {}, addedParameters: [] }, parameters: { marked: { min: 1, max: 'all' } }, options: ['alice', 'bob'], ballots: [['bob', 'alice'], ['bob'], ['alice', 'bob']] }); // [{ ballot: ['bob', 'alice'], size: 2n }, { ballot: ['bob'], size: 1n }]
+```
+*/
+export function validBallots<Ballot>({
+	ballots,
+	...against
+}: ValidBallotsInput<Ballot>): ValidBallots<Ballot> {
+	checkEvery(ballots, ballotChecker(against));
+	// Each ballot has just been checked to be its ballot type's shape, which is what this takes.
+	const keyOf = ballotTypes[against.counted.ballotType].keyOf as (ballot: Ballot) => string;
+	const groups: readonly IdenticalBallots<Ballot>[] = groupBallots(ballots, keyOf);
+	return groups as ValidBallots<Ballot>;
+}
+
+// Refuses the first of a poll's ballots that's invalid, and ballots that aren't an array: a Map's
+// entries, which this would check, aren't what iterating it gives, which would then be grouped.
+function checkEvery(ballots: unknown, check: ReturnType<typeof ballotChecker>): void {
+	if (!isList(ballots)) {
+		const message = `A poll's ballots are an array, not ${kindOf(ballots)}.`;
+		throw new InvalidInputError({ path: '/ballots', message });
+	}
+	for (const [index, ballot] of ballots.entries()) {
+		const problems = check(ballot);
+		if (problems.length > 0) {
+			throw new InvalidBallotError({ index, problems });
+		}
+	}
+}
+
+/**
 The parameters a ballot type takes, in the order ballot types version 1's `1.json` lists them.
 @param ballotType - Which of version 1's five ballot types.
 @returns Each parameter's identifier.
@@ -144,12 +220,23 @@ export function parametersOf(ballotType: BallotTypeId): readonly ParameterId[] {
 // The verb a message uses for a ballot of a ballot type marking an option.
 type Verb = 'marks' | 'selects' | 'ranks' | 'scores' | 'grades';
 
+// Each ballot type's ballots, once a check has found them valid.
+interface Ballots {
+	readonly 'single-choice': SingleChoiceBallot;
+	readonly 'multi-choice': MultiChoiceBallot;
+	readonly ranked: RankedBallot;
+	readonly scored: ScoredBallot;
+	readonly graded: GradedBallot;
+}
+
 // A ballot type as a check reads it: the parameters it takes, in its `1.json`'s order, the verb
-// for marking an option, and its shape, from the poll's parameters.
-interface BallotType {
+// for marking an option, its shape, from the poll's parameters, and what a valid ballot means, as a
+// key that it shares exactly with the ballots that mean the same.
+interface BallotType<Ballot> {
 	readonly parameters: readonly ParameterId[];
 	readonly verb: Verb;
 	readonly shape: (read: (id: ParameterId) => unknown) => Shape;
+	readonly keyOf: (ballot: Ballot) => string;
 }
 
 // What a ballot of a ballot type is, and how a check reads what it holds besides the identifiers
@@ -169,16 +256,18 @@ type Shape =
 type Problem = Omit<BallotProblem, 'path'>;
 
 // Each ballot type of ballot types version 1, by its identifier.
-const ballotTypes: Readonly<Record<BallotTypeId, BallotType>> = {
+const ballotTypes: { readonly [Id in BallotTypeId]: BallotType<Ballots[Id]> } = {
 	'single-choice': {
 		parameters: [],
 		verb: 'marks',
 		shape: () => ({ holds: 'string' }),
+		keyOf: singleChoiceKey,
 	},
 	'multi-choice': {
 		parameters: ['marked'],
 		verb: 'selects',
 		shape: () => ({ holds: 'array', entry: checkNonIdentifier }),
+		keyOf: multiChoiceKey,
 	},
 	ranked: {
 		parameters: ['marked', 'equalRankings'],
@@ -192,6 +281,7 @@ const ballotTypes: Readonly<Record<BallotTypeId, BallotType>> = {
 				},
 			};
 		},
+		keyOf: rankedKey,
 	},
 	scored: {
 		parameters: ['marked', 'scale'],
@@ -203,6 +293,7 @@ const ballotTypes: Readonly<Record<BallotTypeId, BallotType>> = {
 				value: (option, score) => scoreProblem(option, score, scale),
 			};
 		},
+		keyOf: scoredKey,
 	},
 	graded: {
 		parameters: ['marked', 'grades'],
@@ -214,6 +305,7 @@ const ballotTypes: Readonly<Record<BallotTypeId, BallotType>> = {
 				value: (option, grade) => gradeProblem(option, grade, grades),
 			};
 		},
+		keyOf: gradedKey,
 	},
 };
 

@@ -10,8 +10,8 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { readText } from '../../../scripts/lib/workspace.ts';
-import { count } from '../src/count.ts';
 import { specVersions } from '../src/spec-versions.ts';
+import { countAndCheckTrace } from '../testing/counting.ts';
 import {
 	sincerePolls,
 	type Preferences,
@@ -92,7 +92,7 @@ describe('the voting criteria', () => {
 			fc.property(generator, ({ input, preferences }) => {
 				const allowed = criterion(input.options, preferences);
 				fc.pre(allowed !== undefined);
-				const { elected } = count(input).result;
+				const { elected } = countAndCheckTrace(input).result;
 				expect(elected).toHaveLength(1);
 				expect([...allowed]).toContain(elected[0]);
 			}),

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { byLotOrder, electFirst } from './tie-breaks.ts';
+import { byLotOrder, electFirst, excludeLast } from './tie-breaks.ts';
 
 // The lot order that the tie-break framework's worked example draws from its seed (docs/methods/tie-breaks/1.md, "Worked example").
 const lotOrder = ['bob', 'alice', 'carol', 'dave'];
@@ -53,6 +53,34 @@ describe('electFirst', () => {
 	it('refuses when no option is first, since there is none to elect', () => {
 		expect(() => electFirst(new Set(), lotOrder)).toThrow(
 			'A count needs at least one option to elect.',
+		);
+	});
+});
+
+describe('excludeLast', () => {
+	it('excludes the only option last, with no tie-break', () => {
+		expect(
+			excludeLast(new Set(['carol']), 1, () => {
+				throw new Error('There is no tie to break.');
+			}),
+		).toStrictEqual({ option: 'carol', events: [{ type: 'OptionExcluded', option: 'carol' }] });
+	});
+
+	it('excludes the one the tie-break puts last of two or more tied for last, after the TieBroken', () => {
+		const tied = new Set(['alice', 'carol', 'dave']);
+		const order = byLotOrder(tied, lotOrder);
+		expect(excludeLast(tied, 2, (options) => byLotOrder(options, lotOrder))).toStrictEqual({
+			option: 'dave',
+			events: [
+				{ type: 'TieBroken', tieBreakPoint: 'tie-for-last', round: 2, choosing: 1, order },
+				{ type: 'OptionExcluded', option: 'dave' },
+			],
+		});
+	});
+
+	it('refuses when no option is last, since there is none to exclude', () => {
+		expect(() => excludeLast(new Set(), 1, () => [])).toThrow(
+			'A round needs at least one option to exclude.',
 		);
 	});
 });

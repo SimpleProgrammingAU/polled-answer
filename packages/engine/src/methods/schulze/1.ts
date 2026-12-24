@@ -15,54 +15,50 @@ import {
 	type Defeat,
 	type HeadToHeadCounts,
 } from '../../head-to-head.ts';
-import type { MethodCount, SpecVersion } from '../../method-count.ts';
-import type { CountInput, SchulzeRules } from '../../rules.ts';
+import type { SpecVersion } from '../../method-count.ts';
+import type { SchulzeRules } from '../../rules.ts';
 import { electFirst } from '../../tie-breaks.ts';
 
 /**
-Counts a poll under Schulze's spec version 1 (docs/methods/specs/schulze/1.md). From each option's
-head-to-head count over each other, one option beats another when its count over the other is
-greater, which is a defeat of the other. One defeat is stronger than another when its winner's count
-is greater, or, when those are equal, when its loser's count is smaller. An option's strength over
-another is that of its strongest path of defeats to it, a path being as strong as its weakest
-defeat, or nothing when it has none. Each option whose strength over every other is at least as
-strong as that one's over it is a potential winner. Every count only compares whole numbers of
-ballots, so it needs no fractions. At its tie-break point Tie for first, the lot order alone breaks
-a tie between two or more potential winners.
-@param input - The poll's rules and options, its ballots, and its lot order.
-@returns The count's events, up to its result, and the option it elects.
-@throws A {@link RangeError} when a ballot ranks an option that isn't one of the poll's, or ranks one twice, rather than counting it some other way (ADR 0013), when the poll has no options, or when the lot order leaves out a potential winner.
+Schulze's spec version 1 (docs/methods/specs/schulze/1.md), as the engine counts it: ranked ballots,
+with no parameter fixed or added. From each option's head-to-head count over each other, one option
+beats another when its count over the other is greater, which is a defeat of the other. One defeat
+is stronger than another when its winner's count is greater, or, when those are equal, when its
+loser's count is smaller. An option's strength over another is that of its strongest path of defeats
+to it, a path being as strong as its weakest defeat, or nothing when it has none. Each option whose
+strength over every other is at least as strong as that one's over it is a potential winner. Every
+count only compares whole numbers of ballots, so it needs no fractions. At its tie-break point Tie
+for first, the lot order alone breaks a tie between two or more potential winners.
 @example
 ```ts
-const { elected } = countSchulze({ rules: { method: 'schulze', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, equalRankings: false } }, options: ['alice', 'bob', 'carol'], ballots: [['alice', 'bob'], ['bob', 'carol'], ['carol', 'alice'], ['alice']], lotOrder: ['bob', 'alice', 'carol'] }); // ['alice']
+import { count } from '@polledanswer/engine';
+const { result } = count({ rules: { method: 'schulze', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, equalRankings: false } }, options: ['alice', 'bob', 'carol'], ballots: [['alice', 'bob'], ['bob', 'carol'], ['carol', 'alice'], ['alice']], lotOrder: ['bob', 'alice', 'carol'] });
+const { elected } = result; // ['alice']
 ```
 */
-export function countSchulze({
-	options,
-	ballots,
-	lotOrder,
-}: CountInput<SchulzeRules>): MethodCount {
-	const counts = countHeadToHead(options, ballots);
-	const strengths = strengthsOf(counts);
-	const potential = new Set<OptionIdentifier>();
-	for (const [option, over] of counts) {
-		if (isPotentialWinner(option, over.keys(), strengths)) {
-			potential.add(option);
-		}
-	}
-	const { events, elected } = electFirst(potential, lotOrder);
-	return {
-		events: [headToHeadCountsComputed(counts), strengthsComputed(counts, strengths), ...events],
-		elected,
-	};
-}
-
-/** Schulze's spec version 1, as the engine counts it: ranked ballots, with no parameter fixed or added. */
 export const schulze1: SpecVersion<SchulzeRules> = {
 	ballotType: 'ranked',
 	fixedParameters: {},
 	addedParameters: [],
-	count: countSchulze,
+	count({ options, ballots, lotOrder }) {
+		const counts = countHeadToHead(options, ballots);
+		const strengths = strengthsOf(counts);
+		const potential = new Set<OptionIdentifier>();
+		for (const [option, over] of counts) {
+			if (isPotentialWinner(option, over.keys(), strengths)) {
+				potential.add(option);
+			}
+		}
+		const { events, elected } = electFirst(potential, lotOrder);
+		return {
+			events: [
+				headToHeadCountsComputed(counts),
+				strengthsComputed(counts, strengths),
+				...events,
+			],
+			elected,
+		};
+	},
 };
 
 // Each option's strength over each other option to which it has a path of defeats: the weakest

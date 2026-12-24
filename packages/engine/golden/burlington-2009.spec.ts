@@ -3,18 +3,12 @@
 
 // The golden test of the Burlington mayoral election, 2009 (docs/methods/datasets.md): its ballots, converted as its Conversion says, counted under each spec version that names it, against what that spec version's Golden datasets section records.
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
-import { readText } from '../../../scripts/lib/workspace.ts';
-import type { CountValue, RankedBallot } from '../src/count.ts';
+import type { Count, RankedBallot } from '../src/count.ts';
+import { countAndCheckTrace } from '../testing/counting.ts';
+import { burlingtonBallot, burlingtonContinuing } from './lib/burlington.ts';
 import {
-	burlingtonBallot,
-	burlingtonContinuing,
-	burlingtonPoll,
-	type BurlingtonPoll,
-} from './lib/burlington.ts';
-import {
-	countGolden,
 	defeatsIn,
 	defeatsTaken,
 	eventsOf,
@@ -28,14 +22,13 @@ import {
 	type RoundsRow,
 } from './lib/counts.ts';
 import { goldenFile } from './lib/files.ts';
-import { goldenTests, type SpecVersionKey } from './lib/golden-tests.ts';
+import { goldenBallotSet } from './lib/golden-ballots.ts';
+import { goldenTests, type GoldenKey } from './lib/golden-tests.ts';
 import type { PreflibRanking } from './lib/preflib.ts';
 
 const golden = goldenTests['burlington-mayoral-election-2009'];
 const { dataset, specVersions } = golden;
 const [ballotsFile] = golden.files;
-
-const marked: CountValue = { min: 1, max: 'all' };
 
 // The six grouped rankings, in the file's order, and what each converts to, as the golden dataset's Conversion's table gives it.
 const grouped: readonly (readonly [PreflibRanking, RankedBallot | undefined])[] = [
@@ -109,26 +102,16 @@ const bordaScores = [
 	['Write-In', -27_613],
 ] as const;
 
-// The poll, once its file is read.
-const poll: BurlingtonPoll = {
-	file: { alternatives: [], lines: [] },
-	options: [],
-	ballots: [],
-	informal: 0,
-};
+// Each test that asks for the ballot set gets the same one, whose file is read once.
+const it = test.extend('ballotSet', { scope: 'file' }, async () =>
+	goldenBallotSet(dataset, await goldenFile(dataset, ballotsFile)),
+);
 
-beforeAll(async () => {
-	const file = await goldenFile(dataset, ballotsFile);
-	Object.assign(poll, burlingtonPoll(readText(file)));
-});
-
-const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
-	'instant-runoff/1': () => {
-		const counted = countGolden(
-			{ method: 'instant-runoff', specVersion: 1, parameters: { marked } },
-			poll.options,
-			poll.ballots,
-		);
+// What each spec version's count of the poll is to give.
+const checks: Readonly<
+	Record<GoldenKey<typeof dataset>, (counted: Count, options: readonly string[]) => void>
+> = {
+	'instant-runoff/1': (counted) => {
 		expect(roundsIn(counted)).toStrictEqual(roundsOf(rounds));
 		expect(eventsOf(counted, 'OptionExcluded').map(({ option }) => option)).toStrictEqual([
 			'James Simpson',
@@ -139,48 +122,24 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Bob Kiss']);
 	},
-	'schulze/1': () => {
-		const counted = countGolden(
-			{ method: 'schulze', specVersion: 1, parameters: { marked, equalRankings: false } },
-			poll.options,
-			poll.ballots,
-		);
-		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(poll.options, beats));
+	'schulze/1': (counted, options) => {
+		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(options, beats));
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Andy Montroll']);
 	},
-	'ranked-pairs/1': () => {
-		const counted = countGolden(
-			{
-				method: 'ranked-pairs',
-				specVersion: 1,
-				parameters: { marked, equalRankings: false },
-			},
-			poll.options,
-			poll.ballots,
-		);
-		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(poll.options, beats));
+	'ranked-pairs/1': (counted, options) => {
+		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(options, beats));
 		expect(defeatsIn(counted)).toStrictEqual(defeatsTaken(beats));
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Andy Montroll']);
 	},
-	'copeland/1': () => {
-		const counted = countGolden(
-			{ method: 'copeland', specVersion: 1, parameters: { marked, equalRankings: false } },
-			poll.options,
-			poll.ballots,
-		);
-		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(poll.options, beats));
+	'copeland/1': (counted, options) => {
+		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(options, beats));
 		expect(totalsIn(counted)).toStrictEqual(scoresOf(copelandScores));
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Andy Montroll']);
 	},
-	'borda/1': () => {
-		const counted = countGolden(
-			{ method: 'borda', specVersion: 1, parameters: { marked, equalRankings: false } },
-			poll.options,
-			poll.ballots,
-		);
+	'borda/1': (counted) => {
 		expect(totalsIn(counted)).toStrictEqual(scoresOf(bordaScores));
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Andy Montroll']);
@@ -188,11 +147,12 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 };
 
 describe(dataset, () => {
-	it('converts its ballots as the Conversion says', () => {
-		expect(poll.file.lines.reduce((sum, { count }) => sum + count, 0)).toBe(8980);
-		expect(poll.ballots.length).toBe(8976);
-		expect(poll.informal).toBe(4);
-		const groupedInFile = poll.file.lines
+	it('converts its ballots as the Conversion says', ({ ballotSet }) => {
+		const { file, informal } = ballotSet.read;
+		expect(file.lines.reduce((sum, { count }) => sum + count, 0)).toBe(8980);
+		expect(ballotSet.ballots.length).toBe(8976);
+		expect(informal).toBe(4);
+		const groupedInFile = file.lines
 			.filter(({ ranking }) => ranking.some((entry) => typeof entry !== 'string'))
 			.map(({ ranking }) => [ranking, burlingtonBallot(ranking, burlingtonContinuing)]);
 		expect(groupedInFile).toStrictEqual(grouped);
@@ -202,7 +162,7 @@ describe(dataset, () => {
 		expect(Object.keys(checks)).toStrictEqual([...specVersions]);
 	});
 
-	it.each(specVersions)('gives %s its expected result', (key) => {
-		checks[key]?.();
+	it.for(specVersions)('gives %s its expected result', (key, { ballotSet }) => {
+		checks[key](countAndCheckTrace(ballotSet.pollUnder(key)), ballotSet.options);
 	});
 });

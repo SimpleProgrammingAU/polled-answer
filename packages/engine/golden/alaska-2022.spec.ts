@@ -3,15 +3,13 @@
 
 // The golden test of the Alaska special general election, 2022 (docs/methods/datasets.md): its cast vote record's rankings, converted by its Conversion's five rules, counted under each spec version that names it, against what that spec version's Golden datasets section records.
 
-import { createReadStream } from 'node:fs';
-
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import scenario from '../../../docs/methods/scenarios/alaska-2022.json' with { type: 'json' };
-import type { CountValue } from '../src/count.ts';
-import { alaskaPoll, alaskaOptions as options, type AlaskaPoll } from './lib/alaska.ts';
+import type { Count } from '../src/count.ts';
+import { countAndCheckTrace } from '../testing/counting.ts';
+import { alaskaOptions as options } from './lib/alaska.ts';
 import {
-	countGolden,
 	defeatsIn,
 	defeatsTaken,
 	eventsOf,
@@ -24,16 +22,14 @@ import {
 	type Beat,
 	type RoundsRow,
 } from './lib/counts.ts';
-import { linesIn } from './lib/csv.ts';
 import { goldenFile } from './lib/files.ts';
-import { goldenTests, type SpecVersionKey } from './lib/golden-tests.ts';
+import { goldenBallotSet } from './lib/golden-ballots.ts';
+import { goldenTests, type GoldenKey } from './lib/golden-tests.ts';
 import { groupedBallots, scaledBallots } from './lib/scenarios.ts';
 
 const golden = goldenTests['alaska-special-general-election-2022'];
 const { dataset, specVersions } = golden;
 const [ballotsFile] = golden.files;
-
-const marked: CountValue = { min: 1, max: 'all' };
 
 // Instant-runoff's spec version 1, "Golden datasets", "Alaska special general election, 2022".
 const rounds: readonly RoundsRow[] = [
@@ -64,21 +60,14 @@ const bordaScores = [
 	['Palin, Sarah', -42_839],
 ] as const;
 
-// The poll, once its file is read.
-const poll: AlaskaPoll = { rows: 0, informal: 0, ballots: [] };
+// Each test that asks for the ballot set gets the same one, whose file is read once.
+const it = test.extend('ballotSet', { scope: 'file' }, async () =>
+	goldenBallotSet(dataset, await goldenFile(dataset, ballotsFile)),
+);
 
-beforeAll(async () => {
-	const lines = linesIn(createReadStream(await goldenFile(dataset, ballotsFile)));
-	Object.assign(poll, await alaskaPoll(lines));
-});
-
-const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
-	'instant-runoff/1': () => {
-		const counted = countGolden(
-			{ method: 'instant-runoff', specVersion: 1, parameters: { marked } },
-			options,
-			poll.ballots,
-		);
+// What each spec version's count of the poll is to give.
+const checks: Readonly<Record<GoldenKey<typeof dataset>, (counted: Count) => void>> = {
+	'instant-runoff/1': (counted) => {
 		expect(roundsIn(counted)).toStrictEqual(roundsOf(rounds));
 		expect(eventsOf(counted, 'OptionExcluded').map(({ option }) => option)).toStrictEqual([
 			'Begich, Nick',
@@ -86,48 +75,24 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Peltola, Mary S.']);
 	},
-	'schulze/1': () => {
-		const counted = countGolden(
-			{ method: 'schulze', specVersion: 1, parameters: { marked, equalRankings: false } },
-			options,
-			poll.ballots,
-		);
+	'schulze/1': (counted) => {
 		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(options, beats));
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Begich, Nick']);
 	},
-	'ranked-pairs/1': () => {
-		const counted = countGolden(
-			{
-				method: 'ranked-pairs',
-				specVersion: 1,
-				parameters: { marked, equalRankings: false },
-			},
-			options,
-			poll.ballots,
-		);
+	'ranked-pairs/1': (counted) => {
 		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(options, beats));
 		expect(defeatsIn(counted)).toStrictEqual(defeatsTaken(beats));
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Begich, Nick']);
 	},
-	'copeland/1': () => {
-		const counted = countGolden(
-			{ method: 'copeland', specVersion: 1, parameters: { marked, equalRankings: false } },
-			options,
-			poll.ballots,
-		);
+	'copeland/1': (counted) => {
 		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(options, beats));
 		expect(totalsIn(counted)).toStrictEqual(scoresOf(copelandScores));
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Begich, Nick']);
 	},
-	'borda/1': () => {
-		const counted = countGolden(
-			{ method: 'borda', specVersion: 1, parameters: { marked, equalRankings: false } },
-			options,
-			poll.ballots,
-		);
+	'borda/1': (counted) => {
 		expect(totalsIn(counted)).toStrictEqual(scoresOf(bordaScores));
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Begich, Nick']);
@@ -135,18 +100,21 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 };
 
 describe(dataset, () => {
-	it('converts its ballots as the Conversion says', () => {
-		expect(poll.rows).toBe(192_289);
-		expect(poll.ballots.length).toBe(188_582);
-		expect(poll.informal).toBe(3707);
+	it('converts its ballots as the Conversion says', ({ ballotSet }) => {
+		const { ballots, read } = ballotSet;
+		expect(read.rows).toBe(192_289);
+		expect(ballots.length).toBe(188_582);
+		expect(read.informal).toBe(3707);
 	});
 
-	it('is a scenario, with one ballot for each 1,000 with each ranking, rounded', () => {
-		const [ballotSet] = scenario.ballotSets;
+	it('is a scenario, with one ballot for each 1,000 with each ranking, rounded', ({
+		ballotSet,
+	}) => {
+		const [scaled] = scenario.ballotSets;
 		expect(scenario.dataset.goldenDataset).toBe(dataset);
-		expect(ballotSet?.options).toStrictEqual(options);
-		const ballots = groupedBallots(ballotSet?.ballots ?? []);
-		expect(ballots).toStrictEqual(scaledBallots(poll.ballots, 1000));
+		expect(scaled?.options).toStrictEqual(options);
+		const ballots = groupedBallots(scaled?.ballots ?? []);
+		expect(ballots).toStrictEqual(scaledBallots(ballotSet.ballots, 1000));
 		expect(ballots.values().reduce((sum, count) => sum + count, 0)).toBe(189);
 	});
 
@@ -154,7 +122,7 @@ describe(dataset, () => {
 		expect(Object.keys(checks)).toStrictEqual([...specVersions]);
 	});
 
-	it.each(specVersions)('gives %s its expected result', (key) => {
-		checks[key]?.();
+	it.for(specVersions)('gives %s its expected result', (key, { ballotSet }) => {
+		checks[key](countAndCheckTrace(ballotSet.pollUnder(key)));
 	});
 });

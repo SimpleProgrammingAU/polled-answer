@@ -7,13 +7,17 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import ballotTypesFile from '../../../docs/methods/ballot-types/1.json' with { type: 'json' };
+import { integer } from './integer.ts';
+import { InvalidBallotError } from './invalid-ballot.ts';
 import { InvalidInputError } from './invalid-input.ts';
 import {
 	ballotChecker,
 	parametersOf,
+	validBallots,
 	type BallotProblem,
 	type BallotTypeId,
 	type CountedBallots,
+	type ValidBallots,
 	type ValidityRule,
 } from './validity.ts';
 
@@ -730,10 +734,100 @@ describe('the check', () => {
 
 	it('accepts every ballot made as ballot types version 1 defines its ballot type', () => {
 		fc.assert(
-			fc.property(validBallots(), ({ ballotType, parameters, pollOptions, ballot }) => {
+			fc.property(anyValidBallot(), ({ ballotType, parameters, pollOptions, ballot }) => {
 				expect(check(ballotType, parameters, ballot, pollOptions)).toStrictEqual([]);
 			}),
 		);
+	});
+});
+
+describe('validBallots', () => {
+	// Each ballot type's ballots, two of them written differently but meaning the same, and the size of
+	// each group.
+	it.each<readonly [BallotTypeId, Readonly<Record<string, unknown>>, unknown[], bigint[]]>([
+		['single-choice', {}, ['bob', 'alice', 'bob'], [2n, 1n]],
+		[
+			'multi-choice',
+			{ marked: anyNumber },
+			[['bob', 'alice'], ['bob'], ['alice', 'bob']],
+			[2n, 1n],
+		],
+		[
+			'ranked',
+			{ marked: anyNumber, equalRankings: true },
+			[[['bob', 'alice']], ['bob', 'alice'], ['alice', 'bob'], [['alice', 'bob']]],
+			[2n, 1n, 1n],
+		],
+		[
+			'scored',
+			{ marked: anyNumber, scale: { min: 0, max: 5 } },
+			[
+				{ alice: 1, bob: 2 },
+				{ alice: 2, bob: 1 },
+				{ bob: 2, alice: 1 },
+			],
+			[2n, 1n],
+		],
+		[
+			'graded',
+			{ marked: anyNumber, grades },
+			[{ alice: 'Good', bob: 'Poor' }, { alice: 'Good' }, { bob: 'Poor', alice: 'Good' }],
+			[2n, 1n],
+		],
+	])('groups the %s ballots that mean the same, as their ballot type says', (...poll) => {
+		const [ballotType, parameters, ballots, sizes] = poll;
+		const groups = validBallots({
+			counted: counted(ballotType),
+			parameters,
+			options,
+			ballots,
+		});
+		expect(groups).toStrictEqual(
+			sizes.map((size, index) => ({ ballot: ballots[index], size })),
+		);
+	});
+
+	it('refuses the first invalid ballot, saying which it is and every rule it breaks', () => {
+		const ballots = [['alice'], ['alice', 'erin', 'alice'], ['frank']];
+		const input = {
+			counted: counted('multi-choice'),
+			parameters: { marked: anyNumber },
+			options,
+			ballots,
+		};
+		const problems = check('multi-choice', input.parameters, ballots[1]);
+		expect(brokenAt(problems)).toStrictEqual([
+			['option', '/1'],
+			['repeat', '/2'],
+		]);
+		expect(() => validBallots(input)).toThrow(new InvalidBallotError({ index: 1, problems }));
+		expect(() => validBallots(input)).toThrow(expect.objectContaining({ index: 1, problems }));
+	});
+
+	it.each([
+		['a Map', new Map([[0, 'alice']])],
+		['a Set', new Set(['alice'])],
+		['a string', 'alice'],
+		['undefined', undefined],
+	])('refuses ballots in %s, whatever it holds', (kind, held) => {
+		const input = {
+			counted: counted('single-choice'),
+			parameters: {},
+			options,
+			ballots: held as unknown as readonly string[],
+		};
+		const message = `A poll's ballots are an array, not ${kind}.`;
+		expect(() => validBallots(input)).toThrow(
+			new InvalidInputError({ path: '/ballots', message }),
+		);
+		expect(() => validBallots(input)).toThrow(expect.objectContaining({ path: '/ballots' }));
+	});
+
+	it('is the only maker of what a spec version counts, so ballots that nothing has checked are a type error', () => {
+		const unchecked = [{ ballot: 'erin', size: integer(1) }];
+		// @ts-expect-error -- Nothing has checked these ballots, whose shape is right.
+		const ballots: ValidBallots<string> = unchecked;
+		expect(ballots).toBe(unchecked);
 	});
 });
 
@@ -748,7 +842,7 @@ interface ValidBallot {
 	readonly ballot: unknown;
 }
 
-function validBallots(): fc.Arbitrary<ValidBallot> {
+function anyValidBallot(): fc.Arbitrary<ValidBallot> {
 	const pollOptions = fc.uniqueArray(fc.constantFrom(...identifiers), {
 		minLength: 1,
 		maxLength: 6,

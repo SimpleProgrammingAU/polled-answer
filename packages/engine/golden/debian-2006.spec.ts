@@ -3,13 +3,12 @@
 
 // The golden test of the Debian Project Leader election, 2006 (docs/methods/datasets.md): its tally sheet's ballots, which rank options equally and leave options unranked, counted under each spec version that names it, against what that spec version's Golden datasets section records.
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import scenario from '../../../docs/methods/scenarios/debian-2006.json' with { type: 'json' };
-import { readText } from '../../../scripts/lib/workspace.ts';
-import type { CountValue, RankedBallot } from '../src/count.ts';
+import type { Count, RankedBallot } from '../src/count.ts';
+import { countAndCheckTrace } from '../testing/counting.ts';
 import {
-	countGolden,
 	defeatsIn,
 	defeatsTaken,
 	eventsOf,
@@ -20,16 +19,14 @@ import {
 	type Beat,
 	type Tie,
 } from './lib/counts.ts';
-import { readDebianTally, type DebianTally } from './lib/debian.ts';
 import { goldenFile } from './lib/files.ts';
-import { goldenTests, type SpecVersionKey } from './lib/golden-tests.ts';
+import { goldenBallotSet } from './lib/golden-ballots.ts';
+import { goldenTests, type GoldenKey } from './lib/golden-tests.ts';
 import { groupedBallots, scaledBallots } from './lib/scenarios.ts';
 
 const golden = goldenTests['debian-project-leader-election-2006'];
 const { dataset, specVersions } = golden;
 const [ballotsFile] = golden.files;
-
-const parameters = { marked: { min: 1, max: 'all' } as CountValue, equalRankings: true };
 
 // The head-to-head counts, which Schulze's, Ranked Pairs' and Copeland's spec versions 1 each give in their Golden datasets sections, and the two options that neither beats.
 const beats: readonly Beat[] = [
@@ -87,64 +84,38 @@ const bordaScores = [
 	['Jonathan aka Ted Walther', -2057],
 ] as const;
 
-// The poll, once its file is read.
-const poll: DebianTally = { options: [], ballots: [] };
-
-beforeAll(async () => {
-	const file = await goldenFile(dataset, ballotsFile);
-	Object.assign(poll, readDebianTally(readText(file)));
-});
+// Each test that asks for the ballot set gets the same one, whose file is read once.
+const it = test.extend('ballotSet', { scope: 'file' }, async () =>
+	goldenBallotSet(dataset, await goldenFile(dataset, ballotsFile)),
+);
 
 // How many options a ballot marks, those ranked equally included.
 function marks(ballot: RankedBallot): number {
 	return ballot.reduce((sum, entry) => sum + (typeof entry === 'string' ? 1 : entry.length), 0);
 }
 
-const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
-	'schulze/1': () => {
-		const counted = countGolden(
-			{ method: 'schulze', specVersion: 1, parameters },
-			poll.options,
-			poll.ballots,
-		);
-		expect(headToHeadCountsIn(counted)).toStrictEqual(
-			headToHeadCountsOf(poll.options, beats, ties),
-		);
+// What each spec version's count of the poll is to give.
+const checks: Readonly<
+	Record<GoldenKey<typeof dataset>, (counted: Count, options: readonly string[]) => void>
+> = {
+	'schulze/1': (counted, options) => {
+		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(options, beats, ties));
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Anthony Towns']);
 	},
-	'ranked-pairs/1': () => {
-		const counted = countGolden(
-			{ method: 'ranked-pairs', specVersion: 1, parameters },
-			poll.options,
-			poll.ballots,
-		);
-		expect(headToHeadCountsIn(counted)).toStrictEqual(
-			headToHeadCountsOf(poll.options, beats, ties),
-		);
+	'ranked-pairs/1': (counted, options) => {
+		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(options, beats, ties));
 		expect(defeatsIn(counted)).toStrictEqual(defeatsTaken(beats));
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Anthony Towns']);
 	},
-	'copeland/1': () => {
-		const counted = countGolden(
-			{ method: 'copeland', specVersion: 1, parameters },
-			poll.options,
-			poll.ballots,
-		);
-		expect(headToHeadCountsIn(counted)).toStrictEqual(
-			headToHeadCountsOf(poll.options, beats, ties),
-		);
+	'copeland/1': (counted, options) => {
+		expect(headToHeadCountsIn(counted)).toStrictEqual(headToHeadCountsOf(options, beats, ties));
 		expect(totalsIn(counted)).toStrictEqual(scoresOf(copelandScores));
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Anthony Towns']);
 	},
-	'borda/1': () => {
-		const counted = countGolden(
-			{ method: 'borda', specVersion: 1, parameters },
-			poll.options,
-			poll.ballots,
-		);
+	'borda/1': (counted) => {
 		expect(totalsIn(counted)).toStrictEqual(scoresOf(bordaScores));
 		expect(eventsOf(counted, 'TieBroken')).toStrictEqual([]);
 		expect(counted.result.elected).toStrictEqual(['Steve McIntyre']);
@@ -152,29 +123,27 @@ const checks: Readonly<Partial<Record<SpecVersionKey, () => void>>> = {
 };
 
 describe(dataset, () => {
-	it('reads its ballots as the Conversion says', () => {
-		expect(poll.ballots.length).toBe(421);
-		const equal = poll.ballots.filter((ballot) =>
-			ballot.some((entry) => typeof entry !== 'string'),
-		);
+	it('reads its ballots as the Conversion says', ({ ballotSet }) => {
+		const { options, ballots } = ballotSet;
+		expect(ballots.length).toBe(421);
+		const equal = ballots.filter((ballot) => ballot.some((entry) => typeof entry !== 'string'));
 		expect(equal.length).toBe(158);
-		expect(poll.ballots.filter((ballot) => marks(ballot) === poll.options.length).length).toBe(
-			294,
-		);
+		expect(ballots.filter((ballot) => marks(ballot) === options.length).length).toBe(294);
 	});
 
-	it('is a scenario, with every ballot', () => {
-		const [ballotSet] = scenario.ballotSets;
+	it('is a scenario, with every ballot', ({ ballotSet }) => {
+		const [whole] = scenario.ballotSets;
+		const { options, ballots } = ballotSet;
 		expect(scenario.dataset.goldenDataset).toBe(dataset);
-		expect(ballotSet?.options).toStrictEqual(poll.options);
-		expect(groupedBallots(ballotSet?.ballots ?? [])).toStrictEqual(scaledBallots(poll.ballots));
+		expect(whole?.options).toStrictEqual(options);
+		expect(groupedBallots(whole?.ballots ?? [])).toStrictEqual(scaledBallots(ballots));
 	});
 
 	it('is counted under every spec version that names it, and no other', () => {
 		expect(Object.keys(checks)).toStrictEqual([...specVersions]);
 	});
 
-	it.each(specVersions)('gives %s its expected result', (key) => {
-		checks[key]?.();
+	it.for(specVersions)('gives %s its expected result', (key, { ballotSet }) => {
+		checks[key](countAndCheckTrace(ballotSet.pollUnder(key)), ballotSet.options);
 	});
 });
