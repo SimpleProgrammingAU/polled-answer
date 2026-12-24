@@ -357,3 +357,57 @@ export function comparableSection(section: Section): unknown {
 		blocks: comparableBlocks(section.blocks),
 	};
 }
+
+/**
+Lists a node in a Markdown tree and every node within it.
+@param node - Where to start, such as a page's tree.
+@returns It, then the nodes within it, in the order they're written.
+@example
+```ts
+const types = nodesIn(parseMarkdown('Some _text_.', 'page.md')).map(({ type }) => type); // ['root', 'paragraph', 'text', 'emphasis', 'text', 'text']
+```
+*/
+export function nodesIn(node: Nodes): Nodes[] {
+	return 'children' in node
+		? [node, ...node.children.flatMap((child) => nodesIn(child))]
+		: [node];
+}
+
+/**
+Lists every link and link definition in a Markdown tree.
+@param node - The tree, or a node in it.
+@returns Each link's target, as written.
+@example
+```ts
+const targets = linkTargets(parseMarkdown('See [the seed](ties.md#the-seed) and [it][seed].\n\n[seed]: 1.md', 'page.md')); // ['ties.md#the-seed', '1.md']
+```
+*/
+export function linkTargets(node: Nodes): string[] {
+	return nodesIn(node).flatMap((each) =>
+		each.type === 'link' || each.type === 'definition' ? [each.url] : [],
+	);
+}
+
+/**
+Lists where the links in part of a page lead, as a reader follows them: a link to its own target, and a reference link to its definition's, wherever on the page that is. A definition leads nowhere by itself, and nor does a reference link that the page doesn't define.
+@param node - The part of the page.
+@param definitions - The targets of the page's link definitions, by their identifiers.
+@returns Each target, as written.
+@example
+```ts
+const page = parseMarkdown('See [it][seed].\n\n[seed]: 1.md', 'page.md');
+const targets = followedLinkTargets(page, new Map([['seed', 'ties.md#the-seed']])); // ['ties.md#the-seed']
+```
+*/
+export function followedLinkTargets(
+	node: Nodes,
+	definitions: ReadonlyMap<string, string>,
+): string[] {
+	return nodesIn(node).flatMap((each) => {
+		if (each.type === 'link') {
+			return [each.url];
+		}
+		const url = each.type === 'linkReference' ? definitions.get(each.identifier) : undefined;
+		return url === undefined ? [] : [url];
+	});
+}

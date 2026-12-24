@@ -7,7 +7,7 @@ import { countedSpecVersions } from '@polledanswer/engine';
 import { Type, type Static, type TSchema } from 'typebox';
 
 import { requestLimits, sandboxLimits } from './limits.ts';
-import { BooleanValue, CountValue, RangeValue, SizeValue } from './method-files.ts';
+import { parameterValues } from './parameter-format.ts';
 
 // The voting methods the engine counts some spec version of, each once.
 const countedMethods = [...new Set(countedSpecVersions.map(({ method }) => method))];
@@ -28,22 +28,22 @@ const Parameters = Type.Object(
 	{
 		/** How many options a ballot marks. */
 		marked: parameter(
-			CountValue,
+			parameterValues.count,
 			'How many options a ballot marks, as `min` and `max`, each a safe integer of at least 1 or `"all"`. Every ballot type but single choice takes it.',
 		),
 		/** Whether a ranked ballot may rank options equally. */
 		equalRankings: parameter(
-			BooleanValue,
+			parameterValues.boolean,
 			'Whether a ranked ballot may rank options equally, in a group, unless its spec version fixes it.',
 		),
 		/** A scored ballot's lowest and highest scores. */
 		scale: parameter(
-			RangeValue,
+			parameterValues.range,
 			"A scored ballot's lowest score, `min`, and its highest, `max`: two safe integers, with `min` less than `max`.",
 		),
 		/** How many seats the poll fills. */
 		seats: parameter(
-			SizeValue,
+			parameterValues.size,
 			'How many seats the poll fills, under a voting method that elects several, such as `au-stv-senate`.',
 		),
 	},

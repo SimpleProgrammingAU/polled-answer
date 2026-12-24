@@ -8,13 +8,10 @@ import { describe, expect, it } from 'vitest';
 import { servedFileViolations } from './served-files.ts';
 
 describe('servedFileViolations', () => {
-	const served = {
-		path: 'packages/api/things.json',
-		script: 'gen:things',
-		make: () => [{ id: 'one', name: 'One' }],
-	};
-	const violationsOf = (text: string | undefined, file = served) =>
-		servedFileViolations({ list: () => [], read: () => text }, file);
+	const served = { path: 'packages/api/things.json', script: 'gen:things' };
+	const made = [{ id: 'one', name: 'One' }];
+	const violationsOf = (text: string | undefined) =>
+		servedFileViolations({ list: () => [], read: () => text }, served, made);
 
 	it.each([
 		['on one line', '[{"id":"one","name":"One"}]'],
@@ -33,9 +30,8 @@ describe('servedFileViolations', () => {
 		]);
 	});
 
-	it('says when there is no file, without making what it should hold', () => {
-		const unmade = { ...served, make: () => expect.fail('It made the file.') };
-		expect(violationsOf(undefined, unmade)).toEqual([
+	it('says when there is no file', () => {
+		expect(violationsOf(undefined)).toEqual([
 			'packages/api/things.json is missing. Run pnpm gen:things to write it from docs/methods/.',
 		]);
 	});

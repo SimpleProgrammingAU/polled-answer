@@ -6,18 +6,21 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { isReferencesFile, referencesFileErrors } from '../packages/api/src/method-files.ts';
+import { readReferencesFile } from '../packages/api/src/method-files.ts';
+import { referencesFile, referencesPageFile } from './lib/methods.ts';
 import { referencesPage } from './lib/references.ts';
 import { readText } from './lib/workspace.ts';
 
-const directory = path.resolve(import.meta.dirname, '..', 'docs', 'methods');
-const list: unknown = JSON.parse(readText(path.join(directory, 'references.json')));
-const errors = referencesFileErrors(list);
-if (errors.length === 0 && isReferencesFile(list)) {
-	writeFileSync(path.join(directory, 'references.md'), referencesPage(list));
+const root = path.resolve(import.meta.dirname, '..');
+const { contents, problems } = readReferencesFile(
+	referencesFile,
+	readText(path.join(root, referencesFile)),
+);
+if (problems === undefined) {
+	writeFileSync(path.join(root, referencesPageFile), referencesPage(contents));
 } else {
-	for (const error of errors) {
-		console.error(`docs/methods/references.json: ${error}`);
+	for (const problem of problems) {
+		console.error(problem);
 	}
 	process.exitCode = 1;
 }

@@ -4,21 +4,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { methodCatalogue, servedCatalogue } from './catalogue.ts';
-import { servedFileViolations, type SourceFiles } from './served-files.ts';
-
-// Files by their paths from the repository's root, read as the check reads them.
-function filesFrom(files: Readonly<Record<string, string | undefined>>): SourceFiles {
-	return {
-		list: (directory) => {
-			const inside = Object.keys(files).filter((file) => file.startsWith(`${directory}/`));
-			const names = inside.map((file) =>
-				String(file.slice(directory.length + 1).split('/', 1)[0]),
-			);
-			return [...new Set(names)].map((name) => ({ name, isFile: () => name.includes('.') }));
-		},
-		read: (file) => files[file],
-	};
-}
+import { filesFrom } from './methods-tree.ts';
+import { servedFileViolations } from './served-files.ts';
 
 const marked = { id: 'marked', name: 'Options marked', kind: 'count' };
 const equalRankings = { id: 'equalRankings', name: 'Equal rankings', kind: 'boolean' };
@@ -211,10 +198,10 @@ describe('methodCatalogue', () => {
 	it.each([
 		['a file is missing', 'docs/methods/criteria.md', undefined, 'criteria.md is missing.'],
 		[
-			'a file lacks its shape',
+			'a file has something wrong with it',
 			'docs/methods/families/stv.json',
 			'{}',
-			"stv.json doesn't have its schema's shape.",
+			'docs/methods/families/stv.json: file/name is missing.',
 		],
 		[
 			'a voting criterion has no section',
@@ -241,14 +228,15 @@ describe('methodCatalogue', () => {
 
 describe('servedCatalogue', () => {
 	it('is the catalogue, which packages/api/catalogue.json holds', () => {
-		const current = JSON.stringify(methodCatalogue(filesFrom(repo)));
+		const made = methodCatalogue(filesFrom(repo));
 		const violationsWith = (text: string) => {
 			return servedFileViolations(
 				filesFrom({ ...repo, [servedCatalogue.path]: text }),
 				servedCatalogue,
+				made,
 			);
 		};
-		expect(violationsWith(current)).toEqual([]);
+		expect(violationsWith(JSON.stringify(made))).toEqual([]);
 		expect(violationsWith('[]')).toEqual([
 			"packages/api/catalogue.json isn't what docs/methods/ gives. Run pnpm gen:catalogue to write it again, and change the files in docs/methods/ rather than it.",
 		]);

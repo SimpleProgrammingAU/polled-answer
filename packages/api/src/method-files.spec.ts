@@ -1,24 +1,43 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import {
-	ballotTypesFileErrors,
-	catalogueEntryErrors,
-	familyFileErrors,
 	fixedParameterErrors,
-	isBallotTypesFile,
-	isCatalogueEntry,
-	isFamilyFile,
-	isReferencesFile,
-	isScenarioFile,
-	isSpecVersionFile,
-	referencesFileErrors,
-	scenarioFileErrors,
-	specVersionFileErrors,
+	readBallotTypesFile,
+	readCatalogueEntry,
+	readFamilyFile,
+	readReferencesFile,
+	readScenarioFile,
+	readSpecVersionFile,
+	type FileReader,
+	type FileReading,
 	type Parameter,
 } from './method-files.ts';
+
+const file = 'docs/methods/file.json';
+
+// The URL that Node loads one of this package's modules from.
+function urlOf(name: string): string {
+	return pathToFileURL(path.join(import.meta.dirname, name)).href;
+}
+
+// Reads a file that holds a value.
+function reading<Contents>(read: FileReader<Contents>, value: unknown): FileReading<Contents> {
+	return read(file, JSON.stringify(value));
+}
+
+// What's wrong with a file that holds a value, without the file's path, which each message starts with.
+function problemsWith(read: FileReader<unknown>, value: unknown): string[] {
+	const { problems = [] } = reading(read, value);
+	expect(problems.filter((problem) => !problem.startsWith(`${file}: `))).toEqual([]);
+	return problems.map((problem) => problem.slice(`${file}: `.length));
+}
 
 const marked: Parameter = { id: 'marked', name: 'Options marked', kind: 'count' };
 const equalRankings: Parameter = { id: 'equalRankings', name: 'Equal rankings', kind: 'boolean' };
@@ -28,16 +47,7 @@ function ballotType(id: string, ...parameters: string[]) {
 	return { id, name: id, parameters };
 }
 
-describe('isBallotTypesFile', () => {
-	it('accepts a file with the shape, and rejects one without it', () => {
-		expect(isBallotTypesFile({ parameters: [], ballotTypes: [ballotType('ranked')] })).toBe(
-			true,
-		);
-		expect(isBallotTypesFile({ parameters: [], ballotTypes: [] })).toBe(false);
-	});
-});
-
-describe('ballotTypesFileErrors', () => {
+describe('readBallotTypesFile', () => {
 	it.each([
 		['one ballot type without parameters', [], [ballotType('single-choice')]],
 		[
@@ -58,7 +68,8 @@ describe('ballotTypesFileErrors', () => {
 		['an identifier with digits', [], [ballotType('ranked-2')]],
 		['a one-letter name', [], [{ id: 'ranked', name: 'R', parameters: [] }]],
 	])('accepts %s', (_, parameters, ballotTypes) => {
-		expect(ballotTypesFileErrors({ parameters, ballotTypes })).toEqual([]);
+		const contents = { parameters, ballotTypes };
+		expect(reading(readBallotTypesFile, contents)).toEqual({ contents });
 	});
 
 	it.each([
@@ -116,8 +127,8 @@ describe('ballotTypesFileErrors', () => {
 			},
 			['file/ballotTypes/0/parameters/0 must be string'],
 		],
-	])('rejects %s', (_, file, errors) => {
-		expect(ballotTypesFileErrors(file)).toEqual(errors);
+	])('rejects %s', (_, contents, errors) => {
+		expect(problemsWith(readBallotTypesFile, contents)).toEqual(errors);
 	});
 
 	it.each([
@@ -130,16 +141,16 @@ describe('ballotTypesFileErrors', () => {
 		'2-round',
 		'',
 	])('rejects the ballot type identifier "%s"', (id) => {
-		expect(ballotTypesFileErrors({ parameters: [], ballotTypes: [ballotType(id)] })).toContain(
-			'file/ballotTypes/0/id must match pattern "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"',
-		);
+		expect(
+			problemsWith(readBallotTypesFile, { parameters: [], ballotTypes: [ballotType(id)] }),
+		).toContain('file/ballotTypes/0/id must match pattern "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"');
 	});
 
 	it.each(['Marked', 'equal-rankings', 'equal_rankings', '2marked', ''])(
 		'rejects the parameter identifier "%s", where it’s defined and where it’s named',
 		(id) => {
 			expect(
-				ballotTypesFileErrors({
+				problemsWith(readBallotTypesFile, {
 					parameters: [{ ...marked, id }],
 					ballotTypes: [ballotType('ranked', id)],
 				}),
@@ -152,7 +163,7 @@ describe('ballotTypesFileErrors', () => {
 
 	it.each(['', ' ', ' Ranked', 'Ranked '])('rejects the name "%s"', (name) => {
 		expect(
-			ballotTypesFileErrors({
+			problemsWith(readBallotTypesFile, {
 				parameters: [],
 				ballotTypes: [{ id: 'ranked', name, parameters: [] }],
 			}),
@@ -161,7 +172,7 @@ describe('ballotTypesFileErrors', () => {
 
 	it('reports every problem with the shape at once', () => {
 		expect(
-			ballotTypesFileErrors({
+			problemsWith(readBallotTypesFile, {
 				parameters: [{ ...marked, kind: 'number' }],
 				ballotTypes: [{ id: 'Ranked', name: ' ', parameters: ['marked'] }],
 			}),
@@ -205,13 +216,13 @@ describe('ballotTypesFileErrors', () => {
 			{ parameters: [marked], ballotTypes: [ballotType('scored', 'marked', 'marked')] },
 			'file/ballotTypes/0/parameters/1 repeats "marked", from file/ballotTypes/0/parameters/0.',
 		],
-	])('rejects a repeated %s, after its first appearance', (_, file, error) => {
-		expect(ballotTypesFileErrors(file)).toEqual([error]);
+	])('rejects a repeated %s, after its first appearance', (_, contents, error) => {
+		expect(problemsWith(readBallotTypesFile, contents)).toEqual([error]);
 	});
 
 	it('rejects a parameter that a ballot type takes but the file doesn’t define', () => {
 		expect(
-			ballotTypesFileErrors({
+			problemsWith(readBallotTypesFile, {
 				parameters: [marked],
 				ballotTypes: [
 					ballotType('single-choice'),
@@ -225,7 +236,7 @@ describe('ballotTypesFileErrors', () => {
 
 	it('rejects a parameter that the file defines but no ballot type takes', () => {
 		expect(
-			ballotTypesFileErrors({
+			problemsWith(readBallotTypesFile, {
 				parameters: [marked, equalRankings],
 				ballotTypes: [ballotType('multi-choice', 'marked')],
 			}),
@@ -287,30 +298,22 @@ const aec = {
 	url: 'https://www.aec.gov.au/',
 };
 
-describe('isReferencesFile', () => {
-	it('accepts a file with the shape, and rejects one without it', () => {
-		expect(isReferencesFile({ references: [aec] })).toBe(true);
-		expect(isReferencesFile({ references: [] })).toBe(false);
-	});
-});
-
-describe('referencesFileErrors', () => {
+describe('readReferencesFile', () => {
 	it('accepts every kind of reference, with and without its optional fields', () => {
 		const { accessed: _, ...unread } = aec;
 		const { edition: __, ...firstEdition } = pukelsheim;
-		expect(
-			referencesFileErrors({
-				references: [
-					felsenthal,
-					schulze,
-					pukelsheim,
-					act,
-					aec,
-					{ ...unread, id: 'aec-unread', authors: [{ family: 'Condorcet' }], year: 2024 },
-					{ ...firstEdition, id: 'pukelsheim-2014', year: 2014 },
-				],
-			}),
-		).toEqual([]);
+		const contents = {
+			references: [
+				felsenthal,
+				schulze,
+				pukelsheim,
+				act,
+				aec,
+				{ ...unread, id: 'aec-unread', authors: [{ family: 'Condorcet' }], year: 2024 },
+				{ ...firstEdition, id: 'pukelsheim-2014', year: 2014 },
+			],
+		};
+		expect(reading(readReferencesFile, contents)).toEqual({ contents });
 	});
 
 	it.each([
@@ -403,14 +406,16 @@ describe('referencesFileErrors', () => {
 			{ references: [{ ...aec, accessed: '21 November 2026' }] },
 			[String.raw`file/references/0/accessed must match pattern "^\d{4}-\d{2}-\d{2}$"`],
 		],
-	])('rejects %s', (_, file, errors) => {
-		expect(referencesFileErrors(file)).toEqual(errors);
+	])('rejects %s', (_, contents, errors) => {
+		expect(problemsWith(readReferencesFile, contents)).toEqual(errors);
 	});
 
 	it.each(['2026-02-30', '2026-13-01', '2025-02-29'])(
 		'rejects %s as the date a webpage was read',
 		(accessed) => {
-			expect(referencesFileErrors({ references: [{ ...aec, accessed }] })).toEqual([
+			expect(
+				problemsWith(readReferencesFile, { references: [{ ...aec, accessed }] }),
+			).toEqual([
 				`file/references/0/accessed is "${accessed}", which isn't a date the calendar has.`,
 			]);
 		},
@@ -418,24 +423,26 @@ describe('referencesFileErrors', () => {
 
 	it('rejects a repeated identifier, after its first appearance', () => {
 		expect(
-			referencesFileErrors({ references: [schulze, aec, { ...felsenthal, id: aec.id }] }),
+			problemsWith(readReferencesFile, {
+				references: [schulze, aec, { ...felsenthal, id: aec.id }],
+			}),
 		).toEqual(['file/references/2/id repeats "aec-counting", from file/references/1/id.']);
 	});
 
 	it.each(['Felsenthal-2012', 'felsenthal_2012', 'felsenthal 2012', '2012', ''])(
 		'rejects the identifier "%s"',
 		(id) => {
-			expect(referencesFileErrors({ references: [{ ...aec, id }] })).toEqual([
+			expect(problemsWith(readReferencesFile, { references: [{ ...aec, id }] })).toEqual([
 				'file/references/0/id must match pattern "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"',
 			]);
 		},
 	);
 });
 
-describe('familyFileErrors', () => {
+describe('readFamilyFile', () => {
 	it('accepts a name', () => {
-		expect(familyFileErrors({ name: 'Single transferable vote' })).toEqual([]);
-		expect(isFamilyFile({ name: 'Condorcet' })).toBe(true);
+		const contents = { name: 'Single transferable vote' };
+		expect(reading(readFamilyFile, contents)).toEqual({ contents });
 	});
 
 	it.each([
@@ -450,9 +457,8 @@ describe('familyFileErrors', () => {
 			{ name: 'Condorcet', methods: [] },
 			["file/methods isn't a field the schema allows."],
 		],
-	])('rejects %s', (_, file, errors) => {
-		expect(familyFileErrors(file)).toEqual(errors);
-		expect(isFamilyFile(file)).toBe(false);
+	])('rejects %s', (_, contents, errors) => {
+		expect(problemsWith(readFamilyFile, contents)).toEqual(errors);
 	});
 });
 
@@ -477,14 +483,7 @@ const senate = {
 	expectedParameters: [seats],
 };
 
-describe('isCatalogueEntry', () => {
-	it('accepts an entry with the shape, and rejects one without it', () => {
-		expect(isCatalogueEntry(plurality)).toBe(true);
-		expect(isCatalogueEntry({ ...plurality, elects: 'two' })).toBe(false);
-	});
-});
-
-describe('catalogueEntryErrors', () => {
+describe('readCatalogueEntry', () => {
 	it.each([
 		['an entry that elects one', plurality],
 		['an entry that elects several', senate],
@@ -493,7 +492,7 @@ describe('catalogueEntryErrors', () => {
 			{ ...senate, expectedParameters: undefined },
 		],
 	])('accepts %s', (_, entry) => {
-		expect(catalogueEntryErrors(entry)).toEqual([]);
+		expect(reading(readCatalogueEntry, entry)).toEqual({ contents: entry });
 	});
 
 	it.each([
@@ -506,6 +505,11 @@ describe('catalogueEntryErrors', () => {
 		[
 			'a number of winners rather than one or several',
 			{ ...plurality, elects: 1 },
+			['file/elects must be equal to one of the allowed values'],
+		],
+		[
+			'a number of winners in words',
+			{ ...plurality, elects: 'two' },
 			['file/elects must be equal to one of the allowed values'],
 		],
 		[
@@ -555,7 +559,7 @@ describe('catalogueEntryErrors', () => {
 			['file/expectedParameters/1/id repeats "seats", from file/expectedParameters/0/id.'],
 		],
 	])('rejects %s', (_, entry, errors) => {
-		expect(catalogueEntryErrors(entry)).toEqual(errors);
+		expect(problemsWith(readCatalogueEntry, entry)).toEqual(errors);
 	});
 });
 
@@ -566,14 +570,7 @@ const specVersion = {
 	tieBreakPoints: [{ id: 'tie-for-first' }, { id: 'tie-for-last' }],
 };
 
-describe('isSpecVersionFile', () => {
-	it('tells a spec version’s JSON from something else', () => {
-		expect(isSpecVersionFile(specVersion)).toBe(true);
-		expect(isSpecVersionFile({ ...specVersion, tieBreaksVersion: undefined })).toBe(false);
-	});
-});
-
-describe('specVersionFileErrors', () => {
+describe('readSpecVersionFile', () => {
 	it.each([
 		['a spec version with parameters and tie-break points', specVersion],
 		['a spec version with neither', { ...specVersion, parameters: [], tieBreakPoints: [] }],
@@ -581,8 +578,8 @@ describe('specVersionFileErrors', () => {
 			'a spec version that fixes a parameter',
 			{ ...specVersion, fixedParameters: { equalRankings: false } },
 		],
-	])('accepts %s', (_, file) => {
-		expect(specVersionFileErrors(file)).toEqual([]);
+	])('accepts %s', (_, contents) => {
+		expect(reading(readSpecVersionFile, contents)).toEqual({ contents });
 	});
 
 	it.each([
@@ -601,6 +598,11 @@ describe('specVersionFileErrors', () => {
 			'a version of the tie-break framework that isn’t a whole number',
 			{ ...specVersion, tieBreaksVersion: '1' },
 			['file/tieBreaksVersion must be integer'],
+		],
+		[
+			'no version of the tie-break framework',
+			{ ...specVersion, tieBreaksVersion: undefined },
+			['file/tieBreaksVersion is missing.'],
 		],
 		[
 			'no tie-break points',
@@ -644,8 +646,8 @@ describe('specVersionFileErrors', () => {
 				'file/fixedParameters/seats fixes "seats", one of the spec version\'s own parameters. It fixes only its ballot type\'s parameters, and a poll sets each of its own.',
 			],
 		],
-	])('rejects %s', (_, file, errors) => {
-		expect(specVersionFileErrors(file)).toEqual(errors);
+	])('rejects %s', (_, contents, errors) => {
+		expect(problemsWith(readSpecVersionFile, contents)).toEqual(errors);
 	});
 });
 
@@ -727,7 +729,7 @@ describe('fixedParameterErrors', () => {
 	});
 });
 
-describe('scenarioFileErrors', () => {
+describe('readScenarioFile', () => {
 	const ballotSet = {
 		id: 'ranked',
 		description: 'Every ballot.',
@@ -776,9 +778,8 @@ describe('scenarioFileErrors', () => {
 				],
 			},
 		],
-	])('accepts %s', (_, file) => {
-		expect(scenarioFileErrors(file)).toEqual([]);
-		expect(isScenarioFile(file)).toBe(true);
+	])('accepts %s', (_, contents) => {
+		expect(reading(readScenarioFile, contents)).toEqual({ contents });
 	});
 
 	it.each([
@@ -827,6 +828,56 @@ describe('scenarioFileErrors', () => {
 			'file/ballotSets/1/id repeats "ranked", from file/ballotSets/0/id.',
 		],
 	])('rejects %s', (_, change, error) => {
-		expect(scenarioFileErrors({ ...scenario, ...change })).toEqual([error]);
+		expect(problemsWith(readScenarioFile, { ...scenario, ...change })).toEqual([error]);
+	});
+});
+
+describe('every reader', () => {
+	it.each([
+		['readBallotTypesFile', readBallotTypesFile],
+		['readReferencesFile', readReferencesFile],
+		['readFamilyFile', readFamilyFile],
+		['readCatalogueEntry', readCatalogueEntry],
+		['readSpecVersionFile', readSpecVersionFile],
+		['readScenarioFile', readScenarioFile],
+	] as const)('says that text isn’t JSON: %s', (_, read) => {
+		const { contents, problems } = read(file, '{ "name": ');
+		expect(contents).toBeUndefined();
+		expect(problems).toEqual([
+			expect.stringMatching(/^docs\/methods\/file\.json isn't valid JSON: SyntaxError: /v),
+		]);
+	});
+});
+
+// Importing the module compiles every schema in it, which the API would do each time it starts.
+describe('the running API', () => {
+	// Prints the URL of each module that the API and the sandbox's workers load. A worker's module loads what it imports before it finds that it isn't in a worker.
+	const program = `
+		import assert from 'node:assert/strict';
+		import { registerHooks } from 'node:module';
+		registerHooks({
+			load(url, context, nextLoad) {
+				console.log(url);
+				return nextLoad(url, context);
+			},
+		});
+		await import(${JSON.stringify(urlOf('app.ts'))});
+		await assert.rejects(import(${JSON.stringify(urlOf('count-worker.ts'))}), {
+			message: 'This module runs only in a worker.',
+		});
+	`;
+
+	it('never loads this module', () => {
+		const loaded = execFileSync(process.execPath, ['--input-type=module', '--eval', program], {
+			encoding: 'utf8',
+		}).split('\n');
+		expect(loaded).toEqual(
+			expect.arrayContaining([
+				urlOf('app.ts'),
+				urlOf('counting.ts'),
+				urlOf('parameter-format.ts'),
+			]),
+		);
+		expect(loaded).not.toContain(urlOf('method-files.ts'));
 	});
 });

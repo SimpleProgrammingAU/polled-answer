@@ -4,8 +4,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-	normativeSections,
-	unchangedViolations,
 	versionedDirectoryCheck,
 	versionFileName,
 	versionTitleViolations,
@@ -278,119 +276,5 @@ describe('versionTitleViolations', () => {
 			'docs/methods/tie-breaks/1.md\'s title is "Ties", not "Tie-break framework, version 1".',
 			notFollowed,
 		]);
-	});
-});
-
-describe('normativeSections', () => {
-	it('lists the sections that aren’t explanatory, by their headings', () => {
-		const page = [
-			'# Tie-break framework, version 1',
-			'',
-			'## About',
-			'',
-			'_This section is explanatory._',
-			'',
-			'### History',
-			'',
-			'## The seed',
-			'',
-			'### Why',
-			'',
-			'_This section is explanatory._',
-			'',
-			'### `Bytes`',
-		].join('\n');
-		expect(
-			normativeSections('docs/methods/tie-breaks/1.md', page).map(({ heading }) => heading),
-		).toEqual(['The seed', 'Bytes']);
-	});
-});
-
-const pageFile = 'docs/methods/tie-breaks/1.md';
-const merged =
-	'# Tie-break framework, version 1\n\n## The seed\n\n32 bytes.\n\n## The lot order\n\nBy hash.';
-const rule =
-	'A normative section never changes: a change is a new version (docs/methods/README.md, "What never changes").';
-
-describe('unchangedViolations', () => {
-	it.each([
-		['the same page', merged],
-		['a new title', merged.replace('# Tie-break framework', '# Ties')],
-		['an explanatory section added', `${merged}\n\n## About\n\n_This section is explanatory._`],
-	])('accepts %s', (_, page) => {
-		expect(unchangedViolations(pageFile, merged, page)).toEqual([]);
-	});
-
-	it.each([
-		[
-			'a changed section',
-			merged.replace('By hash', 'By name'),
-			`${pageFile}'s normative section "The lot order" has changed since it was merged.`,
-		],
-		[
-			'a section marked explanatory',
-			merged.replace('32 bytes.', '_This section is explanatory._\n\n32 bytes.'),
-			`${pageFile} no longer has the normative section "The seed", which it had when it was merged.`,
-		],
-		[
-			'a section removed',
-			merged.replace('\n\n## The lot order\n\nBy hash.', ''),
-			`${pageFile} no longer has the normative section "The lot order", which it had when it was merged.`,
-		],
-		[
-			'a section added',
-			`${merged}\n\n## The engine\n\nIt gets the order.`,
-			`${pageFile} has a normative section, "The engine", that it didn't have when it was merged.`,
-		],
-	])('reports %s, once', (_, page, change) => {
-		expect(unchangedViolations(pageFile, merged, page)).toEqual([`${change} ${rule}`]);
-	});
-
-	it.each([
-		[
-			'a section added between two',
-			merged.replace(
-				'## The lot order',
-				'## The engine\n\nIt gets the order.\n\n## The lot order',
-			),
-			`${pageFile} has a normative section, "The engine", that it didn't have when it was merged.`,
-		],
-		[
-			'the first of two sections removed',
-			merged.replace('## The seed\n\n32 bytes.\n\n', ''),
-			`${pageFile} no longer has the normative section "The seed", which it had when it was merged.`,
-		],
-	])('names the right section for %s', (_, page, change) => {
-		expect(unchangedViolations(pageFile, merged, page)).toEqual([`${change} ${rule}`]);
-	});
-
-	it('reads CRLF line endings as LF, and leaves HTML comments out', () => {
-		const coded = `${merged}\n\n\`\`\`text\none\ntwo\n\`\`\``;
-		expect(unchangedViolations(pageFile, coded, coded.replaceAll('\n', '\r\n'))).toEqual([]);
-		const commented = merged
-			.replace('32 bytes.', '<!-- cspell:ignore foo -->\n\n32 bytes.')
-			.replace('By hash.', 'By <!-- a note --> hash.');
-		expect(unchangedViolations(pageFile, merged, commented)).toEqual([]);
-	});
-
-	it('reports a file that’s gone', () => {
-		expect(unchangedViolations(pageFile, merged, undefined)).toEqual([
-			`${pageFile} is gone, though it was merged. A version's files stay, so that whatever names the version can still be checked against it (docs/methods/README.md, "Spec versions").`,
-		]);
-	});
-
-	it.each([
-		['the same values', '{ "a": [1, 2] }', '{\n\t"a": [1, 2]\n}', []],
-		['other values', '{ "a": [1, 2] }', '{ "a": [2, 1] }', ['changed']],
-		['the same text that isn’t JSON', '{', '{', []],
-		['JSON where there wasn’t', '{', '{}', ['changed']],
-		['text that isn’t JSON where there was', '{}', '{', ['changed']],
-	])('compares JSON by its values: %s', (_, before, after, expected) => {
-		expect(unchangedViolations('docs/methods/ballot-types/1.json', before, after)).toEqual(
-			expected.map(
-				() =>
-					'docs/methods/ballot-types/1.json has changed since it was merged. A version\'s JSON never changes: a change is a new version (docs/methods/README.md, "What never changes").',
-			),
-		);
 	});
 });
