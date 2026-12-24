@@ -66,6 +66,8 @@ export function citations(root: string): Rule.RuleModule {
 			@param citation - A citation found in the source.
 			@param place - Where it is.
 			@returns What's wrong with it, or nothing when it names something that exists.
+			@throws An {@link AssertionError} when the Markdown parser fails on the file it cites, which
+			it does on no text.
 			*/
 			const problemWith = (citation: Citation, place: Place): Problem | undefined => {
 				switch (citation.kind) {

@@ -150,13 +150,13 @@ export function headingsReader(
 	tree: Root | undefined,
 ): (file: string) => readonly PageHeading[] | undefined {
 	// The headings of the file being linted, once a rule needs them.
-	let own: readonly PageHeading[] | undefined;
+	let ownHeadings: readonly PageHeading[] | undefined;
 	return (file) => {
 		if (tree === undefined || !isSamePath(file, filename)) {
 			return headingsOf(file);
 		}
-		own ??= headingsIn(tree);
-		return own;
+		ownHeadings ??= headingsIn(tree);
+		return ownHeadings;
 	};
 }
 

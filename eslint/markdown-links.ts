@@ -86,7 +86,8 @@ export function markdownLinks(root: string): MarkdownRuleDefinition {
 
 			/**
 			Reads a file's headings, from its absolute path. The file being linted is read as it is,
-			which in an editor may not be saved yet.
+			which in an editor may not be saved yet. It throws an {@link AssertionError} when the
+			Markdown parser fails on another file, which it does on no text.
 			*/
 			const headingsAt = headingsReader(context.filename, sourceCode.ast);
 
