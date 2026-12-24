@@ -419,7 +419,7 @@ function section(entry: {
 
 /**
 Writes the reference list's page, `docs/methods/references.md`, from `references.json`: a title, then each reference under a heading that cites it, in APA's order. {@link headingIds} gives each heading's id.
-@param file - The reference list, which `referencesFileErrors` accepts.
+@param file - The reference list, as `readReferencesFile` gives it.
 @returns The page's Markdown.
 @example
 ```ts
@@ -442,7 +442,7 @@ export function referencesPage(file: ReferencesFile): string {
 
 /**
 Writes each reference as {@link apaReference} does, in plain text, for a reader that doesn't render Markdown: without emphasis, and with its DOI or URL as text.
-@param file - The reference list, which `referencesFileErrors` accepts.
+@param file - The reference list, as `readReferencesFile` gives it.
 @returns Each reference's text, by its identifier, with the letter after its year that the list gives it, if any.
 @throws An {@link AssertionError} when the Markdown parser fails.
 @example

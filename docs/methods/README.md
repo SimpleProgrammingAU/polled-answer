@@ -203,7 +203,7 @@ The file writes each different ballot once, as `scenarios/` does, and the API wr
 
 ## The parameter format
 
-A poll's parameters are described in a small format of Polled Answer's own, rather than in JSON Schema. Its shape, and the form of each kind's values, are TypeBox schemas in [`method-files.ts`](../../packages/api/src/method-files.ts), as [ADR 0007](../adr/0007-json-schema-as-source-of-truth.md) has it, and the API derives from them the JSON Schema that checks a poll's parameter values.
+A poll's parameters are described in a small format of Polled Answer's own, rather than in JSON Schema. Its parts are TypeBox schemas, as [ADR 0007](../adr/0007-json-schema-as-source-of-truth.md) has it. [`parameter-format.ts`](../../packages/api/src/parameter-format.ts) has the kinds and the form of each one's values, from which the API derives the JSON Schema that checks a poll's parameter values, and [`method-files.ts`](../../packages/api/src/method-files.ts) has the shape of a parameter.
 
 Each parameter has an identifier, a name and a kind, from a closed list. A kind says what values the parameter takes:
 

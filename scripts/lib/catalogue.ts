@@ -5,12 +5,13 @@ import assert from 'node:assert/strict';
 
 import type { CatalogueMethod, CatalogueSpecVersion } from '../../packages/api/src/catalogue.ts';
 import {
-	isBallotTypesFile,
-	isCatalogueEntry,
-	isFamilyFile,
-	isSpecVersionFile,
+	readBallotTypesFile,
+	readCatalogueEntry,
+	readFamilyFile,
+	readSpecVersionFile,
 	type BallotType,
 	type BallotTypesFile,
+	type FileReader,
 } from '../../packages/api/src/method-files.ts';
 import { headingsIn, parseMarkdown } from './markdown.ts';
 import {
@@ -31,19 +32,18 @@ import { versionFileName } from './versioned-pages.ts';
 
 /**
 Reads each version's JSON in a directory of versioned pages.
-@typeParam Value - What each holds.
+@typeParam Contents - What each holds.
 @param files - The files in docs/methods/.
 @param directory - The directory's path from the repository's root.
-@param hasShape - The schema's function that says whether contents have the files' shape.
+@param read - The function that reads the versions' kind of file.
 @returns Each version's number and what its JSON holds, the oldest first.
-@throws An {@link AssertionError} when one doesn't have the shape.
-@throws A {@link SyntaxError} when one isn't JSON.
+@throws An {@link AssertionError} when one has something wrong with it.
 */
-function versionsIn<Value>(
+function versionsIn<Contents>(
 	files: SourceFiles,
 	directory: string,
-	hasShape: (value: unknown) => value is Value,
-): (readonly [version: number, value: Value])[] {
+	read: FileReader<Contents>,
+): (readonly [version: number, contents: Contents])[] {
 	return files
 		.list(directory)
 		.flatMap(({ name }) => {
@@ -53,7 +53,7 @@ function versionsIn<Value>(
 		.toSorted((one, other) => one - other)
 		.map((version) => {
 			const file = `${directory}/${String(version)}.json`;
-			return [version, jsonIn(files, file, hasShape)] as const;
+			return [version, jsonIn(files, file, read)] as const;
 		});
 }
 
@@ -74,8 +74,7 @@ Lists a voting method's spec versions, with what a poll sets under each worked o
 @param ballotTypeId - The identifier of the ballot type it counts.
 @param ballotTypes - Each version of the ballot types.
 @returns Its spec versions, the oldest first, or none.
-@throws An {@link AssertionError} when a file is missing or doesn't have its shape, or names what doesn't exist.
-@throws A {@link SyntaxError} when a file isn't JSON.
+@throws An {@link AssertionError} when a file is missing or has something wrong with it, or names what doesn't exist.
 */
 function specVersionsOf(
 	files: SourceFiles,
@@ -83,7 +82,7 @@ function specVersionsOf(
 	ballotTypeId: string,
 	ballotTypes: ReadonlyMap<number, BallotTypesFile>,
 ): CatalogueSpecVersion[] {
-	return versionsIn(files, `${specsDirectory}/${method}`, isSpecVersionFile).map(
+	return versionsIn(files, `${specsDirectory}/${method}`, readSpecVersionFile).map(
 		([specVersion, { ballotTypesVersion, parameters, fixedParameters }]) => {
 			const version = ballotTypes.get(ballotTypesVersion);
 			const ballotType = ballotTypeIn(version, ballotTypeId);
@@ -120,8 +119,7 @@ function criterionNames(page: string): ReadonlyMap<string, string> {
 Makes the method catalogue that the API serves, packages/api/catalogue.json, from docs/methods/: each voting method, with its family, ballot type, voting criteria and sources written out, and what a poll sets under each of its spec versions (docs/methods/README.md, "The catalogue the API serves").
 @param files - The files in docs/methods/, which `methodsViolations` finds nothing wrong with.
 @returns The voting methods, in order of their identifiers' UTF-16 code units, which is the same on every machine.
-@throws An {@link AssertionError} when a file is missing or doesn't have its shape, or names what doesn't exist, or when the Markdown parser fails.
-@throws A {@link SyntaxError} when a file isn't JSON.
+@throws An {@link AssertionError} when a file is missing or has something wrong with it, or names what doesn't exist, or when the Markdown parser fails.
 @example
 ```ts
 const book = { id: 'black-1958', type: 'book', authors: [{ family: 'Black' }], year: 1958, title: 'Votes', publisher: 'Springer' };
@@ -130,7 +128,7 @@ methodCatalogue({ list: () => [], read: (file) => files.get(file) }); // []
 ```
 */
 export function methodCatalogue(files: SourceFiles): CatalogueMethod[] {
-	const ballotTypes = new Map(versionsIn(files, ballotTypesDirectory, isBallotTypesFile));
+	const ballotTypes = new Map(versionsIn(files, ballotTypesDirectory, readBallotTypesFile));
 	const criteria = criterionNames(textIn(files, criteriaFile));
 	const sourcesOf = sourceWriter(files);
 	return files
@@ -139,7 +137,7 @@ export function methodCatalogue(files: SourceFiles): CatalogueMethod[] {
 		.toSorted((one, other) => Number(one > other) - Number(one < other))
 		.map((id) => {
 			const file = `${specsDirectory}/${id}/method.json`;
-			const entry = jsonIn(files, file, isCatalogueEntry);
+			const entry = jsonIn(files, file, readCatalogueEntry);
 			const familyFile = `${familiesDirectory}/${entry.family}.json`;
 			// Its name in the newest version that defines it.
 			const ballotType = ballotTypes
@@ -152,7 +150,7 @@ export function methodCatalogue(files: SourceFiles): CatalogueMethod[] {
 			return {
 				id,
 				name: entry.name,
-				family: { id: entry.family, name: jsonIn(files, familyFile, isFamilyFile).name },
+				family: { id: entry.family, name: jsonIn(files, familyFile, readFamilyFile).name },
 				ballotType: { id: ballotType.id, name: ballotType.name },
 				elects: entry.elects,
 				...(proportional !== undefined && {

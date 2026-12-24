@@ -8,15 +8,13 @@ import { isDeepStrictEqual } from 'node:util';
 
 import {
 	identifierPattern,
-	isScenarioFile,
-	scenarioFileErrors,
+	readScenarioFile,
 	type ScenarioBallotSet,
 	type ScenarioFile,
 } from '../../packages/api/src/method-files.ts';
 import type { StoredScenario } from '../../packages/api/src/scenario.ts';
 import { headingsIn, parseMarkdown } from './markdown.ts';
 import {
-	checkedFile,
 	datasetsFile,
 	fieldsIn,
 	fieldsOf,
@@ -182,7 +180,7 @@ function unchangedViolations(files: MethodsFiles): string[] {
 }
 
 /**
-Checks the scenarios in docs/methods/scenarios/ (docs/methods/README.md, "A scenario"). The directory holds only each scenario's `<scenario>.json`, named for its identifier in lowercase kebab-case, which `scenarioFileErrors` accepts. The references, the golden dataset and the spec versions it names exist, and each of its ballot sets is counted under voting methods that count one ballot type. No merged scenario has gone, or changed a ballot set's options, lot order or ballots, since the branch left the main branch.
+Checks the scenarios in docs/methods/scenarios/ (docs/methods/README.md, "A scenario"). The directory holds only each scenario's `<scenario>.json`, named for its identifier in lowercase kebab-case, which `readScenarioFile` finds nothing wrong with. The references, the golden dataset and the spec versions it names exist, and each of its ballot sets is counted under voting methods that count one ballot type. No merged scenario has gone, or changed a ballot set's options, lot order or ballots, since the branch left the main branch.
 @param files - The files the check reads.
 @returns A message for each problem, or none.
 @throws An {@link AssertionError} when the Markdown parser fails.
@@ -210,10 +208,8 @@ export function scenariosViolations(files: MethodsFiles): string[] {
 					`${file} isn't a scenario. ${scenariosDirectory} holds only each scenario's JSON, named for its identifier in lowercase kebab-case.`,
 				];
 			}
-			const checked = checkedFile(file, json, scenarioFileErrors, isScenarioFile);
-			return Array.isArray(checked)
-				? checked
-				: namedViolations(files, file, checked, existing);
+			const { contents: scenario, problems } = readScenarioFile(file, json);
+			return problems ?? namedViolations(files, file, scenario, existing);
 		}),
 		...unchangedViolations(files),
 	];
@@ -223,8 +219,7 @@ export function scenariosViolations(files: MethodsFiles): string[] {
 Makes the list of scenarios that the API serves, packages/api/scenarios.json, from docs/methods/scenarios/: each scenario, with its identifier, and its sources written out (docs/methods/README.md, "The scenarios the API serves"). Each different ballot stays written once, so that a change to the file reads as a change to the scenario, and the API writes them all out (packages/api/src/scenario.ts).
 @param files - The files in docs/methods/, which `methodsViolations` and {@link scenariosViolations} find nothing wrong with.
 @returns The scenarios, in order of their identifiers' UTF-16 code units, which is the same on every machine.
-@throws An {@link AssertionError} when a file is missing or doesn't have its shape, or names what doesn't exist, or when the Markdown parser fails.
-@throws A {@link SyntaxError} when a file isn't JSON.
+@throws An {@link AssertionError} when a file is missing or has something wrong with it, or names what doesn't exist, or when the Markdown parser fails.
 @example
 ```ts
 const book = { id: 'black-1958', type: 'book', authors: [{ family: 'Black' }], year: 1958, title: 'Votes', publisher: 'Springer' };
@@ -239,7 +234,7 @@ export function storedScenarios(files: SourceFiles): StoredScenario[] {
 		.toSorted((one, other) => Number(one > other) - Number(one < other))
 		.map((id) => {
 			const file = `${scenariosDirectory}/${id}.json`;
-			const scenario = jsonIn(files, file, isScenarioFile);
+			const scenario = jsonIn(files, file, readScenarioFile);
 			return { id, ...scenario, sources: sourcesOf(scenario.sources) };
 		});
 }

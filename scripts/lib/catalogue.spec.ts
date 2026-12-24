@@ -211,10 +211,10 @@ describe('methodCatalogue', () => {
 	it.each([
 		['a file is missing', 'docs/methods/criteria.md', undefined, 'criteria.md is missing.'],
 		[
-			'a file lacks its shape',
+			'a file has something wrong with it',
 			'docs/methods/families/stv.json',
 			'{}',
-			"stv.json doesn't have its schema's shape.",
+			'docs/methods/families/stv.json: file/name is missing.',
 		],
 		[
 			'a voting criterion has no section',

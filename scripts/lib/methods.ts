@@ -8,24 +8,20 @@ import { slug } from 'github-slugger';
 import type { Heading, Nodes, RootContent } from 'mdast';
 
 import {
-	ballotTypesFileErrors,
-	catalogueEntryErrors,
-	familyFileErrors,
 	fixedParameterErrors,
 	identifierPattern,
-	isBallotTypesFile,
-	isCatalogueEntry,
-	isFamilyFile,
-	isReferencesFile,
-	isSpecVersionFile,
-	referencesFileErrors,
-	specVersionFileErrors,
+	readBallotTypesFile,
+	readCatalogueEntry,
+	readFamilyFile,
+	readReferencesFile,
+	readSpecVersionFile,
 	type BallotType,
 	type BallotTypesFile,
 	type CatalogueEntry,
-	type ParameterKind,
+	type FileReading,
 	type SpecVersionFile,
 } from '../../packages/api/src/method-files.ts';
+import type { ParameterKind } from '../../packages/api/src/parameter-format.ts';
 import { isAt, linkTarget } from './links.ts';
 import {
 	comparableBlocks,
@@ -56,38 +52,6 @@ Lists names in quotes, for a message.
 */
 function quoted(names: readonly string[]): string {
 	return names.map((name) => `"${name}"`).join(', ');
-}
-
-/**
-Reads a JSON file and checks what it holds against its schema in packages/api/src/method-files.ts.
-@typeParam Value - What the file holds when nothing is wrong with it: an object, never an array.
-@param file - The file's path from the repository's root, for the messages.
-@param json - The file's text.
-@param errorsOf - The schema's function that says what's wrong with a file's contents.
-@param hasShape - The schema's function that says whether contents have the file's shape.
-@returns The file's contents, when nothing is wrong with them, or a message for each problem.
-@example
-```ts
-const isNamed = (value: unknown): value is { name: string } => value !== null;
-checkedFile('docs/methods/families/stv.json', '{ "name": "STV" }', () => [], isNamed); // { name: 'STV' }
-```
-*/
-export function checkedFile<Value extends object>(
-	file: string,
-	json: string,
-	errorsOf: (value: unknown) => string[],
-	hasShape: (value: unknown) => value is Value,
-): Value | string[] {
-	let parsed: unknown;
-	try {
-		parsed = JSON.parse(json);
-	} catch (error) {
-		return [`${file} isn't valid JSON: ${String(error)}`];
-	}
-	const errors = errorsOf(parsed);
-	return errors.length === 0 && hasShape(parsed)
-		? parsed
-		: errors.map((error) => `${file}: ${error}`);
 }
 
 /**
@@ -125,7 +89,7 @@ function headingViolations(
 }
 
 /**
-Checks a version of the ballot types (docs/methods/README.md, "What each file holds"): its JSON, `<n>.json`, is JSON that {@link ballotTypesFileErrors} accepts, and its page, `<n>.md`, has a `##` heading for each ballot type, whose text is exactly the ballot type's name, in the order the JSON lists them.
+Checks a version of the ballot types (docs/methods/README.md, "What each file holds"): its JSON, `<n>.json`, is one that `readBallotTypesFile` finds nothing wrong with, and its page, `<n>.md`, has a `##` heading for each ballot type, whose text is exactly the ballot type's name, in the order the JSON lists them.
 @param directory - The ballot types' directory, from the repository's root: `docs/methods/ballot-types`.
 @param version - The version's number.
 @param json - The text of `<n>.json`.
@@ -144,18 +108,18 @@ export function ballotTypesViolations(
 	page: string,
 ): { readonly violations: string[]; readonly parsed: BallotTypesFile | undefined } {
 	const file = `${directory}/${String(version)}.json`;
-	const checked = checkedFile(file, json, ballotTypesFileErrors, isBallotTypesFile);
-	return Array.isArray(checked)
-		? { violations: checked, parsed: undefined }
-		: {
+	const { contents, problems } = readBallotTypesFile(file, json);
+	return problems === undefined
+		? {
 				violations: headingViolations(
 					file,
 					`${directory}/${String(version)}.md`,
 					page,
-					checked.ballotTypes,
+					contents.ballotTypes,
 				),
-				parsed: checked,
-			};
+				parsed: contents,
+			}
+		: { violations: problems, parsed: undefined };
 }
 
 /** The repository where the branch left the main branch, which the check compares merged versions with. */
@@ -396,7 +360,7 @@ function sharedNameViolations(
 }
 
 /**
-Checks the families' directory (docs/methods/README.md, "A family page"). Each file in it is a family's `<family>.json` or its page, `<family>.md`, where `<family>` is the family's identifier in lowercase kebab-case, and every family has both. The JSON is a family file that `familyFileErrors` accepts, and the page's title is the name it gives. No two families share a name.
+Checks the families' directory (docs/methods/README.md, "A family page"). Each file in it is a family's `<family>.json` or its page, `<family>.md`, where `<family>` is the family's identifier in lowercase kebab-case, and every family has both. The JSON is one that `readFamilyFile` finds nothing wrong with, and the page's title is the name it gives. No two families share a name.
 @param files - The files the check reads.
 @returns A message for each problem, and the families whose JSON file exists, by identifier, each with that file's path.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a heading's text.
@@ -436,15 +400,15 @@ function familiesCheck(files: MethodsFiles): {
 			continue;
 		}
 		families.set(id, file);
-		const checked = checkedFile(file, json, familyFileErrors, isFamilyFile);
-		if (Array.isArray(checked)) {
-			violations.push(...checked);
+		const { contents: family, problems } = readFamilyFile(file, json);
+		if (problems !== undefined) {
+			violations.push(...problems);
 			continue;
 		}
 		if (page !== undefined) {
-			violations.push(...titleViolations(file, pageFile, page, checked.name));
+			violations.push(...titleViolations(file, pageFile, page, family.name));
 		}
-		named.push([file, checked.name]);
+		named.push([file, family.name]);
 	}
 	return { violations: [...violations, ...sharedNameViolations(named, 'families')], families };
 }
@@ -540,7 +504,7 @@ function criteriaCheck(files: MethodsFiles): {
 }
 
 /**
-Checks the reference list (docs/methods/README.md, "References"): `references.json` is a reference list that `referencesFileErrors` accepts, no two of its references share a heading, and each one's identifier is the id GitHub gives its heading. `references.md` is exactly the page that `pnpm gen:references` writes from it.
+Checks the reference list (docs/methods/README.md, "References"): `references.json` is a reference list that `readReferencesFile` finds nothing wrong with, no two of its references share a heading, and each one's identifier is the id GitHub gives its heading. `references.md` is exactly the page that `pnpm gen:references` writes from it.
 @param files - The files the check reads.
 @returns A message for each problem, and the references' identifiers: none when the list is missing, or nothing in their place when it has problems.
 */
@@ -561,17 +525,17 @@ function referencesCheck(files: MethodsFiles): {
 			references: new Set(),
 		};
 	}
-	const checked = checkedFile(referencesFile, json, referencesFileErrors, isReferencesFile);
-	if (Array.isArray(checked)) {
-		return { violations: checked, references: undefined };
+	const { contents: list, problems } = readReferencesFile(referencesFile, json);
+	if (problems !== undefined) {
+		return { violations: problems, references: undefined };
 	}
-	const expected = referencesPage(checked);
-	const repeated = repeatedCitations(checked).map(
+	const expected = referencesPage(list);
+	const repeated = repeatedCitations(list).map(
 		([citation, ids]) =>
 			`${referencesFile} has ${quoted(ids)}, which a heading would each cite as "${citation}". APA tells different authors apart with initials or more of their names, which pnpm gen:references doesn't write yet: add that to scripts/lib/references.ts first.`,
 	);
-	const ids = headingIds(checked);
-	const misnamed = checked.references.flatMap(({ id }, index) => {
+	const ids = headingIds(list);
+	const misnamed = list.references.flatMap(({ id }, index) => {
 		const heading = String(ids.get(id));
 		return heading === id
 			? []
@@ -593,7 +557,7 @@ function referencesCheck(files: MethodsFiles): {
 			: stale;
 	return {
 		violations: [...repeated, ...(repeated.length === 0 ? misnamed : []), ...written],
-		references: new Set(checked.references.map(({ id }) => id)),
+		references: new Set(list.references.map(({ id }) => id)),
 	};
 }
 
@@ -886,7 +850,7 @@ function namedVersionViolations(
 }
 
 /**
-Checks a spec version (docs/methods/README.md, "A spec version"): its JSON is one that `specVersionFileErrors` accepts, the versions it names exist, its tie-break points each have their heading, and its normative sections cite no footnote. Its title is checked with its directory, by `versionedDirectoryCheck`.
+Checks a spec version (docs/methods/README.md, "A spec version"): its JSON is one that `readSpecVersionFile` finds nothing wrong with, the versions it names exist, its tie-break points each have their heading, and its normative sections cite no footnote. Its title is checked with its directory, by `versionedDirectoryCheck`.
 @param entry - The voting method's catalogue entry, which has its shape.
 @param spec - The spec version's files.
 @param existing - What exists.
@@ -899,14 +863,12 @@ function specVersionViolations(
 	existing: Existing,
 ): string[] {
 	const { file: jsonFile, text } = spec.json;
-	const checked = checkedFile(jsonFile, text, specVersionFileErrors, isSpecVersionFile);
+	const { contents: declared, problems } = readSpecVersionFile(jsonFile, text);
 	return [
-		...(Array.isArray(checked)
-			? checked
-			: [
-					...namedVersionViolations(entry, jsonFile, checked, existing),
-					...tieBreakPointViolations(spec, checked),
-				]),
+		...(problems ?? [
+			...namedVersionViolations(entry, jsonFile, declared, existing),
+			...tieBreakPointViolations(spec, declared),
+		]),
 		...footnoteViolations(spec),
 	];
 }
@@ -1037,7 +999,7 @@ function fixedFieldViolations(
 }
 
 /**
-Checks the catalogue: each entry in docs/methods/specs/ is a voting method's directory, named for its identifier in lowercase kebab-case, holding its catalogue entry, `method.json`, and its spec versions, numbered from 1 with no gaps. Each entry is one that `catalogueEntryErrors` accepts, what it names exists, and each spec version passes {@link specVersionViolations}. No two voting methods share a name.
+Checks the catalogue: each entry in docs/methods/specs/ is a voting method's directory, named for its identifier in lowercase kebab-case, holding its catalogue entry, `method.json`, and its spec versions, numbered from 1 with no gaps. Each entry is one that `readCatalogueEntry` finds nothing wrong with, what it names exists, and each spec version passes {@link specVersionViolations}. No two voting methods share a name.
 @param files - The files the check reads.
 @param existing - What exists, for what the entries name.
 @returns A message for each problem, the families the entries name, the references they cite, and whether every entry could be read, so that what they name and cite is known in full.
@@ -1067,30 +1029,33 @@ function catalogueCheck(
 		}
 		const file = `${directory}/method.json`;
 		const json = files.read(file);
-		const checked =
+		const { contents: entry, problems }: FileReading<CatalogueEntry> =
 			json === undefined
-				? [`${file} is missing. Each voting method's directory holds its catalogue entry.`]
-				: checkedFile(file, json, catalogueEntryErrors, isCatalogueEntry);
-		const layout = specsLayout(directory, Array.isArray(checked) ? undefined : checked.name);
-		const versioned = directoryCheck(files, layout);
+				? {
+						problems: [
+							`${file} is missing. Each voting method's directory holds its catalogue entry.`,
+						],
+					}
+				: readCatalogueEntry(file, json);
+		const versioned = directoryCheck(files, specsLayout(directory, entry?.name));
 		violations.push(...versioned.violations);
-		if (Array.isArray(checked)) {
-			violations.push(...checked);
+		if (problems !== undefined) {
+			violations.push(...problems);
 			isComplete = false;
 			continue;
 		}
-		namedFamilies.add(checked.family);
-		for (const { reference } of citationsOf(checked)) {
+		namedFamilies.add(entry.family);
+		for (const { reference } of citationsOf(entry)) {
 			citedReferences.add(reference);
 		}
 		violations.push(
-			...unknownNameViolations(file, checked, existing),
-			...expectedParameterViolations(file, checked, existing, versioned.present.length > 0),
-			...versioned.versions.flatMap((spec) => specVersionViolations(checked, spec, existing)),
-			...criteriaLinkViolations(files.root, checked, versioned.versions.at(-1)),
-			...fixedFieldViolations(file, checked, files.base),
+			...unknownNameViolations(file, entry, existing),
+			...expectedParameterViolations(file, entry, existing, versioned.present.length > 0),
+			...versioned.versions.flatMap((spec) => specVersionViolations(entry, spec, existing)),
+			...criteriaLinkViolations(files.root, entry, versioned.versions.at(-1)),
+			...fixedFieldViolations(file, entry, files.base),
 		);
-		named.push([file, checked.name]);
+		named.push([file, entry.name]);
 	}
 	return {
 		violations: [...violations, ...sharedNameViolations(named, 'voting methods')],

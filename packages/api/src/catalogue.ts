@@ -6,7 +6,7 @@
 import type { CountedSpecVersion } from '@polledanswer/engine';
 import { Type, type Static } from 'typebox';
 
-import { ParameterKind } from './method-files.ts';
+import { ParameterKind } from './parameter-format.ts';
 
 /**
 Something with an identifier and a name, such as a family.

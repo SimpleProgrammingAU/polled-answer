@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// The shapes of the machine-readable files in docs/methods/, which hold only values (ADR 0012): the ballot types' `<n>.json`, each family's `<family>.json`, each voting method's catalogue entry, `method.json`, and its spec versions' `<n>.json`, the reference list, `references.json`, and each scenario's `<scenario>.json`. `pnpm check:methods` checks the files against them, `pnpm gen:catalogue` makes what `GET /methods` serves from them (catalogue.ts), and `pnpm gen:scenarios` what `GET /scenarios` does (scenario.ts).
+// The shapes of the machine-readable files in docs/methods/, which hold only values (ADR 0012): the ballot types' `<n>.json`, each family's `<family>.json`, each voting method's catalogue entry, `method.json`, and its spec versions' `<n>.json`, the reference list, `references.json`, and each scenario's `<scenario>.json`. Each kind of file has one function that reads it. `pnpm check:methods` checks the files with them, `pnpm gen:catalogue` makes what `GET /methods` serves from what they give (catalogue.ts), and `pnpm gen:scenarios` what `GET /scenarios` does (scenario.ts). The running API never imports this module, only its types, since importing it compiles every schema here.
 
 import { isDeepStrictEqual } from 'node:util';
 
@@ -9,6 +9,12 @@ import { Ajv2020, type DefinedError, type ValidateFunction } from 'ajv/dist/2020
 import { Type, type Static, type TSchema } from 'typebox';
 
 import { escapeToken } from './json-pointer.ts';
+import {
+	ParameterKind,
+	parameterValues,
+	type CountValue,
+	type RangeValue,
+} from './parameter-format.ts';
 
 // Text with no space at either end, so that a heading repeating it can match it exactly.
 const textPattern = String.raw`^\S(?:.*\S)?$`;
@@ -43,15 +49,6 @@ const ParameterId = Type.String({
 	description: "camelCase, since it's a field in a poll's parameter values.",
 });
 
-/** What values a parameter takes: one of the parameter format's kinds, whose rules docs/methods/README.md, "The parameter format", gives. */
-export const ParameterKind = Type.Enum(['boolean', 'count', 'range', 'labels', 'size'], {
-	description:
-		'What values the parameter takes. Each kind\'s rules are in docs/methods/README.md, "The parameter format".',
-});
-
-/** A value {@link ParameterKind} accepts. */
-export type ParameterKind = Static<typeof ParameterKind>;
-
 /** A parameter that a ballot type or a voting method takes, in the parameter format. */
 export const Parameter = Type.Object(
 	{
@@ -70,69 +67,6 @@ export const Parameter = Type.Object(
 
 /** A value {@link Parameter} accepts. */
 export type Parameter = Static<typeof Parameter>;
-
-/** A `boolean` parameter's value, in the parameter format. */
-export const BooleanValue = Type.Boolean({ description: '`true` or `false`.' });
-
-// One end of a count: a safe integer of at least 1, or "all", the poll's number of options.
-const countEnd = Type.Union(
-	[Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }), Type.Literal('all')],
-	{ description: 'A safe integer of at least 1, or `"all"`, the number of options.' },
-);
-
-/** A `count` parameter's value, in the parameter format: how many of the poll's options, at least and at most. */
-export const CountValue = Type.Object(
-	{
-		/** The fewest. */
-		min: countEnd,
-		/** The most. */
-		max: countEnd,
-	},
-	{
-		additionalProperties: false,
-		description:
-			"How many of the poll's options, at least and at most. An integer larger than the number of options stands for the number of options, and read that way, `min` is no more than `max`.",
-	},
-);
-
-/** A value {@link CountValue} accepts. */
-export type CountValue = Static<typeof CountValue>;
-
-// One end of a range: a safe integer.
-const rangeEnd = Type.Integer({
-	minimum: Number.MIN_SAFE_INTEGER,
-	maximum: Number.MAX_SAFE_INTEGER,
-	description: 'A safe integer.',
-});
-
-/** A `range` parameter's value, in the parameter format. */
-export const RangeValue = Type.Object(
-	{
-		/** The lowest. */
-		min: rangeEnd,
-		/** The highest. */
-		max: rangeEnd,
-	},
-	{ additionalProperties: false, description: 'Two safe integers, with `min` less than `max`.' },
-);
-
-/** A value {@link RangeValue} accepts. */
-export type RangeValue = Static<typeof RangeValue>;
-
-/** A `labels` parameter's value, in the parameter format. */
-export const LabelsValue = Type.Array(Type.String({ minLength: 1 }), {
-	minItems: 2,
-	uniqueItems: true,
-	description:
-		'Two or more strings, all different and none empty, in an order that the parameter gives a meaning to.',
-});
-
-/** A `size` parameter's value, in the parameter format. */
-export const SizeValue = Type.Integer({
-	minimum: 1,
-	maximum: Number.MAX_SAFE_INTEGER,
-	description: 'A safe integer of at least 1, such as a number of seats.',
-});
 
 /** One ballot type, in a version of the ballot types. */
 export const BallotType = Type.Object(
@@ -751,11 +685,11 @@ const validateFamily = compile(FamilyFile);
 const validateEntry = compile(CatalogueEntry);
 const validateSpecVersion = compile(SpecVersionFile);
 const validateScenario = compile(ScenarioFile);
-const validateBoolean = compile(BooleanValue);
-const validateCount = compile(CountValue);
-const validateRange = compile(RangeValue);
-const validateLabels = compile(LabelsValue);
-const validateSize = compile(SizeValue);
+const validateBoolean = compile(parameterValues.boolean);
+const validateCount = compile(parameterValues.count);
+const validateRange = compile(parameterValues.range);
+const validateLabels = compile(parameterValues.labels);
+const validateSize = compile(parameterValues.size);
 const validateByType = new Map(
 	Object.entries(referenceKinds).map(([type, schema]) => [type, compile(schema)]),
 );
@@ -856,16 +790,71 @@ function repeatedBallotErrors(groups: readonly BallotGroup[], pointer: string): 
 }
 
 /**
-Whether a value has {@link BallotTypesFile}'s shape. {@link ballotTypesFileErrors} checks more than the shape, and says what's wrong.
-@param value - The value, such as a file's contents, parsed.
-@returns Whether it has the shape.
-@example
-```ts
-isBallotTypesFile({ parameters: [], ballotTypes: [{ id: 'single-choice', name: 'Single choice', parameters: [] }] }); // true
-```
+What reading a file gives: what it holds, when nothing is wrong with it, or everything that's wrong.
+@typeParam Contents - What its kind of file holds.
 */
-export function isBallotTypesFile(value: unknown): value is BallotTypesFile {
-	return validateBallotTypes(value);
+export type FileReading<Contents> =
+	| {
+			/** What the file holds. */
+			readonly contents: Contents;
+			/** Left out, since nothing is wrong. */
+			readonly problems?: undefined;
+	  }
+	| {
+			/** Left out, since something is wrong. */
+			readonly contents?: undefined;
+			/** A message for each problem, each starting with the file's path. */
+			readonly problems: string[];
+	  };
+
+/**
+Reads one kind of file in docs/methods/: takes the file's path from the repository's root, for the messages, and its text.
+@typeParam Contents - What the kind holds.
+*/
+export type FileReader<Contents> = (file: string, json: string) => FileReading<Contents>;
+
+/**
+How a kind of file is checked: its shape, then the rules that its shape can't express.
+@typeParam Contents - What the kind holds.
+*/
+interface FileChecks<Contents> {
+	/** Its compiled schema. */
+	readonly validate: ValidateFunction<Contents>;
+	/** Says what's wrong with contents that don't have the shape, when what Ajv says isn't clear enough. */
+	readonly shapeErrors?: (contents: unknown) => string[];
+	/** Says what's wrong with contents that have the shape, when there are rules the schema can't express. */
+	readonly ruleErrors?: (contents: Contents) => string[];
+}
+
+/**
+Reads a file of one kind, checking its shape, then its rules. Each kind's reader is this with that kind's checks, so that nothing else pairs a kind's shape with its errors.
+@typeParam Contents - What the kind holds.
+@param file - The file's path from the repository's root, for the messages.
+@param json - The file's text.
+@param checks - How the kind is checked.
+@returns What the file holds, or a message for each problem. The messages say where each is with a JSON Pointer from `file`, the root of what the file holds.
+*/
+function readingOf<Contents>(
+	file: string,
+	json: string,
+	{
+		validate,
+		shapeErrors = (contents) => schemaErrors(validate, contents),
+		ruleErrors = () => [],
+	}: FileChecks<Contents>,
+): FileReading<Contents> {
+	let value: unknown;
+	try {
+		value = JSON.parse(json);
+	} catch (error) {
+		return { problems: [`${file} isn't valid JSON: ${String(error)}`] };
+	}
+	const located = (errors: readonly string[]) => errors.map((error) => `${file}: ${error}`);
+	if (!validate(value)) {
+		return { problems: located(shapeErrors(value)) };
+	}
+	const errors = ruleErrors(value);
+	return errors.length === 0 ? { contents: value } : { problems: located(errors) };
 }
 
 /**
@@ -895,18 +884,11 @@ function parameterReferenceErrors(file: BallotTypesFile): string[] {
 }
 
 /**
-Checks a version of the ballot types' machine-readable parts, as parsed from its JSON. It must have {@link BallotTypesFile}'s shape. Each parameter is defined once, and every ballot type takes only parameters the file defines, each once. Every parameter the file defines is taken by a ballot type, and no two ballot types share an identifier or a name.
-@param file - The file's contents, parsed.
-@returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
-@example
-```ts
-ballotTypesFileErrors({ parameters: [], ballotTypes: [{ id: 'ranked', name: 'Ranked', parameters: ['marked'] }] }); // ['file/ballotTypes/0/parameters/0 names "marked", which file/parameters doesn\'t define.']
-```
+Checks the rules of a version of the ballot types, which {@link readBallotTypesFile} gives.
+@param file - The file's contents, which have their shape.
+@returns A message for each problem, or none.
 */
-export function ballotTypesFileErrors(file: unknown): string[] {
-	if (!isBallotTypesFile(file)) {
-		return schemaErrors(validateBallotTypes, file);
-	}
+function ballotTypesErrors(file: BallotTypesFile): string[] {
 	return [
 		...repeatedValueErrors(
 			file.parameters.map(({ id }) => id),
@@ -931,16 +913,17 @@ export function ballotTypesFileErrors(file: unknown): string[] {
 }
 
 /**
-Whether a value has {@link ReferencesFile}'s shape. {@link referencesFileErrors} checks more than the shape, and says what's wrong.
-@param value - The value, such as a file's contents, parsed.
-@returns Whether it has the shape.
+Reads a version of the ballot types' machine-readable parts. It must have {@link BallotTypesFile}'s shape. Each parameter is defined once, and every ballot type takes only parameters the file defines, each once. Every parameter the file defines is taken by a ballot type, and no two ballot types share an identifier or a name.
+@param file - The file's path from the repository's root, for the messages.
+@param json - The file's text.
+@returns What the file holds, or a message for each problem.
 @example
 ```ts
-isReferencesFile({ references: [{ id: 'aec', type: 'webpage', title: 'Counting the votes', publisher: 'Australian Electoral Commission', url: 'https://www.aec.gov.au/' }] }); // true
+readBallotTypesFile('docs/methods/ballot-types/1.json', '{ "parameters": [], "ballotTypes": [{ "id": "ranked", "name": "Ranked", "parameters": ["marked"] }] }'); // { problems: ['docs/methods/ballot-types/1.json: file/ballotTypes/0/parameters/0 names "marked", which file/parameters doesn\'t define.'] }
 ```
 */
-export function isReferencesFile(value: unknown): value is ReferencesFile {
-	return validateReferences(value);
+export function readBallotTypesFile(file: string, json: string): FileReading<BallotTypesFile> {
+	return readingOf(file, json, { validate: validateBallotTypes, ruleErrors: ballotTypesErrors });
 }
 
 /**
@@ -981,18 +964,11 @@ function isRealDate(date: string): boolean {
 }
 
 /**
-Checks the reference list, as parsed from its JSON. It must have {@link ReferencesFile}'s shape, and each reference is checked against the fields its `type` gives it. No two references share an identifier, and each date a webpage was read is a real one.
-@param file - The file's contents, parsed.
-@returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
-@example
-```ts
-referencesFileErrors({ references: [{ id: 'aec', type: 'webpage', title: 'Counting the votes', url: 'https://www.aec.gov.au/' }] }); // ['file/references/0/publisher is missing.']
-```
+Checks the rules of the reference list, which {@link readReferencesFile} gives.
+@param file - The file's contents, which have their shape.
+@returns A message for each problem, or none.
 */
-export function referencesFileErrors(file: unknown): string[] {
-	if (!isReferencesFile(file)) {
-		return referenceShapeErrors(file);
-	}
+function referencesErrors(file: ReferencesFile): string[] {
 	return [
 		...repeatedValueErrors(
 			file.references.map(({ id }) => id),
@@ -1011,57 +987,43 @@ export function referencesFileErrors(file: unknown): string[] {
 }
 
 /**
-Checks a family's machine-readable parts, as parsed from its JSON. It must have {@link FamilyFile}'s shape.
-@param file - The file's contents, parsed.
-@returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
+Reads the reference list. It must have {@link ReferencesFile}'s shape, and each reference is checked against the fields its `type` gives it. No two references share an identifier, and each date a webpage was read is a real one.
+@param file - The file's path from the repository's root, for the messages.
+@param json - The file's text.
+@returns What the file holds, or a message for each problem.
 @example
 ```ts
-familyFileErrors({ name: 'Condorcet', methods: ['schulze'] }); // ["file/methods isn't a field the schema allows."]
+readReferencesFile('docs/methods/references.json', '{ "references": [{ "id": "aec", "type": "webpage", "title": "Counting the votes", "url": "https://www.aec.gov.au/" }] }'); // { problems: ['docs/methods/references.json: file/references/0/publisher is missing.'] }
 ```
 */
-export function familyFileErrors(file: unknown): string[] {
-	return schemaErrors(validateFamily, file);
+export function readReferencesFile(file: string, json: string): FileReading<ReferencesFile> {
+	return readingOf(file, json, {
+		validate: validateReferences,
+		shapeErrors: referenceShapeErrors,
+		ruleErrors: referencesErrors,
+	});
 }
 
 /**
-Whether a value has {@link FamilyFile}'s shape.
-@param value - The value, such as a file's contents, parsed.
-@returns Whether it has the shape.
+Reads a family's machine-readable parts. They must have {@link FamilyFile}'s shape.
+@param file - The file's path from the repository's root, for the messages.
+@param json - The file's text.
+@returns What the file holds, or a message for each problem.
 @example
 ```ts
-isFamilyFile({ name: 'Condorcet' }); // true
+readFamilyFile('docs/methods/families/condorcet.json', '{ "name": "Condorcet" }'); // { contents: { name: 'Condorcet' } }
 ```
 */
-export function isFamilyFile(value: unknown): value is FamilyFile {
-	return validateFamily(value);
+export function readFamilyFile(file: string, json: string): FileReading<FamilyFile> {
+	return readingOf(file, json, { validate: validateFamily });
 }
 
 /**
-Whether a value has {@link CatalogueEntry}'s shape. {@link catalogueEntryErrors} checks more than the shape, and says what's wrong.
-@param value - The value, such as a file's contents, parsed.
-@returns Whether it has the shape.
-@example
-```ts
-isCatalogueEntry({ name: 'Plurality', family: 'plurality', ballotType: 'single-choice', elects: 'one', criteria: [] }); // true
-```
+Checks the rules of a voting method's catalogue entry, which {@link readCatalogueEntry} gives.
+@param file - The entry, which has its shape.
+@returns A message for each problem, or none.
 */
-export function isCatalogueEntry(value: unknown): value is CatalogueEntry {
-	return validateEntry(value);
-}
-
-/**
-Checks a voting method's catalogue entry, as parsed from its JSON. It must have {@link CatalogueEntry}'s shape. It says whether it's proportional exactly when it elects several, and lists no voting criterion and no expected parameter twice.
-@param file - The file's contents, parsed.
-@returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
-@example
-```ts
-catalogueEntryErrors({ name: 'Block voting', family: 'plurality', ballotType: 'multi-choice', elects: 'several', criteria: [] }); // ["file/proportional is missing. A voting method that elects several says whether it's proportional."]
-```
-*/
-export function catalogueEntryErrors(file: unknown): string[] {
-	if (!isCatalogueEntry(file)) {
-		return schemaErrors(validateEntry, file);
-	}
+function catalogueEntryErrors(file: CatalogueEntry): string[] {
 	const missingProportional =
 		file.elects === 'several' && file.proportional === undefined
 			? [
@@ -1089,31 +1051,25 @@ export function catalogueEntryErrors(file: unknown): string[] {
 }
 
 /**
-Whether a value has {@link SpecVersionFile}'s shape. {@link specVersionFileErrors} checks more than the shape, and says what's wrong.
-@param value - The value, such as a file's contents, parsed.
-@returns Whether it has the shape.
+Reads a voting method's catalogue entry. It must have {@link CatalogueEntry}'s shape. It says whether it's proportional exactly when it elects several, and lists no voting criterion and no expected parameter twice.
+@param file - The file's path from the repository's root, for the messages.
+@param json - The file's text.
+@returns What the file holds, or a message for each problem.
 @example
 ```ts
-isSpecVersionFile({ ballotTypesVersion: 1, tieBreaksVersion: 1, parameters: [], tieBreakPoints: [{ id: 'tie-for-first' }] }); // true
+readCatalogueEntry('docs/methods/specs/block/method.json', '{ "name": "Block voting", "family": "plurality", "ballotType": "multi-choice", "elects": "several", "criteria": [] }'); // { problems: ["docs/methods/specs/block/method.json: file/proportional is missing. A voting method that elects several says whether it's proportional."] }
 ```
 */
-export function isSpecVersionFile(value: unknown): value is SpecVersionFile {
-	return validateSpecVersion(value);
+export function readCatalogueEntry(file: string, json: string): FileReading<CatalogueEntry> {
+	return readingOf(file, json, { validate: validateEntry, ruleErrors: catalogueEntryErrors });
 }
 
 /**
-Checks a spec version's machine-readable parts, as parsed from its JSON. It must have {@link SpecVersionFile}'s shape. It defines no parameter and declares no tie-break point twice, and it fixes none of its own parameters, which a poll sets. The rest of what it fixes depends on the version of the ballot types it names, which the file alone doesn't hold: whether its ballot type takes each parameter it fixes, which `pnpm check:methods` checks, and whether each value suits the parameter's kind, which {@link fixedParameterErrors} checks.
-@param file - The file's contents, parsed.
-@returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
-@example
-```ts
-specVersionFileErrors({ ballotTypesVersion: 1, tieBreaksVersion: 1, parameters: [], tieBreakPoints: [{ id: 'tie-for-first' }, { id: 'tie-for-first' }] }); // ['file/tieBreakPoints/1/id repeats "tie-for-first", from file/tieBreakPoints/0/id.']
-```
+Checks the rules of a spec version's machine-readable parts, which {@link readSpecVersionFile} gives.
+@param file - The file's contents, which have their shape.
+@returns A message for each problem, or none.
 */
-export function specVersionFileErrors(file: unknown): string[] {
-	if (!isSpecVersionFile(file)) {
-		return schemaErrors(validateSpecVersion, file);
-	}
+function specVersionErrors(file: SpecVersionFile): string[] {
 	const own = new Set(file.parameters.map(({ id }) => id));
 	return [
 		...repeatedValueErrors(
@@ -1131,6 +1087,20 @@ export function specVersionFileErrors(file: unknown): string[] {
 			(index) => `file/tieBreakPoints/${String(index)}/id`,
 		),
 	];
+}
+
+/**
+Reads a spec version's machine-readable parts. They must have {@link SpecVersionFile}'s shape. They define no parameter and declare no tie-break point twice, and fix none of the spec version's own parameters, which a poll sets. The rest of what they fix depends on the version of the ballot types they name, which the file alone doesn't hold: whether its ballot type takes each parameter it fixes, which `pnpm check:methods` checks, and whether each value suits the parameter's kind, which {@link fixedParameterErrors} checks.
+@param file - The file's path from the repository's root, for the messages.
+@param json - The file's text.
+@returns What the file holds, or a message for each problem.
+@example
+```ts
+readSpecVersionFile('docs/methods/specs/plurality/1.json', '{ "ballotTypesVersion": 1, "tieBreaksVersion": 1, "parameters": [], "tieBreakPoints": [{ "id": "tie-for-first" }, { "id": "tie-for-first" }] }'); // { problems: ['docs/methods/specs/plurality/1.json: file/tieBreakPoints/1/id repeats "tie-for-first", from file/tieBreakPoints/0/id.'] }
+```
+*/
+export function readSpecVersionFile(file: string, json: string): FileReading<SpecVersionFile> {
+	return readingOf(file, json, { validate: validateSpecVersion, ruleErrors: specVersionErrors });
 }
 
 /**
@@ -1211,33 +1181,11 @@ export function fixedParameterErrors(kind: ParameterKind, value: unknown, at: st
 }
 
 /**
-Whether a value has {@link ScenarioFile}'s shape. {@link scenarioFileErrors} checks more than the shape, and says what's wrong.
-@param value - The value, such as a file's contents, parsed.
-@returns Whether it has the shape.
-@example
-```ts
-const isScenario = isScenarioFile({ name: 'Spoiler effect' }); // false
-```
+Checks the rules of a scenario, which {@link readScenarioFile} gives.
+@param file - The scenario, which has its shape.
+@returns A message for each problem, or none.
 */
-export function isScenarioFile(value: unknown): value is ScenarioFile {
-	return validateScenario(value);
-}
-
-/**
-Checks a scenario, as parsed from its JSON. It must have {@link ScenarioFile}'s shape, no two of its ballot sets share an identifier, and each of them writes each different ballot once. The scenarios' tests check the rest, by counting them.
-@param file - The file's contents, parsed.
-@returns A message for each problem, each starting with a JSON Pointer to it from `file`, or none.
-@example
-```ts
-const ballotSet = { id: 'ranked', description: 'One.', options: ['alice'], lotOrder: ['alice'], ballots: [{ count: 1, ballot: ['alice'] }], counts: [{ rules: { method: 'borda', specVersion: 1, parameters: {} }, elected: ['alice'] }] };
-const scenario = { name: 'One option', shows: 'It wins.', explanation: 'It always wins.', sources: [{ reference: 'pacuit-2019' }], ballotSets: [ballotSet, ballotSet] };
-scenarioFileErrors(scenario); // ['file/ballotSets/1/id repeats "ranked", from file/ballotSets/0/id.']
-```
-*/
-export function scenarioFileErrors(file: unknown): string[] {
-	if (!isScenarioFile(file)) {
-		return schemaErrors(validateScenario, file);
-	}
+function scenarioErrors(file: ScenarioFile): string[] {
 	return [
 		...repeatedValueErrors(
 			file.ballotSets.map(({ id }) => id),
@@ -1247,4 +1195,20 @@ export function scenarioFileErrors(file: unknown): string[] {
 			repeatedBallotErrors(ballots, `file/ballotSets/${String(index)}/ballots`),
 		),
 	];
+}
+
+/**
+Reads a scenario. It must have {@link ScenarioFile}'s shape, no two of its ballot sets share an identifier, and each of them writes each different ballot once. The scenarios' tests check the rest, by counting them.
+@param file - The file's path from the repository's root, for the messages.
+@param json - The file's text.
+@returns What the file holds, or a message for each problem.
+@example
+```ts
+const ballotSet = { id: 'ranked', description: 'One.', options: ['alice'], lotOrder: ['alice'], ballots: [{ count: 1, ballot: ['alice'] }], counts: [{ rules: { method: 'borda', specVersion: 1, parameters: {} }, elected: ['alice'] }] };
+const scenario = { name: 'One option', shows: 'It wins.', explanation: 'It always wins.', sources: [{ reference: 'pacuit-2019' }], ballotSets: [ballotSet, ballotSet] };
+readScenarioFile('docs/methods/scenarios/one-option.json', JSON.stringify(scenario)); // { problems: ['docs/methods/scenarios/one-option.json: file/ballotSets/1/id repeats "ranked", from file/ballotSets/0/id.'] }
+```
+*/
+export function readScenarioFile(file: string, json: string): FileReading<ScenarioFile> {
+	return readingOf(file, json, { validate: validateScenario, ruleErrors: scenarioErrors });
 }

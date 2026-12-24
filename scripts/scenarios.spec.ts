@@ -10,9 +10,10 @@ import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
 import {
-	isCatalogueEntry,
-	isScenarioFile,
-	isSpecVersionFile,
+	readCatalogueEntry,
+	readScenarioFile,
+	readSpecVersionFile,
+	type FileReader,
 	type ScenarioBallotSet,
 	type ScenarioRules,
 } from '../packages/api/src/method-files.ts';
@@ -28,31 +29,26 @@ import { readText } from './lib/workspace.ts';
 const methodsDirectory = path.resolve(import.meta.dirname, '..', 'docs', 'methods');
 const directory = path.join(methodsDirectory, 'scenarios');
 
-// A voting method's catalogue entry or one of its spec versions, from docs/methods/specs/.
-function specFile<Value>(
-	method: string,
-	name: string,
-	hasShape: (value: unknown) => value is Value,
-): Value {
-	const file = path.join(methodsDirectory, 'specs', method, `${name}.json`);
-	const value: unknown = JSON.parse(readText(file));
-	if (!hasShape(value)) {
-		throw new TypeError(`${file} doesn't have its shape.`);
+// What a file in docs/methods/ holds, from its path there, read as its kind of file.
+function methodsFile<Contents>(name: string, read: FileReader<Contents>): Contents {
+	const { contents, problems } = read(
+		`docs/methods/${name}`,
+		readText(path.join(methodsDirectory, name)),
+	);
+	if (problems !== undefined) {
+		throw new TypeError(problems.join('\n'));
 	}
-	return value;
+	return contents;
 }
 
 // The spec versions the engine counts whose voting method elects one option.
 const electingOne = countedSpecVersions.filter(
-	({ method }) => specFile(method, 'method', isCatalogueEntry).elects === 'one',
+	({ method }) => methodsFile(`specs/${method}/method.json`, readCatalogueEntry).elects === 'one',
 );
 
 const scenarios = new Map(
 	readdirSync(directory).map((name) => {
-		const scenario: unknown = JSON.parse(readText(path.join(directory, name)));
-		if (!isScenarioFile(scenario)) {
-			throw new TypeError(`${name} isn't a scenario.`);
-		}
+		const scenario = methodsFile(`scenarios/${name}`, readScenarioFile);
 		return [path.basename(name, '.json'), scenario] as const;
 	}),
 );
@@ -134,7 +130,8 @@ function ballotTypeOf(ballotSet: ScenarioBallotSet): string | undefined {
 
 // The values a spec version fixes some of its ballot type's parameters at, by the parameter's identifier.
 function fixedBy(method: string, specVersion: number): Readonly<Record<string, unknown>> {
-	return specFile(method, String(specVersion), isSpecVersionFile).fixedParameters ?? {};
+	const file = `specs/${method}/${String(specVersion)}.json`;
+	return methodsFile(file, readSpecVersionFile).fixedParameters ?? {};
 }
 
 // The parameters a ballot set's ballots are counted with, whichever voting method counts them: what each of its rules sets, with what its spec version fixes.

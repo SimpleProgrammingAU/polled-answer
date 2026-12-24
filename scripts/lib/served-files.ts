@@ -7,7 +7,11 @@ import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 
 import type { Source } from '../../packages/api/src/catalogue.ts';
-import { isReferencesFile, type Citation } from '../../packages/api/src/method-files.ts';
+import {
+	readReferencesFile,
+	type Citation,
+	type FileReader,
+} from '../../packages/api/src/method-files.ts';
 import { referencesFile, type MethodsFiles } from './methods.ts';
 import { plainReferences, referenceUrl } from './references.ts';
 import { parsed } from './versioned-pages.ts';
@@ -45,28 +49,29 @@ export function textIn(files: SourceFiles, file: string): string {
 }
 
 /**
-Reads a JSON file that has to have its schema's shape.
-@typeParam Value - What the file holds.
+Reads a JSON file that has to have nothing wrong with it.
+@typeParam Contents - What the file holds.
 @param files - The files in docs/methods/.
 @param file - Its path from the repository's root.
-@param hasShape - The schema's function that says whether contents have the file's shape.
+@param read - The function that reads its kind of file, from packages/api/src/method-files.ts.
 @returns What it holds.
-@throws An {@link AssertionError} when there's no such file, or it doesn't have the shape.
-@throws A {@link SyntaxError} when it isn't JSON.
+@throws An {@link AssertionError} when there's no such file, or it has something wrong with it, whose message gives each problem.
 @example
 ```ts
-const isNamed = (value: unknown): value is { name: string } => value !== null;
-jsonIn({ list: () => [], read: () => '{ "name": "STV" }' }, 'docs/methods/families/stv.json', isNamed); // { name: 'STV' }
+const readName = (_file: string, json: string) => ({ contents: json.trim() });
+jsonIn({ list: () => [], read: () => '"STV"\n' }, 'docs/methods/families/stv.json', readName); // '"STV"'
 ```
 */
-export function jsonIn<Value>(
+export function jsonIn<Contents>(
 	files: SourceFiles,
 	file: string,
-	hasShape: (value: unknown) => value is Value,
-): Value {
-	const value: unknown = JSON.parse(textIn(files, file));
-	assert.ok(hasShape(value), `${file} doesn't have its schema's shape.`);
-	return value;
+	read: FileReader<Contents>,
+): Contents {
+	const { contents, problems } = read(file, textIn(files, file));
+	if (problems !== undefined) {
+		throw new assert.AssertionError({ message: problems.join('\n') });
+	}
+	return contents;
 }
 
 /**
@@ -91,8 +96,7 @@ export function namedBy<Value>(known: ReadonlyMap<string, Value>, id: string): V
 Makes the function that writes out citations from the reference list.
 @param files - The files in docs/methods/.
 @returns A function that gives each citation its reference in APA 7 style, as plain text, with where to read it, and throws an {@link AssertionError} for a reference that isn't in the list.
-@throws An {@link AssertionError} when the list is missing or doesn't have its shape, or when the Markdown parser fails.
-@throws A {@link SyntaxError} when the list isn't JSON.
+@throws An {@link AssertionError} when the list is missing or has something wrong with it, or when the Markdown parser fails.
 @example
 ```ts
 const book = { id: 'black-1958', type: 'book', authors: [{ family: 'Black' }], year: 1958, title: 'Votes', publisher: 'Springer' };
@@ -101,7 +105,7 @@ sourcesOf([{ reference: 'black-1958', at: 'p. 57' }]); // [{ id: 'black-1958', c
 ```
 */
 export function sourceWriter(files: SourceFiles): (cited: readonly Citation[]) => Source[] {
-	const list = jsonIn(files, referencesFile, isReferencesFile);
+	const list = jsonIn(files, referencesFile, readReferencesFile);
 	const citations = plainReferences(list);
 	const references = new Map(list.references.map((reference) => [reference.id, reference]));
 	return (cited) => {
