@@ -1,33 +1,14 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// What the golden tests share: counting a golden poll, with the worked examples' seed and its trace checked against trace schema v1, and reading from a trace what each spec version's Golden datasets section checks.
+// What the golden tests share: reading from a trace what each spec version's Golden datasets section checks, and writing the section's tables the same way.
 
 import assert from 'node:assert/strict';
 
 import type { TraceEvent } from '@polledanswer/schemas/trace/1';
 import { expect } from 'vitest';
 
-import type { Count, CountInput, Rules } from '../../src/count.ts';
-import { countAndCheckTrace } from '../../testing/counting.ts';
-import { lotOrderOf, workedExamplesSeed } from './lot-order.ts';
-
-/**
-Counts a golden poll with the worked examples' seed's lot order, and checks its trace against trace schema v1.
-@typeParam R - The poll's rules.
-@param rules - The poll's rules.
-@param options - The poll's options, in its order.
-@param ballots - The poll's ballots.
-@returns The count.
-*/
-export function countGolden<R extends Rules>(
-	rules: R,
-	options: readonly string[],
-	ballots: CountInput<R>['ballots'],
-): Count {
-	const lotOrder = lotOrderOf(workedExamplesSeed, options);
-	return countAndCheckTrace({ rules, options, ballots, lotOrder });
-}
+import type { Count } from '../../src/count.ts';
 
 /** The events of a type in a count's trace, in order. */
 export function eventsOf<T extends TraceEvent['type']>(

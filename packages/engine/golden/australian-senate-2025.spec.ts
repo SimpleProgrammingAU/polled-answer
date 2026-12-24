@@ -12,14 +12,16 @@ import type { TieBroken } from '@polledanswer/schemas/trace/1';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { readText } from '../../../scripts/lib/workspace.ts';
-import { countGolden, eventsOf } from './lib/counts.ts';
-import { csvFields, linesIn, type ByteCount } from './lib/csv.ts';
+import { countAndCheckTrace } from '../testing/counting.ts';
+import { eventsOf } from './lib/counts.ts';
+import { csvFields, linesIn } from './lib/csv.ts';
 import { goldenFile } from './lib/files.ts';
+import { senateBallotSet } from './lib/golden-ballots.ts';
 import { goldenTests } from './lib/golden-tests.ts';
+import { preferencesZip, senateSeats, type SenateState } from './lib/senate-zips.ts';
 import {
 	distributionMismatches,
 	readDistribution,
-	readSenateBallots,
 	senateRounds,
 	type Distribution,
 } from './lib/senate.ts';
@@ -40,8 +42,7 @@ interface ExclusionTie {
 }
 
 interface SenatePoll {
-	readonly state: string;
-	readonly seats: number;
+	readonly state: SenateState;
 	readonly ballots: number;
 	readonly informal: number;
 	readonly csvBytes: number;
@@ -52,11 +53,10 @@ interface SenatePoll {
 	readonly tie?: ExclusionTie;
 }
 
-// Seats, Ballots, Informal and CSV bytes are the golden dataset's Ballots table's (docs/methods/datasets.md, "Australian Senate election, 2025"). Quota, Rounds, Ends, the options elected and the ties are au-stv-senate's spec version 1's, "Golden datasets". The smallest come first, so that a failure shows soonest.
+// Ballots, Informal and CSV bytes are the golden dataset's Ballots table's (docs/methods/datasets.md, "Australian Senate election, 2025"). Quota, Rounds, Ends, the options elected and the ties are au-stv-senate's spec version 1's, "Golden datasets". The smallest come first, so that a failure shows soonest.
 const polls: readonly SenatePoll[] = [
 	{
 		state: 'NT',
-		seats: 2,
 		ballots: 106_807,
 		informal: 3586,
 		csvBytes: 5_935_982,
@@ -74,7 +74,6 @@ const polls: readonly SenatePoll[] = [
 	},
 	{
 		state: 'ACT',
-		seats: 2,
 		ballots: 293_474,
 		informal: 5263,
 		csvBytes: 15_760_053,
@@ -85,7 +84,6 @@ const polls: readonly SenatePoll[] = [
 	},
 	{
 		state: 'TAS',
-		seats: 6,
 		ballots: 371_790,
 		informal: 12_670,
 		csvBytes: 23_418_716,
@@ -110,7 +108,6 @@ const polls: readonly SenatePoll[] = [
 	},
 	{
 		state: 'SA',
-		seats: 6,
 		ballots: 1_164_072,
 		informal: 38_042,
 		csvBytes: 70_791_382,
@@ -135,7 +132,6 @@ const polls: readonly SenatePoll[] = [
 	},
 	{
 		state: 'WA',
-		seats: 6,
 		ballots: 1_622_016,
 		informal: 43_331,
 		csvBytes: 101_052_928,
@@ -153,7 +149,6 @@ const polls: readonly SenatePoll[] = [
 	},
 	{
 		state: 'QLD',
-		seats: 6,
 		ballots: 3_224_436,
 		informal: 101_604,
 		csvBytes: 213_061_555,
@@ -171,7 +166,6 @@ const polls: readonly SenatePoll[] = [
 	},
 	{
 		state: 'VIC',
-		seats: 6,
 		ballots: 4_101_762,
 		informal: 130_300,
 		csvBytes: 269_933_804,
@@ -189,7 +183,6 @@ const polls: readonly SenatePoll[] = [
 	},
 	{
 		state: 'NSW',
-		seats: 6,
 		ballots: 4_986_832,
 		informal: 232_509,
 		csvBytes: 324_178_916,
@@ -209,10 +202,6 @@ const polls: readonly SenatePoll[] = [
 
 const distributionsFile = 'SenateDopDownload-31496.zip';
 const informalFile = 'SenateInformalByStateDownload-31496.csv';
-
-function preferencesFile(state: string): string {
-	return `aec-senate-formalpreferences-31496-${state}.zip`;
-}
 
 // Each state's distribution of preferences, and its row of the informal counts.
 const distributions = new Map<string, Distribution>();
@@ -261,7 +250,7 @@ function endingOf(
 describe(dataset, () => {
 	it('reads the files the golden dataset lists, and is counted under its spec version', () => {
 		const read = [
-			...polls.map(({ state }) => preferencesFile(state)),
+			...polls.map(({ state }) => preferencesZip(state)),
 			distributionsFile,
 			informalFile,
 		];
@@ -276,7 +265,7 @@ describe(dataset, () => {
 			const distribution = distributions.get(poll.state);
 			const informalRow = informalRows.get(poll.state);
 			assert.ok(distribution !== undefined && informalRow !== undefined);
-			expect(distribution.vacancies).toBe(poll.seats);
+			expect(distribution.vacancies).toBe(senateSeats[poll.state]);
 			expect(distribution.totalFormalPapers).toBe(poll.ballots);
 			expect(distribution.counts.size).toBe(poll.rounds);
 			expect(informalRow.slice(2, 4)).toStrictEqual([
@@ -284,32 +273,19 @@ describe(dataset, () => {
 				String(poll.informal),
 			]);
 
-			const zip = await goldenFile(dataset, preferencesFile(poll.state));
-			const entry = await zipEntry(
-				zip,
-				`aec-senate-formalpreferences-31496-${poll.state}.csv`,
-			);
-			const counted: ByteCount = { bytes: 0 };
-			const { layout, ballots, informal } = await readSenateBallots(linesIn(entry, counted));
-			expect(counted.bytes).toBe(poll.csvBytes);
+			const zip = await goldenFile(dataset, preferencesZip(poll.state));
+			const { options, ballots, read, pollUnder } = await senateBallotSet(poll.state, zip);
+			expect(read.csvBytes).toBe(poll.csvBytes);
 			expect(ballots.length).toBe(poll.ballots);
-			expect(informal).toBe(0);
+			expect(read.informal).toBe(0);
 
-			const count = countGolden(
-				{
-					method: 'au-stv-senate',
-					specVersion: 1,
-					parameters: { marked: { min: 1, max: 'all' }, seats: poll.seats },
-				},
-				layout.options,
-				ballots,
-			);
+			const count = countAndCheckTrace(pollUnder('au-stv-senate/1'));
 			expect(
 				distributionMismatches(count.trace, distribution, {
-					options: layout.options,
-					groupColumns: layout.groupColumns,
+					options,
+					groupColumns: read.layout.groupColumns,
 					ballots: ballots.length,
-					seats: poll.seats,
+					seats: read.seats,
 				}),
 			).toStrictEqual([]);
 
@@ -319,7 +295,7 @@ describe(dataset, () => {
 			expect(count.result.elected).toStrictEqual(poll.elected);
 			const excluded = new Set(eventsOf(count, 'OptionExcluded').map(({ option }) => option));
 			const lastTotals = rounds.at(-1)?.totals?.totals ?? {};
-			expect(endingOf(lastTotals, poll.quota, poll.elected, layout.options, excluded)).toBe(
+			expect(endingOf(lastTotals, poll.quota, poll.elected, options, excluded)).toBe(
 				poll.ends,
 			);
 

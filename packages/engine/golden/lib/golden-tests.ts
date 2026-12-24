@@ -22,12 +22,7 @@ export interface GoldenTest {
 }
 
 // The 1b voting methods that each of the four single-seat golden datasets is counted under.
-const condorcetAndBorda: readonly SpecVersionKey[] = [
-	'schulze/1',
-	'ranked-pairs/1',
-	'copeland/1',
-	'borda/1',
-];
+const condorcetAndBorda = ['schulze/1', 'ranked-pairs/1', 'copeland/1', 'borda/1'] as const;
 
 /** Every golden test, by its golden dataset's identifier. */
 export const goldenTests = {
@@ -68,3 +63,13 @@ export const goldenTests = {
 		specVersions: ['au-stv-senate/1'],
 	},
 } as const satisfies Readonly<Record<string, GoldenTest>>;
+
+/** A golden dataset that a golden test counts, by its identifier. */
+export type GoldenDataset = keyof typeof goldenTests;
+
+/**
+A spec version that a golden dataset is counted under, or that any of them is.
+@typeParam D - The golden dataset.
+*/
+export type GoldenKey<D extends GoldenDataset = GoldenDataset> =
+	(typeof goldenTests)[D]['specVersions'][number];

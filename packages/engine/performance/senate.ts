@@ -11,11 +11,9 @@
 import { availableParallelism, cpus, freemem, totalmem } from 'node:os';
 import path from 'node:path';
 
-import { linesIn } from '../golden/lib/csv.ts';
-import { readSenateBallots } from '../golden/lib/senate.ts';
-import { zipEntry } from '../golden/lib/zip.ts';
+import { senateBallotSet } from '../golden/lib/golden-ballots.ts';
+import { senateStateOf } from '../golden/lib/senate-zips.ts';
 import { count } from '../src/count.ts';
-import { senateZip } from './lib/senate-zips.ts';
 
 // Phase 3's target: the largest state counts in under 5 minutes.
 const target = 5 * 60 * 1000;
@@ -42,7 +40,7 @@ if (argument === undefined) {
 // so a relative path is from there. The root's `performance:senate` starts pnpm again at the root,
 // so through it, a relative path is from the root.
 const zip = path.resolve(process.env.INIT_CWD ?? process.cwd(), argument);
-const { state, seats, csv } = senateZip(path.basename(zip));
+const state = senateStateOf(path.basename(zip));
 
 const [cpu] = cpus();
 print(
@@ -54,27 +52,17 @@ if (limit > 0 && limit < totalmem()) {
 }
 
 const started = performance.now();
-const entry = await zipEntry(zip, csv);
-const { layout, ballots } = await readSenateBallots(linesIn(entry));
+const { options, ballots, read: papers, pollUnder } = await senateBallotSet(state, zip);
 const read = performance.now();
 // Identical ballots share one array (readSenateBallots), so this counts the different ballots.
 const different = new Set(ballots);
 print(
-	`Poll: ${state}, ${String(seats)} seats, ${String(layout.options.length)} options, ${String(ballots.length)} ballots (${String(different.size)} different)`,
+	`Poll: ${state}, ${String(papers.seats)} seats, ${String(options.length)} options, ${String(ballots.length)} ballots (${String(different.size)} different)`,
 );
 print(`Read and convert: ${seconds(read - started)}`);
 
 const counting = performance.now();
-const { result } = count({
-	rules: {
-		method: 'au-stv-senate',
-		specVersion: 1,
-		parameters: { marked: { min: 1, max: 'all' }, seats },
-	},
-	options: layout.options,
-	ballots,
-	lotOrder: layout.options,
-});
+const { result } = count(pollUnder('au-stv-senate/1'));
 const counted = performance.now();
 print(`Count: ${seconds(counted - counting)}`);
 // The two parts, without the time spent finding the different ballots for the poll's line.
