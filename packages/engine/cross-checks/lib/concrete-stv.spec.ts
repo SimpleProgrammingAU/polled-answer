@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { count, type AustralianSenateStvRules, type CountInput } from '../../src/count.ts';
-import { concreteStvComparison } from './comparisons.ts';
+import { concreteStvComparison, type Comparison } from './comparisons.ts';
 import {
 	concreteStvPoll,
 	readConcreteStvTranscripts,
@@ -390,7 +390,7 @@ describe('concreteStvComparison', () => {
 		).toStrictEqual(['The rounds compared: the engine gives 1, ConcreteSTV 0.']);
 	});
 
-	it('compares up to a tie of three or more in the order of election that an earlier round settles some of, and their election in any order', () => {
+	it('compares up to a tie of three or more in the order of election that an earlier round tells any apart in, and their election in any order', () => {
 		// Round 2 elects every continuing option, as subsection 273(18) does: 1, alice and constructor
 		// on 1 vote each, where constructor had 0 in round 1, and __proto__ and carol on 0.
 		const options = ['alice', '1', 'constructor', 'carol', 'bob', '__proto__'];
@@ -439,6 +439,89 @@ describe('concreteStvComparison', () => {
 		).toStrictEqual({
 			check: 'weaker',
 			differences: ['The rounds compared: the engine gives 2, ConcreteSTV 1.'],
+		});
+	});
+
+	it('compares only up to a tie that an earlier round splits into groups, though the lot order settles every place', () => {
+		// Round 2 elects b, c, d and e on 2 votes each. In round 1, d and e had 2, and b and c 1, so the
+		// spec version elects d and e earlier, where ConcreteSTV goes by the lot order alone.
+		const input = senatePoll(['a', 'b', 'c', 'd', 'e'], 5, [
+			['a', 'b'],
+			['a', 'b'],
+			['a', 'c'],
+			['a', 'c'],
+			['a'],
+			['a'],
+			['b'],
+			['c'],
+			['d'],
+			['d'],
+			['e'],
+			['e'],
+		]);
+		const line = rawTranscript(
+			3,
+			[
+				{ reason: 'FirstPreferenceCount', elected: [4], votes: [2, 2, 1, 1, 6] },
+				{
+					reason: { ExcessDistribution: 4 },
+					created: '1/2',
+					elected: [3, 2, 1, 0],
+					notContinuing: [4],
+					votes: [2, 2, 2, 2, 3],
+					papers: [2, 2, 3, 3, 0],
+					exhausted: [1, 2],
+				},
+			],
+			[4, 3, 2, 1, 0],
+		);
+		const counted = count(input);
+		expect(counted.result.elected).toStrictEqual(['a', 'd', 'e', 'b', 'c']);
+		expect(concreteStvComparison(input, counted, transcriptOf(input, line))).toStrictEqual({
+			check: 'weaker',
+			differences: [],
+		});
+	});
+
+	it('compares a tie of three or more that no earlier round tells apart fully, its order included', () => {
+		// Round 2 elects b, c and d on 2 votes each, and each had 1 in round 1.
+		const input = senatePoll(['a', 'b', 'c', 'd'], 4, [
+			['a', 'b'],
+			['a', 'b'],
+			['a', 'c'],
+			['a', 'c'],
+			['a', 'd'],
+			['a', 'd'],
+			['b'],
+			['c'],
+			['d'],
+		]);
+		const comparisonElecting = (tied: readonly number[]): Comparison => {
+			const line = rawTranscript(
+				2,
+				[
+					{ reason: 'FirstPreferenceCount', elected: [3], votes: [1, 1, 1, 6] },
+					{
+						reason: { ExcessDistribution: 3 },
+						created: '2/3',
+						elected: tied,
+						notContinuing: [3],
+						votes: [2, 2, 2, 2],
+						papers: [3, 3, 3, 0],
+						rounding: '1',
+					},
+				],
+				[3, ...tied],
+			);
+			return concreteStvComparison(input, count(input), transcriptOf(input, line));
+		};
+		expect(comparisonElecting([2, 1, 0])).toStrictEqual({ check: 'full', differences: [] });
+		expect(comparisonElecting([1, 2, 0])).toStrictEqual({
+			check: 'full',
+			differences: [
+				'Round 2, the options elected: the engine gives ["b", "c", "d"], ConcreteSTV ["c", "b", "d"].',
+				'The order of election: the engine gives ["a", "b", "c", "d"], ConcreteSTV ["a", "c", "b", "d"].',
+			],
 		});
 	});
 
