@@ -24,21 +24,21 @@ import {
 	type Count,
 	type CountInput,
 } from '../packages/engine/src/count.ts';
+import { jsonIn, type SourceFiles } from './lib/served-files.ts';
 import { readText } from './lib/workspace.ts';
 
-const methodsDirectory = path.resolve(import.meta.dirname, '..', 'docs', 'methods');
-const directory = path.join(methodsDirectory, 'scenarios');
+const root = path.resolve(import.meta.dirname, '..');
+const directory = path.join(root, 'docs', 'methods', 'scenarios');
+
+// The repository's files, by their paths from its root.
+const files: SourceFiles = {
+	list: () => [],
+	read: (file) => readText(path.join(root, file)),
+};
 
 // What a file in docs/methods/ holds, from its path there, read as its kind of file.
 function methodsFile<Contents>(name: string, read: FileReader<Contents>): Contents {
-	const { contents, problems } = read(
-		`docs/methods/${name}`,
-		readText(path.join(methodsDirectory, name)),
-	);
-	if (problems !== undefined) {
-		throw new TypeError(problems.join('\n'));
-	}
-	return contents;
+	return jsonIn(files, `docs/methods/${name}`, read);
 }
 
 // The spec versions the engine counts whose voting method elects one option.

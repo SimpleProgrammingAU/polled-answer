@@ -4,21 +4,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { methodCatalogue, servedCatalogue } from './catalogue.ts';
-import { servedFileViolations, type SourceFiles } from './served-files.ts';
-
-// Files by their paths from the repository's root, read as the check reads them.
-function filesFrom(files: Readonly<Record<string, string | undefined>>): SourceFiles {
-	return {
-		list: (directory) => {
-			const inside = Object.keys(files).filter((file) => file.startsWith(`${directory}/`));
-			const names = inside.map((file) =>
-				String(file.slice(directory.length + 1).split('/', 1)[0]),
-			);
-			return [...new Set(names)].map((name) => ({ name, isFile: () => name.includes('.') }));
-		},
-		read: (file) => files[file],
-	};
-}
+import { filesFrom } from './methods-tree.ts';
+import { servedFileViolations } from './served-files.ts';
 
 const marked = { id: 'marked', name: 'Options marked', kind: 'count' };
 const equalRankings = { id: 'equalRankings', name: 'Equal rankings', kind: 'boolean' };

@@ -43,6 +43,7 @@ export interface BaseFiles {
 	Reads a file there.
 	@param file - Its path from the repository's root, such as `docs/methods/ballot-types/1.md`.
 	@returns Its text, without a byte-order mark (`withoutByteOrderMark` in scripts/lib/workspace.ts), or nothing when there's no such file.
+	@throws An {@link Error} with what Git says when it can't read the file.
 	*/
 	read(file: string): string | undefined;
 }
@@ -139,6 +140,8 @@ Checks that each of some merged files hasn't changed, by comparing each one wher
 @param isCompared - Whether to compare a file there, from its path from the repository's root.
 @param violationsIn - Says what's changed in a file, from its path, its text there and its text now, or nothing in place of that when it's gone.
 @returns A message for each change, and for each file that can't be read where the branch left the main branch, or none.
+@throws An {@link AssertionError} when `violationsIn` does.
+@throws An {@link Error} with what Git says when it can't read a file where the branch left the main branch.
 */
 function comparedViolations(
 	files: MethodsFiles,
@@ -164,6 +167,7 @@ Checks that a voting method's ballot type, and whether it elects one winner or s
 @param entry - The catalogue entry, which has its shape.
 @param base - The files where the branch left the main branch.
 @returns A message for each that changed, or none.
+@throws An {@link Error} with what Git says when it can't read a file where the branch left the main branch.
 */
 function fixedFieldViolations(file: string, entry: CatalogueEntry, base: BaseFiles): string[] {
 	const directory = path.posix.dirname(file);
@@ -188,10 +192,11 @@ function fixedFieldViolations(file: string, entry: CatalogueEntry, base: BaseFil
 }
 
 /**
-Checks each voting method's fixed fields, as `fixedFieldViolations` does. An entry that's gone, or that has something wrong with it today, isn't compared, since `methodsViolations` reports it.
+Checks each voting method's fixed fields, as `fixedFieldViolations` does. An entry that has something wrong with it today isn't compared, since `methodsViolations` reports it. Nor is one that's gone: `methodsViolations` reports it when its directory is still there, and `comparedViolations` each of its merged versions' files that went with the directory.
 @param files - The files the check reads.
 @param base - The files where the branch left the main branch.
 @returns A message for each field that changed, or none.
+@throws An {@link Error} with what Git says when it can't read a file where the branch left the main branch.
 */
 function fixedFieldsCheck(files: MethodsFiles, base: BaseFiles): string[] {
 	return base.files
@@ -347,6 +352,7 @@ Finds the fragments each spec version's page where the branch left the main bran
 @param target - The file the pages' links lead to, from the repository's root.
 @returns Each page's, in the order the main branch lists them, apart from a page there that can't be read, which `comparedViolations` reports.
 @throws An {@link AssertionError} when the Markdown parser fails.
+@throws An {@link Error} with what Git says when it can't read a file where the branch left the main branch.
 */
 function fragmentNamings(files: MethodsFiles, base: BaseFiles, target: string): FragmentNaming[] {
 	return base.files
@@ -504,6 +510,7 @@ Checks that each merged spec version still names the golden datasets it did, as 
 @param base - The files where the branch left the main branch.
 @returns A message for each change, and one when docs/methods/datasets.md is listed where the branch left the main branch but can't be read there, or none.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a golden dataset's heading.
+@throws An {@link Error} with what Git says when it can't read a file where the branch left the main branch.
 */
 function datasetsUnchangedCheck(files: MethodsFiles, base: BaseFiles): string[] {
 	const datasetNamings = fragmentNamings(files, base, datasetsFile);
@@ -811,6 +818,7 @@ Checks that no catalogue entry, scenario or page in docs/ that cited a reference
 @param now - Each reference's entry now.
 @returns A message for each citation in a catalogue entry or a scenario, and each page, that still cites such an identifier, or none. A place that's gone, or that can't be read where the branch left the main branch, isn't compared.
 @throws An {@link AssertionError} when the Markdown parser fails.
+@throws An {@link Error} with what Git says when it can't read a file where the branch left the main branch.
 */
 function followedCitationsCheck(
 	files: MethodsFiles,
@@ -843,6 +851,7 @@ Checks that each merged spec version's normative sections cite the references th
 @param base - The files where the branch left the main branch.
 @returns A message for each change, and one when docs/methods/references.json is listed where the branch left the main branch but can't be read there, or none. When the list can't be read now, `methodsViolations` says so, and nothing is compared.
 @throws An {@link AssertionError} when the Markdown parser fails.
+@throws An {@link Error} with what Git says when it can't read a file where the branch left the main branch.
 */
 function citationsUnchangedCheck(files: MethodsFiles, base: BaseFiles): string[] {
 	const before = referenceEntries(base.read(referencesFile));
@@ -872,6 +881,7 @@ Checks that nothing merged in docs/methods/ has changed since the branch left th
 @param files - The files the check reads.
 @returns A message for each change, or none, or one that says why there's nothing to compare with when the main branch's files can't be read.
 @throws An {@link AssertionError} when the Markdown parser fails, or doesn't place a golden dataset's heading.
+@throws An {@link Error} with what Git says when it can't read a file where the branch left the main branch.
 @example
 ```ts
 const page = '# Tie-break framework, version 1\n\n## The seed\n\n32 bytes.';

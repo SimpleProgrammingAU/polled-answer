@@ -7,14 +7,17 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { readReferencesFile } from '../packages/api/src/method-files.ts';
+import { referencesFile, referencesPageFile } from './lib/methods.ts';
 import { referencesPage } from './lib/references.ts';
 import { readText } from './lib/workspace.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
-const file = 'docs/methods/references.json';
-const { contents, problems } = readReferencesFile(file, readText(path.join(root, file)));
+const { contents, problems } = readReferencesFile(
+	referencesFile,
+	readText(path.join(root, referencesFile)),
+);
 if (problems === undefined) {
-	writeFileSync(path.join(root, 'docs', 'methods', 'references.md'), referencesPage(contents));
+	writeFileSync(path.join(root, referencesPageFile), referencesPage(contents));
 } else {
 	for (const problem of problems) {
 		console.error(problem);

@@ -30,13 +30,7 @@ const { name } = fieldsOf('{ "name": "Spoiler effect" }'); // 'Spoiler effect'
 ```
 */
 export function fieldsOf(json: string): Readonly<Record<string, unknown>> {
-	let value: unknown;
-	try {
-		value = JSON.parse(json);
-	} catch {
-		return {};
-	}
-	return fieldsIn(value);
+	return fieldsIn(parsed(json));
 }
 
 /**

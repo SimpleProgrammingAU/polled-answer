@@ -371,6 +371,22 @@ function letters(references: readonly Reference[]): string[] {
 	});
 }
 
+// The letter after a reference's year, as in `zwicker-2016a`, or after `n.d.`, as in `aec-nd-a`, which `letters` gives it to tell it from another work by the same authors in the same year.
+const yearLetter = /(?<=\d)[a-z]$|(?<=-nd)-[a-z]$/v;
+
+/**
+The part of a reference's identifier that it shares with every other work by the same authors in the same year: all of it but the letter after the year.
+@param id - The identifier, such as `zwicker-2016a`.
+@returns The part, such as `zwicker-2016`.
+@example
+```ts
+sameYearStem('zwicker-2016a'); // 'zwicker-2016'
+```
+*/
+export function sameYearStem(id: string): string {
+	return id.replace(yearLetter, '');
+}
+
 /**
 Puts the references in the list's order, each with how a heading cites it.
 @param file - The reference list.
@@ -534,20 +550,4 @@ const cited = referencesCitedBy([{ pointer: 'file/sources/0/reference', referenc
 */
 export function referencesCitedBy(citations: readonly SourceCitation[]): ReadonlySet<string> {
 	return new Set(citations.map(({ reference }) => reference));
-}
-
-// The letter after a reference's year, as in `zwicker-2016a`, or after `n.d.`, as in `aec-nd-a`, which tells it from another work by the same authors in the same year.
-const yearLetter = /(?<=\d)[a-z]$|(?<=-nd)-[a-z]$/v;
-
-/**
-The part of a reference's identifier that it shares with every other work by the same authors in the same year: all of it but the letter after the year.
-@param id - The identifier, such as `zwicker-2016a`.
-@returns The part, such as `zwicker-2016`.
-@example
-```ts
-sameYearStem('zwicker-2016a'); // 'zwicker-2016'
-```
-*/
-export function sameYearStem(id: string): string {
-	return id.replace(yearLetter, '');
 }

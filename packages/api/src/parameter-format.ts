@@ -73,8 +73,8 @@ export const parameterValues = {
 	}),
 } as const satisfies Readonly<Record<ParameterKind, TSchema>>;
 
-/** A `count` parameter's value. */
+/** A `count` parameter's value, as {@link parameterValues} has it. */
 export type CountValue = Static<typeof parameterValues.count>;
 
-/** A `range` parameter's value. */
+/** A `range` parameter's value, as {@link parameterValues} has it. */
 export type RangeValue = Static<typeof parameterValues.range>;
