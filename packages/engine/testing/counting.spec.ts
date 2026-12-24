@@ -11,6 +11,8 @@ import {
 	countExample,
 	exampleLotOrder,
 	exampleOptions,
+	fullPreferences,
+	rankedExampleCounter,
 	repeated,
 } from './counting.ts';
 
@@ -72,6 +74,35 @@ describe('countExample', () => {
 		// With no ballots, every option ties for first, and the lot order elects its first.
 		expect(result.elected).toStrictEqual(lotOrder.slice(0, 1));
 		expect(count).toHaveBeenCalledExactlyOnceWith({ rules, options, ballots: [], lotOrder });
+	});
+});
+
+describe('rankedExampleCounter', () => {
+	const counted = rankedExampleCounter({ method: 'borda', specVersion: 1 });
+
+	it.each([
+		['optional preferences and no equal rankings', {}, { min: 1, max: 'all' }, false],
+		[
+			'its own parameters',
+			{ marked: fullPreferences, canRankEqually: true },
+			{ min: 'all', max: 'all' },
+			true,
+		],
+	] as const)('counts a poll with %s', (_, poll, marked, equalRankings) => {
+		const ballots = [['carol', 'dave', 'alice', 'bob']];
+		const { result } = counted(ballots, { ...poll, lotOrder: exampleOptions });
+		expect(result.elected).toStrictEqual(['carol']);
+		expect(count).toHaveBeenCalledExactlyOnceWith({
+			rules: { method: 'borda', specVersion: 1, parameters: { marked, equalRankings } },
+			options: exampleOptions,
+			ballots,
+			lotOrder: exampleOptions,
+		});
+	});
+
+	it("counts a poll with the worked examples' own options and lot order", () => {
+		// With no ballots, every option ties for first, and the lot order elects its first.
+		expect(counted([]).result.elected).toStrictEqual(exampleLotOrder.slice(0, 1));
 	});
 });
 

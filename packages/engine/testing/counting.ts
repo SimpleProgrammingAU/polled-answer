@@ -9,7 +9,14 @@ import type { OptionIdentifier } from '@polledanswer/schemas/trace/1';
 import traceSchema from '@polledanswer/schemas/trace/1.json' with { type: 'json' };
 import { Ajv2020 } from 'ajv/dist/2020.js';
 
-import { count, type Count, type CountInput, type CountValue, type Rules } from '../src/count.ts';
+import {
+	count,
+	type Count,
+	type CountInput,
+	type CountValue,
+	type RankedBallot,
+	type Rules,
+} from '../src/count.ts';
 
 const ajv = new Ajv2020({ strict: true, allErrors: true });
 const validTrace = ajv.compile(traceSchema);
@@ -77,6 +84,26 @@ export function countExample<R extends Rules>(
 	const { options = exampleOptions } = poll;
 	const { lotOrder = exampleLotOrder.filter((option) => options.includes(option)) } = poll;
 	return countAndCheckTrace({ rules, options, ballots, lotOrder });
+}
+
+// Rules that let a poll allow equal rankings, and the spec version they name.
+type EqualRankingsRules = Extract<Rules, { parameters: { equalRankings: boolean } }>;
+type VersionOf<R extends Rules> = R extends Rules ? Pick<R, 'method' | 'specVersion'> : never;
+
+/**
+Makes what counts a spec version's worked examples, for a voting method that lets a poll allow equal
+rankings. Each poll takes optional preferences and no equal rankings, unless it's given its own.
+@param version - The spec version.
+@returns A function that counts a poll of these ballots, as {@link countExample} does.
+*/
+export function rankedExampleCounter(
+	version: VersionOf<EqualRankingsRules>,
+): (ballots: readonly RankedBallot[], poll?: RankedExamplePoll) => Count {
+	return (ballots, poll = {}) => {
+		const { marked = optionalPreferences, canRankEqually = false, ...rest } = poll;
+		const parameters = { marked, equalRankings: canRankEqually };
+		return countExample({ ...version, parameters }, ballots, rest);
+	};
 }
 
 /**

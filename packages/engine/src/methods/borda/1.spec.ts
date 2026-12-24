@@ -6,25 +6,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-	countExample,
 	exampleOptions,
 	fullPreferences,
-	optionalPreferences,
+	rankedExampleCounter,
 	repeated,
-	type RankedExamplePoll,
 } from '../../../testing/counting.ts';
 import { declared, elected, tieForFirst, totalled } from '../../../testing/events.ts';
-import type { Count, RankedBallot } from '../../count.ts';
+import type { RankedBallot } from '../../count.ts';
 
-// Counts a poll with the examples' options and lot order, with optional preferences and no equal
-// rankings, unless it's given its own.
-function counted(
-	ballots: readonly RankedBallot[],
-	{ marked = optionalPreferences, canRankEqually = false, ...poll }: RankedExamplePoll = {},
-): Count {
-	const parameters = { marked, equalRankings: canRankEqually };
-	return countExample({ method: 'borda', specVersion: 1, parameters }, ballots, poll);
-}
+const counted = rankedExampleCounter({ method: 'borda', specVersion: 1 });
 
 describe("The Borda count's spec version 1", () => {
 	it('elects the option with the highest Borda score over the Condorcet winner', () => {

@@ -8,13 +8,7 @@
 import type { Strength, StrengthsComputed } from '@polledanswer/schemas/trace/1';
 import { describe, expect, it } from 'vitest';
 
-import {
-	countExample,
-	fullPreferences,
-	optionalPreferences,
-	repeated,
-	type RankedExamplePoll,
-} from '../../../testing/counting.ts';
+import { fullPreferences, rankedExampleCounter, repeated } from '../../../testing/counting.ts';
 import {
 	declared,
 	elected,
@@ -23,17 +17,9 @@ import {
 	tieForFirst,
 	type Table,
 } from '../../../testing/events.ts';
-import type { Count, RankedBallot } from '../../count.ts';
+import type { RankedBallot } from '../../count.ts';
 
-// Counts a poll with the examples' options and lot order, with optional preferences and no equal
-// rankings, unless it's given its own.
-function counted(
-	ballots: readonly RankedBallot[],
-	{ marked = optionalPreferences, canRankEqually = false, ...poll }: RankedExamplePoll = {},
-): Count {
-	const parameters = { marked, equalRankings: canRankEqually };
-	return countExample({ method: 'schulze', specVersion: 1, parameters }, ballots, poll);
-}
+const counted = rankedExampleCounter({ method: 'schulze', specVersion: 1 });
 
 // A strength as a table writes it, as in `6–3`, or `–` for nothing.
 function strength(written: string): Strength | null {

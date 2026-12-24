@@ -10,7 +10,8 @@ import { Readable } from 'node:stream';
 
 import { describe, expect, it } from 'vitest';
 
-import { count, type RankedBallot } from '../../src/count.ts';
+import { count } from '../../src/count.ts';
+import { repeated } from '../../testing/counting.ts';
 import {
 	distributionMismatches,
 	fifteenPlaces,
@@ -113,10 +114,6 @@ describe('readSenateBallots', () => {
 });
 
 const [alpha, beta, gamma, delta] = ['A:ALPHA Ann', 'A:BETA Bob', 'UG:GAMMA Cat', 'UG:DELTA Dan'];
-
-function repeated(ballot: RankedBallot, times: number): RankedBallot[] {
-	return Array.from({ length: times }, () => ballot);
-}
 
 const { trace } = count({
 	rules: {
