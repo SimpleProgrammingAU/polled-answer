@@ -3,13 +3,14 @@
 
 import path from 'node:path';
 
-import type { Rule } from 'eslint';
+import type { AST, Rule } from 'eslint';
+import type { Root } from 'mdast';
 
 import {
 	adrNumbers,
 	citationsIn,
 	headingsNamed,
-	headingsOf,
+	headingsReader,
 	type Citation,
 } from './cross-references.ts';
 import { proseLanguages, readProse, type Place, type Problem } from './prose.ts';
@@ -52,6 +53,13 @@ export function citations(root: string): Rule.RuleModule {
 		create: (context) => {
 			// Read on the first citation of an ADR, since most files have none.
 			let adrs: ReadonlySet<string> | undefined;
+			// A citation of the file being linted, which only Markdown can be, is checked against its
+			// tree, which in an editor may not be saved yet. Markdown parses to a root, code to a program.
+			const ast = context.sourceCode.ast as unknown as AST.Program | Root;
+			const headingsAt = headingsReader(
+				context.filename,
+				ast.type === 'root' ? ast : undefined,
+			);
 
 			/**
 			Checks one citation.
@@ -71,7 +79,7 @@ export function citations(root: string): Rule.RuleModule {
 							: { messageId: 'missingAdr', data: { number: citation.number } };
 					}
 					case 'heading': {
-						const headings = headingsOf(path.join(root, citation.file));
+						const headings = headingsAt(path.join(root, citation.file));
 						if (headings === undefined) {
 							return { messageId: 'missingFile', data: { file: citation.file } };
 						}
