@@ -7,7 +7,8 @@ export default defineConfig({
 	test: {
 		environment: 'node',
 		// The property tests run here, and so do the tests of what tests share, the golden tests' own
-		// tooling, offline, the performance measurements' random polls and the cross-checks' tooling.
+		// tooling, offline, the performance measurements' random polls, the script that times a Senate count, on a small
+		// poll, and the cross-checks' tooling.
 		// The golden tests themselves run in `pnpm test:golden` (vitest.golden.config.ts), the measurements in
 		// `pnpm performance:senate` and `pnpm performance:browser`, and the cross-checks in
 		// `pnpm test:cross-checks` (vitest.cross-checks.config.ts).

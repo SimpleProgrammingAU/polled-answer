@@ -43,7 +43,7 @@ function run(zip: string): { readonly printed: string[]; readonly loaded: string
 	const output = execFileSync(process.execPath, ['--input-type=module', '--eval', program], {
 		encoding: 'utf8',
 	});
-	const lines = output.trimEnd().split('\n');
+	const lines = output.trimEnd().split(/\r?\n/v);
 	return {
 		printed: lines.filter((line) => !line.startsWith(mark)),
 		loaded: lines

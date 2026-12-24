@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Reads a golden dataset's ballots from its file, once, as its Conversion says (docs/methods/datasets.md), and makes the golden poll that each spec version naming it counts. The golden tests, the cross-checks and the script that times the largest Senate state's count all take their golden polls from here. It only reads a file that's already there: lib/files.ts fetches and checks one. It reaches nothing outside the engine's own files, since the script runs from a copy of them with no install (CONTRIBUTING.md, "The largest Senate state").
+// Reads a golden dataset's ballots from its file, once, as its Conversion says (docs/methods/datasets.md), and makes the golden poll that each spec version naming it counts. The golden tests, the cross-checks and the script that times the largest Senate state's count all take their golden polls from here. It only reads a file that's already there: lib/files.ts fetches and checks one. It reaches nothing outside the engine's own files, since the script runs from a copy of them with no install (CONTRIBUTING.md, "The largest Senate state"). So it reads text without scripts/lib/workspace.ts's `readText`, which leaves out a byte-order mark: no golden dataset's file starts with one, and lib/files.ts checks each against its SHA-256.
 
 import { createReadStream, readFileSync } from 'node:fs';
 
