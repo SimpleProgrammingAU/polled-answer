@@ -232,7 +232,7 @@ const changelogsRule = 'CONTRIBUTING.md, "Changelogs"';
 const anyOf = new Intl.ListFormat('en-AU', { type: 'disjunction' });
 
 /**
-Checks that each released version's section in a package's changelog still says what it did when it was released (CONTRIBUTING.md, "Changelogs"), by comparing it with the one that the version's tag holds. The likeliest way for one to change is a merge: a release PR renames `## Unreleased`, and Git then puts what another branch added there under the version, without a conflict. Sections are compared as `isSameToReaders` (scripts/lib/markdown.ts) compares them, so where a link leads, how a line wraps and an HTML comment may change. It goes by the tag, not by the merge that raised the version, since a fix can go under a version until it's tagged. So the package's own version may have no tag, but an earlier one must. A later version's tag is left out, since this branch only left the main branch before that release.
+Checks that each released version's section in a package's changelog still says what it did when it was released (CONTRIBUTING.md, "Changelogs"), by comparing it with the one that the version's tag holds. The likeliest way for one to change is a merge: a release PR renames `## Unreleased`, and Git then puts what another branch added there under the version, without a conflict. Sections are compared as `isSameToReaders` (scripts/lib/markdown.ts) compares them, so where a link leads, how a line wraps and an HTML comment may change. It goes by the tag, not by the merge that raised the version, since a fix can go under a version until it's tagged. So the package's own version may have no tag, and its tag is left out when this branch doesn't hold the tagged commit, as a later version's is: the branch only left the main branch before that release. An earlier version must have a tag, and is always compared.
 @param root - The repository's root.
 @param directory - The package's directory, from there, such as `packages/api`.
 @returns A message for each section that has changed or gone, and one saying which can't be compared, or none. It leaves to `changelogViolations` a package with no changelog, no version it can read, or no section for its own version.
@@ -259,7 +259,7 @@ export function releasedSectionViolations(root: string, directory: string): stri
 			`${file}: nothing checks whether a released version's section has changed. ${tags}`,
 		];
 	}
-	const commits = new Map(tags.map(({ name, commit }) => [name.slice(tagPrefix.length), commit]));
+	const tagged = new Map(tags.map((tag) => [tag.name.slice(tagPrefix.length), tag]));
 	const sections = sectionsToCompare(changelog);
 	const isEarlier = (version: Version | undefined) =>
 		version !== undefined && compareVersions(version, release) < 0;
@@ -269,16 +269,21 @@ export function releasedSectionViolations(root: string, directory: string): stri
 	const untagged: string[] = [];
 	for (const section of sections) {
 		const { text, line, version } = section;
-		const commit = commits.get(text);
-		if (commit !== undefined && !hasSameSection(sectionsAt(commit, file), section)) {
+		const tag = tagged.get(text);
+		if (tag === undefined) {
+			if (isEarlier(version)) {
+				untagged.push(text);
+			}
+		} else if (
+			(tag.isInHistory || isEarlier(version)) &&
+			!hasSameSection(sectionsAt(tag.commit, file), section)
+		) {
 			violations.push(
 				`${file}:${String(line)}: ${text}'s section isn't the one that its tag holds. ${putBack(text)}, and list any change under ## Unreleased (${changelogsRule}).`,
 			);
-		} else if (commit === undefined && isEarlier(version)) {
-			untagged.push(text);
 		}
 	}
-	for (const text of commits.keys()) {
+	for (const text of tagged.keys()) {
 		if (isEarlier(exactVersion(text)) && sections.every((section) => section.text !== text)) {
 			violations.push(
 				`${file} has no section for ${text}, which has been released. ${putBack(text)} (${changelogsRule}).`,

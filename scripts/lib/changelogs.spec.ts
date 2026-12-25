@@ -402,6 +402,45 @@ describe('releasedSectionViolations', () => {
 		expect(check(repo)).toEqual([changed('0.2.0', 5)]);
 	});
 
+	it('accepts a link definition at the end of the file, which is in the oldest section', () => {
+		const repo = releasedOnce();
+		const text = changelog(
+			section('Unreleased', '- A limit, as [the guide] says.'),
+			section('0.1.0', '- A route.'),
+		);
+		repo.write({ [file]: `${text}\n[the guide]: ../../docs/guide.md\n` });
+		expect(check(repo)).toEqual([]);
+	});
+
+	it('leaves out the package’s own version when the branch left the main branch before its tagged fix', () => {
+		const repo = releasedOnce();
+		release(repo);
+		repo.git('branch', 'a-branch');
+		const fixed = section('0.2.0', '- A limit.', '- A fix.');
+		repo.merge({ [file]: changelog(fixed, section('0.1.0', '- A route.')) });
+		tag(repo, '0.2.0');
+		repo.git('switch', '--quiet', 'a-branch');
+		expect(check(repo)).toEqual([]);
+		repo.write({
+			[file]: changelog(section('0.2.0', '- A limit.'), section('0.1.0', '- A path.')),
+		});
+		expect(check(repo)).toEqual([changed('0.1.0', 9)]);
+		repo.git('checkout', '--quiet', '--', '.');
+		repo.git('merge', '--quiet', 'main');
+		release(repo);
+		expect(check(repo)).toEqual([changed('0.2.0', 5)]);
+	});
+
+	it('compares an earlier version whose tag the branch doesn’t hold', () => {
+		const repo = releasedTwice();
+		repo.git('switch', '--quiet', '--create', 'elsewhere', 'HEAD~1');
+		repo.commit({ [file]: changelog(section('0.1.0', '- A path.')) });
+		repo.git('tag', '--delete', '@polledanswer/api@0.1.0');
+		tag(repo, '0.1.0');
+		repo.git('switch', '--quiet', 'main');
+		expect(check(repo)).toEqual([changed('0.1.0', 9)]);
+	});
+
 	it('leaves out a version released since the branch left the main branch', () => {
 		const repo = releasedOnce();
 		repo.git('branch', 'a-branch');

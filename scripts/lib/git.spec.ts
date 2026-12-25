@@ -171,6 +171,22 @@ describe('tagsStarting', () => {
 		]);
 	});
 
+	it('says whether what’s checked out comes from a tag’s commit', () => {
+		const repo = temporaryRepo();
+		repo.commit({ 'a.md': 'One.' });
+		repo.git('tag', '--annotate', 'a@1', '--message', 'One');
+		repo.git('switch', '--quiet', '--create', 'a-branch');
+		repo.commit({ 'a.md': 'Two.' });
+		repo.git('tag', '--annotate', 'a@2', '--message', 'Two');
+		const held = () => {
+			const tags = tagsStarting(repo.root, 'a@');
+			return typeof tags === 'string' ? tags : tags.map((tag) => tag.isInHistory);
+		};
+		expect(held()).toEqual([true, true]);
+		repo.git('switch', '--quiet', 'main');
+		expect(held()).toEqual([true, false]);
+	});
+
 	it('gives none when no tag starts with it', () => {
 		const repo = temporaryRepo();
 		repo.commit({ 'a.md': 'One.' });

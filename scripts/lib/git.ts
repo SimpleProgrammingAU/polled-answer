@@ -52,6 +52,8 @@ export interface Tag {
 	readonly name: string;
 	/** The commit it names, whether it names it itself or through an annotation. */
 	readonly commit: Commit;
+	/** Whether what's checked out is that commit, or comes from it. */
+	readonly isInHistory: boolean;
 }
 
 // Why nothing can be read when Git doesn't work here, as a sentence that says what to do.
@@ -185,7 +187,7 @@ Finds the tags here whose names start with some text, as a package's releases do
 @param root - The repository's root.
 @param start - What their names start with, such as `@polledanswer/api@`.
 @returns Each tag, in the order of their names, or why none can be read, as a sentence that says what to do.
-@throws An {@link Error} with what Git says when it fails in some other way, or when a tag names something other than a commit.
+@throws An {@link Error} with what Git says when it fails in some other way, such as with no commit checked out, or when a tag names something other than a commit.
 @example
 ```ts
 const tags = tagsStarting('.', '@polledanswer/no-such-package@'); // []
@@ -195,11 +197,17 @@ export function tagsStarting(root: string, start: string): Tag[] | string {
 	if (!isReadable(root)) {
 		return unreadable;
 	}
-	return linesOf(runGit(root, 'for-each-ref', '--format=%(refname:strip=2)', 'refs/tags'))
+	const list = [root, 'for-each-ref', '--format=%(refname:strip=2)', 'refs/tags'] as const;
+	const merged = new Set(linesOf(runGit(...list, '--merged=HEAD')));
+	return linesOf(runGit(...list))
 		.filter((name) => name.startsWith(start))
 		.map((name) => {
 			// `^0` gives the commit that an annotated tag names, rather than the annotation.
 			const hash = runGit(root, 'rev-parse', '--verify', `refs/tags/${name}^0`);
-			return { name, commit: commitAt(root, hash.toString().trim()) };
+			return {
+				name,
+				commit: commitAt(root, hash.toString().trim()),
+				isInHistory: merged.has(name),
+			};
 		});
 }
