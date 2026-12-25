@@ -17,7 +17,7 @@ import {
 	type Fraction,
 } from '../../fraction.ts';
 import { add, integer, subtract, type Integer } from '../../integer.ts';
-import type { MethodCount, SpecVersion, ValidCountInput } from '../../method-count.ts';
+import type { MethodCount, SpecVersion } from '../../method-count.ts';
 import type { AustralianSenateStvRules } from '../../rules.ts';
 import { byLotOrder } from '../../tie-breaks.ts';
 import { writtenTotals } from '../../totals.ts';
@@ -45,9 +45,22 @@ export const australianSenateStv1: SpecVersion<AustralianSenateStvRules> = {
 	ballotType: 'ranked',
 	fixedParameters: { equalRankings: false },
 	addedParameters: [{ id: 'seats', kind: 'size' }],
-	count: (input) => {
+	count({ rules, options, ballots }) {
+		const { seats } = rules.parameters;
+		const unplaced = ballots.map(({ ballot, size }): Placed => {
+			return {
+				ranking: ballot,
+				size,
+				at: -1,
+			};
+		});
+		// Step 1: the ballots divided by one more than the seats, rounded down, plus 1. The seats are
+		// added to as an Integer, since one more than the largest safe integer isn't one.
+		const one = integer(1);
+		const share = fraction(one, add(integer(seats), one));
+		const quota = add(multiplyRoundedDown(ballotsIn(unplaced), share), one);
 		return (lotOrder) => {
-			const senateCount = new SenateCount(input, lotOrder);
+			const senateCount = new SenateCount({ seats, options, unplaced, quota }, lotOrder);
 			return senateCount.count();
 		};
 	},
@@ -100,6 +113,15 @@ interface Moved {
 	readonly gained: Integer;
 }
 
+// What a count starts from, the same under any lot order.
+interface Start {
+	readonly seats: number;
+	readonly options: readonly OptionIdentifier[];
+	// The ballots before round 1, each group placed before the first option it ranks.
+	readonly unplaced: readonly Placed[];
+	readonly quota: Integer;
+}
+
 // The count's working, from the quota to its result, as docs/methods/specs/au-stv-senate/1.md,
 // "Counting", numbers its steps.
 class SenateCount {
@@ -110,8 +132,7 @@ class SenateCount {
 	// Each option's holding, by its identifier. It takes any entry of a ranking as a key, a group or
 	// a missing entry included, for which it finds nothing.
 	readonly #byOption: ReadonlyMap<RankedBallot[number] | undefined, Holding>;
-	// The ballots before round 1, each group placed before the first option it ranks.
-	readonly #unplaced: readonly Placed[];
+	readonly #unplaced: Start['unplaced'];
 	readonly #quota: Integer;
 	readonly #events: TraceEvent[] = [];
 	// The options elected, in their order of election.
@@ -123,12 +144,10 @@ class SenateCount {
 	#exhaustedVotes = integer(0);
 	#votesLostToRounding = integer(0);
 
-	constructor(
-		{ rules, options, ballots }: ValidCountInput<AustralianSenateStvRules>,
-		lotOrder: readonly OptionIdentifier[],
-	) {
-		const { seats } = rules.parameters;
+	constructor({ seats, options, unplaced, quota }: Start, lotOrder: readonly OptionIdentifier[]) {
 		this.#seats = seats;
+		this.#unplaced = unplaced;
+		this.#quota = quota;
 		this.#lotOrder = lotOrder;
 		this.#holdings = options.map((option): Holding => {
 			return {
@@ -143,18 +162,6 @@ class SenateCount {
 		this.#byOption = new Map<RankedBallot[number] | undefined, Holding>(
 			this.#holdings.map((holding) => [holding.option, holding]),
 		);
-		this.#unplaced = ballots.map(({ ballot, size }): Placed => {
-			return {
-				ranking: ballot,
-				size,
-				at: -1,
-			};
-		});
-		// Step 1: the ballots divided by one more than the seats, rounded down, plus 1. The seats are
-		// added to as an Integer, since one more than the largest safe integer isn't one.
-		const one = integer(1);
-		const share = fraction(one, add(integer(seats), one));
-		this.#quota = add(multiplyRoundedDown(ballotsIn(this.#unplaced), share), one);
 	}
 
 	#startRound(): void {
