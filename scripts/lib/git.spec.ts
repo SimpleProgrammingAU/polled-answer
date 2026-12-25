@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
-import { mainHistory, type MainHistory } from './git.ts';
+import { mainHistory, tagsStarting, type MainHistory } from './git.ts';
 import { temporaryRepo } from './temporary-repo.ts';
 
 // The main branch's history, which the test expects to be readable.
@@ -151,6 +151,43 @@ describe('isShallow', () => {
 		repo.git('clone', '--quiet', '--depth', '1', pathToFileURL(repo.root).href, clone);
 		expect(historyOf(clone).isShallow).toBe(true);
 		expect(historyOf(repo.root).isShallow).toBe(false);
+	});
+});
+
+describe('tagsStarting', () => {
+	it('gives each tag whose name starts with the text, with the commit it names', () => {
+		const repo = temporaryRepo();
+		const first = repo.commit({ 'a.md': 'One.' });
+		repo.git('tag', '--annotate', '@polledanswer/api@0.1.0', '--message', 'The API');
+		const second = repo.commit({ 'a.md': 'Two.' });
+		repo.git('tag', '@polledanswer/api@0.2.0');
+		repo.git('tag', '@polledanswer/api-client@0.1.0');
+		repo.git('tag', 'old/@polledanswer/api@0.1.0');
+		repo.commit({ 'a.md': 'Three.' });
+		const tags = tagsStarting(repo.root, '@polledanswer/api@');
+		if (typeof tags === 'string') {
+			throw new TypeError(tags);
+		}
+		expect(
+			tags.map(({ name, commit }) => [name, commit.hash, commit.read('a.md')?.toString()]),
+		).toEqual([
+			['@polledanswer/api@0.1.0', first, 'One.'],
+			['@polledanswer/api@0.2.0', second, 'Two.'],
+		]);
+	});
+
+	it('gives none when no tag starts with it', () => {
+		const repo = temporaryRepo();
+		repo.commit({ 'a.md': 'One.' });
+		expect(tagsStarting(repo.root, '@polledanswer/api@')).toEqual([]);
+	});
+
+	it('says what to do outside a repository', () => {
+		const directory = mkdtempSync(path.join(tmpdir(), 'no-repo-'));
+		onTestFinished(() => {
+			rmSync(directory, { recursive: true });
+		});
+		expect(tagsStarting(directory, '')).toMatch(/^Git can't read the repository here\./v);
 	});
 });
 

@@ -12,6 +12,7 @@ import {
 	documentedFilesIn,
 	ignored,
 	packageChangelog,
+	packageName,
 	packagesWithSources,
 	packageVersion,
 	readText,
@@ -102,6 +103,18 @@ describe('packageVersion', () => {
 			`${byteOrderMark}{ "version": "1.0.0" }`,
 		);
 		expect(packageVersion(directory)).toBe('1.0.0');
+	});
+});
+
+describe('packageName', () => {
+	it("reads a package's name from its package.json", () => {
+		expect(packageName(path.join(root, 'packages', 'api'))).toBe('@polledanswer/api');
+	});
+
+	it.each(['{}', '{ "name": 1 }'])("reads '' from a package.json of %s", (manifest) => {
+		const directory = workspace();
+		writeFileSync(path.join(directory, 'package.json'), manifest);
+		expect(packageName(directory)).toBe('');
 	});
 });
 

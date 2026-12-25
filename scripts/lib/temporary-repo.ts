@@ -53,6 +53,7 @@ const settings = [
 	'user.name=Alice',
 	'user.email=alice@example.invalid',
 	'commit.gpgSign=false',
+	'tag.gpgSign=false',
 	'core.hooksPath=no-hooks',
 	'core.autoCRLF=false',
 ].flatMap((setting) => ['-c', setting]);

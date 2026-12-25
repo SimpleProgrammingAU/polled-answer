@@ -168,6 +168,23 @@ export function packageVersion(directory: string): string {
 }
 
 /**
+Reads a package's name from its package.json, which its releases' tags start with (ADR 0011).
+@param directory - Where the package's package.json is, such as `packages/api`.
+@returns Its `name`, or nothing (`''`) when it has none.
+@throws A {@link SyntaxError} when the package.json isn't JSON.
+@example
+```ts
+packageName('.'); // 'polled-answer'
+```
+*/
+export function packageName(directory: string): string {
+	const { name } = JSON.parse(readText(path.join(directory, 'package.json'))) as {
+		readonly name?: unknown;
+	};
+	return typeof name === 'string' ? name : '';
+}
+
+/**
 Reads a package's changelog (CONTRIBUTING.md, "Changelogs"), with {@link readText}.
 @param directory - Where the package's CHANGELOG.md would be, such as `packages/api`.
 @returns Its text, or nothing when the package has none, as the repository's root package doesn't.

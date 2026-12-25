@@ -46,6 +46,18 @@ export interface MainHistory {
 	changesTo(file: string): MainCommit[];
 }
 
+/** A tag, and the commit it names. */
+export interface Tag {
+	/** Its name, such as `@polledanswer/api@0.1.0`. */
+	readonly name: string;
+	/** The commit it names, whether it names it itself or through an annotation. */
+	readonly commit: Commit;
+}
+
+// Why nothing can be read when Git doesn't work here, as a sentence that says what to do.
+const unreadable =
+	"Git can't read the repository here. Check that Git is installed, and that it trusts the directory, as git status shows.";
+
 // What tells Git where a repository is, whatever folder it runs in.
 const repoVariables = new Set([
 	'GIT_ALTERNATE_OBJECT_DIRECTORIES',
@@ -91,13 +103,22 @@ function tryGit(root: string, ...parameters: string[]): Buffer | undefined {
 	}
 }
 
-// The hashes of the commits that `git rev-list` gives, the newest first.
-function hashesIn(root: string, ...parameters: string[]): string[] {
-	const listed = runGit(root, 'rev-list', ...parameters);
-	return listed
+// Whether Git can read the repository.
+function isReadable(root: string): boolean {
+	return tryGit(root, 'rev-parse', '--git-dir') !== undefined;
+}
+
+// The lines that a Git command prints, without empty ones.
+function linesOf(printed: Buffer): string[] {
+	return printed
 		.toString()
 		.split(/\r?\n/v)
-		.filter((hash) => hash !== '');
+		.filter((line) => line !== '');
+}
+
+// The hashes of the commits that `git rev-list` gives, the newest first.
+function hashesIn(root: string, ...parameters: string[]): string[] {
+	return linesOf(runGit(root, 'rev-list', ...parameters));
 }
 
 function commitAt(root: string, hash: string): Commit {
@@ -133,8 +154,8 @@ const pages = typeof history === 'string' ? [] : history.base.list('docs/adr');
 ```
 */
 export function mainHistory(root: string): MainHistory | string {
-	if (tryGit(root, 'rev-parse', '--git-dir') === undefined) {
-		return "Git can't read the repository here. Check that Git is installed, and that it trusts the directory, as git status shows.";
+	if (!isReadable(root)) {
+		return unreadable;
 	}
 	const main = ['origin/main', 'main'].find(
 		(branch) => tryGit(root, 'rev-parse', '--verify', '--quiet', branch) !== undefined,
@@ -157,4 +178,28 @@ export function mainHistory(root: string): MainHistory | string {
 				.map((hash) => ({ ...commitAt(root, hash), isHeld: held.has(hash) }));
 		},
 	};
+}
+
+/**
+Finds the tags here whose names start with some text, as a package's releases do with its name (ADR 0011). A clone holds only the tags it has fetched, so a tag that isn't here can still be on GitHub.
+@param root - The repository's root.
+@param start - What their names start with, such as `@polledanswer/api@`.
+@returns Each tag, in the order of their names, or why none can be read, as a sentence that says what to do.
+@throws An {@link Error} with what Git says when it fails in some other way, or when a tag names something other than a commit.
+@example
+```ts
+const tags = tagsStarting('.', '@polledanswer/no-such-package@'); // []
+```
+*/
+export function tagsStarting(root: string, start: string): Tag[] | string {
+	if (!isReadable(root)) {
+		return unreadable;
+	}
+	return linesOf(runGit(root, 'for-each-ref', '--format=%(refname:strip=2)', 'refs/tags'))
+		.filter((name) => name.startsWith(start))
+		.map((name) => {
+			// `^0` gives the commit that an annotated tag names, rather than the annotation.
+			const hash = runGit(root, 'rev-parse', '--verify', `refs/tags/${name}^0`);
+			return { name, commit: commitAt(root, hash.toString().trim()) };
+		});
 }
