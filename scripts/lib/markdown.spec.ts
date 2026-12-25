@@ -252,6 +252,11 @@ describe('comparableSection', () => {
 			'## A\n\n[it]\n\n[it]: a.md',
 			'## A\n\n[it]\n\n[it]: b.md',
 		],
+		[
+			'a link definition that nothing here uses',
+			'## A\n\n- One.',
+			'## A\n\n- One.\n\n[it]: a.md',
+		],
 		['an image that leads elsewhere', '## A\n\n![A chart](a.png)', '## A\n\n![A chart](b.png)'],
 		['a line wrapped differently', '## A\n\nOne two\nthree.', '## A\n\nOne\ntwo three.'],
 		['emphasis written another way', '## A\n\n*One*.', '## A\n\n_One_.'],
@@ -279,6 +284,7 @@ describe('comparableSection', () => {
 		['a code block', '## A\n\n```\none  two\n```', '## A\n\n```\none two\n```'],
 		['a table’s cell', '## A\n\n| A |\n| - |\n| 1 |', '## A\n\n| A |\n| - |\n| 2 |'],
 		['an added paragraph', '## A\n\nOne.', '## A\n\nOne.\n\nTwo.'],
+		['a link whose definition is deleted', '## A\n\n[it]\n\n[it]: a.md', '## A\n\n[it]'],
 		['words between comments', '## A\n\nOne.', '## A\n\nOne.\n\n<!-- a --> Two. <!-- b -->'],
 		[
 			'words between comments in a line',

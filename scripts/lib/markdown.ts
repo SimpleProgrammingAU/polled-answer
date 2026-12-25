@@ -283,12 +283,14 @@ const unread = new Set(['position', 'url', 'title', 'data', 'children']);
 const htmlComment = /<!--.*?-->/gsv;
 
 /**
-Whether a node is something a reader sees, rather than HTML comments. One HTML node can hold several, with words between them.
+Whether a node is something a reader sees, rather than HTML comments or a link definition. One HTML node can hold several comments, with words between them. A definition shows nothing where it stands, and a link that uses one reads as plain text without it, so leaving definitions out hides no change.
 @param node - A node in a Markdown tree.
-@returns Whether it's anything but HTML comments.
+@returns Whether it's anything but those.
 */
 function isSeen(node: Nodes): boolean {
-	return node.type !== 'html' || node.value.replaceAll(htmlComment, '').trim() !== '';
+	return node.type === 'html'
+		? node.value.replaceAll(htmlComment, '').trim() !== ''
+		: node.type !== 'definition';
 }
 
 /**
@@ -310,7 +312,7 @@ function joinedText(nodes: readonly Nodes[]): Nodes[] {
 }
 
 /**
-The nodes within a node that a reader sees, without HTML comments, or the space before one that ends a line.
+The nodes within a node that a reader sees, as `isSeen` tells them, without the space before an HTML comment that ends a line.
 @param nodes - Every node within it, in order.
 @returns Those a reader sees, with each run of text nodes joined into one.
 */
@@ -351,7 +353,7 @@ function comparableBlocks(blocks: readonly RootContent[]): unknown[] {
 }
 
 /**
-Whether two runs of blocks read the same, compared as {@link comparableSection} compares a section's: without HTML comments, where each node is or where its links lead, and with each run of white space in their text as one space.
+Whether two runs of blocks read the same, compared as {@link comparableSection} compares a section's: without HTML comments, link definitions, where each node is or where its links lead, and with each run of white space in their text as one space.
 @param blocks - Blocks from a parsed page, such as a heading and the paragraphs after it.
 @param others - The blocks to compare them with.
 @returns Whether a reader would see the same in both.
@@ -369,7 +371,7 @@ export function isSameToReaders(
 }
 
 /**
-A section as data to compare with another, so that two sections that read the same compare the same: its heading and its own blocks, as parsed, without where each node is in its file, without where its links lead, and without HTML comments, which no reader sees. Each run of white space in its text is one space, so wrapping a line differently changes nothing, and neither does writing emphasis with `*` rather than `_`. A change of words, or of a code span, a code block or a table's cell, is a change.
+A section as data to compare with another, so that two sections that read the same compare the same: its heading and its own blocks, as parsed, without where each node is in its file, without where its links lead, and without HTML comments and link definitions, which no reader sees. Each run of white space in its text is one space, so wrapping a line differently changes nothing, and neither does writing emphasis with `*` rather than `_`. A change of words, or of a code span, a code block or a table's cell, is a change.
 @param section - A section that `sectionsIn` gives.
 @returns Its heading and blocks as plain data, which `isDeepStrictEqual` can compare.
 @example
