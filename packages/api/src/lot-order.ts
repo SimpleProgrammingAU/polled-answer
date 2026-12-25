@@ -53,6 +53,25 @@ export function lotOrderFrom(seed: Uint8Array, options: readonly string[]): stri
 }
 
 /**
+Draws a sample of a poll's lot orders, always the same ones for the same options, in whatever order they come. Each comes from a seed of its own, which is its place in the sample, counting from 0, as an integer of 32 bytes. SHA-256 scatters the lots of even such seeds as evenly as those of random ones, so every lot order is as likely as any other.
+@param options - The options, each once.
+@param size - How many lot orders to draw, some of which may be the same.
+@returns So many of them, each with every option once.
+@example
+```ts
+const sample = sampleLotOrders(['alice', 'bob', 'carol'], 100);
+const { length } = sample; // 100
+```
+*/
+export function sampleLotOrders(options: readonly string[], size: number): string[][] {
+	return Array.from({ length: size }, (_, place) => {
+		const seed = Buffer.alloc(seedLength);
+		seed.writeUInt32BE(place, seedLength - 4);
+		return lotOrderFrom(seed, options);
+	});
+}
+
+/**
 Draws a lot order for options that come with none, such as a count in the sandbox, from a seed of 32 random bytes, as tie-break framework version 1 draws one. Nothing commits to the seed, so it proves nothing, and is thrown away.
 @param options - The options, each once.
 @returns Every option, once, in the lot order drawn.

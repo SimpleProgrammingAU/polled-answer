@@ -52,6 +52,28 @@ export const sandboxLimits = {
 } as const;
 
 /**
+How many lot orders `POST /chances` counts under when there are too many to work the chances out exactly. Each is a whole count, so a poll that takes longer to count gets fewer.
+@enum
+*/
+export const sampleSizes = {
+	/** For a {@link smallPoll}. The chances come within about 3 in 100 of the exact ones, 19 times in 20. */
+	small: 1000,
+	/** For any larger. The chances come within about 1 in 10 of the exact ones, 19 times in 20. */
+	large: 100,
+} as const;
+
+/**
+The most a poll holds for `POST /chances` to count it under the larger of {@link sampleSizes}.
+@enum
+*/
+export const smallPoll = {
+	/** Options in the poll. */
+	options: 20,
+	/** Ballots in the poll. */
+	ballots: 1000,
+} as const;
+
+/**
 What the sandbox's counts may use. The largest request it accepts takes a few seconds, so only a busy server, or a mistake in the limits above, reaches the time or the memory.
 @enum
 */

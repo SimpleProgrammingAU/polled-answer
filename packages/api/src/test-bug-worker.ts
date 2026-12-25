@@ -13,4 +13,4 @@ function fail(): never {
 }
 
 assert.ok(parentPort, 'This module runs only in a worker.');
-serveTasks(parentPort, { countOnce: fail, countEach: fail });
+serveTasks(parentPort, { countOnce: fail, countEach: fail, countChances: fail });

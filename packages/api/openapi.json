@@ -1250,7 +1250,7 @@
 																"description": "The lot order that breaks the ties the rules leave."
 															}
 														},
-														"description": "The body to send to `POST /v1/compare`, as it is, to count the ballots under every one of the rules. With one of them as its `rules`, in place of the list, it goes to `POST /v1/tally`, which gives the trace that explains the result."
+														"description": "The body to send to `POST /v1/compare`, as it is, to count the ballots under every one of the rules. With one of them as its `rules`, in place of the list, it goes to `POST /v1/tally`, which gives the trace that explains the result, and, without the `lotOrder` too, to `POST /v1/chances`, which says how much the result depended on it."
 													},
 													"counts": {
 														"type": "array",
@@ -1537,6 +1537,103 @@
 										}
 									},
 									"description": "The counts, side by side, and the lot order they share."
+								}
+							}
+						}
+					},
+					"4XX": {
+						"description": "The request was rejected. On a 429, `Retry-After` says in how many seconds to try again.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"5XX": {
+						"description": "Something went wrong in the API. On a 503, it was too busy to count, had to stop counting, or is stopping itself, and `Retry-After` says in how many seconds to try again.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/chances": {
+			"post": {
+				"summary": "Show how much a result depended on the lot order",
+				"description": "Gives each option's chance: the share of all possible lot orders under which a count of the ballots, under the rules given, elects it. A lot order breaks the ties that the rules leave, and is drawn at random, so where a tie decided who was elected, another draw could have elected someone else. An option with a chance of `1/1` is elected whatever the draw. Nothing is stored. The chances are exact wherever that takes few enough counts. Where it would take too many, such as when many options tie to be eliminated, they come from 1000 lot orders, or 100 for a poll of more than 20 options or 1000 ballots, and `exact` is false. Those are always the same ones for the same options, so the same request always gets the same answer. It takes no `lotOrder`: `POST /v1/tally` counts under one. A request that can't be counted is refused as `POST /v1/tally` refuses it. The body is at most 512 KB, and the schema gives the most of everything in it.",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"required": ["rules", "options", "ballots"],
+								"properties": {
+									"rules": {
+										"$ref": "#/components/schemas/Rules"
+									},
+									"options": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"maxLength": 100
+										},
+										"maxItems": 50,
+										"description": "The options, each named by its identifier, a string that isn't empty, once, in the order a trace lists totals in."
+									},
+									"ballots": {
+										"type": "array",
+										"items": {
+											"$ref": "#/components/schemas/Ballot"
+										},
+										"maxItems": 10000,
+										"description": "The ballots, each valid under the rules, in any order. With none at all, every option ties, and the lot order alone decides."
+									}
+								},
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Each option's chance. It says how much the result depended on the lot order, and nothing about how the voters might have voted, so it isn't a margin of error.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": ["engineVersion", "chances", "exact"],
+									"properties": {
+										"engineVersion": {
+											"type": "string",
+											"description": "The version of the tally engine that counted the ballots."
+										},
+										"chances": {
+											"type": "object",
+											"description": "Every option's chance, by its identifier: the share of lot orders under which it's elected, to any seat, as a fraction in lowest terms, such as `1/3`. It's `1/1` for an option that every lot order elects, and `0/1` for one that none does. So they add up to how many options a count elects. When `exact` is false, they're shares of the lot orders tried, so `1/1` means only that none of those went another way.",
+											"additionalProperties": {
+												"type": "string",
+												"pattern": "^[0-9]+/[1-9][0-9]*$"
+											}
+										},
+										"exact": {
+											"type": "boolean",
+											"description": "Whether the chances are over every possible lot order. When false, they are over a sample of them, and `lotOrders` says how many."
+										},
+										"lotOrders": {
+											"type": "integer",
+											"minimum": 1,
+											"description": "How many lot orders were tried, when that was only a sample of them. Left out when the chances are exact."
+										}
+									},
+									"description": "Each option's chance. It says how much the result depended on the lot order, and nothing about how the voters might have voted, so it isn't a margin of error."
 								}
 							}
 						}

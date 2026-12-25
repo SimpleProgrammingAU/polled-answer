@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// What the sandbox's routes share: the schemas of what they count. `POST /tally` counts ballots under one poll's rules (tally.ts), and `POST /compare` the same ballots under each of several (compare.ts). Each takes what the engine's `count` does, so a path in the engine's input is a path in the request's body, but for the rules, which `POST /compare` lists.
+// What the sandbox's routes share: the schemas of what they count. `POST /tally` counts ballots under one poll's rules (tally.ts), `POST /compare` the same ballots under each of several (compare.ts), and `POST /chances` under one poll's rules and many lot orders (chances.ts). Each takes what the engine's `count` does, so a path in the engine's input is a path in the request's body, but for the rules, which `POST /compare` lists, and the lot order, which `POST /chances` doesn't take.
 
 import { countedSpecVersions } from '@polledanswer/engine';
 import { Type, type Static, type TSchema } from 'typebox';

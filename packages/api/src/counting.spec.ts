@@ -7,11 +7,12 @@ import { count, InvalidBallotError, InvalidInputError } from '@polledanswer/engi
 import type * as Engine from '@polledanswer/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { countEach, countOnce, refusalOf } from './counting.ts';
+import { countChances, countEach, countOnce, refusalOf } from './counting.ts';
+import { sampleSizes, smallPoll } from './limits.ts';
 import type { Rules } from './sandbox.ts';
-import { lotOrder, options, polls, rankings } from './test-sandbox.ts';
+import { lotOrder, named, options, polls, rankings } from './test-sandbox.ts';
 
-// An error for the engine's count to throw under the Borda count, as a bug in it would, in place of counting.
+// An error for the engine to throw under the Borda count, as a bug in it would, in place of counting.
 const bug = vi.hoisted((): { error: Error | undefined } => ({ error: undefined }));
 
 vi.mock('@polledanswer/engine', async (importOriginal) => {
@@ -23,6 +24,12 @@ vi.mock('@polledanswer/engine', async (importOriginal) => {
 				throw bug.error;
 			}
 			return engine.count(input);
+		},
+		chancesOf: (input: Parameters<typeof engine.chancesOf>[0]) => {
+			if (bug.error !== undefined && input.rules.method === 'borda') {
+				throw bug.error;
+			}
+			return engine.chancesOf(input);
 		},
 	};
 });
@@ -127,5 +134,41 @@ describe('countEach', () => {
 		bug.error = new RangeError('A count needs at least one option to elect.');
 		const input = { rules: [schulze, borda], options, ballots: rankings, lotOrder };
 		expect(() => countEach(input)).toThrow(bug.error);
+	});
+});
+
+describe('countChances', () => {
+	it("gives each option's chance", () => {
+		const ballots = ['alice', 'bob'];
+		const input = { rules: polls['plurality/1'].rules as Rules, options, ballots };
+		expect(countChances(input)).toMatchObject({
+			value: { chances: { alice: '1/2', bob: '1/2', carol: '0/1' }, exact: true },
+		});
+	});
+
+	// Instant-runoff eliminates the options with no ballots one by one, and the lot order puts them all in order, so each of these turns on more orders than the sample holds.
+	it.each([
+		['as many options as a small poll has', smallPoll.options, 0, sampleSizes.small],
+		['more options', smallPoll.options + 1, 0, sampleSizes.large],
+		['as many ballots as a small poll has', 9, smallPoll.ballots, sampleSizes.small],
+		['more ballots', 9, smallPoll.ballots + 2, sampleSizes.large],
+	])('sizes its sample for a poll with %s', (_, optionCount, ballotCount, lotOrders) => {
+		// Half for each of the first two options, so that neither has a majority.
+		const ballots = Array.from({ length: ballotCount }, (__, index) => [String(index % 2)]);
+		const input = { rules: instantRunoff, options: named(optionCount), ballots };
+		expect(countChances(input)).toMatchObject({ value: { exact: false, lotOrders } });
+	});
+
+	it('gives why the engine refuses a count', () => {
+		const input = { rules: instantRunoff, options, ballots: [['alice'], tie] };
+		expect(countChances(input)).toMatchObject({
+			refusal: { message: 'A ballot is invalid.', details: [{ path: '/body/ballots/1/0' }] },
+		});
+	});
+
+	it("throws an error of the engine's own, which only a bug throws", () => {
+		bug.error = new RangeError('A count needs at least one option to elect.');
+		const input = { rules: borda, options, ballots: rankings };
+		expect(() => countChances(input)).toThrow(bug.error);
 	});
 });
