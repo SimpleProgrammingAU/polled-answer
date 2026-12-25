@@ -1,18 +1,23 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// What the sandbox's workers do: count one request's ballots, and say why when they can't be counted. Everything here takes and gives plain data, since that's all that crosses between threads whole: an ApiError wouldn't. It imports only the engine, and types, so that a worker starts quickly.
+// What the sandbox's workers do: count one request's ballots, and say why when they can't be counted. Everything here takes and gives plain data, since that's all that crosses between threads whole: an ApiError wouldn't. It imports only the engine, types, and the two small modules that a sample of lot orders needs, so that a worker starts quickly.
 
 import {
+	chancesOf,
 	count,
 	InvalidBallotError,
 	InvalidInputError,
+	type Chances,
+	type ChancesInput,
 	type Count,
 	type CountInput,
 } from '@polledanswer/engine';
 import type { Result } from '@polledanswer/schemas/trace/1';
 
 import type { ErrorDetail } from './errors.ts';
+import { sampleSizes, smallPoll } from './limits.ts';
+import { sampleLotOrders } from './lot-order.ts';
 import type { Rules } from './sandbox.ts';
 
 /** Why a count was refused, as an `invalid_request` gives it. */
@@ -52,6 +57,9 @@ export interface OneCount extends SharedInput {
 	/** The rules to count under. */
 	readonly rules: Rules;
 }
+
+/** What `POST /chances` counts, under as many lot orders as it takes. */
+export type ChancesCount = Omit<OneCount, 'lotOrder'>;
 
 /** What `POST /compare` counts. */
 export interface EachCount extends SharedInput {
@@ -152,10 +160,33 @@ export function countEach({ rules, ...shared }: EachCount): Attempt<readonly Cou
 	return { value: counts };
 }
 
+/**
+Works out each option's chance: the share of all possible lot orders under which a count of the ballots elects it.
+@param input - The request's rules, options and ballots.
+@returns Every option's chance, exact or from a sample of lot orders, or why the engine refused the count.
+@throws An {@link Error}, as the engine throws it, which only a bug in the engine does.
+@example
+```ts
+const attempt = countChances({ rules: { method: 'plurality', specVersion: 1, parameters: {} }, options: ['alice', 'bob', 'carol'], ballots: ['alice', 'bob'] });
+const chances = 'value' in attempt ? attempt.value.chances : {}; // { alice: '1/2', bob: '1/2', carol: '0/1' }
+```
+*/
+export function countChances({ rules, options, ballots }: ChancesCount): Attempt<Chances> {
+	const isSmall = options.length <= smallPoll.options && ballots.length <= smallPoll.ballots;
+	const sample = sampleLotOrders(options, isSmall ? sampleSizes.small : sampleSizes.large);
+	try {
+		return { value: chancesOf({ rules, options, ballots, sample } as ChancesInput) };
+	} catch (error) {
+		return { refusal: refusalOf(error) };
+	}
+}
+
 /** What the sandbox's workers can do, by the name their pool asks for it with. */
 export const countingTasks = {
 	/** What `POST /tally` asks for. */
 	countOnce,
 	/** What `POST /compare` asks for. */
 	countEach,
+	/** What `POST /chances` asks for. */
+	countChances,
 } as const;

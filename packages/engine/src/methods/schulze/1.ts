@@ -40,7 +40,7 @@ export const schulze1: SpecVersion<SchulzeRules> = {
 	ballotType: 'ranked',
 	fixedParameters: {},
 	addedParameters: [],
-	count({ options, ballots, lotOrder }) {
+	count({ options, ballots }) {
 		const counts = countHeadToHead(options, ballots);
 		const strengths = strengthsOf(counts);
 		const potential = new Set<OptionIdentifier>();
@@ -49,14 +49,10 @@ export const schulze1: SpecVersion<SchulzeRules> = {
 				potential.add(option);
 			}
 		}
-		const { events, elected } = electFirst(potential, lotOrder);
-		return {
-			events: [
-				headToHeadCountsComputed(counts),
-				strengthsComputed(counts, strengths),
-				...events,
-			],
-			elected,
+		const computed = [headToHeadCountsComputed(counts), strengthsComputed(counts, strengths)];
+		return (lotOrder) => {
+			const { events, elected } = electFirst(potential, lotOrder);
+			return { events: [...computed, ...events], elected };
 		};
 	},
 };

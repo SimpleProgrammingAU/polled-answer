@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { InvalidInputError } from './invalid-input.ts';
-import type { SpecVersion } from './method-count.ts';
+import type { CountByLotOrder, SpecVersion } from './method-count.ts';
 import { approval1 } from './methods/approval/1.ts';
 import { australianSenateStv1 } from './methods/au-stv-senate/1.ts';
 import { borda1 } from './methods/borda/1.ts';
@@ -12,8 +12,8 @@ import { plurality1 } from './methods/plurality/1.ts';
 import { rankedPairs1 } from './methods/ranked-pairs/1.ts';
 import { schulze1 } from './methods/schulze/1.ts';
 import { score1 } from './methods/score/1.ts';
-import type { Rules } from './rules.ts';
-import type { BallotTypeId } from './validity.ts';
+import type { CountInput, Rules } from './rules.ts';
+import { validBallots, type BallotTypeId } from './validity.ts';
 
 /**
 Each spec version that the engine counts, keyed by its voting method's identifier and its number,
@@ -110,4 +110,30 @@ export function specVersionOf(rules: Rules): SpecVersion<Rules> {
 		});
 	}
 	return found;
+}
+
+/**
+Checks a poll's rules and its ballots, and gives its count under any lot order.
+@typeParam R - The poll's rules, which say what its ballots are.
+@param input - The poll's rules, its options, which have been checked, and its ballots.
+@returns The poll's count under any lot order that holds each of its options once.
+@throws An {@link InvalidInputError} when {@link specVersionOf} finds no such spec version, or for what `validBallots` in validity.ts refuses, such as an `InvalidBallotError` for an invalid ballot.
+@example
+```ts
+const countUnder = countOf({ rules: { method: 'plurality', specVersion: 1, parameters: {} }, options: ['alice', 'bob'], ballots: ['alice', 'bob'] });
+const { elected } = countUnder(['bob', 'alice']); // ['bob']
+```
+*/
+export function countOf<R extends Rules>({
+	rules,
+	options,
+	ballots,
+}: Omit<CountInput<R>, 'lotOrder'>): CountByLotOrder {
+	const counted = specVersionOf(rules);
+	const { parameters } = rules;
+	return counted.count({
+		rules,
+		options,
+		ballots: validBallots({ counted, parameters, options, ballots }),
+	});
 }

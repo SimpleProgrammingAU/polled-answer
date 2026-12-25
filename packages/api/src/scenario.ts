@@ -113,7 +113,7 @@ export const Comparison = Type.Object(
 	},
 	{
 		description:
-			'The body to send to `POST /v1/compare`, as it is, to count the ballots under every one of the rules. With one of them as its `rules`, in place of the list, it goes to `POST /v1/tally`, which gives the trace that explains the result.',
+			'The body to send to `POST /v1/compare`, as it is, to count the ballots under every one of the rules. With one of them as its `rules`, in place of the list, it goes to `POST /v1/tally`, which gives the trace that explains the result, and, without the `lotOrder` too, to `POST /v1/chances`, which says how much the result depended on it.',
 	},
 );
 

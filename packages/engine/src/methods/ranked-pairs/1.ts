@@ -43,20 +43,23 @@ export const rankedPairs1: SpecVersion<RankedPairsRules> = {
 	ballotType: 'ranked',
 	fixedParameters: {},
 	addedParameters: [],
-	count({ options, ballots, lotOrder }) {
+	count({ options, ballots }) {
 		const counts = countHeadToHead(options, ballots);
-		const kept: Kept = {
-			chains: new Map(options.map((option) => [option, new Set<OptionIdentifier>()])),
-			beaten: new Set(),
-		};
-		const events: TraceEvent[] = [headToHeadCountsComputed(counts)];
+		const computed = headToHeadCountsComputed(counts);
 		const groups = byMargin(defeatsIn(counts));
-		for (const [margin, defeats] of groups) {
-			events.push(...takeEquallyStrong(margin, defeats, kept, lotOrder));
-		}
-		const unbeaten = new Set(options.filter((option) => !kept.beaten.has(option)));
-		const electing = electFirst(unbeaten, lotOrder);
-		return { events: [...events, ...electing.events], elected: electing.elected };
+		return (lotOrder) => {
+			const kept: Kept = {
+				chains: new Map(options.map((option) => [option, new Set<OptionIdentifier>()])),
+				beaten: new Set(),
+			};
+			const events: TraceEvent[] = [computed];
+			for (const [margin, defeats] of groups) {
+				events.push(...takeEquallyStrong(margin, defeats, kept, lotOrder));
+			}
+			const unbeaten = new Set(options.filter((option) => !kept.beaten.has(option)));
+			const electing = electFirst(unbeaten, lotOrder);
+			return { events: [...events, ...electing.events], elected: electing.elected };
+		};
 	},
 };
 

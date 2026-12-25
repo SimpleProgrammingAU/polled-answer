@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { drawLotOrder, lotOrderFrom } from './lot-order.ts';
+import { drawLotOrder, lotOrderFrom, sampleLotOrders } from './lot-order.ts';
 
 // The worked example's seed and options.
 const seed = Uint8Array.fromHex('000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f');
@@ -45,6 +45,31 @@ describe('lotOrderFrom', () => {
 		expect(() => lotOrderFrom(new Uint8Array(length), options)).toThrow(
 			`A seed is 32 bytes, not ${String(length)}.`,
 		);
+	});
+});
+
+describe('sampleLotOrders', () => {
+	it('draws each lot order from its place in the sample, as a seed of 32 bytes', () => {
+		const sample = sampleLotOrders(options, 300);
+		expect(sample).toHaveLength(300);
+		const seeds = ['00'.repeat(32), `${'00'.repeat(31)}01`, `${'00'.repeat(30)}012b`];
+		for (const [index, place] of [0, 1, 299].entries()) {
+			const placed = Uint8Array.fromHex(seeds[index] ?? '');
+			expect(sample[place]).toStrictEqual(lotOrderFrom(placed, options));
+		}
+	});
+
+	it('draws every order of the options about as often as any other', () => {
+		const drawn = new Map<string, number>();
+		for (const lotOrder of sampleLotOrders(['alice', 'bob', 'carol'], 6000)) {
+			const order = lotOrder.join(',');
+			drawn.set(order, (drawn.get(order) ?? 0) + 1);
+		}
+		expect(drawn.size).toBe(6);
+		// About 1000 each. One further than 150 away would be 5 standard deviations out.
+		for (const times of drawn.values()) {
+			expect(Math.abs(times - 1000)).toBeLessThan(150);
+		}
 	});
 });
 

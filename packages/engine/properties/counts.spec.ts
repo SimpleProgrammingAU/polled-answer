@@ -107,5 +107,6 @@ function groupedBallots({ rules, options }: CountInput, ballots: CountInput['bal
 
 // Counts a poll under its spec version, from its ballots in groups.
 function countGrouped({ rules, options, lotOrder }: CountInput, ballots: Groups): MethodCount {
-	return specVersionOf(rules).count({ rules, options, ballots, lotOrder });
+	const countUnder = specVersionOf(rules).count({ rules, options, ballots });
+	return countUnder(lotOrder);
 }

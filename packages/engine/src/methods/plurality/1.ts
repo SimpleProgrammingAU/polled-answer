@@ -22,13 +22,13 @@ export const plurality1: SpecVersion<PluralityRules> = {
 	ballotType: 'single-choice',
 	fixedParameters: {},
 	addedParameters: [],
-	count({ options, ballots, lotOrder }) {
+	count({ options, ballots }) {
 		const totals = sumTotals({
 			options,
 			ballots,
 			marksOf: (ballot) => [[ballot, 1]],
 			unmarked: 0,
 		});
-		return countByHighestTotal(totals, lotOrder);
+		return (lotOrder) => countByHighestTotal(totals, lotOrder);
 	},
 };

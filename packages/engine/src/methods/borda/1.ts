@@ -28,7 +28,7 @@ export const borda1: SpecVersion<BordaRules> = {
 	ballotType: 'ranked',
 	fixedParameters: {},
 	addedParameters: [],
-	count({ options, ballots, lotOrder }) {
+	count({ options, ballots }) {
 		const totals = sumTotals({
 			options,
 			ballots,
@@ -37,7 +37,7 @@ export const borda1: SpecVersion<BordaRules> = {
 			// none below it.
 			unmarked: (ballot) => -ballot.flat().length,
 		});
-		return countByHighestTotal(totals, lotOrder);
+		return (lotOrder) => countByHighestTotal(totals, lotOrder);
 	},
 };
 

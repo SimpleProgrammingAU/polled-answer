@@ -174,6 +174,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **Method catalogue** `GET /methods`: families and voting methods, built from the phase 2 specs.
 - **Sandbox** `POST /tally`: ballots in, result and trace out, nothing stored.
 - **Compare** `POST /compare`: one ballot set counted by several voting methods, side by side.
+- **Chances** `POST /chances`: how much a result depended on the lot order, as the share of all possible lot orders that elect each option.
 - **Limits** on what a request may hold and on what each address may ask for in a minute, so that nobody can stop the API by asking it to count ([ADR 0018](adr/0018-the-sandboxs-limits-are-part-of-the-apis-contract.md)).
 - **Scenarios** `GET /scenarios`: curated ballot sets that show a phenomenon, such as the spoiler effect, centre squeeze, a Condorcet cycle or a monotonicity failure, plus real elections from the golden datasets that may be redistributed.
 - **Deployment anyone can reproduce:**

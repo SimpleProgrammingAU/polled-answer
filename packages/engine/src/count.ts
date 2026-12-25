@@ -1,13 +1,13 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import type { OptionIdentifier, Result, Trace } from '@polledanswer/schemas/trace/1';
+import type { Result, Trace } from '@polledanswer/schemas/trace/1';
 
 import manifest from '../package.json' with { type: 'json' };
-import { InvalidInputError } from './invalid-input.ts';
+import { checkLotOrder, checkOptions } from './options.ts';
 import type { BallotInput, CountInput, Rules } from './rules.ts';
-import { specVersionOf } from './spec-versions.ts';
-import { ballotChecker, validBallots, type BallotProblem } from './validity.ts';
+import { countOf, specVersionOf } from './spec-versions.ts';
+import { ballotChecker, type BallotProblem } from './validity.ts';
 
 export type {
 	GradedBallot,
@@ -49,6 +49,7 @@ export {
 	type SenateBallotPaperReading,
 } from './methods/au-stv-senate/1-papers.ts';
 export type { BallotProblem, BallotTypeId, ValidityRule } from './validity.ts';
+export { chancesOf, type Chances, type ChancesInput } from './chances.ts';
 export { countedSpecVersions, type CountedSpecVersion } from './spec-versions.ts';
 export { InvalidBallotError, type InvalidBallotOptions } from './invalid-ballot.ts';
 export { InvalidInputError, type InvalidInputOptions } from './invalid-input.ts';
@@ -79,18 +80,11 @@ const { elected } = result; // ['carol']
 ```
 */
 export function count<R extends Rules>(input: CountInput<R>): Count {
-	const { rules, options, lotOrder } = input;
+	const { rules, options, ballots, lotOrder } = input;
 	checkOptions(options);
-	checkLotOrder(options, lotOrder);
-	const specVersion = specVersionOf(rules);
-	const { parameters } = rules;
-	const ballots = validBallots({
-		counted: specVersion,
-		parameters,
-		options,
-		ballots: input.ballots,
-	});
-	const { events, elected } = specVersion.count({ rules, options, ballots, lotOrder });
+	checkLotOrder(options, lotOrder, '/lotOrder');
+	const countUnder = countOf({ rules, options, ballots });
+	const { events, elected } = countUnder(lotOrder);
 	const result: Result = { engineVersion: manifest.version, elected };
 	return {
 		result,
@@ -119,57 +113,4 @@ export function checkBallot({ rules, options, ballot }: BallotInput): readonly B
 	checkOptions(options);
 	const counted = specVersionOf(rules);
 	return ballotChecker({ counted, parameters: rules.parameters, options })(ballot);
-}
-
-// The options are what the count elects from, and what a ballot may name, so each must be an
-// identifier, once. A mistake is refused at the first option that makes it.
-function checkOptions(options: readonly OptionIdentifier[]): void {
-	if (options.length === 0) {
-		throw new InvalidInputError({
-			path: '/options',
-			message: 'A poll needs at least one option.',
-		});
-	}
-	const seen = new Set<unknown>();
-	for (const [index, option] of options.entries()) {
-		const path = `/options/${String(index)}`;
-		if (!isIdentifier(option)) {
-			throw new InvalidInputError({
-				path,
-				message: "An option's identifier is a string that isn't empty.",
-			});
-		}
-		if (seen.has(option)) {
-			throw new InvalidInputError({
-				path,
-				message: "A poll's options must each be different.",
-			});
-		}
-		seen.add(option);
-	}
-}
-
-// The lot order breaks the count's ties, so it must hold every option once. An entry that isn't
-// one of the options, or repeats one, is refused where it is, and an option left out is refused at
-// the whole lot order.
-function checkLotOrder(
-	options: readonly OptionIdentifier[],
-	lotOrder: readonly OptionIdentifier[],
-): void {
-	const message = "The lot order must hold each of the poll's options once.";
-	const unplaced = new Set<unknown>(options);
-	for (const [index, option] of lotOrder.entries()) {
-		if (!unplaced.delete(option)) {
-			throw new InvalidInputError({ path: `/lotOrder/${String(index)}`, message });
-		}
-	}
-	if (unplaced.size > 0) {
-		throw new InvalidInputError({ path: '/lotOrder', message });
-	}
-}
-
-// Whether a value is an option's identifier, as a trace writes one: a string that isn't empty. A
-// caller in JavaScript, or with JSON, could pass anything.
-function isIdentifier(value: unknown): boolean {
-	return typeof value === 'string' && value !== '';
 }

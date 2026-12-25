@@ -1,6 +1,6 @@
 # @polledanswer/api
 
-Polled Answer's HTTP API, served at `api.polledanswer.com`. Every route follows the [API conventions](../../docs/api-conventions.md). The sandbox counts the ballots a request gives it with [`@polledanswer/engine`](../engine/README.md), and keeps nothing: `POST /v1/tally` counts them under one poll's rules, with the trace that explains the result, and `POST /v1/compare` under each of several, with the results side by side.
+Polled Answer's HTTP API, served at `api.polledanswer.com`. Every route follows the [API conventions](../../docs/api-conventions.md). The sandbox counts the ballots a request gives it with [`@polledanswer/engine`](../engine/README.md), and keeps nothing: `POST /v1/tally` counts them under one poll's rules, with the trace that explains the result, `POST /v1/compare` under each of several, with the results side by side, and `POST /v1/chances` under one, with how much the result depended on the lot order.
 
 - `pnpm start` serves it on `PORT`, or 3000 when that's unset or blank. SIGTERM or SIGINT stops it once requests in flight have finished, except that a count still waiting for a worker is refused with a 503, and that any connection still open after 10 seconds, such as one whose request never finished arriving, is closed. A request that arrives meanwhile on a connection that's already open is still answered, and the connection then closes.
 - `pnpm gen:openapi` writes [`openapi.json`](openapi.json) from the routes' schemas. Commit the result: the tests fail when it's stale.
