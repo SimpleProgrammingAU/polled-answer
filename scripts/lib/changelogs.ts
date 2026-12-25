@@ -297,28 +297,3 @@ export function releasedSectionViolations(root: string, directory: string): stri
 	}
 	return violations;
 }
-
-/**
-Tells whether a package's changelog has an `## Unreleased` section, which lists the changes waiting
-for its next package release. The heading is read as written, as `changelogViolations` reads it.
-Lint's config calls it as it loads, so it never throws: a changelog the Markdown parser can't read
-counts as having the section, and lint reports the changelog itself instead.
-@param changelog - The changelog's text, without a byte-order mark, as `packageChangelog`
-(scripts/lib/workspace.ts) reads it, or nothing when the package has none.
-@returns Whether a `##` heading is `Unreleased`, or `true` when the parser fails on the changelog or
-doesn't place a heading's text, or the text starts with a byte-order mark.
-@example
-```ts
-hasUnreleased('# Changelog\n\n## Unreleased\n\n- A change.\n'); // true
-```
-*/
-export function hasUnreleased(changelog: string | undefined): boolean {
-	if (changelog === undefined) {
-		return false;
-	}
-	try {
-		return sectionsOf(changelog).some((section) => section.text === unreleased);
-	} catch {
-		return true;
-	}
-}

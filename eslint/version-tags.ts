@@ -35,10 +35,9 @@ interface ApiComment {
 /** What `@since` names: a version, or `Unreleased` for the next package release. */
 type Since = Version | typeof unreleased;
 
-/** The rule's options: the package's `version`, and whether its changelog has `## Unreleased`. */
+/** The rule's options: the package's `version`. */
 interface Options {
 	readonly version: string;
-	readonly hasUnreleased: boolean;
 }
 
 /** An export statement that declares something: enough to tell a function's name. */
@@ -82,18 +81,16 @@ Gates `@since` and `@deprecated` on the package's version (CONTRIBUTING.md, "Ver
 may only document the package's API, as `package-api.ts` selects it. `@since` starts with the
 package's first release, so a package at 0.0.0 has none, and `@deprecated` starts at 1.0.0. From its
 first release every exported declaration carries `@since X.Y.Z`, no newer than the package, or
-`@since Unreleased` for the next package release. `Unreleased` is newer than every version, and is
-allowed only while the package's changelog has an `## Unreleased` section, which a package release
-renames. A member's own `@since` is newer than the one it would have from the nearest export or
+`@since Unreleased` for the next package release, which is newer than every version. A member's own `@since` is newer than the one it would have from the nearest export or
 member that holds it, and `@deprecated` says what to use instead. A doc comment has at most one of
-each. Configured with the package's `version`, and `hasUnreleased`, whether its changelog has that
-section.
+each. Configured with the package's `version`. Whether an `@since` names the right version takes the
+package's last release, so scripts/lib/since.ts checks that.
 */
 export const versionTags: Rule.RuleModule = {
 	meta: {
 		type: 'problem',
 		docs: {
-			description: "Gate `@since` and `@deprecated` on the package's version and changelog",
+			description: "Gate `@since` and `@deprecated` on the package's version",
 		},
 		schema: {
 			type: 'array',
@@ -102,9 +99,8 @@ export const versionTags: Rule.RuleModule = {
 					type: 'object',
 					properties: {
 						version: { type: 'string' },
-						hasUnreleased: { type: 'boolean' },
 					},
-					required: ['version', 'hasUnreleased'],
+					required: ['version'],
 					additionalProperties: false,
 				},
 			],
@@ -120,13 +116,11 @@ export const versionTags: Rule.RuleModule = {
 			beforeOne:
 				'The package is at {{version}}, and `@deprecated` starts at 1.0.0. Until then, change or delete code rather than marking it.',
 			missingSince:
-				"Give each exported declaration `@since X.Y.Z`, the version that added it. Until a package release adds it, write `@since Unreleased`, and list the change under the changelog's `## Unreleased`. The package is at {{version}}.",
+				'Give each exported declaration `@since X.Y.Z`, the version that added it. Until a package release adds it, write `@since Unreleased`. The package is at {{version}}.',
 			invalidSince:
 				'`@since` takes a version written `X.Y.Z`, such as `1.2.0`, or `Unreleased` until a package release adds what it documents.',
 			futureSince:
-				"`@since {{since}}` is newer than the package, which is at {{version}}. Until a package release adds it, write `@since Unreleased`, and list the change under the changelog's `## Unreleased`.",
-			noUnreleased:
-				"`@since Unreleased` stands for the next package release, but the package's changelog has no `## Unreleased` section. If a package release has added it, write that version, such as {{release}}. Otherwise list the change under `## Unreleased`.",
+				'`@since {{since}}` is newer than the package, which is at {{version}}. Until a package release adds it, write `@since Unreleased`.',
 			memberSince:
 				"A member's own `@since` must be newer than the one it would have from what it's in, {{held}}. Otherwise leave it out.",
 			deprecatedReason: 'Say what to use instead after `@deprecated`.',
@@ -136,7 +130,7 @@ export const versionTags: Rule.RuleModule = {
 	},
 	create: (context) => {
 		const { sourceCode } = context;
-		const [{ version: configuredVersion, hasUnreleased }] = context.options as [Options];
+		const [{ version: configuredVersion }] = context.options as [Options];
 		const version = releaseVersion(configuredVersion);
 		if (version === undefined) {
 			return {
@@ -160,14 +154,13 @@ export const versionTags: Rule.RuleModule = {
 		// it's in. The members inside it go by it.
 		const added = new Map<object, Since | undefined>();
 
-		// A doc comment's `@since`, when it has one and it's valid. One that noUnreleased rejects gives
-		// what the comment documents nothing to go by, so its members are checked against the package
-		// alone. So does one of several, since any of them could be the wrong one.
+		// A doc comment's `@since`, when it has one and it's valid. One of several gives what the comment
+		// documents nothing to go by, since any of them could be the wrong one, so its members are
+		// checked against the package alone.
 		const sinceOf = (comment: DocumentationComment | undefined): Since | undefined => {
 			const tags = comment ? tagsOf(comment).filter((tag) => tag.name === 'since') : [];
 			const [since] = tags;
-			const named = since && tags.length === 1 ? readSince(since.text) : undefined;
-			return named === unreleased && !hasUnreleased ? undefined : named;
+			return since && tags.length === 1 ? readSince(since.text) : undefined;
 		};
 
 		/**
@@ -249,8 +242,6 @@ export const versionTags: Rule.RuleModule = {
 					}
 				} else if (since === undefined) {
 					report('invalidSince');
-				} else if (since === unreleased && !hasUnreleased) {
-					report('noUnreleased', { release: version.join('.') });
 				} else if (since !== unreleased && compareVersions(since, version) > 0) {
 					report('futureSince', { since: tag.text });
 				} else if (

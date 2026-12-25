@@ -30,9 +30,9 @@ pnpm install
 pnpm check
 ```
 
-`pnpm check` runs the type check, the dependency, changelog, method and schema checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. The sections below set out the conventions they check.
+`pnpm check` runs the type check, the dependency, changelog, method, schema and `@since` checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. The sections below set out the conventions they check.
 
-It needs the repository's tags, since it compares each released version's section of a [changelog](#changelogs) with the one its tag holds. A clone of a fork may not have them, so fetch them from the repository itself:
+It needs the repository's tags, since it compares each released version's section of a [changelog](#changelogs) with the one its tag holds, and each package's [`@since` tags](#versions) with its last release. A clone of a fork may not have them, so fetch them from the repository itself:
 
 ```sh
 git fetch --tags https://github.com/SimpleProgrammingAU/polled-answer.git
@@ -177,7 +177,15 @@ A doc comment has at most one of each. When there's more than one thing to use i
 
 Both tags document a package's API, so they belong only on what [Doc comments](#doc-comments) lists. A schema's property outside any export goes by the package's version alone. Lint reads each package's version from its `package.json`, and goes by the root's for `eslint` and `scripts`. The root is never released, and neither is a package at 0.0.0, so their exports carry no `@since`. So a package's first release fails lint until every export in it carries `@since` with that version.
 
-Lint accepts `@since Unreleased` only while the package's [changelog](#changelogs) has an `## Unreleased` section. A PR that adds to the package's API lists the change there anyway, and a package release renames the section, so `pnpm check` fails on any `@since Unreleased` that the release PR missed. Lint can't tell what's new from what was there at the last package release, though, so review checks that what a PR adds carries `@since Unreleased`, not the version the package is at.
+Lint sees only the code as it is now, so it can't tell what's new. `pnpm check:since`, which `pnpm check` runs, compares each released package with the newest of its release tags that isn't newer than the package:
+
+- an export that release doesn't have says `Unreleased`, or the package's own version while that has no tag, as on a release PR. So does a member it doesn't have, of something it does;
+- an export or member it does have says what it said there;
+- no `Unreleased` is left in a package whose version has no tag yet.
+
+It finds an export by its name, in the same module or in one that no longer has it, so a rename counts as new and a move doesn't. It goes by an overloaded function's first signature, so review checks the `@since` on a later one. When a tag it needs isn't in the clone, it says how to fetch it. [`scripts/lib/since.ts`](scripts/lib/since.ts) has the rules.
+
+An export that only the package's own code uses needs no [changelog](#changelogs) entry, even though it carries `@since`.
 
 #### Links
 
@@ -410,7 +418,7 @@ One release PR releases each package it bumps. Apart from such a correction, it 
 
 1. Bump the package's `version` in its `package.json`. A package at 0.0.0 becomes 0.1.0.
 2. Rename its changelog's `## Unreleased` section to the new version (see [Changelogs](#changelogs)).
-3. Replace each `@since Unreleased` in the package with the new version, as [Versions](#versions) says. `pnpm check` fails on any that's left, since step 2 renamed the section that allows it.
+3. Replace each `@since Unreleased` in the package with the new version, as [Versions](#versions) says. `pnpm check` fails on any that's left, until the version is tagged.
 4. For the API, regenerate the OpenAPI document, whose `info.version` is the package's version: `pnpm --filter @polledanswer/api gen:openapi`.
 5. For the engine, put its new version in each `engineVersion` of the responses that the README shows under [Counting ballots](README.md#counting-ballots) and [Showing how much a result depended on the lot order](README.md#showing-how-much-a-result-depended-on-the-lot-order). `pnpm check` fails until it's there, since it sends the README's requests to the API and compares the responses.
 6. At a package's first release, give every export in it `@since` with that version, as [Versions](#versions) requires.

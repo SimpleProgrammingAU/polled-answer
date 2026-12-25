@@ -10,6 +10,7 @@ import ts from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 
 import { exportsOf } from '../scripts/lib/examples.ts';
+import { nameOf, statementName, type NamedNode } from './api-names.ts';
 import { lintingOnly } from './linting-only.ts';
 import { apiDeclarations, apiMembers } from './package-api.ts';
 import { versionTags } from './version-tags.ts';
@@ -19,20 +20,6 @@ const linter = new Linter();
 
 // Only jsdoc/require-jsdoc, as in documentation-comments.spec.ts.
 const eslint = new ESLint(lintingOnly(({ ruleId }) => ruleId === 'jsdoc/require-jsdoc'));
-
-/** A node, read only as far as naming it needs. */
-interface Node {
-	readonly type: string;
-	readonly parent?: Node | null;
-	readonly key?: Node;
-	readonly value?: unknown;
-	readonly name?: string;
-	readonly id?: Node | null;
-	readonly declaration?: Node | null;
-	readonly declarations?: readonly Node[];
-	readonly properties?: readonly Node[];
-	readonly specifiers?: readonly { readonly exported: Node }[];
-}
 
 /** A node a doc comment could document, and where it starts. */
 interface Candidate {
@@ -67,86 +54,6 @@ const candidate = [
 ].join(', ');
 const api = [...apiDeclarations, ...apiMembers].join(', ');
 
-// A member's name: its key, with `#` for a private name.
-function keyName(key: Node | undefined): string {
-	const prefix = key?.type === 'PrivateIdentifier' ? '#' : '';
-	return `${prefix}${String(key?.name ?? key?.value)}`;
-}
-
-// The names a declaration binds: its own, or its variables', or a destructured object's.
-function namesOf(declaration: Node): string[] {
-	const ids =
-		declaration.type === 'VariableDeclaration'
-			? (declaration.declarations ?? []).map(({ id }) => id)
-			: [declaration.id];
-	return ids.flatMap((id) => {
-		return id?.type === 'ObjectPattern'
-			? (id.properties ?? []).map(({ value }) => String((value as Node).name))
-			: [String(id?.name)];
-	});
-}
-
-// A top-level statement's name: what it declares, or the names an export list exports.
-function statementName(statement: Node): string {
-	const { type, declaration, specifiers = [] } = statement;
-	if (type === 'ExportDefaultDeclaration') {
-		return declaration?.id?.name ?? 'default';
-	}
-	const listed = specifiers.map(({ exported }) => String(exported.name));
-	return !declaration && type === 'ExportNamedDeclaration'
-		? `export { ${listed.join(', ')} }`
-		: namesOf(declaration ?? statement).join(', ');
-}
-
-function isCandidate(node: Node): boolean {
-	const parent = node.parent?.type;
-	return (
-		parent === 'Program' ||
-		parent === 'TSModuleBlock' ||
-		parent === 'ClassBody' ||
-		parent === 'TSInterfaceBody' ||
-		parent === 'TSTypeLiteral' ||
-		(node.type === 'Property' && parent === 'ObjectExpression')
-	);
-}
-
-/**
-Names a candidate by its path from its top-level statement, as in `Direction.up`, `Box[index]`,
-`Box()`, `new Box()` and `Doubler.#secret`.
-@param node - The candidate.
-@returns Its name.
-*/
-function nameOf(node: Node): string {
-	if (node.parent?.type === 'Program') {
-		return statementName(node);
-	}
-	let owner = node.parent;
-	while (owner && !isCandidate(owner)) {
-		owner = owner.parent;
-	}
-	const ownerName = owner ? nameOf(owner) : '?';
-	if (node.parent?.type === 'TSModuleBlock') {
-		return `${ownerName}.${statementName(node)}`;
-	}
-	switch (node.type) {
-		case 'TSIndexSignature': {
-			return `${ownerName}[index]`;
-		}
-		case 'TSCallSignatureDeclaration': {
-			return `${ownerName}()`;
-		}
-		case 'TSConstructSignatureDeclaration': {
-			return `new ${ownerName}()`;
-		}
-		case 'StaticBlock': {
-			return `${ownerName}.static`;
-		}
-		default: {
-			return `${ownerName}.${keyName(node.key)}`;
-		}
-	}
-}
-
 /**
 Reads a fixture: its candidates, which of them the module's selectors match, and the names its
 exports would bring in.
@@ -163,7 +70,7 @@ function read(code: string): Reading {
 				[candidate](node: Rule.Node) {
 					const { start } = context.sourceCode.getLoc(node);
 					const [offset] = context.sourceCode.getRange(node);
-					const named = node as unknown as Node;
+					const named = node as unknown as NamedNode;
 					candidates.push({ name: nameOf(named), ...start, offset });
 					const { type, declaration, specifiers = [] } = named;
 					if (type === 'ExportNamedDeclaration' && !declaration) {
@@ -171,7 +78,7 @@ function read(code: string): Reading {
 					}
 				},
 				[api](node: Rule.Node) {
-					const statement = node as unknown as Node;
+					const statement = node as unknown as NamedNode;
 					matched.push(nameOf(statement));
 					if (statement.parent?.type === 'Program') {
 						exported.push(
@@ -299,6 +206,11 @@ const table: [description: string, code: string, api: string[]][] = [
 		'an enumeration',
 		"export const Direction = { up: 'up', down: 'down' } as const;",
 		['Direction', 'Direction.up', 'Direction.down'],
+	],
+	[
+		'an object with a quoted key',
+		"export const limits = { 'page size': 50 };",
+		['limits', 'limits.page size'],
 	],
 	[
 		'an object that satisfies a type',
@@ -490,7 +402,7 @@ function itAgrees(code: string, expected: readonly string[]): void {
 					languageOptions: { parser: ts.parser },
 					plugins: { local: { rules: { 'version-tags': versionTags } } },
 					rules: {
-						'local/version-tags': ['error', { version: '0.0.0', hasUnreleased: true }],
+						'local/version-tags': ['error', { version: '0.0.0' }],
 					},
 				},
 			],

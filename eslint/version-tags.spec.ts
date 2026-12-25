@@ -12,38 +12,23 @@ import { versionTags } from './version-tags.ts';
 
 const linter = new Linter();
 
-// Whether the package's changelog has an `## Unreleased` section.
-interface Changelog {
-	readonly hasUnreleased: boolean;
-}
-
-// A package with changes waiting for its next package release, as during most PRs.
-const waiting: Changelog = { hasUnreleased: true };
-
-// A package whose last package release renamed its `## Unreleased` section.
-const released: Changelog = { hasUnreleased: false };
-
-function config(version: string, { hasUnreleased }: Changelog = waiting): Linter.Config[] {
+function config(version: string): Linter.Config[] {
 	return [
 		{
 			files: ['**/*.ts'],
 			languageOptions: { parser: ts.parser },
 			plugins: { local: { rules: { 'version-tags': versionTags } } },
-			rules: { 'local/version-tags': ['error', { version, hasUnreleased }] },
+			rules: { 'local/version-tags': ['error', { version }] },
 		},
 	];
 }
 
-function messagesOf(
-	version: string,
-	changelog: Changelog,
-	lines: readonly string[],
-): Linter.LintMessage[] {
-	return linter.verify(`${lines.join('\n')}\n`, config(version, changelog), 'fixture.ts');
+function messagesOf(version: string, lines: readonly string[]): Linter.LintMessage[] {
+	return linter.verify(`${lines.join('\n')}\n`, config(version), 'fixture.ts');
 }
 
 function messageIds(version: string, ...lines: string[]): (string | undefined)[] {
-	return messagesOf(version, waiting, lines).map((message) => message.messageId);
+	return messagesOf(version, lines).map((message) => message.messageId);
 }
 
 // The kinds of export, each as a declaration to document.
@@ -362,7 +347,7 @@ describe('version-tags on a repeated tag', () => {
 		['two of @deprecated', ['@since 1.0.0', '@deprecated Use a.', '@deprecated Use b.'], [5]],
 		['an empty second @deprecated', ['@since 1.0.0', '@deprecated Use a.', '@deprecated'], [5]],
 	])('rejects %s, once for each after the first', (_kind, tags, lines) => {
-		const messages = messagesOf('1.2.0', waiting, [
+		const messages = messagesOf('1.2.0', [
 			'/**',
 			'Doubles.',
 			...tags,
@@ -679,9 +664,9 @@ describe('version-tags on overloaded functions', () => {
 	});
 });
 
-// An export at 1.2.0 with this `@since`, in a package with this changelog.
-function unreleasedExport(changelog: Changelog, since = 'Unreleased'): Linter.LintMessage[] {
-	return messagesOf('1.2.0', changelog, [
+// An export at 1.2.0 with this `@since`.
+function exportSince(since: string): Linter.LintMessage[] {
+	return messagesOf('1.2.0', [
 		'/**',
 		'Doubles.',
 		`@since ${since}`,
@@ -697,54 +682,18 @@ describe('version-tags on what the next package release adds', () => {
 		).toEqual([]);
 	});
 
-	it('rejects @since Unreleased once a package release has renamed `## Unreleased`', () => {
-		const [message, ...others] = unreleasedExport(released);
-		expect(others).toEqual([]);
-		expect(message?.messageId).toBe('noUnreleased');
-		expect(message?.message).toContain('such as 1.2.0.');
-	});
-
-	it('names the version to write without a prerelease suffix, which @since takes', () => {
-		const [message] = messagesOf('1.3.0-rc.1', released, [
-			'/**',
-			'Doubles.',
-			'@since Unreleased',
-			'*/',
-			'export const double = 2;',
-		]);
-		expect(message?.message).toContain('such as 1.3.0.');
-	});
-
-	it('checks the members of an export whose @since Unreleased it rejects against the package', () => {
-		expect(
-			messagesOf('1.2.0', released, [
-				'/**',
-				'Doubles.',
-				'@since Unreleased',
-				'*/',
-				'export interface Doubler {',
-				'	/**',
-				'	The factor.',
-				'	@since 1.1.0',
-				'	*/',
-				'	readonly factor: number;',
-				'}',
-			]).map(({ messageId }) => messageId),
-		).toEqual(['noUnreleased']);
-	});
-
-	it('suggests @since Unreleased, with its changelog section, for an export without @since', () => {
-		const [message] = messagesOf('1.2.0', released, ['export const double = 2;']);
+	it('suggests @since Unreleased for an export without @since', () => {
+		const [message] = messagesOf('1.2.0', ['export const double = 2;']);
 		expect(message?.messageId).toBe('missingSince');
 		expect(message?.message).toContain(
-			"write `@since Unreleased`, and list the change under the changelog's `## Unreleased`.",
+			'Until a package release adds it, write `@since Unreleased`.',
 		);
 	});
 
 	it.each(['unreleased', 'UNRELEASED', 'Unreleased 1.3.0', '`Unreleased`'])(
 		'rejects @since %s, naming the form to write',
 		(since) => {
-			const [message, ...others] = unreleasedExport(waiting, since);
+			const [message, ...others] = exportSince(since);
 			expect(others).toEqual([]);
 			expect(message?.messageId).toBe('invalidSince');
 			expect(message?.message).toContain('or `Unreleased` until a package release adds');
@@ -752,10 +701,10 @@ describe('version-tags on what the next package release adds', () => {
 	);
 
 	it('suggests @since Unreleased for a version newer than the package', () => {
-		const [message] = unreleasedExport(waiting, '1.3.0');
+		const [message] = exportSince('1.3.0');
 		expect(message?.messageId).toBe('futureSince');
 		expect(message?.message).toMatch(
-			/write `@since Unreleased`, and list the change under the changelog's `## Unreleased`\.$/v,
+			/Until a package release adds it, write `@since Unreleased`\.$/v,
 		);
 	});
 
@@ -771,7 +720,7 @@ describe('version-tags on what the next package release adds', () => {
 	});
 
 	it('names Unreleased as what a member would have from its declaration', () => {
-		const [message] = messagesOf('1.2.0', waiting, [
+		const [message] = messagesOf('1.2.0', [
 			'/**',
 			'Doubles.',
 			'@since Unreleased',
@@ -836,18 +785,6 @@ describe('version-tags configuration', () => {
 			expect(messageIds(version, 'export const double = 2;')).toEqual(['invalidVersion']);
 		},
 	);
-
-	it('requires whether the changelog has an `## Unreleased` section', () => {
-		const [base] = config('1.2.0');
-		const lint = (): Linter.LintMessage[] => {
-			return linter.verify(
-				'export const double = 2;\n',
-				[{ ...base, rules: { 'local/version-tags': ['error', { version: '1.2.0' }] } }],
-				'fixture.ts',
-			);
-		};
-		expect(lint).toThrow(/hasUnreleased/v);
-	});
 
 	it("reads a package.json without a version as '', which the rule reports as none", () => {
 		const version = packageVersion(path.join(import.meta.dirname, 'fixtures', 'unversioned'));

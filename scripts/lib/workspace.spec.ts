@@ -219,6 +219,14 @@ describe('documentedCode', () => {
 			['packages/web', ['packages/web/src/app.ts', 'packages/web/scripts/build.js']],
 		]);
 	});
+
+	it('lists the directories that the globs are for', () => {
+		const code = documentedCode(workspace('packages/web/package.json'));
+		expect(code.map(({ directories }) => directories)).toEqual([
+			['eslint', 'scripts'],
+			['packages/web/src', 'packages/web/scripts'],
+		]);
+	});
 });
 
 describe('documentedFilesIn', () => {

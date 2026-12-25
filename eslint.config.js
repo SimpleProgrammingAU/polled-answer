@@ -28,14 +28,12 @@ import { markdown } from './eslint/markdown-plugin.ts';
 import { apiDeclarations, apiFunctionsAndClasses, apiMembers } from './eslint/package-api.ts';
 import { functions, returnsTag, untypedFunctions } from './eslint/returns-tag.ts';
 import { versionTags } from './eslint/version-tags.ts';
-import { hasUnreleased } from './scripts/lib/changelogs.ts';
 import {
 	code,
 	codeIn,
 	documentedCode,
 	exampleCode,
 	ignored,
-	packageChangelog,
 	packageVersion,
 	undocumented,
 } from './scripts/lib/workspace.ts';
@@ -79,20 +77,17 @@ const local = {
 };
 
 /**
-Gates `@since` and `@deprecated` on the version in `directory`'s package.json, and `@since Unreleased`
-on its changelog's `## Unreleased` section, both read when lint runs.
+Gates `@since` and `@deprecated` on the version in `directory`'s package.json, read when lint runs.
 @param {string} directory - The package's directory.
 @param {readonly string[]} files - The files the package's version applies to.
 @returns {import('eslint').Linter.Config} The config.
 */
 function versionTagsFor(directory, files) {
-	const packageDirectory = path.resolve(import.meta.dirname, directory);
-	const version = packageVersion(packageDirectory);
-	const options = { version, hasUnreleased: hasUnreleased(packageChangelog(packageDirectory)) };
+	const version = packageVersion(path.resolve(import.meta.dirname, directory));
 	return {
 		files: [...files],
 		ignores: [...undocumented],
-		rules: { 'local/version-tags': ['error', options] },
+		rules: { 'local/version-tags': ['error', { version }] },
 	};
 }
 
