@@ -6,7 +6,7 @@ import path from 'node:path';
 
 import type { Heading, Nodes, RootContent } from 'mdast';
 
-import { tagsStarting, type Commit } from './git.ts';
+import { fetchTags, tagsStarting, type Commit } from './git.ts';
 import { isSameToReaders, parseMarkdown, writtenText } from './markdown.ts';
 import {
 	compareVersions,
@@ -292,7 +292,7 @@ export function releasedSectionViolations(root: string, directory: string): stri
 	}
 	if (untagged.length > 0) {
 		violations.push(
-			`${file}: there's no tag here for ${anyOf.format(untagged)}, so nothing checks whether its section has changed since it was released. Fetch the tags with git fetch --tags https://github.com/SimpleProgrammingAU/polled-answer.git (CONTRIBUTING.md, "Getting set up").`,
+			`${file}: there's no tag here for ${anyOf.format(untagged)}, so nothing checks whether its section has changed since it was released. Fetch the tags with ${fetchTags}.`,
 		);
 	}
 	return violations;

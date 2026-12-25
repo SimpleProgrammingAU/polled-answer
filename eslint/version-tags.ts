@@ -81,10 +81,11 @@ Gates `@since` and `@deprecated` on the package's version (CONTRIBUTING.md, "Ver
 may only document the package's API, as `package-api.ts` selects it. `@since` starts with the
 package's first release, so a package at 0.0.0 has none, and `@deprecated` starts at 1.0.0. From its
 first release every exported declaration carries `@since X.Y.Z`, no newer than the package, or
-`@since Unreleased` for the next package release, which is newer than every version. A member's own `@since` is newer than the one it would have from the nearest export or
-member that holds it, and `@deprecated` says what to use instead. A doc comment has at most one of
-each. Configured with the package's `version`. Whether an `@since` names the right version takes the
-package's last release, so scripts/lib/since.ts checks that.
+`@since Unreleased` for the next package release, which is newer than every version. A member's own
+`@since` is newer than the one it would have from the nearest export or member that holds it, and
+`@deprecated` says what to use instead. A doc comment has at most one of each. Configured with the
+package's `version`. Whether an `@since` names the right version takes the package's last release,
+so scripts/lib/since.ts checks that.
 */
 export const versionTags: Rule.RuleModule = {
 	meta: {
@@ -179,8 +180,8 @@ export const versionTags: Rule.RuleModule = {
 
 		/**
 		Records an export statement's doc comment as the package's API, and reports one with no doc
-		comment once the package has been released, since it needs `@since`. An overloaded function is documented on its first
-		signature, and each later one is a member of it.
+		comment once the package has been released, since it needs `@since`. An overloaded function is
+		documented on its first signature, and each later one is a member of it.
 		@param statement - The `export`, which the doc comment sits above.
 		*/
 		const recordExport = (statement: Rule.Node): void => {

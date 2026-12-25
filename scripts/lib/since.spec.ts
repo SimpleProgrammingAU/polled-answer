@@ -48,6 +48,12 @@ function size(...members: string[]): string {
 	return documented(undefined, `readonly size: {\n${members.join('')}};`);
 }
 
+// An export of a union of types, each with these members.
+function union(...types: (readonly string[])[]): string {
+	const each = types.map((members) => `{\n${members.join('')}}`);
+	return documented('0.1.0', `export type Shape = ${each.join(' | ')};`);
+}
+
 // A schema that isn't exported, with these properties.
 function schema(...properties: string[]): string {
 	return `import { Type } from 'typebox';\nconst Page = Type.Object({\n${properties.join('')}});\n`;
@@ -65,9 +71,9 @@ function violations({ root }: TemporaryRepo): string[] {
 	return sinceViolations(root, directory);
 }
 
-// The last message about a package whose version has no tag.
+// The first message about a package whose version has no tag.
 function untagged(version: string): string {
-	return `packages/api is at ${version}, which has no tag here, so its new \`@since\` tags name it. If it has been released, fetch its tag with ${fetchTags}.`;
+	return `packages/api is at ${version}, which has no tag here. If it has been released, the messages below may be wrong: fetch its tag with ${fetchTags}. If not, its new \`@since\` tags name it.`;
 }
 
 describe('sinceViolations between package releases', () => {
@@ -119,6 +125,12 @@ describe('sinceViolations between package releases', () => {
 			[manifestFile]: manifest('0.9.0'),
 			[port]: constant('port', '0.9.0') + constant('page', 'Unreleased'),
 		});
+		expect(violations(repo)).toEqual([]);
+	});
+
+	it('leaves out what .gitignore ignores, as lint does', () => {
+		const repo = released({ '.gitignore': 'coverage/\n', [port]: constant('port', '0.1.0') });
+		repo.write({ [`${directory}/src/coverage/report.ts`]: constant('report') });
 		expect(violations(repo)).toEqual([]);
 	});
 
@@ -179,13 +191,74 @@ describe('sinceViolations on what moves or changes its name', () => {
 		expect(violations(repo)).toEqual([]);
 	});
 
-	it('goes by an overloaded function’s first signature', () => {
-		const first = documented('0.1.0', 'export function twice(value: number): number;');
-		const body = 'export function twice(value: unknown): unknown {\n\treturn value;\n}\n';
-		const repo = released({ [port]: first + body });
-		const second = documented('Unreleased', 'export function twice(value: string): string;');
-		repo.write({ [port]: first + second + body });
+	it('keeps the @since of an export that moves to where something private had its name', () => {
+		const hidden = 'const port = 2;\n';
+		const repo = released({ [port]: constant('port', '0.1.0'), [pages]: hidden });
+		repo.write({ [port]: undefined, [pages]: constant('port', '0.1.0') });
 		expect(violations(repo)).toEqual([]);
+		repo.write({ [port]: hidden, [pages]: constant('port', 'Unreleased') });
+		expect(violations(repo)).toEqual([
+			`${pages}:3: port has \`@since 0.1.0\` in @polledanswer/api 0.1.0, so it keeps that, not \`@since Unreleased\` ${rule}`,
+		]);
+	});
+
+	it('takes an interface that becomes a class for new', () => {
+		const repo = released({ [port]: box('0.1.0', member('width')) });
+		repo.write({ [port]: documented('Unreleased', 'export class Box {}') });
+		expect(violations(repo)).toEqual([]);
+	});
+});
+
+describe('sinceViolations on overloads', () => {
+	const first = documented('0.1.0', 'export function twice(value: number): number;');
+	const body = 'export function twice(value: unknown): unknown {\n\treturn value;\n}\n';
+	const second = (since?: string): string =>
+		documented(since, 'export function twice(value: string): string;');
+
+	it.each([
+		['its own @since Unreleased', 'Unreleased', []],
+		[
+			'no @since',
+			undefined,
+			[
+				`${port}:9: there are more of twice than in @polledanswer/api 0.1.0, so a new one needs \`@since Unreleased\` ${rule}`,
+			],
+		],
+	])('checks a signature added to an overloaded function, with %s', (_, since, expected) => {
+		const repo = released({ [port]: first + body });
+		repo.write({ [port]: first + second(since) + body });
+		expect(violations(repo)).toEqual(expected);
+	});
+
+	it('leaves out the implementation when a function becomes overloaded', () => {
+		const single = 'export function twice(value: number): number {\n\treturn value;\n}';
+		const repo = released({ [port]: documented('0.1.0', single) });
+		repo.write({ [port]: first + second('Unreleased') + body });
+		expect(violations(repo)).toEqual([]);
+	});
+
+	it('leaves a signature that goes by the first one as it is', () => {
+		const repo = released({ [port]: first + second() + body });
+		repo.write({ [port]: first + second('0.1.0') + body });
+		expect(violations(repo)).toEqual([
+			`${port}:8: twice goes by \`@since 0.1.0\` in @polledanswer/api 0.1.0, from what it's in, so it needs none of its own, not \`@since 0.1.0\` ${rule}`,
+		]);
+	});
+
+	it('checks an overloaded method in the same way', () => {
+		const area = documented(undefined, 'area(): number;');
+		const inUnits = (since?: string): string =>
+			documented(since, 'area(unit: string): string;');
+		const method = 'area(unit?: string): unknown {\n\treturn unit;\n}\n';
+		const shape = (...methods: string[]): string =>
+			documented('0.1.0', `export class Shape {\n${methods.join('')}}`);
+		const repo = released({ [port]: shape(documented(undefined, method)) });
+		repo.write({ [port]: shape(area, inUnits('Unreleased'), method) });
+		expect(violations(repo)).toEqual([]);
+		repo.write({ [port]: shape(area, inUnits(), method) });
+		expect(violations(repo)).toEqual([
+			`${port}:13: there are more of Shape.area than in @polledanswer/api 0.1.0, so a new one needs \`@since Unreleased\` ${rule}`,
+		]);
 	});
 });
 
@@ -218,12 +291,81 @@ describe('sinceViolations on members', () => {
 		expect(violations(repo)).toEqual([]);
 	});
 
-	it('goes by an overloaded method’s first signature', () => {
-		const area = documented(undefined, 'area(): number;');
-		const repo = released({ [port]: box('0.1.0', area) });
-		const inUnits = documented('Unreleased', 'area(unit: string): string;');
-		repo.write({ [port]: box('0.1.0', area, inUnits) });
+	it.each([
+		['its own @since Unreleased', 'Unreleased', []],
+		[
+			'no @since',
+			undefined,
+			[
+				`${port}:18: there are more of Shape.width than in @polledanswer/api 0.1.0, so a new one needs \`@since Unreleased\` ${rule}`,
+			],
+		],
+	])('checks a member added to one of a union’s types, with %s', (_, since, expected) => {
+		const width = member('width');
+		const repo = released({ [port]: union([width], [member('height')]) });
+		repo.write({ [port]: union([width], [member('height'), member('width', since)]) });
+		expect(violations(repo)).toEqual(expected);
+	});
+
+	it('checks one added before another with its name', () => {
+		const repo = released({ [port]: union([member('height')], [member('width')]) });
+		const added = [member('height'), member('width', 'Unreleased')];
+		repo.write({ [port]: union(added, [member('width')]) });
 		expect(violations(repo)).toEqual([]);
+	});
+
+	it('leaves what a new member holds to go by it, when another has its name', () => {
+		const held = size(member('width'));
+		const added = documented('Unreleased', `readonly size: {\n${member('width')}};`);
+		const repo = released({ [port]: union([member('kind')], [held]) });
+		repo.write({ [port]: union([member('kind'), added], [held]) });
+		expect(violations(repo)).toEqual([]);
+	});
+
+	it('leaves what a new member holds alone, however deep it is', () => {
+		const deep = documented(undefined, `readonly outer: {\n${member('width')}};`);
+		const added = documented('Unreleased', `readonly size: {\n${deep}};`);
+		const repo = released({ [port]: box('0.1.0', member('width')) });
+		repo.write({ [port]: box('0.1.0', member('width'), added) });
+		expect(violations(repo)).toEqual([]);
+	});
+
+	it('rejects an @since on a member that went by its export’s', () => {
+		const before = size(member('width'));
+		const repo = released({ [port]: box('0.0.1', before) });
+		repo.git('tag', '@polledanswer/api@0.0.1');
+		const after = size(member('width', '0.1.0'));
+		repo.write({ [port]: box('0.0.1', after) });
+		expect(violations(repo)).toEqual([
+			`${port}:12: Box.size.width goes by \`@since 0.0.1\` in @polledanswer/api 0.1.0, from what it's in, so it needs none of its own, not \`@since 0.1.0\` ${rule}`,
+		]);
+	});
+
+	it('names the @since of the nearest thing that a member is in', () => {
+		const before = documented('0.1.0', `readonly size: {\n${member('width')}};`);
+		const repo = released({ [port]: box('0.0.1', before) });
+		repo.git('tag', '@polledanswer/api@0.0.1');
+		const after = documented('0.1.0', `readonly size: {\n${member('width', '0.1.0')}};`);
+		repo.write({ [port]: box('0.0.1', after) });
+		expect(violations(repo)).toEqual([
+			`${port}:13: Box.size.width goes by \`@since 0.1.0\` in @polledanswer/api 0.1.0, from what it's in, so it needs none of its own, not \`@since 0.1.0\` ${rule}`,
+		]);
+	});
+
+	it('knows members with one name apart by their @since when their types swap places', () => {
+		const older = [member('width')];
+		const newer = [member('width', '0.1.0')];
+		const repo = released({ [port]: union(older, newer) });
+		repo.write({ [port]: union(newer, older) });
+		expect(violations(repo)).toEqual([]);
+	});
+
+	it('takes the one that says it’s new for the new one, when another has changed', () => {
+		const repo = released({ [port]: union([member('width', '0.1.0')]) });
+		repo.write({ [port]: union([member('width', 'Unreleased')], [member('width')]) });
+		expect(violations(repo)).toEqual([
+			`${port}:15: Shape.width has \`@since 0.1.0\` in @polledanswer/api 0.1.0, so it keeps that ${rule}`,
+		]);
 	});
 
 	it('leaves what a new member holds to go by that member', () => {
@@ -247,6 +389,17 @@ describe('sinceViolations on members', () => {
 		const limit = documented(undefined, 'limit: Type.String(),');
 		const cursor = documented(undefined, 'cursor: Type.String(),');
 		const repo = released({ [port]: schema(limit) });
+		repo.write({ [port]: schema(limit, cursor) });
+		expect(violations(repo)).toEqual([
+			`${port}:10: Page.cursor isn't in @polledanswer/api 0.1.0, so it needs \`@since Unreleased\` ${rule}`,
+		]);
+	});
+
+	it('knows the properties of a schema that’s no longer exported', () => {
+		const limit = documented(undefined, 'limit: Type.String(),');
+		const cursor = documented(undefined, 'cursor: Type.String(),');
+		const page = `export const Page = Type.Object({\n${limit}});`;
+		const repo = released({ [port]: documented('0.1.0', page) });
 		repo.write({ [port]: schema(limit, cursor) });
 		expect(violations(repo)).toEqual([
 			`${port}:10: Page.cursor isn't in @polledanswer/api 0.1.0, so it needs \`@since Unreleased\` ${rule}`,
@@ -310,20 +463,20 @@ describe('sinceViolations on a release PR', () => {
 			[pages]: constant('page', 'Unreleased'),
 		});
 		expect(violations(repo)).toEqual([
-			`${pages}:3: page isn't in @polledanswer/api 0.1.0, so it needs \`@since 0.2.0\`, not \`@since Unreleased\` ${rule}`,
 			untagged('0.2.0'),
+			`${pages}:3: page isn't in @polledanswer/api 0.1.0, so it needs \`@since 0.2.0\`, not \`@since Unreleased\` ${rule}`,
 		]);
 	});
 
-	it('rejects one left where it compares nothing, such as on a later signature', () => {
-		const first = documented('0.1.0', 'export function twice(value: number): number;');
-		const body = 'export function twice(value: unknown): unknown {\n\treturn value;\n}\n';
-		const repo = released({ [port]: first + body });
-		const second = documented('Unreleased', 'export function twice(value: string): string;');
-		repo.write({ [manifestFile]: manifest('0.2.0'), [port]: first + second + body });
+	it('rejects one left on what a new export holds, which goes by that', () => {
+		const repo = released({ [port]: constant('port', '0.1.0') });
+		repo.write({
+			[manifestFile]: manifest('0.2.0'),
+			[pages]: box('0.2.0', member('width', 'Unreleased')),
+		});
 		expect(violations(repo)).toEqual([
-			`${port}:8: write \`@since 0.2.0\`, the version being released ${rule}`,
 			untagged('0.2.0'),
+			`${pages}:8: write \`@since 0.2.0\`, the version being released ${rule}`,
 		]);
 	});
 
@@ -335,8 +488,8 @@ describe('sinceViolations on a release PR', () => {
 			[pages]: constant('page'),
 		});
 		expect(violations(repo)).toEqual([
-			`${pages}:4: page isn't in any release, so it needs \`@since 0.1.0\` ${rule}`,
 			untagged('0.1.0'),
+			`${pages}:4: page isn't in any release, so it needs \`@since 0.1.0\` ${rule}`,
 		]);
 	});
 });

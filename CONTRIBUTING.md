@@ -175,17 +175,15 @@ Lint and the check read each `@example` the same way, so they accept the same fe
 
 A doc comment has at most one of each. When there's more than one thing to use instead, one `@deprecated` says so.
 
-Both tags document a package's API, so they belong only on what [Doc comments](#doc-comments) lists. A schema's property outside any export goes by the package's version alone. Lint reads each package's version from its `package.json`, and goes by the root's for `eslint` and `scripts`. The root is never released, and neither is a package at 0.0.0, so their exports carry no `@since`. So a package's first release fails lint until every export in it carries `@since` with that version.
+Both tags document a package's API, so they belong only on what [Doc comments](#doc-comments) lists. A schema's property outside any export goes by the package's version alone. Lint reads each package's version from its `package.json`, and goes by the root's for `eslint` and `scripts`. The root is never released, and a package at 0.0.0 hasn't been yet, so their exports carry no `@since`. So a package's first release fails lint until every export in it carries `@since` with that version.
 
 Lint sees only the code as it is now, so it can't tell what's new. `pnpm check:since`, which `pnpm check` runs, compares each released package with the newest of its release tags that isn't newer than the package:
 
-- an export that release doesn't have says `Unreleased`, or the package's own version while that has no tag, as on a release PR. So does a member it doesn't have, of something it does;
-- an export or member it does have says what it said there;
+- an export that release doesn't have says `Unreleased`, or the package's own version while that has no tag, as on a release PR. So does a member it doesn't have, of something it does, and a new signature of an overloaded function;
+- an export or member it does have says what it said there. One without `@since` goes by what holds it, so it gains none of its own. Where nothing that holds it had one either, as in the releases before the tags were added, it may gain one that names that release or an older one;
 - no `Unreleased` is left in a package whose version has no tag yet.
 
-It finds an export by its name, in the same module or in one that no longer has it, so a rename counts as new and a move doesn't. It goes by an overloaded function's first signature, so review checks the `@since` on a later one. When a tag it needs isn't in the clone, it says how to fetch it. [`scripts/lib/since.ts`](scripts/lib/since.ts) has the rules.
-
-An export that only the package's own code uses needs no [changelog](#changelogs) entry, even though it carries `@since`.
+It finds an export by its name, in the same module or in one that no longer exports it, so a rename counts as new and a move doesn't. A type and a value with one name are two exports, so an interface that becomes a class counts as new. When several things share a name, such as an overloaded function's signatures, or a property that two of a union's types have, it goes by how many there are and what each `@since` says. When a tag it needs isn't in the clone, it says how to fetch it. [`scripts/lib/since.ts`](scripts/lib/since.ts) has the rules.
 
 #### Links
 
@@ -386,7 +384,7 @@ Each voting method the engine counts counts a poll of 100,000 random ballots wit
 Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](packages/api/CHANGELOG.md) does. A package at 0.0.0 has never been released, so the check doesn't require one. Its first PR with code starts one all the same, with an `## Unreleased` section, and review checks that. A changelog is `# Changelog`, an introduction, then an `## Unreleased` section when changes are waiting for the next package release, then a section for each version, newest first:
 
 - Each `##` heading is `Unreleased`, or the version alone, written `X.Y.Z`, such as `## 0.1.0`, with no `v`, date or link.
-- `## Unreleased` comes first, once. A PR that changes a package lists its changes there, never under a version that's been released.
+- `## Unreleased` comes first, once. A PR that changes a package lists its changes there, never under a version that's been released. A new export that only the package's own code uses needs no entry, even though it carries [`@since`](#versions).
 - Each section lists its changes as list items. `###` headings, such as `### Fixed`, may group them. An `## Unreleased` with nothing in it is deleted.
 - The package's version has a section, and no section is newer. So a [package release](#package-releases) renames `## Unreleased` to the version it bumps the package to. A prerelease, such as `1.1.0-rc.1`, has no section of its own: its changes go under the version it leads to, `1.1.0`.
 - Once a version is [tagged](#tagging-a-package-release), its section never changes and is never deleted, even to fix a mistake in it. That covers its formatting as well as its words, such as a code span, or a blank line between items. The next version's section says what it left out or got wrong. Where its links lead, how its lines wrap and its HTML comments may still change, so that a doc it links to can move.
