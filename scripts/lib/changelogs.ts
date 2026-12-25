@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import assert from 'node:assert/strict';
+import path from 'node:path';
 
 import type { Heading, Nodes, RootContent } from 'mdast';
 
-import { parseMarkdown, writtenText } from './markdown.ts';
+import { tagsStarting, type Commit } from './git.ts';
+import { isSameToReaders, parseMarkdown, writtenText } from './markdown.ts';
 import {
 	compareVersions,
 	exactVersion,
@@ -14,6 +16,12 @@ import {
 	unreleased,
 	type Version,
 } from './versions.ts';
+import {
+	packageChangelog,
+	packageName,
+	packageVersion,
+	withoutByteOrderMark,
+} from './workspace.ts';
 
 /** A changelog's `##` heading, and what follows it up to the next `#` or `##` heading. */
 interface Section {
@@ -23,6 +31,8 @@ interface Section {
 	readonly line: number;
 	/** The version the heading names, or nothing when it doesn't name one. */
 	readonly version: Version | undefined;
+	/** The blocks that follow it, any deeper headings included. */
+	readonly blocks: readonly RootContent[];
 	/** Whether the section lists a change: a list item with something in it. */
 	readonly hasChanges: boolean;
 }
@@ -42,26 +52,27 @@ Reads a changelog's `##` sections. A heading's text is read as written, so a ver
 @throws An {@link AssertionError} when the Markdown parser fails, or gives a heading no position.
 */
 function sectionsOf(changelog: string): Section[] {
-	const sections: { heading: Heading; body: RootContent[] }[] = [];
-	let body: RootContent[] | undefined;
+	const sections: { heading: Heading; blocks: RootContent[] }[] = [];
+	let current: RootContent[] | undefined;
 	for (const node of parseMarkdown(changelog, 'CHANGELOG.md').children) {
 		if (node.type === 'heading' && node.depth <= 2) {
-			body = node.depth === 2 ? [] : undefined;
-			if (body !== undefined) {
-				sections.push({ heading: node, body });
+			current = node.depth === 2 ? [] : undefined;
+			if (current !== undefined) {
+				sections.push({ heading: node, blocks: current });
 			}
 		} else {
-			body?.push(node);
+			current?.push(node);
 		}
 	}
-	return sections.map(({ heading, body: content }) => {
+	return sections.map(({ heading, blocks }) => {
 		assert.ok(heading.position, 'The Markdown parser gave a heading no position.');
 		const text = writtenText(heading, changelog);
 		return {
 			text,
 			line: heading.position.start.line,
 			version: exactVersion(text),
-			hasChanges: content.some((node) => hasChange(node)),
+			blocks,
+			hasChanges: blocks.some((node) => hasChange(node)),
 		};
 	});
 }
@@ -196,6 +207,93 @@ export function changelogViolations(
 	}
 	if (wasReleased && sections.every((section) => section.text !== release.join('.'))) {
 		violations.push(`${file} has no section for ${release.join('.')}, the package's version.`);
+	}
+	return violations;
+}
+
+// Reads a changelog's sections to compare with another copy's, whatever line endings each was saved with.
+function sectionsToCompare(changelog: string): Section[] {
+	return sectionsOf(changelog.replaceAll('\r\n', '\n'));
+}
+
+// The sections of a changelog at a commit, or none when it isn't there.
+function sectionsAt(commit: Commit, file: string): Section[] {
+	const changelog = commit.read(file)?.toString();
+	return changelog === undefined ? [] : sectionsToCompare(withoutByteOrderMark(changelog));
+}
+
+// Whether another copy of a changelog has a version's section, reading the same.
+function hasSameSection(sections: readonly Section[], { text, blocks }: Section): boolean {
+	return sections.some((other) => other.text === text && isSameToReaders(other.blocks, blocks));
+}
+
+// The rule that the messages about released sections cite, and how they list versions.
+const changelogsRule = 'CONTRIBUTING.md, "Changelogs"';
+const anyOf = new Intl.ListFormat('en-AU', { type: 'disjunction' });
+
+/**
+Checks that each released version's section in a package's changelog still says what it did when it was released (CONTRIBUTING.md, "Changelogs"), by comparing it with the one that the version's tag holds. The likeliest way for one to change is a merge: a release PR renames `## Unreleased`, and Git then puts what another branch added there under the version, without a conflict. Sections are compared as `isSameToReaders` (scripts/lib/markdown.ts) compares them, so where a link leads, how a line wraps and an HTML comment may change. It goes by the tag, not by the merge that raised the version, since a fix can go under a version until it's tagged. So the package's own version may have no tag, and its tag is left out when this branch doesn't hold the tagged commit, as a later version's is: the branch only left the main branch before that release. An earlier version must have a tag, and is always compared.
+@param root - The repository's root.
+@param directory - The package's directory, from there, such as `packages/api`.
+@returns A message for each section that has changed or gone, and one saying which can't be compared, or none. It leaves to `changelogViolations` a package with no changelog, no version it can read, or no section for its own version.
+@throws An {@link AssertionError} when the Markdown parser fails, or gives a heading no position.
+@throws An {@link Error} with what Git says when it can't read a tag.
+@throws A {@link SyntaxError} when the package's package.json isn't JSON.
+@example
+```ts
+releasedSectionViolations('.', 'packages/verifier'); // []
+```
+*/
+export function releasedSectionViolations(root: string, directory: string): string[] {
+	const file = `${directory}/CHANGELOG.md`;
+	const folder = path.join(root, directory);
+	const changelog = packageChangelog(folder);
+	const release = releaseVersion(packageVersion(folder));
+	if (changelog === undefined || release === undefined) {
+		return [];
+	}
+	const tagPrefix = `${packageName(folder)}@`;
+	const tags = tagsStarting(root, tagPrefix);
+	if (typeof tags === 'string') {
+		return [
+			`${file}: nothing checks whether a released version's section has changed. ${tags}`,
+		];
+	}
+	const tagged = new Map(tags.map((tag) => [tag.name.slice(tagPrefix.length), tag]));
+	const sections = sectionsToCompare(changelog);
+	const isEarlier = (version: Version | undefined) =>
+		version !== undefined && compareVersions(version, release) < 0;
+	const putBack = (version: string) =>
+		`A released version's section never changes: put it back as git show "${tagPrefix}${version}:${file}" gives it`;
+	const violations: string[] = [];
+	const untagged: string[] = [];
+	for (const section of sections) {
+		const { text, line, version } = section;
+		const tag = tagged.get(text);
+		if (tag === undefined) {
+			if (isEarlier(version)) {
+				untagged.push(text);
+			}
+		} else if (
+			(tag.isInHistory || isEarlier(version)) &&
+			!hasSameSection(sectionsAt(tag.commit, file), section)
+		) {
+			violations.push(
+				`${file}:${String(line)}: ${text}'s section isn't the one that its tag holds. ${putBack(text)}, and list any change under ## Unreleased (${changelogsRule}).`,
+			);
+		}
+	}
+	for (const text of tagged.keys()) {
+		if (isEarlier(exactVersion(text)) && sections.every((section) => section.text !== text)) {
+			violations.push(
+				`${file} has no section for ${text}, which has been released. ${putBack(text)} (${changelogsRule}).`,
+			);
+		}
+	}
+	if (untagged.length > 0) {
+		violations.push(
+			`${file}: there's no tag here for ${anyOf.format(untagged)}, so nothing checks whether its section has changed since it was released. Fetch the tags with git fetch --tags https://github.com/SimpleProgrammingAU/polled-answer.git (CONTRIBUTING.md, "Getting set up").`,
+		);
 	}
 	return violations;
 }

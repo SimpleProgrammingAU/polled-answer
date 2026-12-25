@@ -252,10 +252,25 @@ describe('comparableSection', () => {
 			'## A\n\n[it]\n\n[it]: a.md',
 			'## A\n\n[it]\n\n[it]: b.md',
 		],
+		[
+			'a link definition that nothing here uses',
+			'## A\n\n- One.',
+			'## A\n\n- One.\n\n[it]: a.md',
+		],
 		['an image that leads elsewhere', '## A\n\n![A chart](a.png)', '## A\n\n![A chart](b.png)'],
 		['a line wrapped differently', '## A\n\nOne two\nthree.', '## A\n\nOne\ntwo three.'],
 		['emphasis written another way', '## A\n\n*One*.', '## A\n\n_One_.'],
 		['a link in a heading', '## [A](a.md)', '## [A](b.md)'],
+		['a comment before a block', '## A\n\nOne.', '## A\n\n<!-- a -->\n\nOne.'],
+		['two comments on a line', '## A\n\nOne.', '## A\n\n<!-- a --> <!-- b -->\n\nOne.'],
+		['a comment within a line', '## A\n\nOne two.', '## A\n\nOne <!-- a -->two.'],
+		['a comment that ends a line', '## A\n\nOne\ntwo.', '## A\n\nOne <!-- a -->\ntwo.'],
+		[
+			'a comment that ends an item',
+			'## A\n\n- One.\n- Two.',
+			'## A\n\n- One. <!-- a -->\n- Two.',
+		],
+		['comments after a code span', '## A\n\n`one`', '## A\n\n`one` <!-- a --> <!-- b -->'],
 	])('ignores %s', (_, one, other) => {
 		expect(isSame(one, other)).toBe(true);
 	});
@@ -263,12 +278,20 @@ describe('comparableSection', () => {
 	it.each([
 		['a word', '## A\n\nOne.', '## A\n\nTwo.'],
 		['a link’s text', '## A\n\n[One](a.md).', '## A\n\n[Two](a.md).'],
+		['a space that ends a link’s text', '## A\n\n[One ](a.md)two.', '## A\n\n[One](a.md)two.'],
 		['a heading', '## A\n\nOne.', '## B\n\nOne.'],
 		['a heading’s level', '## A\n\nOne.', '### A\n\nOne.'],
 		['a code span', '## A\n\n`one`.', '## A\n\n`two`.'],
 		['a code block', '## A\n\n```\none  two\n```', '## A\n\n```\none two\n```'],
 		['a table’s cell', '## A\n\n| A |\n| - |\n| 1 |', '## A\n\n| A |\n| - |\n| 2 |'],
 		['an added paragraph', '## A\n\nOne.', '## A\n\nOne.\n\nTwo.'],
+		['a link whose definition is deleted', '## A\n\n[it]\n\n[it]: a.md', '## A\n\n[it]'],
+		['words between comments', '## A\n\nOne.', '## A\n\nOne.\n\n<!-- a --> Two. <!-- b -->'],
+		[
+			'words between comments in a line',
+			'## A\n\nOne.',
+			'## A\n\nOne. <!-- a --> Two. <!-- b -->',
+		],
 	])('sees a change to %s', (_, one, other) => {
 		expect(isSame(one, other)).toBe(false);
 	});

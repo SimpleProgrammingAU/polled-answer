@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// A temporary Git repository, for the specs of the checks that read the repository's history.
+// A temporary Git repository, and a temporary folder outside one, for the specs of the checks that read the repository's history.
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -53,9 +53,29 @@ const settings = [
 	'user.name=Alice',
 	'user.email=alice@example.invalid',
 	'commit.gpgSign=false',
+	'tag.gpgSign=false',
 	'core.hooksPath=no-hooks',
 	'core.autoCRLF=false',
 ].flatMap((setting) => ['-c', setting]);
+
+/**
+Makes an empty temporary folder that isn't in a Git repository, and removes it when the test that makes it finishes.
+@returns Its path.
+@example
+```ts no-run
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+const directory = temporaryDirectory();
+writeFileSync(path.join(directory, 'README.md'), '# Not in a repository\n');
+```
+*/
+export function temporaryDirectory(): string {
+	const directory = mkdtempSync(path.join(tmpdir(), 'polled-answer-'));
+	onTestFinished(() => {
+		rmSync(directory, { recursive: true });
+	});
+	return directory;
+}
 
 /**
 Makes a temporary Git repository with no commits yet, and removes it when the test that makes it finishes.
@@ -68,10 +88,7 @@ repo.commit({ 'README.md': '# A repository\n' });
 ```
 */
 export function temporaryRepo(): TemporaryRepo {
-	const root = mkdtempSync(path.join(tmpdir(), 'repo-'));
-	onTestFinished(() => {
-		rmSync(root, { recursive: true });
-	});
+	const root = temporaryDirectory();
 	const git = (...parameters: string[]): string => {
 		const printed = execFileSync('git', [...settings, ...parameters], {
 			cwd: root,

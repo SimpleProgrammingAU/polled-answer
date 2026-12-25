@@ -12,9 +12,9 @@ import { readCatalogueEntry, type CatalogueEntry } from '../../packages/api/src/
 import { fieldsIn, fieldsOf, itemsIn, parsed } from './json.ts';
 import { fragmentsLinkedFromSections, linkedFragments } from './links.ts';
 import {
-	comparableBlocks,
 	comparableSection,
 	headingsByNode,
+	isSameToReaders,
 	parseMarkdown,
 	sectionsIn,
 	textOf,
@@ -464,7 +464,7 @@ function datasetSections(page: string): ReadonlyMap<string, DatasetSection> {
 }
 
 /**
-Checks that a golden dataset that a merged spec version names holds what it held when the branch left the main branch: its section is still there, under the same heading, and its Files, Conversion and Expected result parts are the same, compared as `comparableBlocks` compares them, so that a file's new URL or a line wrapped differently changes nothing.
+Checks that a golden dataset that a merged spec version names holds what it held when the branch left the main branch: its section is still there, under the same heading, and its Files, Conversion and Expected result parts are the same, compared as `isSameToReaders` compares them, so that a file's new URL or a line wrapped differently changes nothing.
 @param id - The golden dataset's identifier.
 @param pageFile - The spec version's page that names it, for the messages.
 @param was - Its section where the branch left the main branch.
@@ -483,14 +483,10 @@ function datasetViolations(
 			`${datasetsFile} no longer has the golden dataset "${id}", which ${pageFile} names. ${rule}`,
 		];
 	}
-	const isSameHeading = isDeepStrictEqual(
-		comparableBlocks([was.heading]),
-		comparableBlocks([is.heading]),
+	const isSameHeading = isSameToReaders([was.heading], [is.heading]);
+	const changedParts = frozenPartLabels.filter(
+		(label) => !isSameToReaders(was.parts.get(label) ?? [], is.parts.get(label) ?? []),
 	);
-	const changedParts = frozenPartLabels.filter((label) => {
-		const before = comparableBlocks(was.parts.get(label) ?? []);
-		return !isDeepStrictEqual(before, comparableBlocks(is.parts.get(label) ?? []));
-	});
 	return [
 		...(isSameHeading
 			? []

@@ -1,15 +1,14 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
-import { mainHistory, type MainHistory } from './git.ts';
-import { temporaryRepo } from './temporary-repo.ts';
+import { mainHistory, tagsStarting, type MainHistory } from './git.ts';
+import { temporaryDirectory, temporaryRepo } from './temporary-repo.ts';
 
 // The main branch's history, which the test expects to be readable.
 function historyOf(root: string): MainHistory {
@@ -42,11 +41,7 @@ describe('mainHistory', () => {
 	});
 
 	it('says what to do outside a repository', () => {
-		const directory = mkdtempSync(path.join(tmpdir(), 'no-repo-'));
-		onTestFinished(() => {
-			rmSync(directory, { recursive: true });
-		});
-		expect(mainHistory(directory)).toMatch(/^Git can't read the repository here\./v);
+		expect(mainHistory(temporaryDirectory())).toMatch(/^Git can't read the repository here\./v);
 	});
 
 	it('says what to do with no main branch', () => {
@@ -151,6 +146,57 @@ describe('isShallow', () => {
 		repo.git('clone', '--quiet', '--depth', '1', pathToFileURL(repo.root).href, clone);
 		expect(historyOf(clone).isShallow).toBe(true);
 		expect(historyOf(repo.root).isShallow).toBe(false);
+	});
+});
+
+describe('tagsStarting', () => {
+	it('gives each tag whose name starts with the text, with the commit it names', () => {
+		const repo = temporaryRepo();
+		const first = repo.commit({ 'a.md': 'One.' });
+		repo.git('tag', '--annotate', '@polledanswer/api@0.1.0', '--message', 'The API');
+		const second = repo.commit({ 'a.md': 'Two.' });
+		repo.git('tag', '@polledanswer/api@0.2.0');
+		repo.git('tag', '@polledanswer/api-client@0.1.0');
+		repo.git('tag', 'old/@polledanswer/api@0.1.0');
+		repo.commit({ 'a.md': 'Three.' });
+		const tags = tagsStarting(repo.root, '@polledanswer/api@');
+		if (typeof tags === 'string') {
+			throw new TypeError(tags);
+		}
+		expect(
+			tags.map(({ name, commit }) => [name, commit.hash, commit.read('a.md')?.toString()]),
+		).toEqual([
+			['@polledanswer/api@0.1.0', first, 'One.'],
+			['@polledanswer/api@0.2.0', second, 'Two.'],
+		]);
+	});
+
+	it('says whether what’s checked out comes from a tag’s commit', () => {
+		const repo = temporaryRepo();
+		repo.commit({ 'a.md': 'One.' });
+		repo.git('tag', '--annotate', 'a@1', '--message', 'One');
+		repo.git('switch', '--quiet', '--create', 'a-branch');
+		repo.commit({ 'a.md': 'Two.' });
+		repo.git('tag', '--annotate', 'a@2', '--message', 'Two');
+		const held = () => {
+			const tags = tagsStarting(repo.root, 'a@');
+			return typeof tags === 'string' ? tags : tags.map((tag) => tag.isInHistory);
+		};
+		expect(held()).toEqual([true, true]);
+		repo.git('switch', '--quiet', 'main');
+		expect(held()).toEqual([true, false]);
+	});
+
+	it('gives none when no tag starts with it', () => {
+		const repo = temporaryRepo();
+		repo.commit({ 'a.md': 'One.' });
+		expect(tagsStarting(repo.root, '@polledanswer/api@')).toEqual([]);
+	});
+
+	it('says what to do outside a repository', () => {
+		expect(tagsStarting(temporaryDirectory(), '')).toMatch(
+			/^Git can't read the repository here\./v,
+		);
 	});
 });
 

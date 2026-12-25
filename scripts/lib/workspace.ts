@@ -149,8 +149,13 @@ manifestVersion('{ "version": "0.1.0" }'); // '0.1.0'
 ```
 */
 export function manifestVersion(manifest: string): string {
-	const { version } = JSON.parse(manifest) as { readonly version?: unknown };
-	return typeof version === 'string' ? version : '';
+	return manifestField(manifest, 'version');
+}
+
+// Reads a field that holds text from a package.json's text, or nothing (`''`) when it doesn't.
+function manifestField(manifest: string, field: 'name' | 'version'): string {
+	const value = (JSON.parse(manifest) as Readonly<Record<string, unknown>>)[field];
+	return typeof value === 'string' ? value : '';
 }
 
 /**
@@ -165,6 +170,20 @@ packageVersion('.'); // '0.0.0'
 */
 export function packageVersion(directory: string): string {
 	return manifestVersion(readText(path.join(directory, 'package.json')));
+}
+
+/**
+Reads a package's name from its package.json, which its releases' tags start with (ADR 0011).
+@param directory - Where the package's package.json is, such as `packages/api`.
+@returns Its `name`, or nothing (`''`) when it has none.
+@throws A {@link SyntaxError} when the package.json isn't JSON.
+@example
+```ts
+packageName('.'); // 'polled-answer'
+```
+*/
+export function packageName(directory: string): string {
+	return manifestField(readText(path.join(directory, 'package.json')), 'name');
 }
 
 /**

@@ -38,7 +38,7 @@ Each roadmap phase ends with a package release of each package whose changelog l
 
 Each package release gets an annotated git tag named `<package name>@<version>`, such as `@polledanswer/api@0.1.0`, on the commit that released it. The packages aren't published to npm yet, so a tag is how to get a version that was released.
 
-A version that was released is never withdrawn. Its tag is never moved or deleted, and once the packages are published, no version is unpublished. A mistake in a package release is fixed by the next one.
+A version that was released is never withdrawn. Its tag is never moved or deleted, what its changelog's section says never changes, and once the packages are published, no version is unpublished. A mistake in a package release is fixed by the next one.
 
 ## Deprecation
 
