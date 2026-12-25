@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Ranked Pairs' spec version 1's worked examples (docs/methods/specs/ranked-pairs/1.md, "Worked examples"), each counted in full: its result and its trace, with its defeats in the order trace schema v1 fixes. Then polls that reach what the examples don't: a defeat set aside beside defeats of its margin that are kept, identifiers that UTF-8 and UTF-16 order differently, and a poll with one option.
+// Ranked Pairs' spec version 1's worked examples (docs/methods/specs/ranked-pairs/1.md, "Worked examples"), each counted in full: its result and its trace, with its defeats in the order trace schema v1 fixes. Then polls that reach what the examples don't: a defeat set aside beside defeats of its margin that are kept, identifiers that UTF-8 and UTF-16 order differently, and a poll with one option. And what a count does only once, however many lot orders it's given.
 
 import type { DefeatKept, DefeatSetAside, TieBroken } from '@polledanswer/schemas/trace/1';
 import { describe, expect, it, vi } from 'vitest';
@@ -335,9 +335,9 @@ describe("Ranked Pairs' spec version 1", () => {
 		);
 	});
 
-	// Defeats go by their identifiers a code point at a time, which is slow for long identifiers that
-	// start alike. A poll's chances take a count under each of up to 1,000 lot orders, so the count
-	// has to do that once, before it's given one.
+	// Defeats go by their options' identifiers, compared a code point at a time, which is slow when
+	// they're long and start alike. A poll's chances can take a count under each of many lot orders, so
+	// a count has to do that once, before it's given one.
 	it("steps through no option's identifier under a lot order, even one that orders equally strong defeats", () => {
 		const countUnder = countOf({
 			rules: {
