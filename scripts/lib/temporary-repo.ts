@@ -63,6 +63,8 @@ Makes an empty temporary folder that isn't in a Git repository, and removes it w
 @returns Its path.
 @example
 ```ts no-run
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 const directory = temporaryDirectory();
 writeFileSync(path.join(directory, 'README.md'), '# Not in a repository\n');
 ```
