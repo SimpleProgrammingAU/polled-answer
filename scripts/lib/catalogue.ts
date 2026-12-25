@@ -164,7 +164,7 @@ methodCatalogue({ list: () => [], read: (file) => files.get(file) }); // []
 */
 export function methodCatalogue(files: SourceFiles): CatalogueMethod[] {
 	const ballotTypes = new Map(versionsIn(files, ballotTypesDirectory, readBallotTypesFile));
-	const newest = newestBallotTypes(files, ballotTypes);
+	const linkedBallotTypes = newestBallotTypes(files, ballotTypes);
 	// A voting criterion's identifier and name are its heading's (docs/methods/README.md, "Identifiers").
 	const criteria = new Map(sectionsOf(files, criteriaFile).map((one) => [one.id, one]));
 	const sourcesOf = sourceWriter(files);
@@ -175,8 +175,8 @@ export function methodCatalogue(files: SourceFiles): CatalogueMethod[] {
 		.map((id) => {
 			const file = `${specsDirectory}/${id}/method.json`;
 			const entry = jsonIn(files, file, readCatalogueEntry);
-			const family = `${familiesDirectory}/${entry.family}`;
-			const ballotType = newest.get(entry.ballotType);
+			const familyPath = `${familiesDirectory}/${entry.family}`;
+			const ballotType = linkedBallotTypes.get(entry.ballotType);
 			assert.ok(ballotType !== undefined, `${file} names a ballot type nothing defines.`);
 			const { proportional } = entry;
 			return {
@@ -184,8 +184,8 @@ export function methodCatalogue(files: SourceFiles): CatalogueMethod[] {
 				name: entry.name,
 				family: {
 					id: entry.family,
-					name: jsonIn(files, `${family}.json`, readFamilyFile).name,
-					url: pageUrl(files, `${family}.md`),
+					name: jsonIn(files, `${familyPath}.json`, readFamilyFile).name,
+					url: pageUrl(files, `${familyPath}.md`),
 				},
 				ballotType,
 				elects: entry.elects,

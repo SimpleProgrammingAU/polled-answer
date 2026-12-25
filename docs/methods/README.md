@@ -194,7 +194,7 @@ Each voting method there is its catalogue entry and its spec versions together, 
 - each spec version lists the parameters a poll sets, which are its ballot type's, less those it fixes, then its own;
 - its family, ballot type, voting criteria and spec versions each have a `url`, the page or section here that's about it. A ballot type's is in the newest version of the ballot types that defines it, as its name is.
 
-Each `url` leads to the page on GitHub's `main`, whichever deployment serves it, so that its reader gets every correction to its explanations. A spec version's page, and a ballot types version's, is safe to link to there, since it stays where it is and its normative sections never change ([What never changes](#what-never-changes)). A link to a release's tag would never break, but it would show old explanations until the next release.
+Each of these links leads to the page on GitHub's `main`, whichever deployment serves it, so that its reader gets every correction to its explanations. A spec version's page, and a ballot types version's, is safe to link to there, since it stays where it is and its normative sections never change ([What never changes](#what-never-changes)). A link to a release's tag would never break, but it would show old explanations until the next release.
 
 The catalogue leaves out `expectedParameters`, which only plan a first spec version, and each spec version's tie-break points and the versions of the pages it relies on. It doesn't say which spec versions the engine counts either. The API adds that as it starts, from the engine it runs with. [`catalogue.ts`](../../packages/api/src/catalogue.ts) has the schemas.
 

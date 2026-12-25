@@ -127,7 +127,7 @@ describe('GET /v1/methods', () => {
 			const named = [family, ballotType, ...criteria.map(({ criterion }) => criterion)];
 			return [...named.map((one) => ({ name: one.name, url: one.url })), ...versions];
 		});
-		// Each page is read once, however many voting methods link to it.
+		// Each address is followed once, however many voting methods link to it.
 		const urls = new Set(links.map(({ url }) => url));
 		const headings = new Map(urls.values().map((url) => [url, headingAt(url)]));
 		expect(links.map(({ url }) => ({ name: headings.get(url), url }))).toEqual(links);
