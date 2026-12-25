@@ -196,6 +196,9 @@ function openTie(
 		if (isExcluding && event.order.at(-1)?.settledBy === 'rules') {
 			continue;
 		}
+		if (isOrderOnly(event, events.slice(index + 1))) {
+			continue;
+		}
 		const free = event.order.find(
 			({ option, settledBy }) => settledBy === 'lotOrder' && !fixed.includes(option),
 		);
@@ -211,6 +214,21 @@ function openTie(
 		}
 	}
 	return undefined;
+}
+
+// Whether a tie settles only which of its options is elected first, which a chance ignores: it elects
+// all of them, and none has ballots transferred later, which the count would do in that order. They
+// tie on equal votes, so when none has a surplus transferred in one order, none has in another.
+function isOrderOnly(
+	{ choosing, order }: Extract<TraceEvent, { type: 'TieBroken' }>,
+	later: readonly TraceEvent[],
+): boolean {
+	const tied = new Set(order.map(({ option }) => option));
+	return (
+		later[0]?.type === 'OptionElected' &&
+		choosing === tied.size &&
+		later.every((event) => event.type !== 'BallotsTransferred' || !tied.has(event.from))
+	);
 }
 
 // Splits a branch into one for each place that one more option can take among those fixed. The lot

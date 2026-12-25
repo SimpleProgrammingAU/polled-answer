@@ -16,7 +16,7 @@ describe('chances', () => {
 	const mostOptions = 4;
 
 	it.each(pollsBySpecVersion)(
-		'are the share of lot orders that elect each option under %s: every one, or the sample',
+		'are the share of lot orders that elect each option under %s, every one or the sample, and add up to the seats filled',
 		(_, generator) => {
 			const sampled = generator
 				.filter(({ options }) => options.length <= mostOptions)
@@ -29,7 +29,16 @@ describe('chances', () => {
 			fc.assert(
 				fc.property(sampled, ({ input, every, sample }) => {
 					const { chances, exact, lotOrders } = chancesOf({ ...input, sample });
-					expect(chances).toEqual(sharesOf(input, exact ? every : sample));
+					const counted = exact ? every : sample;
+					expect(chances).toEqual(sharesOf(input, counted));
+					// They add up to the seats filled, each as so many of the lot orders counted.
+					const { elected } = count(input).result;
+					const electing = Object.values(chances).map((chance) => {
+						const [numerator = 0, denominator = 1] = chance.split('/').map(Number);
+						return (numerator * counted.length) / denominator;
+					});
+					const total = electing.reduce((sum, each) => sum + each, 0);
+					expect(total).toBe(elected.length * counted.length);
 					expect(lotOrders).toBe(exact ? undefined : sample.length);
 					// With a sample as large as the number of lot orders, it's always exact.
 					expect(exact || sample.length < every.length).toBe(true);

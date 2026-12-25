@@ -39,6 +39,15 @@ const rankedPairs: RankedPairsRules = {
 	parameters: { marked: fullPreferences, equalRankings: false },
 };
 
+// Australian Senate STV's rules, for a poll with so many seats.
+function senateFor(seats: number): AustralianSenateStvRules {
+	return {
+		method: 'au-stv-senate',
+		specVersion: 1,
+		parameters: { marked: optionalPreferences, seats },
+	};
+}
+
 // A sample that holds one lot order so many times, for polls whose chances don't come from it.
 function sampleOf(size: number, lotOrder = exampleLotOrder): (readonly string[])[] {
 	return repeated(lotOrder, size);
@@ -97,11 +106,7 @@ describe('chancesOf', () => {
 	// `alice` tied with `bob` for the seat, with `alice` ahead of `carol` already, so `bob` is ahead of
 	// both in only 1 of those 3 lot orders.
 	it('weighs a last tie between an option already ahead in one tie and another by how many lot orders each wins', () => {
-		const rules: AustralianSenateStvRules = {
-			method: 'au-stv-senate',
-			specVersion: 1,
-			parameters: { marked: optionalPreferences, seats: 1 },
-		};
+		const rules = senateFor(1);
 		const options = ['alice', 'bob', 'carol'];
 		const ballots = [['bob', 'alice'], ['alice'], ['carol', 'alice'], ['bob', 'carol']];
 		expect(chancesOf({ rules, options, ballots, sample: [options, options] })).toMatchObject({
@@ -113,14 +118,49 @@ describe('chancesOf', () => {
 	// `alice` reaches the quota. The other three have no votes, so the last of them in the lot order
 	// is excluded, and the first is elected to the last seat.
 	it('gives each option its own chance of any seat, when a poll fills several', () => {
-		const rules: AustralianSenateStvRules = {
-			method: 'au-stv-senate',
-			specVersion: 1,
-			parameters: { marked: optionalPreferences, seats: 2 },
-		};
-		const input = { rules, options: exampleOptions, ballots: [['alice']] };
+		const input = { rules: senateFor(2), options: exampleOptions, ballots: [['alice']] };
 		expect(chancesOf({ ...input, sample: sampleOf(6) })).toMatchObject({
 			chances: { alice: '1/1', bob: '1/3', carol: '1/3', dave: '1/3' },
+			exact: true,
+		});
+	});
+
+	// `alice` and `bob` reach the quota together, with no surplus, so the lot order only says which was
+	// elected first. The other two tie for the last seat. A sample of one lot order would never follow
+	// the first tie both ways.
+	it('ignores a tie that settles only the order of election', () => {
+		const ballots = [
+			...repeated(['alice'], 3),
+			...repeated(['bob'], 3),
+			...repeated(['carol'], 1),
+			...repeated(['dave'], 1),
+		];
+		const input = { rules: senateFor(3), options: exampleOptions, ballots };
+		expect(chancesOf({ ...input, sample: sampleOf(1) })).toMatchObject({
+			chances: { alice: '1/1', bob: '1/1', carol: '1/2', dave: '1/2' },
+			exact: true,
+		});
+	});
+
+	// The quota is 2, so `bob` and `dave`, with 3 votes each, both have a surplus, and the first
+	// elected has its surplus transferred first. When that's `bob`, `alice` reaches the quota, so
+	// each of `dave`'s ballots goes to `carol`, whose 1 vote wins the last seat over `erin`. When it's
+	// `dave`, one of its ballots goes to `alice`, and `carol`'s share of the rest rounds down to 0, so
+	// `carol` ties with `erin`.
+	it('follows the order of election when surpluses are transferred in it', () => {
+		const ballots = [
+			['bob', 'alice'],
+			['bob', 'alice', 'carol'],
+			['bob', 'alice', 'carol'],
+			['dave', 'carol'],
+			['dave', 'carol', 'erin', 'alice'],
+			['dave', 'alice', 'carol', 'erin'],
+			['alice', 'dave'],
+		];
+		const options = [...exampleOptions, 'erin'];
+		const input = { rules: senateFor(4), options, ballots };
+		expect(chancesOf({ ...input, sample: [options, options] })).toMatchObject({
+			chances: { alice: '1/1', bob: '1/1', carol: '3/4', dave: '1/1', erin: '1/4' },
 			exact: true,
 		});
 	});
