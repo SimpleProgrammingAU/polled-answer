@@ -32,6 +32,12 @@ pnpm check
 
 `pnpm check` runs the type check, the dependency, changelog, method and schema checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. The sections below set out the conventions they check.
 
+It needs the repository's tags, since it compares each released version's section of a [changelog](#changelogs) with the one its tag holds. A clone of a fork may not have them, so fetch them from the repository itself:
+
+```sh
+git fetch --tags https://github.com/SimpleProgrammingAU/polled-answer.git
+```
+
 Two versions of TypeScript are installed. The type check runs on TypeScript 7 (the `typescript-7` alias), which is about seven times faster, and pnpm links `tsc` to it. TypeScript 6 remains because typescript-eslint and TypeDoc don't support 7 yet, and because the examples check ([`scripts/lib/examples.ts`](scripts/lib/examples.ts)) uses its compiler API, which 7 offers only as unstable. Remove it once all three can use 7. TypeDoc 0.28 supports up to 6.0, so `typescript` is pinned to 6.0 until a TypeDoc release supports a newer version.
 
 ## Supported platforms
@@ -364,10 +370,11 @@ Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](pack
 - `## Unreleased` comes first, once. A PR that changes a package lists its changes there, never under a version that's been released.
 - Each section lists its changes as list items. `###` headings, such as `### Fixed`, may group them. An `## Unreleased` with nothing in it is deleted.
 - The package's version has a section, and no section is newer. So a [package release](#package-releases) renames `## Unreleased` to the version it bumps the package to. A prerelease, such as `1.1.0-rc.1`, has no section of its own: its changes go under the version it leads to, `1.1.0`.
+- Once a version is [tagged](#tagging-a-package-release), what its section says never changes, even to fix a mistake in it. The next version's section says what it left out or got wrong. Where its links lead, how its lines wrap and its HTML comments may still change, so that a doc it links to can move.
 
 The package's version is the `version` in its `package.json`. It isn't the API's `/v1`, a voting method's spec version or a schema's version.
 
-`pnpm check:changelogs` checks every package's changelog, and so does `pnpm check`. [`scripts/lib/changelogs.ts`](scripts/lib/changelogs.ts) has the rules.
+`pnpm check:changelogs` checks every package's changelog, and so does `pnpm check`. It compares each version's section with the one its tag holds, since a merge can change one without a conflict. A release PR renames `## Unreleased`, so when a branch that added a line there merges after it, Git puts the line under the version that was released. Move such a line to a new `## Unreleased` section. A package's own version may have no tag yet, as on a release PR, but the check fails when an earlier one's isn't in the clone, and says how to fetch it. [`scripts/lib/changelogs.ts`](scripts/lib/changelogs.ts) has the rules.
 
 ## Package releases
 
@@ -380,7 +387,15 @@ A package release gives a package a new version, by the rules in [versioning](do
 
 ### The release PR
 
-One release PR releases each package it bumps, and changes nothing but these:
+Before raising one, compare each `## Unreleased` section it will release with what has changed in the package since its last tag, since only a person can tell whether the section says it all:
+
+```sh
+git diff "@polledanswer/api@0.2.0" -- packages/api
+```
+
+Correct a section that leaves something out, or gets something wrong, in the release PR's first commit, on its own.
+
+One release PR releases each package it bumps. Apart from such a correction, it changes nothing but these:
 
 1. Bump the package's `version` in its `package.json`. A package at 0.0.0 becomes 0.1.0.
 2. Rename its changelog's `## Unreleased` section to the new version (see [Changelogs](#changelogs)).
@@ -405,6 +420,8 @@ Once the release PR merges, and CI passes on the merge commit, whoever closes it
 git tag -a @polledanswer/api@0.2.0 <merge commit> -m "@polledanswer/api 0.2.0"
 git push origin @polledanswer/api@0.2.0
 ```
+
+Nothing else merges between the release PR and its tags, apart from a fix that the release needs. Until a version is tagged, there's nothing to compare its [changelog's section](#changelogs) with, so another branch's change could merge into it unseen.
 
 The [cross-checks](#cross-checks-in-ci) can fail on the merge commit when they passed on the release PR, since `main` counts new polls. Re-running them counts the same ones, so the difference is fixed first, in a pull request of its own. Until a version is tagged it hasn't been released, so a fix that changes the package goes under that version in its changelog, not under `## Unreleased`. The fix's merge commit is then tagged in place of the release PR's, once CI passes on it. A security fix's release doesn't wait for a difference that the fix didn't cause: its merge commit is tagged once every other check passes, as [SECURITY](SECURITY.md#what-happens-next) promises.
 
