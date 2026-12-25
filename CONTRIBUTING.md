@@ -312,7 +312,7 @@ A cross-check counts the same polls with the engine and with an independent impl
 CI runs the generated polls' cross-checks on Linux, for every pull request and every push to `main`, in a check of its own that a pull request must pass to merge ([`ci.yml`](.github/workflows/ci.yml)). It picks them by the word "generated" in their titles.
 
 - **On a pull request,** the seed is always 1, so each one counts the same polls, and a difference comes from what it changed. `POLLED_ANSWER_CROSS_CHECK_SEED=1 pnpm test:cross-checks -t generated` repeats the run.
-- **On `main`,** each push has a seed of its own, taken from its commit, so new polls keep being tried. A difference there may be an old mistake that no poll had shown before. Repeat it with the seed that the job's log gives. It's fixed in a pull request of its own, and only [package releases](#tagging-a-package-release) wait for the fix, unless seed 1 finds it too.
+- **On `main`,** each push has a seed of its own, taken from its commit, so new polls keep being tried. A difference there may be an old mistake that no poll had shown before. Repeat it with the seed that the job's log gives. It's fixed in a pull request of its own. Only [package releases](#tagging-a-package-release) wait for the fix, unless seed 1 finds it too, or a release has merged and isn't tagged yet, when no other pull request merges until it is.
 - **When an image doesn't build,** the change may not be the cause, since a build fetches from several hosts. CI gives each build a few tries. If they all fail, re-run the job once. If `main`'s latest run fails too, that's fixed first, in a pull request of its own, and the check stays required meanwhile, so other pull requests wait for the fix.
 
 ## Container test
@@ -370,7 +370,7 @@ Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](pack
 - `## Unreleased` comes first, once. A PR that changes a package lists its changes there, never under a version that's been released.
 - Each section lists its changes as list items. `###` headings, such as `### Fixed`, may group them. An `## Unreleased` with nothing in it is deleted.
 - The package's version has a section, and no section is newer. So a [package release](#package-releases) renames `## Unreleased` to the version it bumps the package to. A prerelease, such as `1.1.0-rc.1`, has no section of its own: its changes go under the version it leads to, `1.1.0`.
-- Once a version is [tagged](#tagging-a-package-release), what its section says never changes, even to fix a mistake in it. The next version's section says what it left out or got wrong. Where its links lead, how its lines wrap and its HTML comments may still change, so that a doc it links to can move.
+- Once a version is [tagged](#tagging-a-package-release), its section never changes and is never deleted, even to fix a mistake in it. That covers its formatting as well as its words, such as a code span, or a blank line between items. The next version's section says what it left out or got wrong. Where its links lead, how its lines wrap and its HTML comments may still change, so that a doc it links to can move.
 
 The package's version is the `version` in its `package.json`. It isn't the API's `/v1`, a voting method's spec version or a schema's version.
 
