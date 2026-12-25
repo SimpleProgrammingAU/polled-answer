@@ -2,7 +2,7 @@
 
 Changes to the API, by `info.version`. Before 1.0.0, a breaking change can land in `/v1` and is listed here ([API conventions](../../docs/api-conventions.md#paths-and-versions)).
 
-## Unreleased
+## 0.3.0
 
 - `POST /v1/chances`, which says how much a result depended on the lot order. It takes what `POST /v1/tally` does, but for a `lotOrder`, and answers with each option's chance: the share of all possible lot orders under which a count of the ballots elects it, as a fraction such as `1/3`. The chances are exact wherever that takes few enough counts, and come from a sample of lot orders otherwise, which `exact` says.
 - `GET /v1/methods` gives each family, ballot type, voting criterion and spec version a `url`, the page or section on GitHub where a person can read about it.
