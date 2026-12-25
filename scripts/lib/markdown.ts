@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 
 import { MarkdownLanguage } from '@eslint/markdown';
 import GithubSlugger from 'github-slugger';
@@ -278,16 +279,16 @@ export function sectionsIn(tree: Root): Section[] {
 // The fields a comparison leaves out: where a node is in its file, where a link or an image leads, and its title, and what a plugin attached.
 const unread = new Set(['position', 'url', 'title', 'data', 'children']);
 
-// An HTML comment, which no reader sees.
-const htmlComment = /^<!--.*-->$/sv;
+// An HTML comment, which no reader sees, up to the first `-->`.
+const htmlComment = /<!--.*?-->/gsv;
 
 /**
-Whether a node is something a reader sees, rather than an HTML comment.
+Whether a node is something a reader sees, rather than HTML comments. One HTML node can hold several, with words between them.
 @param node - A node in a Markdown tree.
-@returns Whether it's anything but an HTML comment.
+@returns Whether it's anything but HTML comments.
 */
 function isSeen(node: Nodes): boolean {
-	return node.type !== 'html' || !htmlComment.test(node.value.trim());
+	return node.type !== 'html' || node.value.replaceAll(htmlComment, '').trim() !== '';
 }
 
 /**
@@ -309,6 +310,22 @@ function joinedText(nodes: readonly Nodes[]): Nodes[] {
 }
 
 /**
+The nodes within a node that a reader sees, without HTML comments, or the space before one that ends a line.
+@param nodes - Every node within it, in order.
+@returns Those a reader sees, with each run of text nodes joined into one.
+*/
+function seenNodes(nodes: readonly Nodes[]): Nodes[] {
+	const seen = joinedText(nodes.filter((node) => isSeen(node)));
+	const last = seen.at(-1);
+	const isCommentLast = nodes.slice(-1).some((node) => !isSeen(node));
+	if (isCommentLast && last?.type === 'text') {
+		const value = last.value.trimEnd();
+		seen.splice(-1, 1, ...(value === '' ? [] : [{ ...last, value }]));
+	}
+	return seen;
+}
+
+/**
 A node as data to compare with another, without what {@link comparableSection} ignores.
 @param node - A node in a Markdown tree.
 @returns Its fields, with its children's in place of its children.
@@ -319,25 +336,36 @@ function comparable(node: Nodes): unknown {
 	if (node.type === 'text') {
 		own.value = node.value.replaceAll(/\s+/gv, ' ');
 	}
-	if (!('children' in node)) {
-		return own;
-	}
-	const seen = joinedText(node.children.filter((child) => isSeen(child)));
-	return { ...own, children: seen.map((child) => comparable(child)) };
+	return 'children' in node
+		? { ...own, children: seenNodes(node.children).map((child) => comparable(child)) }
+		: own;
 }
 
 /**
-Blocks as data to compare with others, as {@link comparableSection} compares a section's: without HTML comments, where each node is or where its links lead, and with each run of white space in their text as one space.
+Blocks as data to compare with others, without what {@link comparableSection} ignores.
 @param blocks - Blocks from a parsed page, such as a heading and the paragraphs after it.
 @returns Them as plain data, which `isDeepStrictEqual` can compare.
+*/
+function comparableBlocks(blocks: readonly RootContent[]): unknown[] {
+	return blocks.filter((block) => isSeen(block)).map((block) => comparable(block));
+}
+
+/**
+Whether two runs of blocks read the same, compared as {@link comparableSection} compares a section's: without HTML comments, where each node is or where its links lead, and with each run of white space in their text as one space.
+@param blocks - Blocks from a parsed page, such as a heading and the paragraphs after it.
+@param others - The blocks to compare them with.
+@returns Whether a reader would see the same in both.
 @example
 ```ts
-const read = (page: string) => comparableBlocks(parseMarkdown(page, 'page.md').children);
-read('**Files.**\n\n[The ballots](a.toi), 4,997 bytes.'); // [{ type: 'paragraph', children: [{ type: 'strong', children: [{ type: 'text', value: 'Files.' }] }] }, { type: 'paragraph', children: [{ type: 'link', children: [{ type: 'text', value: 'The ballots' }] }, { type: 'text', value: ', 4,997 bytes.' }] }]
+const read = (page: string) => parseMarkdown(page, 'page.md').children;
+isSameToReaders(read('[The ballots](a.toi), 4,997 bytes.'), read('[The ballots](b.toi),\n4,997 bytes.')); // true
 ```
 */
-export function comparableBlocks(blocks: readonly RootContent[]): unknown[] {
-	return blocks.filter((block) => isSeen(block)).map((block) => comparable(block));
+export function isSameToReaders(
+	blocks: readonly RootContent[],
+	others: readonly RootContent[],
+): boolean {
+	return isDeepStrictEqual(comparableBlocks(blocks), comparableBlocks(others));
 }
 
 /**

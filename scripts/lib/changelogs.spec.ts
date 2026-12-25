@@ -1,14 +1,13 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { changelogViolations, hasUnreleased, releasedSectionViolations } from './changelogs.ts';
-import { temporaryRepo, type TemporaryRepo } from './temporary-repo.ts';
+import { temporaryDirectory, temporaryRepo, type TemporaryRepo } from './temporary-repo.ts';
 import { readText } from './workspace.ts';
 
 const file = 'packages/api/CHANGELOG.md';
@@ -320,6 +319,7 @@ describe('releasedSectionViolations', () => {
 		['prose added', ['Our first.', '', '- A route.']],
 		['a subheading added', ['### Added', '', '- A route.']],
 		['a word put in a code span', ['- A `route`.']],
+		['words between two comments', ['- A route.', '', '<!-- a --> Another. <!-- b -->']],
 	])('rejects a released section with %s', (_, body) => {
 		const repo = releasedTwice();
 		repo.write({
@@ -339,7 +339,7 @@ describe('releasedSectionViolations', () => {
 			'<!-- A note. -->',
 			'',
 			'- A route, as',
-			'  [the guide](../new.md#routes) says.',
+			'  [the guide](../new.md#routes) says. <!-- Another. -->',
 		];
 		repo.write({ [file]: changelog(section('0.1.0', ...body)) });
 		expect(check(repo)).toEqual([]);
@@ -464,10 +464,7 @@ describe('releasedSectionViolations', () => {
 	});
 
 	it('says why nothing is checked outside a repository', () => {
-		const root = mkdtempSync(path.join(tmpdir(), 'no-repo-'));
-		onTestFinished(() => {
-			rmSync(root, { recursive: true });
-		});
+		const root = temporaryDirectory();
 		mkdirSync(path.join(root, 'packages/api'), { recursive: true });
 		writeFileSync(path.join(root, manifestFile), manifest('0.1.0'));
 		writeFileSync(path.join(root, file), changelog(section('0.1.0', '- A route.')));
