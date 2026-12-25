@@ -17,7 +17,7 @@ How Polled Answer's HTTP API is shaped. Every route follows these, and `packages
 ## Resources and fields
 
 - Paths use plural nouns in kebab-case, such as `/v1/polls/{pollId}/ballots`. An action that isn't simply creating, reading, updating or deleting a resource is a `POST` that creates a record of it, such as `POST /v1/polls/{pollId}/amendments`.
-- A route that only works something out, and keeps nothing, is a `POST` named for what it works out, such as the sandbox's `POST /v1/tally`, which counts the ballots it's given, `POST /v1/compare`, which counts them under each of several rules, and `POST /v1/chances`, which counts them under many lot orders. It creates nothing, so it answers 200, not 201.
+- A route that only works something out, and keeps nothing, is a `POST` named for what it works out, such as the sandbox's `POST /v1/tally`, which counts the ballots it's given, `POST /v1/compare`, which counts them under each of several rules, and `POST /v1/chances`, which works out how much their result depended on the lot order. It creates nothing, so it answers 200, not 201.
 - JSON fields are camelCase.
 - IDs are opaque strings. Clients never parse them.
 - A `url` is for a person to open, such as the page that explains a voting method's family, or a source. Where one leads can change in any release, and that isn't a breaking change. So clients take it from the answer, and never build one, parse one or use one as an identifier.

@@ -58,7 +58,7 @@ export interface OneCount extends SharedInput {
 	readonly rules: Rules;
 }
 
-/** What `POST /chances` counts, under many lot orders. */
+/** What `POST /chances` counts, under as many lot orders as it takes. */
 export type ChancesCount = Omit<OneCount, 'lotOrder'>;
 
 /** What `POST /compare` counts. */

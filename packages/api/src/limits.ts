@@ -52,7 +52,7 @@ export const sandboxLimits = {
 } as const;
 
 /**
-How many lot orders `POST /chances` counts under when there are too many to work the chances out exactly. Each is a whole count, so a poll that takes longer to count gets fewer.
+How many lot orders `POST /chances` counts under when there are too many to work the chances out exactly. Each takes a count of its own, but for the parts of it that no lot order changes, so a poll that takes longer to count gets fewer.
 @enum
 */
 export const sampleSizes = {
