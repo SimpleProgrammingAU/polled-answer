@@ -1,14 +1,21 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Ranked Pairs' spec version 1's worked examples (docs/methods/specs/ranked-pairs/1.md, "Worked examples"), each counted in full: its result and its trace, with its defeats in the order trace schema v1 fixes. Then polls that reach what the examples don't: a defeat set aside beside defeats of its margin that are kept, identifiers that UTF-8 and UTF-16 order differently, and a poll with one option.
+// Ranked Pairs' spec version 1's worked examples (docs/methods/specs/ranked-pairs/1.md, "Worked examples"), each counted in full: its result and its trace, with its defeats in the order trace schema v1 fixes. Then polls that reach what the examples don't: a defeat set aside beside defeats of its margin that are kept, identifiers that UTF-8 and UTF-16 order differently, and a poll with one option. And what a count does only once, however many lot orders it's given.
 
 import type { DefeatKept, DefeatSetAside, TieBroken } from '@polledanswer/schemas/trace/1';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { fullPreferences, rankedExampleCounter, repeated } from '../../../testing/counting.ts';
+import {
+	exampleLotOrder,
+	exampleOptions,
+	fullPreferences,
+	rankedExampleCounter,
+	repeated,
+} from '../../../testing/counting.ts';
 import { declared, elected, headToHead, tieForFirst } from '../../../testing/events.ts';
 import type { RankedBallot } from '../../count.ts';
+import { countOf } from '../../spec-versions.ts';
 
 const counted = rankedExampleCounter({ method: 'ranked-pairs', specVersion: 1 });
 
@@ -326,6 +333,26 @@ describe("Ranked Pairs' spec version 1", () => {
 				elected('dave'),
 			]),
 		);
+	});
+
+	// Defeats go by their options' identifiers, compared a code point at a time, which is slow when
+	// they're long and start alike. A poll's chances can take a count under each of many lot orders, so
+	// a count has to do that once, before it's given one.
+	it("steps through no option's identifier under a lot order, even one that orders equally strong defeats", () => {
+		const countUnder = countOf({
+			rules: {
+				method: 'ranked-pairs',
+				specVersion: 1,
+				parameters: { marked: fullPreferences, equalRankings: false },
+			},
+			options: exampleOptions,
+			ballots: lotOrderedBallots,
+		});
+		using stepping = vi.spyOn(String.prototype, Symbol.iterator);
+		const { events } = countUnder(exampleLotOrder);
+		const steps = stepping.mock.calls.length;
+		expect(events).toContainEqual(equallyStrong(1, 'bob', 'alice', 'carol'));
+		expect(steps).toBe(0);
 	});
 
 	it('elects the only option of a poll with one, which has no defeats', () => {

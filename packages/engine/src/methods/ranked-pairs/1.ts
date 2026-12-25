@@ -71,7 +71,8 @@ interface Kept {
 }
 
 // The defeats, grouped by their margins, from the largest margin to the smallest, each group in the
-// order the defeats came in.
+// order of its defeats' options. No lot order changes any of that, and comparing long identifiers is
+// slow, so a count does it once, before it's given one.
 function byMargin(defeats: readonly Defeat[]): [Integer, Defeat[]][] {
 	const groups = new Map<Integer, Defeat[]>();
 	for (const defeat of defeats) {
@@ -83,13 +84,16 @@ function byMargin(defeats: readonly Defeat[]): [Integer, Defeat[]][] {
 			group.push(defeat);
 		}
 	}
-	return [...groups].toSorted(([a], [b]) => byLargest(a, b));
+	return [...groups]
+		.toSorted(([a], [b]) => byLargest(a, b))
+		.map(([margin, group]) => [margin, group.toSorted(byOptions)]);
 }
 
 // Takes equally strong defeats, as step 3 of Counting says, and gives their events in the order trace
 // schema v1 fixes: first each that closes a cycle with the defeats kept before them, which is set
 // aside, then the rest, either all kept, or in the order their tie-break point gives them, after its
-// `TieBroken`. Where the spec version leaves the order open, the defeats go by their options.
+// `TieBroken`. Where the spec version leaves the order open, the defeats go by their options, which is
+// the order they come in.
 function takeEquallyStrong(
 	margin: Integer,
 	defeats: readonly Defeat[],
@@ -98,7 +102,7 @@ function takeEquallyStrong(
 ): TraceEvent[] {
 	const events: TraceEvent[] = [];
 	const rest: Defeat[] = [];
-	for (const defeat of defeats.toSorted(byOptions)) {
+	for (const defeat of defeats) {
 		if (isClosingCycle(defeat, kept)) {
 			events.push(defeatEvent('DefeatSetAside', defeat, margin));
 		} else {
@@ -126,8 +130,10 @@ function takeEquallyStrong(
 		order,
 	});
 	const tiedOrder = order.map(({ option }) => option);
-	const ordered = rest.toSorted((a, b) => byPlaces(a, b, tiedOrder));
-	for (const defeat of ordered) {
+	const ordered = rest
+		.map((defeat) => ({ defeat, places: defeatPlaces(defeat, tiedOrder) }))
+		.toSorted((a, b) => byPlaces(a.places, b.places));
+	for (const { defeat } of ordered) {
 		if (isClosingCycle(defeat, kept)) {
 			events.push(defeatEvent('DefeatSetAside', defeat, margin));
 		} else {
@@ -144,16 +150,23 @@ function isClosingCycle({ winner, loser }: Defeat, kept: Kept): boolean {
 }
 
 // Whether, with all of some defeats kept as well as those kept already, any of them would close a
-// cycle, which keeping them on a copy of the kept defeats shows.
+// cycle. None of them may close one with only those kept already, so a single defeat never does. With
+// more, keeping them one at a time on a copy of the kept defeats finds the first that does.
 function isAnyClosingCycle(defeats: readonly Defeat[], kept: Kept): boolean {
+	if (defeats.length < 2) {
+		return false;
+	}
 	const trial: Kept = {
 		chains: new Map([...kept.chains].map(([option, leadsTo]) => [option, new Set(leadsTo)])),
 		beaten: new Set(kept.beaten),
 	};
 	for (const defeat of defeats) {
+		if (isClosingCycle(defeat, trial)) {
+			return true;
+		}
 		keep(defeat, trial);
 	}
-	return defeats.some((defeat) => isClosingCycle(defeat, trial));
+	return false;
 }
 
 // Keeps a defeat: each option that leads to its winner, and its winner, now also leads to its loser
@@ -192,19 +205,17 @@ function byOptions(a: Defeat, b: Defeat): number {
 	return byUtf8(a.winner, b.winner) || byUtf8(a.loser, b.loser);
 }
 
-// Orders defeats as the tie-break point Equally strong defeats does: each defeat's two options are
-// taken in the order it gave them, and defeats go by their earlier options, then by their later.
-function byPlaces(a: Defeat, b: Defeat, tiedOrder: readonly OptionIdentifier[]): number {
-	const [aEarlier, aLater] = defeatPlaces(a, tiedOrder);
-	const [bEarlier, bLater] = defeatPlaces(b, tiedOrder);
+// Where a defeat's two options come in an order of options, the earlier first, whichever of them won.
+type Places = readonly [earlier: number, later: number];
+
+// Orders two defeats' places as the tie-break point Equally strong defeats orders the defeats: by
+// their earlier options, then by their later.
+function byPlaces([aEarlier, aLater]: Places, [bEarlier, bLater]: Places): number {
 	return aEarlier - bEarlier || aLater - bLater;
 }
 
-// A defeat's two options' places in an order of options, the earlier first, whichever of them won.
-function defeatPlaces(
-	{ winner, loser }: Defeat,
-	tiedOrder: readonly OptionIdentifier[],
-): readonly [number, number] {
+// A defeat's two options' places in an order of options.
+function defeatPlaces({ winner, loser }: Defeat, tiedOrder: readonly OptionIdentifier[]): Places {
 	const places = [tiedOrder.indexOf(winner), tiedOrder.indexOf(loser)];
 	return [Math.min(...places), Math.max(...places)];
 }
