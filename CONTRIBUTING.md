@@ -165,7 +165,8 @@ Below 1.0.0 a package's API can change freely, so lint rejects `@since` and `@de
 - every exported declaration carries `@since X.Y.Z`, the version that added it, which is no newer than the package's own;
 - what a PR adds carries `@since Unreleased` instead, since the package release that adds it hasn't been given a version yet. The [release PR](#the-release-pr) replaces it with the version it releases. `Unreleased` is newer than every version;
 - a member added after what holds it carries its own `@since`, newer than the one it would have from there, and other members go by what holds them: a nested property by the property it's in, and so on up to the export. An overloaded function is documented on its first signature, and a signature added later is a member of it;
-- `@deprecated` says what to use instead, and `@typescript-eslint/no-deprecated` flags each use of the declaration. A deprecated export stays until a major version, as [versioning](docs/versioning.md#deprecation) says.
+- `@deprecated` says what to use instead, and `@typescript-eslint/no-deprecated` flags each use of the declaration. A deprecated export stays until a major version, as [versioning](docs/versioning.md#deprecation) says;
+- a doc comment has at most one `@since` and one `@deprecated`. When there's more than one thing to use instead, one `@deprecated` says so.
 
 Both tags document a package's API, so they belong only on what [Doc comments](#doc-comments) lists. A schema's property outside any export goes by the package's version alone. Lint reads each package's version from its `package.json`, and goes by the root's for `eslint` and `scripts`. So a package's bump to 1.0.0 fails lint until every export in it carries `@since 1.0.0`.
 

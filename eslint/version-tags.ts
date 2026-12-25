@@ -83,8 +83,9 @@ appear. From 1.0.0 every exported declaration carries `@since X.Y.Z`, no newer t
 `@since Unreleased` for the next package release. `Unreleased` is newer than every version, and is
 allowed only while the package's changelog has an `## Unreleased` section, which a package release
 renames. A member's own `@since` is newer than the one it would have from the nearest export or
-member that holds it, and `@deprecated` says what to use instead. Configured with the package's
-`version`, and `hasUnreleased`, whether its changelog has that section.
+member that holds it, and `@deprecated` says what to use instead. A doc comment has at most one of
+each. Configured with the package's `version`, and `hasUnreleased`, whether its changelog has that
+section.
 */
 export const versionTags: Rule.RuleModule = {
 	meta: {
@@ -125,6 +126,8 @@ export const versionTags: Rule.RuleModule = {
 			memberSince:
 				"A member's own `@since` must be newer than the one it would have from what it's in, {{held}}. Otherwise leave it out.",
 			deprecatedReason: 'Say what to use instead after `@deprecated`.',
+			repeatedTag:
+				"A doc comment has at most one `@{{tag}}`. Keep the `@since` that's right, or say everything to use instead in one `@deprecated`.",
 		},
 	},
 	create: (context) => {
@@ -152,11 +155,13 @@ export const versionTags: Rule.RuleModule = {
 		// it's in. The members inside it go by it.
 		const added = new Map<object, Since | undefined>();
 
-		// A doc comment's `@since`, when it's valid. One that noUnreleased rejects gives what the
-		// comment documents nothing to go by, so its members are checked against the package alone.
+		// A doc comment's `@since`, when it has one and it's valid. One that noUnreleased rejects gives
+		// what the comment documents nothing to go by, so its members are checked against the package
+		// alone. So does one of several, since any of them could be the wrong one.
 		const sinceOf = (comment: DocumentationComment | undefined): Since | undefined => {
-			const since = comment && tagsOf(comment).find((tag) => tag.name === 'since');
-			const named = since && readSince(since.text);
+			const tags = comment ? tagsOf(comment).filter((tag) => tag.name === 'since') : [];
+			const [since] = tags;
+			const named = since && tags.length === 1 ? readSince(since.text) : undefined;
 			return named === unreleased && !hasUnreleased ? undefined : named;
 		};
 
@@ -215,7 +220,8 @@ export const versionTags: Rule.RuleModule = {
 			const tags = tagsOf(comment).filter(
 				(tag) => tag.name === 'since' || tag.name === 'deprecated',
 			);
-			for (const tag of tags) {
+			for (const [index, tag] of tags.entries()) {
+				const isRepeated = tags.slice(0, index).some(({ name }) => name === tag.name);
 				const report = (messageId: string, data: Record<string, string> = {}): void => {
 					context.report({
 						loc: { line: tag.line, column: 0 },
@@ -228,6 +234,8 @@ export const versionTags: Rule.RuleModule = {
 					report('notApi');
 				} else if (!isStable) {
 					report('beforeOne');
+				} else if (isRepeated) {
+					report('repeatedTag');
 				} else if (tag.name === 'deprecated') {
 					if (tag.text === '') {
 						report('deprecatedReason');

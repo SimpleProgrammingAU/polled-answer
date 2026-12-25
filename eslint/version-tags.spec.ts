@@ -300,6 +300,109 @@ describe('version-tags on members', () => {
 	});
 });
 
+// A member with this `@since`, in an export at 1.2.0 that has two.
+function heldByTwo(memberSince: string): (string | undefined)[] {
+	return messageIds(
+		'1.2.0',
+		'/**',
+		'Doubles.',
+		'@since 1.1.0',
+		'@since 1.0.0',
+		'*/',
+		'export interface Doubler {',
+		'	/**',
+		'	The factor.',
+		`	@since ${memberSince}`,
+		'	*/',
+		'	readonly factor: number;',
+		'}',
+	);
+}
+
+describe('version-tags on a repeated tag', () => {
+	it.each([
+		['two of @since', ['@since 1.0.0', '@since 1.1.0'], [4]],
+		['the same @since twice', ['@since 1.0.0', '@since 1.0.0'], [4]],
+		['three of @since', ['@since 1.0.0', '@since 1.1.0', '@since 1.2.0'], [4, 5]],
+		['an invalid second @since', ['@since 1.0.0', '@since v9'], [4]],
+		['two of @deprecated', ['@since 1.0.0', '@deprecated Use a.', '@deprecated Use b.'], [5]],
+		['an empty second @deprecated', ['@since 1.0.0', '@deprecated Use a.', '@deprecated'], [5]],
+	])('rejects %s, once for each after the first', (_kind, tags, lines) => {
+		const messages = messagesOf('1.2.0', waiting, [
+			'/**',
+			'Doubles.',
+			...tags,
+			'*/',
+			'export const double = 2;',
+		]);
+		expect(messages.map(({ messageId, line }) => [messageId, line])).toEqual(
+			lines.map((line) => ['repeatedTag', line]),
+		);
+	});
+
+	it('still checks the first', () => {
+		expect(
+			messageIds(
+				'1.2.0',
+				'/**',
+				'Doubles.',
+				'@since 1.3.0',
+				'@since 1.0.0',
+				'*/',
+				'export const double = 2;',
+			),
+		).toEqual(['futureSince', 'repeatedTag']);
+	});
+
+	it("rejects a member's second @since", () => {
+		expect(
+			messageIds(
+				'1.2.0',
+				'/**',
+				'Doubles.',
+				'@since 1.0.0',
+				'*/',
+				'export interface Doubler {',
+				'	/**',
+				'	The factor.',
+				'	@since 1.1.0',
+				'	@since 1.2.0',
+				'	*/',
+				'	readonly factor: number;',
+				'}',
+			),
+		).toEqual(['repeatedTag']);
+	});
+
+	it("checks the members of an export with two @since against the package's version alone", () => {
+		expect(heldByTwo('1.1.0')).toEqual(['repeatedTag']);
+		expect(heldByTwo('1.3.0')).toEqual(['repeatedTag', 'futureSince']);
+	});
+
+	it('accepts one of each', () => {
+		expect(
+			messageIds(
+				'1.2.0',
+				'/**',
+				'Doubles.',
+				'@deprecated Use triple instead.',
+				'@since 1.0.0',
+				'*/',
+				'export const double = 2;',
+			),
+		).toEqual([]);
+	});
+
+	it.each([
+		['below 1.0.0', '0.9.0', 'export const double = 2;', 'beforeOne'],
+		['outside the API', '1.2.0', 'const double = 2;', 'notApi'],
+	])('says only what each needs %s, where both must go', (_where, version, code, expected) => {
+		expect(
+			messageIds(version, '/**', 'Doubles.', '@since 1.0.0', '@since 1.1.0', '*/', code),
+		).toEqual([expected, expected]);
+	});
+});
+
 describe('version-tags outside the API', () => {
 	it.each(['0.1.0', '1.2.0'])('rejects @since on a helper at %s', (version) => {
 		expect(
