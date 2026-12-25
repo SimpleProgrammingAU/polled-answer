@@ -278,6 +278,7 @@ describe('comparableSection', () => {
 	it.each([
 		['a word', '## A\n\nOne.', '## A\n\nTwo.'],
 		['a link’s text', '## A\n\n[One](a.md).', '## A\n\n[Two](a.md).'],
+		['a space that ends a link’s text', '## A\n\n[One ](a.md)two.', '## A\n\n[One](a.md)two.'],
 		['a heading', '## A\n\nOne.', '## B\n\nOne.'],
 		['a heading’s level', '## A\n\nOne.', '### A\n\nOne.'],
 		['a code span', '## A\n\n`one`.', '## A\n\n`two`.'],
