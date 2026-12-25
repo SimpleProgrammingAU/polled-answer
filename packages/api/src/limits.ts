@@ -56,7 +56,7 @@ How many lot orders `POST /chances` counts under when there are too many to work
 @enum
 */
 export const sampleSizes = {
-	/** For a {@link smallPoll}. The chances come within about 3 in 100 of the exact ones, 19 times in 20. */
+	/** For a {@link smallPoll}. The chances come within about 3 in 100 of the exact ones, 19 times in 20. Of the polls that need it, one with 20 options and 30 ballots takes about 0.3 seconds, so an address's {@link addressLimits} cover about 30 of those a minute. */
 	small: 1000,
 	/** For any larger. The chances come within about 1 in 10 of the exact ones, 19 times in 20. */
 	large: 100,
