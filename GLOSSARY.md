@@ -82,6 +82,10 @@ _Avoid_: Tie situation, tie-break step
 A poll's order of its options, drawn from its seed, which breaks any tie that a spec version's own rules leave, in favour of the option that comes first.
 _Avoid_: Random order, tie-breaking order, draw
 
+**Chance**:
+The share of all possible lot orders under which a count of the same ballots, under the same rules, elects an option. It says how much a result depended on the lot order, and nothing about how the voters might have voted.
+_Avoid_: Probability, odds, likelihood, margin of error
+
 **Count**:
 The working-out of a poll's result from its ballots, under its rules, which its trace records step by step. A recount is a later count of the same ballots.
 
