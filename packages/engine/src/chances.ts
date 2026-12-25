@@ -190,13 +190,15 @@ function openTie(
 		if (event.type !== 'TieBroken') {
 			continue;
 		}
+		const later = events.slice(index + 1);
 		// The option excluded is last. When the rules chose it, the lot order only puts the others in
-		// order for the trace, which changes nothing.
-		const isExcluding = events[index + 1]?.type === 'OptionExcluded';
-		if (isExcluding && event.order.at(-1)?.settledBy === 'rules') {
+		// order for the trace, which changes nothing. When the lot order did, it may have chosen among
+		// all of them, or only among some, as each voting method's rules say, so all of them are fixed.
+		if (later[0]?.type === 'OptionExcluded' && event.order.at(-1)?.settledBy === 'rules') {
 			continue;
 		}
-		if (isOrderOnly(event, events.slice(index + 1))) {
+		const tied = event.order.map(({ option }) => option);
+		if (isOrderIdle(tied, later)) {
 			continue;
 		}
 		const free = event.order.find(
@@ -204,7 +206,7 @@ function openTie(
 		);
 		if (free !== undefined) {
 			return {
-				options: event.order.map(({ option }) => option),
+				options: tied,
 				free: free.option,
 				// A count ends by electing an option.
 				isLast:
@@ -216,19 +218,26 @@ function openTie(
 	return undefined;
 }
 
-// Whether a tie settles only which of its options is elected first, which a chance ignores: it elects
-// all of them, and none has ballots transferred later, which the count would do in that order. They
-// tie on equal votes, so when none has a surplus transferred in one order, none has in another.
-function isOrderOnly(
-	{ choosing, order }: Extract<TraceEvent, { type: 'TieBroken' }>,
-	later: readonly TraceEvent[],
-): boolean {
-	const tied = new Set(order.map(({ option }) => option));
-	return (
-		later[0]?.type === 'OptionElected' &&
-		choosing === tied.size &&
-		later.every((event) => event.type !== 'BallotsTransferred' || !tied.has(event.from))
-	);
+// Whether the order a tie puts some options in changes nothing that a chance counts. The count elects
+// all of them, or excludes all of them, with nothing else elected, excluded or transferred until it's
+// done, and never transfers their ballots, which it would do in that order. They tie on equal votes,
+// so a count that does this with them in one order does it in any other.
+function isOrderIdle(options: readonly OptionIdentifier[], later: readonly TraceEvent[]): boolean {
+	const left = new Set(options);
+	for (const event of later) {
+		if (event.type === 'BallotsTransferred') {
+			if (left.size > 0 || options.includes(event.from)) {
+				return false;
+			}
+		} else if (
+			left.size > 0 &&
+			(event.type === 'OptionElected' || event.type === 'OptionExcluded') &&
+			(event.type !== later[0]?.type || !left.delete(event.option))
+		) {
+			return false;
+		}
+	}
+	return left.size === 0;
 }
 
 // Splits a branch into one for each place that one more option can take among those fixed. The lot

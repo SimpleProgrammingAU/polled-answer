@@ -146,15 +146,16 @@ describe('countChances', () => {
 		});
 	});
 
-	// Instant-runoff eliminates the options with no ballots one by one, and the lot order puts them all in order, so each of these turns on more orders than the sample holds.
+	// Every option ties, with as many ballots as each of the others, so each of these turns on more orders than the sample holds.
 	it.each([
 		['as many options as a small poll has', smallPoll.options, 0, sampleSizes.small],
 		['more options', smallPoll.options + 1, 0, sampleSizes.large],
-		['as many ballots as a small poll has', 9, smallPoll.ballots, sampleSizes.small],
-		['more ballots', 9, smallPoll.ballots + 2, sampleSizes.large],
+		['as many ballots as a small poll has', 10, smallPoll.ballots, sampleSizes.small],
+		['more ballots', 10, smallPoll.ballots + 10, sampleSizes.large],
 	])('sizes its sample for a poll with %s', (_, optionCount, ballotCount, lotOrders) => {
-		// Half for each of the first two options, so that neither has a majority.
-		const ballots = Array.from({ length: ballotCount }, (__, index) => [String(index % 2)]);
+		const ballots = Array.from({ length: ballotCount }, (__, index) => [
+			String(index % optionCount),
+		]);
 		const input = { rules: instantRunoff, options: named(optionCount), ballots };
 		expect(countChances(input)).toMatchObject({ value: { exact: false, lotOrders } });
 	});

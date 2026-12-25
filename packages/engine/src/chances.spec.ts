@@ -142,6 +142,38 @@ describe('chancesOf', () => {
 		});
 	});
 
+	// No ballot ranks `carol` or `dave` first, so both are eliminated before `erin`, whose ballot then
+	// gives `alice` a majority. A sample of one lot order would never follow their tie both ways.
+	it('ignores a tie between options that are all eliminated in a row, with no ballots to transfer', () => {
+		const ballots = [...repeated(['alice'], 3), ...repeated(['bob'], 2), ['erin', 'alice']];
+		const options = [...exampleOptions, 'erin'];
+		const input = { rules: instantRunoff, options, ballots };
+		expect(chancesOf({ ...input, sample: [options] })).toMatchObject({
+			chances: { alice: '1/1', bob: '0/1', carol: '0/1', dave: '0/1', erin: '0/1' },
+			exact: true,
+		});
+	});
+
+	// Once `erin` is eliminated, the others all have 4 ballots. `carol` and `dave` had only 3 in round 1,
+	// but neither was last alone, so the lot order eliminates any of the four. The chances here are
+	// from a count under each of the 120 lot orders.
+	it('lets the lot order choose among every option of a tie for last that no earlier round breaks', () => {
+		const ballots = [
+			...repeated(['alice'], 4),
+			...repeated(['bob'], 4),
+			...repeated(['carol', 'alice'], 3),
+			...repeated(['dave', 'bob'], 3),
+			['erin', 'carol'],
+			['erin', 'dave'],
+		];
+		const options = [...exampleOptions, 'erin'];
+		const input = { rules: instantRunoff, options, ballots };
+		expect(chancesOf({ ...input, sample: repeated(options, 24) })).toMatchObject({
+			chances: { alice: '5/12', bob: '5/12', carol: '1/12', dave: '1/12', erin: '0/1' },
+			exact: true,
+		});
+	});
+
 	// The quota is 2, so `bob` and `dave`, with 3 votes each, both have a surplus, and the first
 	// elected has its surplus transferred first. When that's `bob`, `alice` reaches the quota, so
 	// each of `dave`'s ballots goes to `carol`, whose 1 vote wins the last seat over `erin`. When it's
