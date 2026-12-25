@@ -1,15 +1,14 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { mainHistory, tagsStarting, type MainHistory } from './git.ts';
-import { temporaryRepo } from './temporary-repo.ts';
+import { temporaryDirectory, temporaryRepo } from './temporary-repo.ts';
 
 // The main branch's history, which the test expects to be readable.
 function historyOf(root: string): MainHistory {
@@ -42,11 +41,7 @@ describe('mainHistory', () => {
 	});
 
 	it('says what to do outside a repository', () => {
-		const directory = mkdtempSync(path.join(tmpdir(), 'no-repo-'));
-		onTestFinished(() => {
-			rmSync(directory, { recursive: true });
-		});
-		expect(mainHistory(directory)).toMatch(/^Git can't read the repository here\./v);
+		expect(mainHistory(temporaryDirectory())).toMatch(/^Git can't read the repository here\./v);
 	});
 
 	it('says what to do with no main branch', () => {
@@ -183,11 +178,9 @@ describe('tagsStarting', () => {
 	});
 
 	it('says what to do outside a repository', () => {
-		const directory = mkdtempSync(path.join(tmpdir(), 'no-repo-'));
-		onTestFinished(() => {
-			rmSync(directory, { recursive: true });
-		});
-		expect(tagsStarting(directory, '')).toMatch(/^Git can't read the repository here\./v);
+		expect(tagsStarting(temporaryDirectory(), '')).toMatch(
+			/^Git can't read the repository here\./v,
+		);
 	});
 });
 

@@ -149,8 +149,13 @@ manifestVersion('{ "version": "0.1.0" }'); // '0.1.0'
 ```
 */
 export function manifestVersion(manifest: string): string {
-	const { version } = JSON.parse(manifest) as { readonly version?: unknown };
-	return typeof version === 'string' ? version : '';
+	return manifestField(manifest, 'version');
+}
+
+// Reads a field that holds text from a package.json's text, or nothing (`''`) when it doesn't.
+function manifestField(manifest: string, field: 'name' | 'version'): string {
+	const value = (JSON.parse(manifest) as Readonly<Record<string, unknown>>)[field];
+	return typeof value === 'string' ? value : '';
 }
 
 /**
@@ -178,10 +183,7 @@ packageName('.'); // 'polled-answer'
 ```
 */
 export function packageName(directory: string): string {
-	const { name } = JSON.parse(readText(path.join(directory, 'package.json'))) as {
-		readonly name?: unknown;
-	};
-	return typeof name === 'string' ? name : '';
+	return manifestField(readText(path.join(directory, 'package.json')), 'name');
 }
 
 /**
