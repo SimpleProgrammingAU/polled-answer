@@ -152,10 +152,8 @@ describe('countChances', () => {
 		['more options', smallPoll.options + 1, 0, sampleSizes.large],
 		['as many ballots as a small poll has', 10, smallPoll.ballots, sampleSizes.small],
 		['more ballots', 10, smallPoll.ballots + 10, sampleSizes.large],
-	])('sizes its sample for a poll with %s', (_, optionCount, ballotCount, lotOrders) => {
-		const ballots = Array.from({ length: ballotCount }, (__, index) => [
-			String(index % optionCount),
-		]);
+	])('sizes its sample for a poll with %s', (_, optionCount, size, lotOrders) => {
+		const ballots = Array.from({ length: size }, (__, index) => [String(index % optionCount)]);
 		const input = { rules: instantRunoff, options: named(optionCount), ballots };
 		expect(countChances(input)).toMatchObject({ value: { exact: false, lotOrders } });
 	});
