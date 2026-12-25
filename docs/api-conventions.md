@@ -17,7 +17,7 @@ How Polled Answer's HTTP API is shaped. Every route follows these, and `packages
 ## Resources and fields
 
 - Paths use plural nouns in kebab-case, such as `/v1/polls/{pollId}/ballots`. An action that isn't simply creating, reading, updating or deleting a resource is a `POST` that creates a record of it, such as `POST /v1/polls/{pollId}/amendments`.
-- A route that only works something out, and keeps nothing, is a `POST` named for what it works out, such as the sandbox's `POST /v1/tally`, which counts the ballots it's given, and `POST /v1/compare`, which counts them under each of several rules. It creates nothing, so it answers 200, not 201.
+- A route that only works something out, and keeps nothing, is a `POST` named for what it works out, such as the sandbox's `POST /v1/tally`, which counts the ballots it's given, `POST /v1/compare`, which counts them under each of several rules, and `POST /v1/chances`, which counts them under many lot orders. It creates nothing, so it answers 200, not 201.
 - JSON fields are camelCase.
 - IDs are opaque strings. Clients never parse them.
 - A `url` is for a person to open, such as the page that explains a voting method's family, or a source. Where one leads can change in any release, and that isn't a breaking change. So clients take it from the answer, and never build one, parse one or use one as an identifier.
@@ -89,6 +89,7 @@ Every request has limits, so that none can cost the server more than a known amo
 
 - A body that's too large is a 413, and anything else over a limit is an `invalid_request` that says where. The OpenAPI document gives each limit in its schemas, but the body's size, which the routes' descriptions give, and its nesting.
 - From 1.0.0, raising a limit is an additive change, and lowering one is a breaking change.
+- `POST /v1/chances` counts under 1,000 lot orders for a poll of up to 20 options and 1,000 ballots, and 100 for a larger one, when it can't work the chances out exactly. It can, unless some count turns on the order of so many options that they have more orders than that. Six options have 720 orders, and seven have 5,040. So its slowest request takes a few seconds, as the slowest comparison does, however many ways its ties could go. The numbers can change in any release, since the answer gives how many it tried.
 - A request has 30 seconds to arrive, headers and body, or it's a 408, within 5 seconds of running out of time. A connection on which nothing is sent or received for 2 minutes is closed, so that nobody can make the API hold answers they never read.
 - Bodies are read one at a time, and addresses with bodies waiting take turns, since nothing else can run while one is read. So many large bodies at once don't hold up a request with a small one, or with none, such as `/health`.
 - The sandbox counts in two worker threads, so that the API goes on answering everyone else, and 60 more counts can wait, which leaves room for a whole class to ask at the same moment. While both workers are busy, addresses take turns, so that one that asks for many counts doesn't hold up the rest. Once the queue is full, a count is an `unavailable`, unless its address has fewer waiting than another: then the address with the most loses the last it asked for instead. A count stopped after 10 seconds, or for needing more than 256 MB, is an `unavailable` too.
