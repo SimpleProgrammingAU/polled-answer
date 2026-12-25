@@ -23,19 +23,19 @@ const { repository } = JSON.parse(readText(path.join(root, 'package.json'))) as 
 };
 const main = `${repository.url.replace(/^git\+/v, '').replace(/\.git$/v, '')}/blob/main/`;
 
-// The headings of each page whose sections links lead to, so that a page is parsed once for all of its sections.
-const parsedPages = new Map<string, PageHeading[]>();
+// The headings of each page that a link names a section of, by its file, so that each is parsed once.
+const headingsByFile = new Map<string, PageHeading[]>();
 
-// The heading that a link leads to in this checkout: its section's, or its page's title when it names no section. A title is its page's first line, so only that line is parsed. Parsing every spec version whole took this test past Vitest's 5 seconds on Windows.
+// The heading that a link leads to in this checkout: its section's, or its page's title when it names no section. For a title, only the page's first line is parsed, so a page with anything above its title has none here. Parsing every spec version whole took the test of the links, below, past Vitest's 5 seconds on Windows.
 function headingAt(url: string): string | undefined {
 	expect(url.startsWith(main), `${url} isn't in ${main}`).toBe(true);
 	const [file = '', id] = url.slice(main.length).split('#', 2);
 	const page = readText(path.join(root, file));
 	if (id === undefined) {
-		const [firstLine = ''] = page.split('\n', 1);
+		const [firstLine = ''] = page.split(/\r?\n/v, 1);
 		return headingsIn(parseMarkdown(firstLine, file))[0]?.text;
 	}
-	const headings = parsedPages.getOrInsertComputed(file, () =>
+	const headings = headingsByFile.getOrInsertComputed(file, () =>
 		headingsIn(parseMarkdown(page, file)),
 	);
 	return headings.find((heading) => heading.id === id)?.text;
