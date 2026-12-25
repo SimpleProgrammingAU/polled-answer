@@ -20,6 +20,7 @@ How Polled Answer's HTTP API is shaped. Every route follows these, and `packages
 - A route that only works something out, and keeps nothing, is a `POST` named for what it works out, such as the sandbox's `POST /v1/tally`, which counts the ballots it's given, and `POST /v1/compare`, which counts them under each of several rules. It creates nothing, so it answers 200, not 201.
 - JSON fields are camelCase.
 - IDs are opaque strings. Clients never parse them.
+- A `url` is for a person to open, such as the page that explains a voting method's family, or a source. Where one leads can change in any release, and that isn't a breaking change. So clients take it from the answer, and never build one, parse one or use one as an identifier.
 - Times are [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) strings in UTC, such as `2026-10-17T00:58:13Z`.
 - Numbers are integers within JavaScript's safe range. Anything else, such as a fraction or a larger count, is a string in the format its schema gives, so no number is ever a float ([ADR 0003](adr/0003-exact-arithmetic-in-counting.md), [ADR 0006](adr/0006-canonical-json-records.md)).
 - `null` means a value is known to be empty, such as `nextCursor` on the last page. A field that doesn't apply is left out.

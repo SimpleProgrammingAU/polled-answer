@@ -2,6 +2,10 @@
 
 Changes to the API, by `info.version`. Before 1.0.0, a breaking change can land in `/v1` and is listed here ([API conventions](../../docs/api-conventions.md#paths-and-versions)).
 
+## Unreleased
+
+- `GET /v1/methods` gives each family, ballot type, voting criterion and spec version a `url`, the page or section on GitHub where a person can read about it.
+
 ## 0.2.0
 
 - `GET /v1/methods` lists every voting method Polled Answer describes, in order of their identifiers, where the list was always empty. Each has its method family, its ballot type, whether it elects one or several, whether it's proportional, the voting criteria it passes and fails, with their sources, and its spec versions. Each spec version says whether the engine counts it, which parameters a poll sets and which values it fixes.

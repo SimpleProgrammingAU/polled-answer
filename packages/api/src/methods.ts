@@ -36,7 +36,7 @@ export const methods: FastifyPluginCallbackTypebox = (app, _options, done) => {
 			schema: {
 				summary: 'List the voting methods',
 				description:
-					"The method catalogue: every voting method Polled Answer describes, with its method family, its ballot type, the voting criteria it passes and fails, and its spec versions. A spec version that the engine counts can be given to the sandbox, with the `parameters` it lists. A voting method with no spec version yet is listed too. In order of the voting methods' identifiers, by character code.",
+					"The method catalogue: every voting method Polled Answer describes, with its method family, its ballot type, the voting criteria it passes and fails, and its spec versions, each with a `url` where a person can read about it. A spec version that the engine counts can be given to the sandbox, with the `parameters` it lists. A voting method with no spec version yet is listed too. In order of the voting methods' identifiers, by character code.",
 				querystring: PageQuery,
 				response: { 200: pageOf(VotingMethod, 'One page of voting methods.') },
 			},
