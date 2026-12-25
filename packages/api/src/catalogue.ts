@@ -21,14 +21,20 @@ function named(what: string, description: string) {
 			id: Type.String({ description: `The ${what}'s identifier.` }),
 			/** Its name. */
 			name: Type.String({ description: `The ${what}'s name, for a person to read.` }),
-			/** Where to read about it. */
+			/**
+			Where to read about it.
+			@since 0.3.0
+			*/
 			url: Type.String({ description: `Where to read about the ${what}.` }),
 		},
 		{ description },
 	);
 }
 
-/** A work that supports a claim, written out, and where in it. */
+/**
+A work that supports a claim, written out, and where in it.
+@since 0.2.0
+*/
 export const Source = Type.Object(
 	{
 		/** The reference's identifier. */
@@ -52,16 +58,25 @@ export const Source = Type.Object(
 	{ $id: 'Source', description: 'A work that supports a claim, and where in it.' },
 );
 
-/** A value {@link Source} accepts. */
+/**
+A value {@link Source} accepts.
+@since 0.2.0
+*/
 export type Source = Static<typeof Source>;
 
-/** A reference to the shared {@link Source}. */
+/**
+A reference to the shared {@link Source}.
+@since 0.2.0
+*/
 export const sourceReference = Type.Unsafe<Source>(Type.Ref('Source'));
 
 // The works that support a claim: at least one.
 const sources = Type.Array(sourceReference, { description: 'The works that say so.' });
 
-/** Whether a voting method passes a voting criterion, and who says so. */
+/**
+Whether a voting method passes a voting criterion, and who says so.
+@since 0.2.0
+*/
 export const ListedCriterion = Type.Object(
 	{
 		/** The voting criterion. */
@@ -76,7 +91,10 @@ export const ListedCriterion = Type.Object(
 	{ description: 'Whether the voting method passes a voting criterion.' },
 );
 
-/** Whether a voting method that elects several is proportional, and who says so. */
+/**
+Whether a voting method that elects several is proportional, and who says so.
+@since 0.2.0
+*/
 export const ListedProportionality = Type.Object(
 	{
 		/** Whether it's proportional. */
@@ -90,7 +108,10 @@ export const ListedProportionality = Type.Object(
 	{ description: "Whether it's proportional. Left out for a voting method that elects one." },
 );
 
-/** A parameter that a poll sets. */
+/**
+A parameter that a poll sets.
+@since 0.2.0
+*/
 export const PollParameter = Type.Object(
 	{
 		/** Its identifier, which is its name in a poll's rules. */
@@ -115,7 +136,10 @@ const FixedParameters = Type.Record(Type.String(), Type.Unknown(), {
 		"The values it fixes some of its ballot type's parameters at, by the parameter's identifier, in the form a poll's value takes. A poll's rules don't hold these. Left out when it fixes none.",
 });
 
-/** A spec version of a voting method. */
+/**
+A spec version of a voting method.
+@since 0.2.0
+*/
 export const ListedSpecVersion = Type.Object(
 	{
 		/** Its number, from 1. */
@@ -127,7 +151,10 @@ export const ListedSpecVersion = Type.Object(
 			description:
 				"Whether the engine counts it, so that the sandbox takes it in a poll's rules.",
 		}),
-		/** Where to read it. */
+		/**
+		Where to read it.
+		@since 0.3.0
+		*/
 		url: Type.String({ description: 'Where to read it.' }),
 		/** The parameters a poll sets: its ballot type's, less those the spec version fixes, then the spec version's own. */
 		parameters: Type.Array(PollParameter, {
@@ -140,10 +167,16 @@ export const ListedSpecVersion = Type.Object(
 	{ description: 'A spec version, which says exactly how the voting method counts.' },
 );
 
-/** A value {@link ListedSpecVersion} accepts. */
+/**
+A value {@link ListedSpecVersion} accepts.
+@since 0.2.0
+*/
 export type ListedSpecVersion = Static<typeof ListedSpecVersion>;
 
-/** A voting method, as the method catalogue lists it. */
+/**
+A voting method, as the method catalogue lists it.
+@since 0.2.0
+*/
 export const VotingMethod = Type.Object(
 	{
 		/** Its identifier. */
@@ -178,13 +211,22 @@ export const VotingMethod = Type.Object(
 	{ description: 'A voting method.' },
 );
 
-/** A value {@link VotingMethod} accepts. */
+/**
+A value {@link VotingMethod} accepts.
+@since 0.2.0
+*/
 export type VotingMethod = Static<typeof VotingMethod>;
 
-/** A spec version in `catalogue.json`, which doesn't say whether the engine counts it. */
+/**
+A spec version in `catalogue.json`, which doesn't say whether the engine counts it.
+@since 0.2.0
+*/
 export type CatalogueSpecVersion = Omit<ListedSpecVersion, 'counted'>;
 
-/** A voting method in `catalogue.json`. */
+/**
+A voting method in `catalogue.json`.
+@since 0.2.0
+*/
 export type CatalogueMethod = Omit<VotingMethod, 'specVersions'> & {
 	/** Its spec versions, the oldest first. */
 	readonly specVersions: readonly CatalogueSpecVersion[];
@@ -202,6 +244,7 @@ const method: CatalogueMethod = { id: 'plurality', name: 'Plurality', family: { 
 const [listed] = votingMethodsCounted([method], []);
 const isCounted = listed?.specVersions[0]?.counted; // false
 ```
+@since 0.2.0
 */
 export function votingMethodsCounted(
 	catalogue: readonly CatalogueMethod[],

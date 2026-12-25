@@ -17,6 +17,7 @@ import { count } from '@polledanswer/engine';
 const { result } = count({ rules: { method: 'plurality', specVersion: 1, parameters: {} }, options: ['alice', 'bob'], ballots: ['bob', 'alice', 'bob'], lotOrder: ['alice', 'bob'] });
 const { elected } = result; // ['bob']
 ```
+@since 0.1.0
 */
 export const plurality1: SpecVersion<PluralityRules> = {
 	ballotType: 'single-choice',

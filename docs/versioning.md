@@ -23,6 +23,7 @@ A package's API is what its users rely on. For `api`, that's its HTTP contract: 
 
 - A package release that changes the package's API, whether or not it breaks it, raises the minor version, as from 0.1.0 to 0.2.0. A fix that changes the API, such as one that accepts less than before, counts as a change to it.
 - One that only fixes bugs without changing the API, or leaves the API as it was, raises the patch version, as from 0.2.0 to 0.2.1.
+- An export's doc comment says which version added it, as `@since 0.2.0`. That's a record, not a promise to keep it.
 
 **From 1.0.0:**
 

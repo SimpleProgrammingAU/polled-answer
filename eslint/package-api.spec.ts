@@ -490,14 +490,14 @@ function itAgrees(code: string, expected: readonly string[]): void {
 					languageOptions: { parser: ts.parser },
 					plugins: { local: { rules: { 'version-tags': versionTags } } },
 					rules: {
-						'local/version-tags': ['error', { version: '0.1.0', hasUnreleased: true }],
+						'local/version-tags': ['error', { version: '0.0.0', hasUnreleased: true }],
 					},
 				},
 			],
 			'fixture.ts',
 		);
-		// Below 1.0.0 every version tag is reported: on the API as too early, and elsewhere as out of
-		// place.
+		// Before a package's first release every version tag is reported, on the API as too early and
+		// elsewhere as out of place, and no export needs one.
 		const linesOf = (messageId: string): Set<number> => {
 			const reported = messages.filter((message) => message.messageId === messageId);
 			return new Set(reported.map(({ line }) => line));

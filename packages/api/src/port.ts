@@ -10,6 +10,7 @@ The port to listen on: `PORT`, or 3000 when it's unset or blank. `0` asks the sy
 ```ts
 portFrom({ PORT: '8080' }); // 8080
 ```
+@since 0.1.0
 */
 export function portFrom(environment: Readonly<Record<string, string | undefined>>): number {
 	const value = environment.PORT?.trim() ?? '';

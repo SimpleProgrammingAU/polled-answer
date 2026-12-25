@@ -20,7 +20,10 @@ import { sampleSizes, smallPoll } from './limits.ts';
 import { sampleLotOrders } from './lot-order.ts';
 import type { Rules } from './sandbox.ts';
 
-/** Why a count was refused, as an `invalid_request` gives it. */
+/**
+Why a count was refused, as an `invalid_request` gives it.
+@since 0.2.0
+*/
 export interface Refusal {
 	/** What was wrong, for a person to read. It quotes nothing from the request, since it's logged. */
 	readonly message: string;
@@ -31,6 +34,7 @@ export interface Refusal {
 /**
 An attempt at a count: what it gives, or why it was refused.
 @typeParam Value - What it gives when nothing refuses it.
+@since 0.2.0
 */
 export type Attempt<Value> =
 	| {
@@ -42,7 +46,10 @@ export type Attempt<Value> =
 			readonly refusal: Refusal;
 	  };
 
-/** What every count of one request shares: all of the engine's input but the rules. */
+/**
+What every count of one request shares: all of the engine's input but the rules.
+@since 0.2.0
+*/
 export interface SharedInput {
 	/** The options to elect from. */
 	readonly options: readonly string[];
@@ -52,22 +59,34 @@ export interface SharedInput {
 	readonly lotOrder: readonly string[];
 }
 
-/** What `POST /tally` counts. */
+/**
+What `POST /tally` counts.
+@since 0.2.0
+*/
 export interface OneCount extends SharedInput {
 	/** The rules to count under. */
 	readonly rules: Rules;
 }
 
-/** What `POST /chances` counts, under as many lot orders as it takes. */
+/**
+What `POST /chances` counts, under as many lot orders as it takes.
+@since 0.3.0
+*/
 export type ChancesCount = Omit<OneCount, 'lotOrder'>;
 
-/** What `POST /compare` counts. */
+/**
+What `POST /compare` counts.
+@since 0.2.0
+*/
 export interface EachCount extends SharedInput {
 	/** The rules to count under, one count for each. */
 	readonly rules: readonly Rules[];
 }
 
-/** One count of several, under one of the request's sets of rules. */
+/**
+One count of several, under one of the request's sets of rules.
+@since 0.2.0
+*/
 export interface CountUnder {
 	/** The voting method counted under. */
 	readonly method: string;
@@ -92,6 +111,7 @@ import { InvalidInputError } from '@polledanswer/engine';
 const refused = new InvalidInputError({ path: '/rules/specVersion', message: 'The engine counts no spec version 2 of borda.' });
 const { details } = refusalOf(refused, '/rules/1'); // [{ path: '/body/rules/1/specVersion', message: 'The engine counts no spec version 2 of borda.' }]
 ```
+@since 0.2.0
 */
 export function refusalOf(error: unknown, rulesAt = engineRules): Refusal {
 	if (error instanceof InvalidBallotError) {
@@ -121,6 +141,7 @@ Counts the ballots under one set of rules.
 const attempt = countOnce({ rules: { method: 'plurality', specVersion: 1, parameters: {} }, options: ['alice', 'bob'], ballots: ['bob'], lotOrder: ['alice', 'bob'] });
 const elected = 'value' in attempt ? attempt.value.result.elected : []; // ['bob']
 ```
+@since 0.2.0
 */
 export function countOnce(input: OneCount): Attempt<Count> {
 	try {
@@ -141,6 +162,7 @@ const rules = { method: 'approval', specVersion: 1, parameters: { marked: { min:
 const attempt = countEach({ rules: [rules, { ...rules, parameters: { marked: { min: 1, max: 'all' } } }], options: ['alice', 'bob'], ballots: [['alice', 'bob'], ['bob']], lotOrder: ['alice', 'bob'] });
 const counted = 'value' in attempt ? attempt.value.map(({ attempt: each }) => 'value' in each) : []; // [false, true]
 ```
+@since 0.2.0
 */
 export function countEach({ rules, ...shared }: EachCount): Attempt<readonly CountUnder[]> {
 	const counts: CountUnder[] = [];
@@ -170,6 +192,7 @@ Works out each option's chance: the share of all possible lot orders under which
 const attempt = countChances({ rules: { method: 'plurality', specVersion: 1, parameters: {} }, options: ['alice', 'bob', 'carol'], ballots: ['alice', 'bob'] });
 const chances = 'value' in attempt ? attempt.value.chances : {}; // { alice: '1/2', bob: '1/2', carol: '0/1' }
 ```
+@since 0.3.0
 */
 export function countChances({ rules, options, ballots }: ChancesCount): Attempt<Chances> {
 	const isSmall = options.length <= smallPoll.options && ballots.length <= smallPoll.ballots;
@@ -181,12 +204,18 @@ export function countChances({ rules, options, ballots }: ChancesCount): Attempt
 	}
 }
 
-/** What the sandbox's workers can do, by the name their pool asks for it with. */
+/**
+What the sandbox's workers can do, by the name their pool asks for it with.
+@since 0.2.0
+*/
 export const countingTasks = {
 	/** What `POST /tally` asks for. */
 	countOnce,
 	/** What `POST /compare` asks for. */
 	countEach,
-	/** What `POST /chances` asks for. */
+	/**
+	What `POST /chances` asks for.
+	@since 0.3.0
+	*/
 	countChances,
 } as const;

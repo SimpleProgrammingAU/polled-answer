@@ -54,7 +54,10 @@ export { countedSpecVersions, type CountedSpecVersion } from './spec-versions.ts
 export { InvalidBallotError, type InvalidBallotOptions } from './invalid-ballot.ts';
 export { InvalidInputError, type InvalidInputOptions } from './invalid-input.ts';
 
-/** A count: the result it gives, and the trace that explains it step by step. */
+/**
+A count: the result it gives, and the trace that explains it step by step.
+@since 0.1.0
+*/
 export interface Count {
 	/** The options elected, and the engine version that counted them. */
 	readonly result: Result;
@@ -78,6 +81,7 @@ ballot, as {@link checkBallot} does, and fails on the first that's invalid rathe
 const { result } = count({ rules: { method: 'plurality', specVersion: 1, parameters: {} }, options: ['alice', 'bob', 'carol'], ballots: ['carol', 'alice', 'carol'], lotOrder: ['bob', 'alice', 'carol'] });
 const { elected } = result; // ['carol']
 ```
+@since 0.1.0
 */
 export function count<R extends Rules>(input: CountInput<R>): Count {
 	const { rules, options, ballots, lotOrder } = input;
@@ -108,6 +112,7 @@ parsing drops, is the parser's to refuse.
 ```ts
 const problems = checkBallot({ rules: { method: 'score', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, scale: { min: 0, max: 5 } } }, options: ['alice', 'bob'], ballot: { alice: 6 } }); // [{ rule: 'score', path: '/alice', message: '"alice"\'s score, 6, is above the scale, which ends at 5.' }]
 ```
+@since 0.1.0
 */
 export function checkBallot({ rules, options, ballot }: BallotInput): readonly BallotProblem[] {
 	checkOptions(options);

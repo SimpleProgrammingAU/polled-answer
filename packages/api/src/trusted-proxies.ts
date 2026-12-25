@@ -35,6 +35,7 @@ The proxies whose `X-Forwarded-For` the API believes, for Fastify's `trustProxy`
 ```ts
 trustedProxiesFrom({ TRUSTED_PROXIES: '172.18.0.0/16, ::1' }); // ['172.18.0.0/16', '::1']
 ```
+@since 0.2.0
 */
 export function trustedProxiesFrom(
 	environment: Readonly<Record<string, string | undefined>>,

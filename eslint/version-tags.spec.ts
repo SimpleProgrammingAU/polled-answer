@@ -56,22 +56,56 @@ const exportKinds = [
 	['a default export', 'export default function double(): number { return 2; }'],
 ];
 
-describe('version-tags below 1.0.0', () => {
-	it('accepts doc comments without version tags', () => {
-		expect(messageIds('0.1.0', '/** Doubles. */', 'export const double = 2;')).toEqual([]);
+describe("version-tags before a package's first release", () => {
+	it('needs no @since on an export', () => {
+		expect(messageIds('0.0.0', 'export const triple = 3;')).toEqual([]);
+		expect(messageIds('0.0.0', '/** Doubles. */', 'export const double = 2;')).toEqual([]);
 	});
 
-	it.each(['@since 0.1.0', '@deprecated Use triple instead.'])(
-		'rejects %s on an export',
-		(tag) => {
-			expect(
-				messageIds('0.1.0', '/**', 'Doubles.', tag, '*/', 'export const double = 2;'),
-			).toEqual(['beforeOne']);
-		},
-	);
+	it.each([
+		['@since 0.0.0', 'neverReleased'],
+		['@since Unreleased', 'neverReleased'],
+		['@deprecated Use triple instead.', 'beforeOne'],
+	])('rejects %s on an export', (tag, expected) => {
+		expect(
+			messageIds('0.0.0', '/**', 'Doubles.', tag, '*/', 'export const double = 2;'),
+		).toEqual([expected]);
+	});
+});
 
-	it('needs no @since on an export', () => {
-		expect(messageIds('0.9.9', 'export const double = 2;')).toEqual([]);
+describe("version-tags from a package's first release to 1.0.0", () => {
+	it.each(['0.0.1', '0.1.0', '0.9.9'])('needs @since on an export at %s', (version) => {
+		expect(messageIds(version, 'export const triple = 3;')).toEqual(['missingSince']);
+		expect(messageIds(version, '/** Doubles. */', 'export const double = 2;')).toEqual([
+			'missingSince',
+		]);
+	});
+
+	it.each(['0.1.0', 'Unreleased'])('accepts @since %s', (since) => {
+		expect(
+			messageIds(
+				'0.1.0',
+				'/**',
+				'Doubles.',
+				`@since ${since}`,
+				'*/',
+				'export const double = 2;',
+			),
+		).toEqual([]);
+	});
+
+	it('rejects @deprecated, which starts at 1.0.0', () => {
+		expect(
+			messageIds(
+				'0.9.9',
+				'/**',
+				'Doubles.',
+				'@deprecated Use triple instead.',
+				'@since 0.1.0',
+				'*/',
+				'export const double = 2;',
+			),
+		).toEqual(['beforeOne']);
 	});
 });
 
@@ -394,9 +428,9 @@ describe('version-tags on a repeated tag', () => {
 	});
 
 	it.each([
-		['below 1.0.0', '0.9.0', 'export const double = 2;', 'beforeOne'],
+		['before the first release', '0.0.0', 'export const double = 2;', 'neverReleased'],
 		['outside the API', '1.2.0', 'const double = 2;', 'notApi'],
-	])('says only what each needs %s, where both must go', (_where, version, code, expected) => {
+	])('reports each of two @since %s, where both must go', (_where, version, code, expected) => {
 		expect(
 			messageIds(version, '/**', 'Doubles.', '@since 1.0.0', '@since 1.1.0', '*/', code),
 		).toEqual([expected, expected]);
@@ -716,19 +750,6 @@ describe('version-tags on what the next package release adds', () => {
 			expect(message?.message).toContain('or `Unreleased` until a package release adds');
 		},
 	);
-
-	it('rejects @since Unreleased below 1.0.0', () => {
-		expect(
-			messageIds(
-				'0.9.0',
-				'/**',
-				'Doubles.',
-				'@since Unreleased',
-				'*/',
-				'export const a = 2;',
-			),
-		).toEqual(['beforeOne']);
-	});
 
 	it('suggests @since Unreleased for a version newer than the package', () => {
 		const [message] = unreleasedExport(waiting, '1.3.0');

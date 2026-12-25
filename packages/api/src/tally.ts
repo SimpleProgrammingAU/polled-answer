@@ -62,6 +62,7 @@ app.addSchema({ $id: 'Rules', type: 'object' });
 app.addSchema({ $id: 'Ballot', type: ['string', 'array', 'object'] });
 await app.register(tally, { prefix: '/v1', counter: () => Promise.reject(new Error('Nothing counts here.')) });
 ```
+@since 0.2.0
 */
 export const tally: FastifyPluginCallbackTypebox<SandboxOptions> = (app, { counter }, done) => {
 	app.post(

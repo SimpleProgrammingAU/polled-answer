@@ -6,6 +6,7 @@ import type { Rule } from 'eslint';
 import {
 	compareVersions,
 	exactVersion,
+	isReleased,
 	releaseVersion,
 	unreleased,
 	type Version,
@@ -77,9 +78,10 @@ function sinceText(since: Since): string {
 }
 
 /**
-Gates `@since` and `@deprecated` on the package's version (CONTRIBUTING.md, "Doc comments"). Either
-tag may only document the package's API, as `package-api.ts` selects it. Below 1.0.0 neither may
-appear. From 1.0.0 every exported declaration carries `@since X.Y.Z`, no newer than the package, or
+Gates `@since` and `@deprecated` on the package's version (CONTRIBUTING.md, "Versions"). Either tag
+may only document the package's API, as `package-api.ts` selects it. `@since` starts with the
+package's first release, so a package at 0.0.0 has none, and `@deprecated` starts at 1.0.0. From its
+first release every exported declaration carries `@since X.Y.Z`, no newer than the package, or
 `@since Unreleased` for the next package release. `Unreleased` is newer than every version, and is
 allowed only while the package's changelog has an `## Unreleased` section, which a package release
 renames. A member's own `@since` is newer than the one it would have from the nearest export or
@@ -113,8 +115,10 @@ export const versionTags: Rule.RuleModule = {
 			invalidVersion:
 				'Give the package a version written `X.Y.Z` in its package.json, so `@since` and `@deprecated` can be checked. It has {{version}}.',
 			notApi: '`@{{tag}}` documents the package\'s API (CONTRIBUTING.md, "Doc comments"), so it belongs only on what\'s listed there.',
+			neverReleased:
+				'The package is at {{version}}, so it has never been released, and `@since` starts with its first package release. Leave it out until then.',
 			beforeOne:
-				'The package is at {{version}}, and `@{{tag}}` starts at 1.0.0. Until then, change or delete code rather than marking it.',
+				'The package is at {{version}}, and `@deprecated` starts at 1.0.0. Until then, change or delete code rather than marking it.',
 			missingSince:
 				"Give each exported declaration `@since X.Y.Z`, the version that added it. Until a package release adds it, write `@since Unreleased`, and list the change under the changelog's `## Unreleased`. The package is at {{version}}.",
 			invalidSince:
@@ -147,6 +151,7 @@ export const versionTags: Rule.RuleModule = {
 				},
 			};
 		}
+		const hasSince = isReleased(version);
 		const isStable = version[0] >= 1;
 		const api = new Map<DocumentationComment, ApiComment>();
 		// Each exported function's `@since`, by name, which its later overload signatures go by.
@@ -181,7 +186,7 @@ export const versionTags: Rule.RuleModule = {
 
 		/**
 		Records an export statement's doc comment as the package's API, and reports one with no doc
-		comment from 1.0.0, since it needs `@since`. An overloaded function is documented on its first
+		comment once the package has been released, since it needs `@since`. An overloaded function is documented on its first
 		signature, and each later one is a member of it.
 		@param statement - The `export`, which the doc comment sits above.
 		*/
@@ -197,7 +202,7 @@ export const versionTags: Rule.RuleModule = {
 			}
 			if (comment !== undefined) {
 				api.set(comment, { kind: 'declaration' });
-			} else if (isStable) {
+			} else if (hasSince) {
 				context.report({
 					node: statement,
 					messageId: 'missingSince',
@@ -232,7 +237,9 @@ export const versionTags: Rule.RuleModule = {
 				const since = readSince(tag.text);
 				if (role === undefined) {
 					report('notApi');
-				} else if (!isStable) {
+				} else if (!hasSince && tag.name === 'since') {
+					report('neverReleased');
+				} else if (!isStable && tag.name === 'deprecated') {
 					report('beforeOne');
 				} else if (isRepeated) {
 					report('repeatedTag');
@@ -254,7 +261,7 @@ export const versionTags: Rule.RuleModule = {
 				}
 			}
 			if (
-				isStable &&
+				hasSince &&
 				role?.kind === 'declaration' &&
 				tags.every((tag) => tag.name !== 'since')
 			) {

@@ -17,6 +17,7 @@ Each option's head-to-head count over each other option: by the first option's i
 the second's, how many ballots rank the first above the second. Every ordered pair of two different
 options is there, in the poll's order.
 @typeParam N - What each count is: an `Integer`, as a count works them out, or any `bigint`.
+@since 0.1.0
 */
 export type HeadToHeadCounts<N extends bigint = Integer> = ReadonlyMap<
 	OptionIdentifier,
@@ -27,6 +28,7 @@ export type HeadToHeadCounts<N extends bigint = Integer> = ReadonlyMap<
 A defeat: one option beating another, since its head-to-head count over the other is greater than
 the other's over it.
 @typeParam N - What each count is: an `Integer`, as a count works them out, or any `bigint`.
+@since 0.1.0
 */
 export interface Defeat<N extends bigint = Integer> {
 	/** The option that beats the other. */
@@ -53,6 +55,7 @@ the ballots as valid, and doesn't check them again.
 ```ts
 const counts = countHeadToHead(['alice', 'bob', 'carol'], [{ ballot: ['alice'], size: 2n }, { ballot: [['bob', 'carol'], 'alice'], size: 1n }]); // new Map([['alice', new Map([['bob', 2n], ['carol', 2n]])], ['bob', new Map([['alice', 1n], ['carol', 0n]])], ['carol', new Map([['alice', 1n], ['bob', 0n]])]])
 ```
+@since 0.1.0
 */
 export function countHeadToHead(
 	options: readonly OptionIdentifier[],
@@ -94,6 +97,7 @@ to list them. They're only written, so any `bigint`s do.
 ```ts
 headToHeadCountsComputed(new Map([['alice', new Map([['bob', 2n]])], ['bob', new Map([['alice', 1n]])]])); // { type: 'HeadToHeadCountsComputed', headToHeadCounts: { alice: { bob: '2' }, bob: { alice: '1' } } }
 ```
+@since 0.1.0
 */
 export function headToHeadCountsComputed(
 	counts: HeadToHeadCounts<bigint>,
@@ -115,6 +119,7 @@ than the other's over it. Two options whose counts over each other are equal giv
 ```ts
 defeatsIn(new Map([['alice', new Map([['bob', 2n], ['carol', 1n]])], ['bob', new Map([['alice', 1n], ['carol', 0n]])], ['carol', new Map([['alice', 1n], ['bob', 3n]])]])); // [{ winner: 'alice', loser: 'bob', winnerCount: 2n, loserCount: 1n }, { winner: 'carol', loser: 'bob', winnerCount: 3n, loserCount: 0n }]
 ```
+@since 0.1.0
 */
 export function defeatsIn<N extends bigint>(counts: HeadToHeadCounts<N>): Defeat<N>[] {
 	const defeats: Defeat<N>[] = [];

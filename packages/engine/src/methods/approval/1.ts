@@ -17,6 +17,7 @@ import { count } from '@polledanswer/engine';
 const { result } = count({ rules: { method: 'approval', specVersion: 1, parameters: { marked: { min: 1, max: 'all' } } }, options: ['alice', 'bob', 'carol'], ballots: [['alice', 'bob'], ['bob'], ['carol']], lotOrder: ['carol', 'alice', 'bob'] });
 const { elected } = result; // ['bob']
 ```
+@since 0.1.0
 */
 export const approval1: SpecVersion<ApprovalRules> = {
 	ballotType: 'multi-choice',

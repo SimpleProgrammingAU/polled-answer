@@ -255,7 +255,10 @@ function parseJson(text: string, done: Parsed): void {
 	done(null, value);
 }
 
-/** What {@link jsonBodies} takes when it's registered. */
+/**
+What {@link jsonBodies} takes when it's registered.
+@since 0.2.0
+*/
 export interface JsonBodiesOptions {
 	/** Says whom a request is from. While bodies wait to be read, they take turns. By default, every request is from the same one. */
 	readonly addressOf?: (request: FastifyRequest) => string;
@@ -269,6 +272,7 @@ import Fastify from 'fastify';
 const app = Fastify();
 await app.register(jsonBodies);
 ```
+@since 0.2.0
 */
 export const jsonBodies = fastifyPlugin<JsonBodiesOptions>(
 	(app, { addressOf = () => '' }, done) => {

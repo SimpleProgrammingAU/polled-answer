@@ -7,10 +7,16 @@ import { Worker, type MessagePort } from 'node:worker_threads';
 
 import { FairQueue } from './fair-queue.ts';
 
-/** What a pool's workers can do: functions, by name, that each take and give what `postMessage` can copy, such as plain data. */
+/**
+What a pool's workers can do: functions, by name, that each take and give what `postMessage` can copy, such as plain data.
+@since 0.2.0
+*/
 export type Tasks = Readonly<Record<string, (input: never) => unknown>>;
 
-/** How much a pool does at once, and how much each piece of work may use. */
+/**
+How much a pool does at once, and how much each piece of work may use.
+@since 0.2.0
+*/
 export interface PoolLimits {
 	/** How many workers run at once. */
 	readonly workers: number;
@@ -30,6 +36,7 @@ Why a pool didn't finish a piece of work, apart from an error of the work's own:
 - `abandoned`: whoever asked for the work gave up while it waited.
 - `time`: it ran for too long, and was stopped.
 - `memory`: it needed too much memory, and was stopped.
+@since 0.2.0
 */
 export type PoolFailure = 'full' | 'closing' | 'abandoned' | 'time' | 'memory';
 
@@ -47,6 +54,7 @@ What a pool throws when it doesn't finish a piece of work, for a reason that isn
 ```ts
 const { reason } = new PoolError('full'); // 'full'
 ```
+@since 0.2.0
 */
 export class PoolError extends Error {
 	/** Always `PoolError`, so that logs name the class. */
@@ -65,7 +73,10 @@ export class PoolError extends Error {
 	}
 }
 
-/** What a pool tells whoever asked for a piece of work, and what it listens to while the work waits. */
+/**
+What a pool tells whoever asked for a piece of work, and what it listens to while the work waits.
+@since 0.2.0
+*/
 export interface Turn {
 	/** Whom the work is for. While every worker is busy, they take turns with everyone else who has work waiting, so that nobody's holds up the rest. By default, work is all for the same one. */
 	readonly owner?: string;
@@ -143,6 +154,7 @@ if (parentPort !== null) {
 	serveTasks(parentPort, { double: (input: number) => input * 2 });
 }
 ```
+@since 0.2.0
 */
 export function serveTasks(port: MessagePort, tasks: Tasks): void {
 	port.on('message', (asked: Asked) => {
@@ -163,6 +175,7 @@ const pool = new WorkerPool<{ readonly double: (input: number) => number }>(new 
 const doubled = await pool.run('double', 21);
 await pool.close();
 ```
+@since 0.2.0
 */
 export class WorkerPool<T extends Tasks> {
 	readonly #entry: URL;

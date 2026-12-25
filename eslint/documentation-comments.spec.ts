@@ -37,7 +37,11 @@ const options = lintingOnly(({ ruleId }) => {
 });
 const eslint = new ESLint(options);
 
-async function ruleIds(code: string, file = 'packages/api/src/fixture.ts'): Promise<string[]> {
+// Where fixtures are linted, unless a test says otherwise: in the repository's tooling, which is never
+// released (docs/versioning.md, "Packages"), so their exports need no `@since`.
+const tooling = 'scripts/fixture.ts';
+
+async function ruleIds(code: string, file = tooling): Promise<string[]> {
 	const results = await eslint.lintText(`${code}\n`, { filePath: path.join(root, file) });
 	const ids = results.flatMap((result) =>
 		result.messages.map((message) => String(message.ruleId)),
@@ -238,7 +242,7 @@ describe('doc comment lint', () => {
 		const fixing = new ESLint({ ...options, fix: true });
 		const [result] = await fixing.lintText(
 			`${comment('Builds the document with @fastify/swagger, which', '- lists every route.')}\nexport const two = 2;\n`,
-			{ filePath: path.join(root, 'packages/api/src/fixture.ts') },
+			{ filePath: path.join(root, tooling) },
 		);
 		expect(result?.output).toBeUndefined();
 		expect(result?.messages.map((message) => message.ruleId)).toContain(
@@ -511,7 +515,7 @@ describe('doc comment lint', () => {
 			['jsdoc/require-example'],
 		],
 		[
-			'@since below 1.0.0',
+			"@since in the repository's tooling, which is never released",
 			`${comment('Gives the answer.', '@since 0.1.0')}\nexport const two = 2;`,
 			['local/version-tags'],
 		],
@@ -626,6 +630,11 @@ describe('doc comment scoping', () => {
 				hasUnreleased: hasUnreleased(packageChangelog(packageDirectory)),
 			},
 		]);
+	});
+
+	it("needs @since on an export of a released package's", async () => {
+		const code = `${comment('Gives the answer.')}\nexport const two = 2;`;
+		expect(await ruleIds(code, 'packages/api/src/fixture.ts')).toEqual(['local/version-tags']);
 	});
 
 	it('leaves @since to local/version-tags, so jsdoc and tsdoc take `Unreleased`', async () => {

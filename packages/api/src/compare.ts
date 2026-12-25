@@ -149,6 +149,7 @@ app.addSchema({ $id: 'Ballot', type: ['string', 'array', 'object'] });
 app.addSchema({ $id: 'ErrorBody', type: 'object', properties: { error: { type: 'object' } } });
 await app.register(compare, { prefix: '/v1', counter: () => Promise.reject(new Error('Nothing counts here.')) });
 ```
+@since 0.2.0
 */
 export const compare: FastifyPluginCallbackTypebox<SandboxOptions> = (app, { counter }, done) => {
 	app.post(

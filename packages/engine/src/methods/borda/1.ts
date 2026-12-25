@@ -23,6 +23,7 @@ import { count } from '@polledanswer/engine';
 const { result } = count({ rules: { method: 'borda', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, equalRankings: true } }, options: ['alice', 'bob', 'carol'], ballots: [['alice', 'bob'], [['bob', 'carol'], 'alice'], ['carol']], lotOrder: ['alice', 'bob', 'carol'] });
 const { elected } = result; // ['carol']
 ```
+@since 0.1.0
 */
 export const borda1: SpecVersion<BordaRules> = {
 	ballotType: 'ranked',

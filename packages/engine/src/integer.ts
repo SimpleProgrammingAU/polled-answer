@@ -9,6 +9,7 @@ ballots. It's a `bigint` that only {@link integer}, {@link add}, {@link subtract
 floating point (ADR 0003). Compare two with `<`, `===` and the like. `String(value)` writes one as
 a trace does, as ADR 0014 says: no leading zeros or `+`, a `-` before a negative number, and `0`
 for zero.
+@since 0.1.0
 */
 export type Integer = bigint & {
 	/** Only in the type, never at runtime: what keeps a plain `bigint` from passing as an {@link Integer}. */
@@ -24,6 +25,7 @@ Makes an {@link Integer} of a whole number.
 ```ts
 integer(5); // 5n
 ```
+@since 0.1.0
 */
 export function integer(value: number | bigint): Integer {
 	if (typeof value !== 'bigint' && !Number.isSafeInteger(value)) {
@@ -43,6 +45,7 @@ Adds two {@link Integer}s, exactly however large they are.
 ```ts
 add(integer(Number.MAX_SAFE_INTEGER), integer(1)); // 9007199254740992n
 ```
+@since 0.1.0
 */
 export function add(augend: Integer, addend: Integer): Integer {
 	return (augend + addend) as Integer;
@@ -57,6 +60,7 @@ Subtracts one {@link Integer} from another, exactly however large they are.
 ```ts
 subtract(integer(6), integer(9)); // -3n
 ```
+@since 0.1.0
 */
 export function subtract(minuend: Integer, subtrahend: Integer): Integer {
 	return (minuend - subtrahend) as Integer;
@@ -71,6 +75,7 @@ Multiplies two {@link Integer}s, exactly however large they are.
 ```ts
 multiply(integer(3), integer(-4)); // -12n
 ```
+@since 0.1.0
 */
 export function multiply(multiplicand: Integer, multiplier: Integer): Integer {
 	return (multiplicand * multiplier) as Integer;

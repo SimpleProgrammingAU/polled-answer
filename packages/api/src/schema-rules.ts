@@ -19,10 +19,16 @@ import { Type } from 'typebox';
 
 import { escapeToken, unescapeToken } from './json-pointer.ts';
 
-/** Where every trace and record schema's `$id` starts (ADR 0010). */
+/**
+Where every trace and record schema's `$id` starts (ADR 0010).
+@since 0.1.0
+*/
 export const schemaIdPrefix = 'https://polledanswer.com/schemas/';
 
-/** The dialect of every schema (ADR 0009). */
+/**
+The dialect of every schema (ADR 0009).
+@since 0.1.0
+*/
 export const dialect = 'https://json-schema.org/draft/2020-12/schema';
 
 // OpenAPI's rule for the name of a component.
@@ -131,6 +137,7 @@ The name a shared schema takes under the OpenAPI document's `components.schemas`
 ```ts
 componentName('https://polledanswer.com/schemas/trace/1'); // 'trace.1'
 ```
+@since 0.1.0
 */
 export function componentName(id: string): string {
 	const name = nameOf(id);
@@ -149,6 +156,7 @@ Names a shared schema's component in the OpenAPI document after its `$id`, as {@
 ```ts
 componentReference({ $id: 'https://polledanswer.com/schemas/trace/1' }); // 'trace.1'
 ```
+@since 0.2.0
 */
 export function componentReference(schema: Readonly<Record<string, unknown>>): string {
 	return componentName(schema.$id as string);
@@ -781,6 +789,7 @@ The options for the schema rules that Fastify takes only when an app is created:
 import Fastify from 'fastify';
 const app = Fastify(schemaRuleOptions());
 ```
+@since 0.1.0
 */
 export function schemaRuleOptions(): Required<Pick<FastifyServerOptions, 'schemaController'>> {
 	const checkShared = sharedSchemaCheck();
@@ -794,7 +803,10 @@ export function schemaRuleOptions(): Required<Pick<FastifyServerOptions, 'schema
 	};
 }
 
-/** The path the API's own routes are under, where `buildApp` registers them, and whose shape the conventions fix. Others, such as `/health` or a plugin's, keep Fastify's defaults. */
+/**
+The path the API's own routes are under, where `buildApp` registers them, and whose shape the conventions fix. Others, such as `/health` or a plugin's, keep Fastify's defaults.
+@since 0.1.0
+*/
 export const contractPath = '/v1';
 
 /**
@@ -858,6 +870,7 @@ const app = Fastify(schemaRuleOptions());
 await app.register(schemaRules);
 await app.ready();
 ```
+@since 0.1.0
 */
 export const schemaRules = fastifyPlugin(
 	(app, _options, done) => {

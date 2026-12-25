@@ -38,6 +38,7 @@ A poll's lot order, drawn from its seed as tie-break framework version 1 says: e
 const seed = Uint8Array.fromHex('000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f');
 lotOrderFrom(seed, ['alice', 'bob', 'carol', 'dave']); // ['bob', 'alice', 'carol', 'dave']
 ```
+@since 0.2.0
 */
 export function lotOrderFrom(seed: Uint8Array, options: readonly string[]): string[] {
 	if (seed.length !== seedLength) {
@@ -62,6 +63,7 @@ Draws a sample of a poll's lot orders, always the same ones for the same options
 const sample = sampleLotOrders(['alice', 'bob', 'carol'], 100);
 const { length } = sample; // 100
 ```
+@since 0.3.0
 */
 export function sampleLotOrders(options: readonly string[], size: number): string[][] {
 	return Array.from({ length: size }, (_, place) => {
@@ -80,6 +82,7 @@ Draws a lot order for options that come with none, such as a count in the sandbo
 const drawn = drawLotOrder(['alice', 'bob', 'carol']);
 const { length } = drawn; // 3
 ```
+@since 0.2.0
 */
 export function drawLotOrder(options: readonly string[]): string[] {
 	return lotOrderFrom(randomBytes(seedLength), options);

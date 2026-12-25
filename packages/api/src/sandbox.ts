@@ -54,7 +54,10 @@ const Parameters = Type.Object(
 	},
 );
 
-/** A poll's rules: what its count follows. A shared schema, which a route refers to with {@link rulesReference}. */
+/**
+A poll's rules: what its count follows. A shared schema, which a route refers to with {@link rulesReference}.
+@since 0.2.0
+*/
 export const Rules = Type.Object(
 	{
 		/** The voting method's identifier. */
@@ -79,13 +82,19 @@ export const Rules = Type.Object(
 	},
 );
 
-/** A value {@link Rules} accepts. */
+/**
+A value {@link Rules} accepts.
+@since 0.2.0
+*/
 export type Rules = Static<typeof Rules>;
 
 // The longest an option's identifier is, wherever a request holds one.
 const identifierLength = { maxLength: sandboxLimits.identifierLength };
 
-/** A ballot, checked only for its shape, its size and what an array's entries are, so that the engine, which checks the rest ballot by ballot, gives its clearer messages. A scored ballot's values are any number or string, so the engine judges each score, and a grade once a spec version counts graded ballots. A list of types fails once, where the value stands. A shared schema, which a route refers to with {@link ballotReference}. */
+/**
+A ballot, checked only for its shape, its size and what an array's entries are, so that the engine, which checks the rest ballot by ballot, gives its clearer messages. A scored ballot's values are any number or string, so the engine judges each score, and a grade once a spec version counts graded ballots. A list of types fails once, where the value stands. A shared schema, which a route refers to with {@link ballotReference}.
+@since 0.2.0
+*/
 export const Ballot = Type.Unsafe<unknown>({
 	$id: 'Ballot',
 	type: ['string', 'array', 'object'],
@@ -105,23 +114,38 @@ export const Ballot = Type.Unsafe<unknown>({
 		"A ballot, in its voting method's ballot type (docs/methods/ballot-types/1.md): for single choice, an option's identifier; for multi-choice, an array of them; for ranked, an array of them, most preferred first, in which a group of options ranked equally is an array of two or more; and for scored, an object of scores, by option. The schema checks only this much, and the engine the rest.",
 });
 
-/** A reference to the shared {@link Rules}. */
+/**
+A reference to the shared {@link Rules}.
+@since 0.2.0
+*/
 export const rulesReference = Type.Unsafe<Rules>(Type.Ref('Rules'));
 
-/** A reference to the shared {@link Ballot}. */
+/**
+A reference to the shared {@link Ballot}.
+@since 0.2.0
+*/
 export const ballotReference = Type.Unsafe<unknown>(Type.Ref('Ballot'));
 
-/** What each route's description ends with, since a body's size is the one limit its schema can't give. */
+/**
+What each route's description ends with, since a body's size is the one limit its schema can't give.
+@since 0.2.0
+*/
 export const limitsNote = `The body is at most ${String(requestLimits.bodyLimit / 1024)} KB, and the schema gives the most of everything in it.`;
 
-/** The options to elect from, as a request gives them. */
+/**
+The options to elect from, as a request gives them.
+@since 0.2.0
+*/
 export const Options = Type.Array(Type.String(identifierLength), {
 	maxItems: sandboxLimits.options,
 	description:
 		"The options, each named by its identifier, a string that isn't empty, once, in the order a trace lists totals in.",
 });
 
-/** A lot order, as a request gives one. */
+/**
+A lot order, as a request gives one.
+@since 0.2.0
+*/
 export const LotOrder = Type.Array(Type.String(identifierLength), {
 	maxItems: sandboxLimits.options,
 	description:

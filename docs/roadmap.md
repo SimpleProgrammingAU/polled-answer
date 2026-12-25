@@ -86,7 +86,7 @@ Each phase ends with a package release of each package it changed ([CONTRIBUTING
 
 **Goal:** check documentation as strictly as code, before phase 2 starts writing specs.
 
-- **Doc comments.** Every part of a package's API has a doc comment, as [CONTRIBUTING](../CONTRIBUTING.md#doc-comments) lists it. It carries `@param`, `@returns`, `@throws` and `@example` where they apply, and `@since` and `@deprecated` once its package reaches 1.0.0. eslint-plugin-jsdoc and eslint-plugin-tsdoc check the comments, and TypeDoc generates documentation from them.
+- **Doc comments.** Every part of a package's API has a doc comment, as [CONTRIBUTING](../CONTRIBUTING.md#doc-comments) lists it. It carries `@param`, `@returns`, `@throws` and `@example` where they apply, `@since` once its package has been released, and `@deprecated` from 1.0.0. eslint-plugin-jsdoc and eslint-plugin-tsdoc check the comments, and TypeDoc generates documentation from them.
 - **Markdown.** ESLint lints the docs with `@eslint/markdown`.
 - **Links and citations.** Links between docs, and citations of ADRs and doc sections in comments and docs, must resolve.
 - **OpenAPI descriptions.** Every route, schema property and shared schema in the OpenAPI document has a description, or the app refuses to start.

@@ -28,6 +28,7 @@ const app = Fastify();
 app.addSchema({ $id: 'Source', type: 'object' });
 await app.register(methods, { prefix: '/v1' });
 ```
+@since 0.1.0
 */
 export const methods: FastifyPluginCallbackTypebox = (app, _options, done) => {
 	app.get(

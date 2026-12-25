@@ -5,13 +5,19 @@
 
 import { Type, type Static, type TSchema } from 'typebox';
 
-/** What values a parameter takes: one of the parameter format's kinds, whose rules docs/methods/README.md, "The parameter format", gives. */
+/**
+What values a parameter takes: one of the parameter format's kinds, whose rules docs/methods/README.md, "The parameter format", gives.
+@since 0.2.0
+*/
 export const ParameterKind = Type.Enum(['boolean', 'count', 'range', 'labels', 'size'], {
 	description:
 		'What values the parameter takes. Each kind\'s rules are in docs/methods/README.md, "The parameter format".',
 });
 
-/** A value {@link ParameterKind} accepts. */
+/**
+A value {@link ParameterKind} accepts.
+@since 0.2.0
+*/
 export type ParameterKind = Static<typeof ParameterKind>;
 
 // One end of a count: a safe integer of at least 1, or "all", the poll's number of options.
@@ -27,7 +33,10 @@ const rangeEnd = Type.Integer({
 	description: 'A safe integer.',
 });
 
-/** Each kind's values, as a schema. A schema can't say everything that a kind's rules do, such as that a range's `min` is less than its `max`. */
+/**
+Each kind's values, as a schema. A schema can't say everything that a kind's rules do, such as that a range's `min` is less than its `max`.
+@since 0.3.0
+*/
 export const parameterValues = {
 	/** `true` or `false`. */
 	boolean: Type.Boolean({ description: '`true` or `false`.' }),
@@ -73,8 +82,14 @@ export const parameterValues = {
 	}),
 } as const satisfies Readonly<Record<ParameterKind, TSchema>>;
 
-/** A `count` parameter's value, as {@link parameterValues} has it. */
+/**
+A `count` parameter's value, as {@link parameterValues} has it.
+@since 0.2.0
+*/
 export type CountValue = Static<typeof parameterValues.count>;
 
-/** A `range` parameter's value, as {@link parameterValues} has it. */
+/**
+A `range` parameter's value, as {@link parameterValues} has it.
+@since 0.2.0
+*/
 export type RangeValue = Static<typeof parameterValues.range>;

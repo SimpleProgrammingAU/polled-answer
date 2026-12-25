@@ -4,7 +4,10 @@
 import { portFrom } from './port.ts';
 import { trustedProxiesFrom } from './trusted-proxies.ts';
 
-/** What an operator sets, as the API takes it. */
+/**
+What an operator sets, as the API takes it.
+@since 0.2.0
+*/
 export interface Settings {
 	/** The port to listen on. */
 	readonly port: number;
@@ -21,6 +24,7 @@ Reads every setting the API has. `.env.example` describes each one, `compose.yml
 ```ts
 settingsFrom({ PORT: '8080' }); // { port: 8080, trustProxy: false }
 ```
+@since 0.2.0
 */
 export function settingsFrom(environment: Readonly<Record<string, string | undefined>>): Settings {
 	return { port: portFrom(environment), trustProxy: trustedProxiesFrom(environment) };

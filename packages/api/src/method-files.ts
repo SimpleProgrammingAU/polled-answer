@@ -19,7 +19,10 @@ import {
 // Text with no space at either end, so that a heading repeating it can match it exactly.
 const textPattern = String.raw`^\S(?:.*\S)?$`;
 
-/** The pattern of every identifier in docs/methods/ but a parameter's: lowercase kebab-case, as docs/methods/README.md, "Identifiers", has it. */
+/**
+The pattern of every identifier in docs/methods/ but a parameter's: lowercase kebab-case, as docs/methods/README.md, "Identifiers", has it.
+@since 0.2.0
+*/
 export const identifierPattern = '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$';
 
 /**
@@ -49,7 +52,10 @@ const ParameterId = Type.String({
 	description: "camelCase, since it's a field in a poll's parameter values.",
 });
 
-/** A parameter that a ballot type or a voting method takes, in the parameter format. */
+/**
+A parameter that a ballot type or a voting method takes, in the parameter format.
+@since 0.2.0
+*/
 export const Parameter = Type.Object(
 	{
 		/** Its identifier, which is camelCase. */
@@ -65,10 +71,16 @@ export const Parameter = Type.Object(
 	},
 );
 
-/** A value {@link Parameter} accepts. */
+/**
+A value {@link Parameter} accepts.
+@since 0.2.0
+*/
 export type Parameter = Static<typeof Parameter>;
 
-/** One ballot type, in a version of the ballot types. */
+/**
+One ballot type, in a version of the ballot types.
+@since 0.2.0
+*/
 export const BallotType = Type.Object(
 	{
 		/** Its identifier, which catalogue entries name: lowercase kebab-case (docs/methods/README.md, "Identifiers"). */
@@ -84,10 +96,16 @@ export const BallotType = Type.Object(
 	{ additionalProperties: false, description: 'One ballot type.' },
 );
 
-/** A value {@link BallotType} accepts. */
+/**
+A value {@link BallotType} accepts.
+@since 0.2.0
+*/
 export type BallotType = Static<typeof BallotType>;
 
-/** A version of the ballot types' machine-readable parts: `docs/methods/ballot-types/<n>.json`. */
+/**
+A version of the ballot types' machine-readable parts: `docs/methods/ballot-types/<n>.json`.
+@since 0.2.0
+*/
 export const BallotTypesFile = Type.Object(
 	{
 		/** Every parameter that a ballot type takes, defined once. */
@@ -106,10 +124,16 @@ export const BallotTypesFile = Type.Object(
 	},
 );
 
-/** A value {@link BallotTypesFile} accepts. */
+/**
+A value {@link BallotTypesFile} accepts.
+@since 0.2.0
+*/
 export type BallotTypesFile = Static<typeof BallotTypesFile>;
 
-/** A person who wrote or edited a work that a reference cites. */
+/**
+A person who wrote or edited a work that a reference cites.
+@since 0.2.0
+*/
 export const Person = Type.Object(
 	{
 		/** Their family name, as the work gives it. */
@@ -124,7 +148,10 @@ export const Person = Type.Object(
 	{ additionalProperties: false, description: 'A person who wrote or edited a work.' },
 );
 
-/** A value {@link Person} accepts. */
+/**
+A value {@link Person} accepts.
+@since 0.2.0
+*/
 export type Person = Static<typeof Person>;
 
 /**
@@ -156,7 +183,10 @@ const edition = Type.Integer({
 	description: "Its edition, when it isn't the first.",
 });
 
-/** A reference to a journal article. */
+/**
+A reference to a journal article.
+@since 0.2.0
+*/
 export const ArticleReference = Type.Object(
 	{
 		/** Its identifier. */
@@ -185,7 +215,10 @@ export const ArticleReference = Type.Object(
 	{ additionalProperties: false, description: 'A journal article.' },
 );
 
-/** A reference to a chapter in an edited book. */
+/**
+A reference to a chapter in an edited book.
+@since 0.2.0
+*/
 export const ChapterReference = Type.Object(
 	{
 		/** Its identifier. */
@@ -216,7 +249,10 @@ export const ChapterReference = Type.Object(
 	{ additionalProperties: false, description: 'A chapter in an edited book.' },
 );
 
-/** A reference to a book. */
+/**
+A reference to a book.
+@since 0.2.0
+*/
 export const BookReference = Type.Object(
 	{
 		/** Its identifier. */
@@ -241,7 +277,10 @@ export const BookReference = Type.Object(
 	{ additionalProperties: false, description: 'A book.' },
 );
 
-/** A reference to an Act, or another piece of legislation. */
+/**
+A reference to an Act, or another piece of legislation.
+@since 0.2.0
+*/
 export const LegislationReference = Type.Object(
 	{
 		/** Its identifier. */
@@ -266,7 +305,10 @@ export const LegislationReference = Type.Object(
 	{ additionalProperties: false, description: 'An Act, or another piece of legislation.' },
 );
 
-/** A reference to a page on a website. */
+/**
+A reference to a page on a website.
+@since 0.2.0
+*/
 export const WebpageReference = Type.Object(
 	{
 		/** Its identifier. */
@@ -305,7 +347,10 @@ const referenceKinds = {
 	webpage: WebpageReference,
 } as const;
 
-/** A work that the method specs, catalogue entries and scenarios cite, in fields that the reference list renders in APA 7 style. Its `type` says which fields it has. */
+/**
+A work that the method specs, catalogue entries and scenarios cite, in fields that the reference list renders in APA 7 style. Its `type` says which fields it has.
+@since 0.2.0
+*/
 export const Reference = Type.Union(
 	[ArticleReference, ChapterReference, BookReference, LegislationReference, WebpageReference],
 	{
@@ -313,10 +358,16 @@ export const Reference = Type.Union(
 	},
 );
 
-/** A value {@link Reference} accepts. */
+/**
+A value {@link Reference} accepts.
+@since 0.2.0
+*/
 export type Reference = Static<typeof Reference>;
 
-/** The reference list: `docs/methods/references.json`. */
+/**
+The reference list: `docs/methods/references.json`.
+@since 0.2.0
+*/
 export const ReferencesFile = Type.Object(
 	{
 		/** Every work that a method spec, catalogue entry or scenario cites, each once. */
@@ -329,10 +380,16 @@ export const ReferencesFile = Type.Object(
 	{ additionalProperties: false, description: 'The reference list.' },
 );
 
-/** A value {@link ReferencesFile} accepts. */
+/**
+A value {@link ReferencesFile} accepts.
+@since 0.2.0
+*/
 export type ReferencesFile = Static<typeof ReferencesFile>;
 
-/** A citation of a reference, by its identifier, at a place in the work when the claim sits in one. */
+/**
+A citation of a reference, by its identifier, at a place in the work when the claim sits in one.
+@since 0.2.0
+*/
 export const Citation = Type.Object(
 	{
 		/** The reference's identifier, from the reference list. */
@@ -347,7 +404,10 @@ export const Citation = Type.Object(
 	{ additionalProperties: false, description: 'A citation of a reference.' },
 );
 
-/** A value {@link Citation} accepts. */
+/**
+A value {@link Citation} accepts.
+@since 0.2.0
+*/
 export type Citation = Static<typeof Citation>;
 
 // The citations that support a claim: at least one.
@@ -356,7 +416,10 @@ const sources = Type.Array(Citation, {
 	description: 'The citations that support it.',
 });
 
-/** A family's machine-readable parts: `docs/methods/families/<family>.json`. */
+/**
+A family's machine-readable parts: `docs/methods/families/<family>.json`.
+@since 0.2.0
+*/
 export const FamilyFile = Type.Object(
 	{
 		/** Its name, which its page's title repeats. */
@@ -365,10 +428,16 @@ export const FamilyFile = Type.Object(
 	{ additionalProperties: false, description: "A family's machine-readable parts." },
 );
 
-/** A value {@link FamilyFile} accepts. */
+/**
+A value {@link FamilyFile} accepts.
+@since 0.2.0
+*/
 export type FamilyFile = Static<typeof FamilyFile>;
 
-/** Whether a voting method passes a voting criterion, with the sources that say so. */
+/**
+Whether a voting method passes a voting criterion, with the sources that say so.
+@since 0.2.0
+*/
 export const CriterionVerdict = Type.Object(
 	{
 		/** The voting criterion's identifier, from `criteria.md`. */
@@ -384,10 +453,16 @@ export const CriterionVerdict = Type.Object(
 	},
 );
 
-/** A value {@link CriterionVerdict} accepts. */
+/**
+A value {@link CriterionVerdict} accepts.
+@since 0.2.0
+*/
 export type CriterionVerdict = Static<typeof CriterionVerdict>;
 
-/** Whether a voting method that elects several is proportional, with the sources that say so. */
+/**
+Whether a voting method that elects several is proportional, with the sources that say so.
+@since 0.2.0
+*/
 export const Proportionality = Type.Object(
 	{
 		/** Whether it's proportional, as docs/methods/README.md, "A catalogue entry", means it. */
@@ -404,10 +479,16 @@ export const Proportionality = Type.Object(
 	},
 );
 
-/** A value {@link Proportionality} accepts. */
+/**
+A value {@link Proportionality} accepts.
+@since 0.2.0
+*/
 export type Proportionality = Static<typeof Proportionality>;
 
-/** A voting method's catalogue entry: `docs/methods/specs/<method>/method.json`. */
+/**
+A voting method's catalogue entry: `docs/methods/specs/<method>/method.json`.
+@since 0.2.0
+*/
 export const CatalogueEntry = Type.Object(
 	{
 		/** Its name, which its spec versions' titles repeat. */
@@ -438,10 +519,16 @@ export const CatalogueEntry = Type.Object(
 	{ additionalProperties: false, description: "A voting method's catalogue entry." },
 );
 
-/** A value {@link CatalogueEntry} accepts. */
+/**
+A value {@link CatalogueEntry} accepts.
+@since 0.2.0
+*/
 export type CatalogueEntry = Static<typeof CatalogueEntry>;
 
-/** A place in a voting method's count where options can tie, which a spec version declares (docs/methods/tie-breaks/1.md, "Tie-break points"). */
+/**
+A place in a voting method's count where options can tie, which a spec version declares (docs/methods/tie-breaks/1.md, "Tie-break points").
+@since 0.2.0
+*/
 export const TieBreakPoint = Type.Object(
 	{
 		/** Its identifier: the id GitHub gives its `###` heading under `## Tie-break points`, in the spec version's page. */
@@ -455,7 +542,10 @@ export const TieBreakPoint = Type.Object(
 	},
 );
 
-/** A value {@link TieBreakPoint} accepts. */
+/**
+A value {@link TieBreakPoint} accepts.
+@since 0.2.0
+*/
 export type TieBreakPoint = Static<typeof TieBreakPoint>;
 
 // A value a spec version fixes one of its ballot type's parameters at, which only the parameter's kind can check.
@@ -464,7 +554,10 @@ const fixedValue = Type.Unknown({
 		"In the form of the parameter's kind, which the version of the ballot types gives.",
 });
 
-/** A spec version's machine-readable parts, which a poll freezes with it: `docs/methods/specs/<method>/<n>.json`. */
+/**
+A spec version's machine-readable parts, which a poll freezes with it: `docs/methods/specs/<method>/<n>.json`.
+@since 0.2.0
+*/
 export const SpecVersionFile = Type.Object(
 	{
 		/** The version of the ballot types it relies on. */
@@ -502,10 +595,16 @@ export const SpecVersionFile = Type.Object(
 	},
 );
 
-/** A value {@link SpecVersionFile} accepts. */
+/**
+A value {@link SpecVersionFile} accepts.
+@since 0.2.0
+*/
 export type SpecVersionFile = Static<typeof SpecVersionFile>;
 
-/** A ballot set's rules, as the sandbox takes them. The scenarios' tests count under them, so the engine checks the rest. */
+/**
+A ballot set's rules, as the sandbox takes them. The scenarios' tests count under them, so the engine checks the rest.
+@since 0.2.0
+*/
 export const ScenarioRules = Type.Object(
 	{
 		/** The voting method's identifier. */
@@ -525,10 +624,16 @@ export const ScenarioRules = Type.Object(
 	{ additionalProperties: false, description: 'The rules to count a ballot set under.' },
 );
 
-/** A value {@link ScenarioRules} accepts. */
+/**
+A value {@link ScenarioRules} accepts.
+@since 0.2.0
+*/
 export type ScenarioRules = Static<typeof ScenarioRules>;
 
-/** What a ballot set's ballots elect under one set of rules. */
+/**
+What a ballot set's ballots elect under one set of rules.
+@since 0.2.0
+*/
 export const ScenarioCount = Type.Object(
 	{
 		/** The rules to count under. */
@@ -545,7 +650,10 @@ export const ScenarioCount = Type.Object(
 	},
 );
 
-/** Ballots that are all the same, written once. */
+/**
+Ballots that are all the same, written once.
+@since 0.2.0
+*/
 export const BallotGroup = Type.Object(
 	{
 		/** How many of the ballots there are. */
@@ -560,10 +668,16 @@ export const BallotGroup = Type.Object(
 	{ additionalProperties: false, description: 'Ballots that are all the same, written once.' },
 );
 
-/** A value {@link BallotGroup} accepts. */
+/**
+A value {@link BallotGroup} accepts.
+@since 0.2.0
+*/
 export type BallotGroup = Static<typeof BallotGroup>;
 
-/** Ballots that are counted together, with their options and lot order, and what each set of rules elects from them. */
+/**
+Ballots that are counted together, with their options and lot order, and what each set of rules elects from them.
+@since 0.2.0
+*/
 export const ScenarioBallotSet = Type.Object(
 	{
 		/** Its identifier, which no other ballot set of the scenario has. */
@@ -600,10 +714,16 @@ export const ScenarioBallotSet = Type.Object(
 	},
 );
 
-/** A value {@link ScenarioBallotSet} accepts. */
+/**
+A value {@link ScenarioBallotSet} accepts.
+@since 0.2.0
+*/
 export type ScenarioBallotSet = Static<typeof ScenarioBallotSet>;
 
-/** The terms a golden dataset's ballots are under. */
+/**
+The terms a golden dataset's ballots are under.
+@since 0.2.0
+*/
 export const DatasetLicence = Type.Object(
 	{
 		/** The licence's name. */
@@ -618,7 +738,10 @@ export const DatasetLicence = Type.Object(
 	{ additionalProperties: false, description: "The terms a golden dataset's ballots are under." },
 );
 
-/** Where a real election's ballots come from, and on what terms. */
+/**
+Where a real election's ballots come from, and on what terms.
+@since 0.2.0
+*/
 export const ScenarioDataset = Type.Object(
 	{
 		/** The golden dataset's identifier, from `datasets.md`. */
@@ -640,7 +763,10 @@ export const ScenarioDataset = Type.Object(
 	},
 );
 
-/** A scenario: `docs/methods/scenarios/<scenario>.json`. */
+/**
+A scenario: `docs/methods/scenarios/<scenario>.json`.
+@since 0.2.0
+*/
 export const ScenarioFile = Type.Object(
 	{
 		/** Its name. */
@@ -662,7 +788,10 @@ export const ScenarioFile = Type.Object(
 	{ additionalProperties: false, description: 'A scenario.' },
 );
 
-/** A value {@link ScenarioFile} accepts. */
+/**
+A value {@link ScenarioFile} accepts.
+@since 0.2.0
+*/
 export type ScenarioFile = Static<typeof ScenarioFile>;
 
 // A ballot is a string, an array or an object, by its ballot type, which Ajv's strict mode otherwise refuses.
@@ -792,6 +921,7 @@ function repeatedBallotErrors(groups: readonly BallotGroup[], pointer: string): 
 /**
 What reading a file gives: what it holds, when nothing is wrong with it, or everything that's wrong.
 @typeParam Contents - What its kind of file holds.
+@since 0.3.0
 */
 export type FileReading<Contents> =
 	| {
@@ -810,6 +940,7 @@ export type FileReading<Contents> =
 /**
 Reads one kind of file in docs/methods/: takes the file's path from the repository's root, for the messages, and its text.
 @typeParam Contents - What the kind holds.
+@since 0.3.0
 */
 export type FileReader<Contents> = (file: string, json: string) => FileReading<Contents>;
 
@@ -921,6 +1052,7 @@ Reads a version of the ballot types' machine-readable parts. It must have {@link
 ```ts
 readBallotTypesFile('docs/methods/ballot-types/1.json', '{ "parameters": [], "ballotTypes": [{ "id": "ranked", "name": "Ranked", "parameters": ["marked"] }] }'); // { problems: ['docs/methods/ballot-types/1.json: file/ballotTypes/0/parameters/0 names "marked", which file/parameters doesn\'t define.'] }
 ```
+@since 0.3.0
 */
 export function readBallotTypesFile(file: string, json: string): FileReading<BallotTypesFile> {
 	return readingOf(file, json, { validate: validateBallotTypes, ruleErrors: ballotTypesErrors });
@@ -995,6 +1127,7 @@ Reads the reference list. It must have {@link ReferencesFile}'s shape, and each 
 ```ts
 readReferencesFile('docs/methods/references.json', '{ "references": [{ "id": "aec", "type": "webpage", "title": "Counting the votes", "url": "https://www.aec.gov.au/" }] }'); // { problems: ['docs/methods/references.json: file/references/0/publisher is missing.'] }
 ```
+@since 0.3.0
 */
 export function readReferencesFile(file: string, json: string): FileReading<ReferencesFile> {
 	return readingOf(file, json, {
@@ -1013,6 +1146,7 @@ Reads a family's machine-readable parts. They must have {@link FamilyFile}'s sha
 ```ts
 readFamilyFile('docs/methods/families/condorcet.json', '{ "name": "Condorcet" }'); // { contents: { name: 'Condorcet' } }
 ```
+@since 0.3.0
 */
 export function readFamilyFile(file: string, json: string): FileReading<FamilyFile> {
 	return readingOf(file, json, { validate: validateFamily });
@@ -1059,6 +1193,7 @@ Reads a voting method's catalogue entry. It must have {@link CatalogueEntry}'s s
 ```ts
 readCatalogueEntry('docs/methods/specs/block/method.json', '{ "name": "Block voting", "family": "plurality", "ballotType": "multi-choice", "elects": "several", "criteria": [] }'); // { problems: ["docs/methods/specs/block/method.json: file/proportional is missing. A voting method that elects several says whether it's proportional."] }
 ```
+@since 0.3.0
 */
 export function readCatalogueEntry(file: string, json: string): FileReading<CatalogueEntry> {
 	return readingOf(file, json, { validate: validateEntry, ruleErrors: catalogueEntryErrors });
@@ -1098,6 +1233,7 @@ Reads a spec version's machine-readable parts. They must have {@link SpecVersion
 ```ts
 readSpecVersionFile('docs/methods/specs/plurality/1.json', '{ "ballotTypesVersion": 1, "tieBreaksVersion": 1, "parameters": [], "tieBreakPoints": [{ "id": "tie-for-first" }, { "id": "tie-for-first" }] }'); // { problems: ['docs/methods/specs/plurality/1.json: file/tieBreakPoints/1/id repeats "tie-for-first", from file/tieBreakPoints/0/id.'] }
 ```
+@since 0.3.0
 */
 export function readSpecVersionFile(file: string, json: string): FileReading<SpecVersionFile> {
 	return readingOf(file, json, { validate: validateSpecVersion, ruleErrors: specVersionErrors });
@@ -1159,6 +1295,7 @@ Checks the value a spec version fixes one of its ballot type's parameters at, in
 ```ts
 fixedParameterErrors('count', { min: 'all', max: 3 }, '/fixedParameters/marked'); // ['file/fixedParameters/marked has a min of "all" and a max of 3, so in a poll with more than 3 options its min would be greater than its max. A value a spec version fixes suits every poll.']
 ```
+@since 0.2.0
 */
 export function fixedParameterErrors(kind: ParameterKind, value: unknown, at: string): string[] {
 	switch (kind) {
@@ -1208,6 +1345,7 @@ const ballotSet = { id: 'ranked', description: 'One.', options: ['alice'], lotOr
 const scenario = { name: 'One option', shows: 'It wins.', explanation: 'It always wins.', sources: [{ reference: 'pacuit-2019' }], ballotSets: [ballotSet, ballotSet] };
 readScenarioFile('docs/methods/scenarios/one-option.json', JSON.stringify(scenario)); // { problems: ['docs/methods/scenarios/one-option.json: file/ballotSets/1/id repeats "ranked", from file/ballotSets/0/id.'] }
 ```
+@since 0.3.0
 */
 export function readScenarioFile(file: string, json: string): FileReading<ScenarioFile> {
 	return readingOf(file, json, { validate: validateScenario, ruleErrors: scenarioErrors });

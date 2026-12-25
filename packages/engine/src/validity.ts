@@ -20,16 +20,28 @@ import {
 import { InvalidBallotError } from './invalid-ballot.ts';
 import { InvalidInputError } from './invalid-input.ts';
 
-/** A ballot type's identifier, as ballot types version 1's `1.json` gives it. */
+/**
+A ballot type's identifier, as ballot types version 1's `1.json` gives it.
+@since 0.1.0
+*/
 export type BallotTypeId = 'single-choice' | 'multi-choice' | 'ranked' | 'scored' | 'graded';
 
-/** A ballot type's parameter's identifier, as ballot types version 1's `1.json` gives it. */
+/**
+A ballot type's parameter's identifier, as ballot types version 1's `1.json` gives it.
+@since 0.1.0
+*/
 export type ParameterId = 'marked' | 'equalRankings' | 'scale' | 'grades';
 
-/** A kind of parameter, which says what values it takes (docs/methods/README.md, "The parameter format"). */
+/**
+A kind of parameter, which says what values it takes (docs/methods/README.md, "The parameter format").
+@since 0.1.0
+*/
 export type ParameterKind = 'boolean' | 'count' | 'range' | 'labels' | 'size';
 
-/** A parameter that a spec version adds to its ballot type's, as its `<n>.json`'s `parameters` defines it. */
+/**
+A parameter that a spec version adds to its ballot type's, as its `<n>.json`'s `parameters` defines it.
+@since 0.1.0
+*/
 export interface AddedParameter {
 	/** Its identifier, which the poll's parameters name it by. */
 	readonly id: string;
@@ -53,6 +65,7 @@ A rule of ballot types version 1 that a ballot can break, one for each rule it s
 - `group`: a group holds two or more options' identifiers, and nothing else;
 - `score`: each score is an integer from `scale`'s `min` to its `max`;
 - `grade`: each grade is exactly one of `grades`.
+@since 0.1.0
 */
 export type ValidityRule =
 	| 'shape'
@@ -65,7 +78,10 @@ export type ValidityRule =
 	| 'score'
 	| 'grade';
 
-/** One rule that a ballot breaks, and where in the ballot it breaks it. */
+/**
+One rule that a ballot breaks, and where in the ballot it breaks it.
+@since 0.1.0
+*/
 export interface BallotProblem {
 	/** The rule it breaks, which never changes, for code to act on. */
 	readonly rule: ValidityRule;
@@ -83,6 +99,7 @@ export interface BallotProblem {
 The ballots that a spec version counts, as a check reads them: their ballot type, the parameters of
 it that the spec version fixes, and those it adds. A spec version's entry in the engine's table of
 them is one.
+@since 0.1.0
 */
 export interface CountedBallots {
 	/** The ballot type its voting method counts, as its catalogue entry, `method.json`, names it. */
@@ -93,7 +110,10 @@ export interface CountedBallots {
 	readonly addedParameters: readonly AddedParameter[];
 }
 
-/** What {@link ballotChecker} checks a poll's ballots against. */
+/**
+What {@link ballotChecker} checks a poll's ballots against.
+@since 0.1.0
+*/
 export interface CheckerInput {
 	/** The ballots that the poll's spec version counts. */
 	readonly counted: CountedBallots;
@@ -122,6 +142,7 @@ of the poll's.
 const check = ballotChecker({ counted: { ballotType: 'multi-choice', fixedParameters: {}, addedParameters: [] }, parameters: { marked: { min: 1, max: 'all' } }, options: ['alice', 'bob'] });
 const problems = check(['bob', 'alice', 'bob']); // [{ rule: 'repeat', path: '/2', message: '"bob" appears in the ballot more than once.' }]
 ```
+@since 0.1.0
 */
 export function ballotChecker({
 	counted,
@@ -148,6 +169,7 @@ A poll's ballots, every one of them valid, in groups that each mean the same. On
 {@link validBallots} makes them, so a spec version's count, which takes them, never meets an invalid
 ballot, and never checks for one (ADR 0013).
 @typeParam Ballot - The ballot type's shape.
+@since 0.3.0
 */
 export type ValidBallots<Ballot> = readonly IdenticalBallots<Ballot>[] & {
 	/** Only in the type, never at runtime: what keeps ballots that nothing has checked from passing as {@link ValidBallots}. */
@@ -157,6 +179,7 @@ export type ValidBallots<Ballot> = readonly IdenticalBallots<Ballot>[] & {
 /**
 What {@link validBallots} checks, and what it checks them against.
 @typeParam Ballot - The ballot type's shape.
+@since 0.3.0
 */
 export interface ValidBallotsInput<Ballot> extends CheckerInput {
 	/** The poll's ballots. */
@@ -177,6 +200,7 @@ all before it groups any, and refuses the first that's invalid.
 ```ts
 const groups = validBallots({ counted: { ballotType: 'multi-choice', fixedParameters: {}, addedParameters: [] }, parameters: { marked: { min: 1, max: 'all' } }, options: ['alice', 'bob'], ballots: [['bob', 'alice'], ['bob'], ['alice', 'bob']] }); // [{ ballot: ['bob', 'alice'], size: 2n }, { ballot: ['bob'], size: 1n }]
 ```
+@since 0.3.0
 */
 export function validBallots<Ballot>({
 	ballots,
@@ -212,6 +236,7 @@ The parameters a ballot type takes, in the order ballot types version 1's `1.jso
 ```ts
 parametersOf('scored'); // ['marked', 'scale']
 ```
+@since 0.1.0
 */
 export function parametersOf(ballotType: BallotTypeId): readonly ParameterId[] {
 	return ballotTypes[ballotType].parameters;
