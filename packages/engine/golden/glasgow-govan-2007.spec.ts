@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from 'vitest';
 
-import type { Count, RankedBallot } from '../src/count.ts';
+import { chancesOf, type Count, type RankedBallot } from '../src/count.ts';
 import { countAndCheckTrace } from '../testing/counting.ts';
 import {
 	defeatsIn,
@@ -208,5 +208,17 @@ describe(dataset, () => {
 
 	it.for(specVersions)('gives %s its expected result', (key, { ballotSet }) => {
 		checks[key](countAndCheckTrace(ballotSet.pollUnder(key)), ballotSet.options);
+	});
+
+	it("gives each of the cycle's options a chance of a third under Copeland, which leaves them tied", ({
+		ballotSet,
+	}) => {
+		const poll = ballotSet.pollUnder('copeland/1');
+		const { chances, exact } = chancesOf({ ...poll, sample: [poll.lotOrder] });
+		const tied = new Set<string>(lots.map(([option]) => option));
+		for (const option of ballotSet.options) {
+			expect(chances[option]).toBe(tied.has(option) ? '1/3' : '0/1');
+		}
+		expect(exact).toBe(true);
 	});
 });
