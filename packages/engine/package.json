@@ -1,6 +1,6 @@
 {
 	"name": "@polledanswer/engine",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "The tally engine: counts ballots under each voting method, exactly and deterministically, and explains every step.",
 	"private": true,
 	"license": "Apache-2.0",

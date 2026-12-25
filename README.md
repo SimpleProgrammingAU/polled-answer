@@ -60,7 +60,7 @@ curl https://api.polledanswer.com/v1/tally \
 
 ```json
 {
-	"result": { "engineVersion": "0.2.0", "elected": ["bob"] },
+	"result": { "engineVersion": "0.3.0", "elected": ["bob"] },
 	"trace": {
 		"schema": "https://polledanswer.com/schemas/trace/1",
 		"events": [
@@ -84,7 +84,7 @@ curl https://api.polledanswer.com/v1/tally \
 				"exhaustedBallots": "0"
 			},
 			{ "type": "OptionElected", "option": "bob" },
-			{ "type": "ResultDeclared", "result": { "engineVersion": "0.2.0", "elected": ["bob"] } }
+			{ "type": "ResultDeclared", "result": { "engineVersion": "0.3.0", "elected": ["bob"] } }
 		]
 	},
 	"lotOrder": ["alice", "bob", "carol"]
@@ -117,7 +117,7 @@ curl https://api.polledanswer.com/v1/chances \
 
 ```json
 {
-	"engineVersion": "0.2.0",
+	"engineVersion": "0.3.0",
 	"chances": { "curry": "1/3", "pizza": "1/3", "sushi": "1/3" },
 	"exact": true
 }
