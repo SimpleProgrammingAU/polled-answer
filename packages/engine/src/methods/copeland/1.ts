@@ -26,7 +26,7 @@ export const copeland1: SpecVersion<CopelandRules> = {
 	ballotType: 'ranked',
 	fixedParameters: {},
 	addedParameters: [],
-	count({ options, ballots, lotOrder }) {
+	count({ options, ballots }) {
 		const counts = countHeadToHead(options, ballots);
 		const defeats = defeatsIn(counts);
 		const scores = new Map(
@@ -36,7 +36,10 @@ export const copeland1: SpecVersion<CopelandRules> = {
 				return [option, subtract(integer(beats), integer(beatenBy))];
 			}),
 		);
-		const { events, elected } = countByHighestTotal(scores, lotOrder);
-		return { events: [headToHeadCountsComputed(counts), ...events], elected };
+		const computed = headToHeadCountsComputed(counts);
+		return (lotOrder) => {
+			const { events, elected } = countByHighestTotal(scores, lotOrder);
+			return { events: [computed, ...events], elected };
+		};
 	},
 };

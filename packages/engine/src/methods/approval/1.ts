@@ -22,13 +22,13 @@ export const approval1: SpecVersion<ApprovalRules> = {
 	ballotType: 'multi-choice',
 	fixedParameters: {},
 	addedParameters: [],
-	count({ options, ballots, lotOrder }) {
+	count({ options, ballots }) {
 		const totals = sumTotals({
 			options,
 			ballots,
 			marksOf: (ballot) => ballot.map((option) => [option, 1] as const),
 			unmarked: 0,
 		});
-		return countByHighestTotal(totals, lotOrder);
+		return (lotOrder) => countByHighestTotal(totals, lotOrder);
 	},
 };

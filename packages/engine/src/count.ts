@@ -90,7 +90,8 @@ export function count<R extends Rules>(input: CountInput<R>): Count {
 		options,
 		ballots: input.ballots,
 	});
-	const { events, elected } = specVersion.count({ rules, options, ballots, lotOrder });
+	const countUnder = specVersion.count({ rules, options, ballots });
+	const { events, elected } = countUnder(lotOrder);
 	const result: Result = { engineVersion: manifest.version, elected };
 	return {
 		result,

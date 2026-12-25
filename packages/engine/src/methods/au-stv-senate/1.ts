@@ -45,9 +45,11 @@ export const australianSenateStv1: SpecVersion<AustralianSenateStvRules> = {
 	ballotType: 'ranked',
 	fixedParameters: { equalRankings: false },
 	addedParameters: [{ id: 'seats', kind: 'size' }],
-	count(input) {
-		const senateCount = new SenateCount(input);
-		return senateCount.count();
+	count: (input) => {
+		return (lotOrder) => {
+			const senateCount = new SenateCount(input, lotOrder);
+			return senateCount.count();
+		};
 	},
 };
 
@@ -121,7 +123,10 @@ class SenateCount {
 	#exhaustedVotes = integer(0);
 	#votesLostToRounding = integer(0);
 
-	constructor({ rules, options, ballots, lotOrder }: ValidCountInput<AustralianSenateStvRules>) {
+	constructor(
+		{ rules, options, ballots }: ValidCountInput<AustralianSenateStvRules>,
+		lotOrder: readonly OptionIdentifier[],
+	) {
 		const { seats } = rules.parameters;
 		this.#seats = seats;
 		this.#lotOrder = lotOrder;

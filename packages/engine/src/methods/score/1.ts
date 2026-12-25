@@ -23,13 +23,13 @@ export const score1: SpecVersion<ScoreRules> = {
 	ballotType: 'scored',
 	fixedParameters: {},
 	addedParameters: [],
-	count({ rules, options, ballots, lotOrder }) {
+	count({ rules, options, ballots }) {
 		const totals = sumTotals({
 			options,
 			ballots,
 			marksOf: (ballot) => Object.entries(ballot),
 			unmarked: rules.parameters.scale.min,
 		});
-		return countByHighestTotal(totals, lotOrder);
+		return (lotOrder) => countByHighestTotal(totals, lotOrder);
 	},
 };

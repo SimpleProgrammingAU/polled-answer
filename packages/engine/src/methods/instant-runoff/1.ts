@@ -30,11 +30,7 @@ export const instantRunoff1: SpecVersion<InstantRunoffRules> = {
 	ballotType: 'ranked',
 	fixedParameters: { equalRankings: false },
 	addedParameters: [],
-	count({ options, ballots, lotOrder }) {
-		// The ballots that count for each continuing option, in the poll's order, which the trace follows.
-		const countingFor = new Map(
-			options.map((option): [OptionIdentifier, Placed[]] => [option, []]),
-		);
+	count({ options, ballots }) {
 		// Each group of ballots that mean the same, placed before the first option it ranks.
 		const unplaced = ballots.map(({ ballot, size }): Placed => {
 			return {
@@ -43,39 +39,45 @@ export const instantRunoff1: SpecVersion<InstantRunoffRules> = {
 				at: -1,
 			};
 		});
-		let { exhausted } = moveOn(unplaced, countingFor);
-		const events: TraceEvent[] = [];
-		// Each earlier round's totals, which a tie for last looks back on.
-		const earlier: ReadonlyMap<OptionIdentifier, Integer>[] = [];
-		let excluded: Excluded | undefined;
-		for (let round = 1; ; round += 1) {
-			events.push({ type: 'RoundStarted', round });
-			if (excluded?.ballots !== undefined && excluded.ballots.length > 0) {
-				const moved = moveOn(excluded.ballots, countingFor);
-				exhausted = add(exhausted, moved.exhausted);
-				events.push({
-					type: 'BallotsTransferred',
-					from: excluded.option,
-					received: writtenTotals(moved.received),
-					exhausted: String(moved.exhausted),
-				});
-			}
-			const totals = totalsOf(countingFor);
-			events.push({ ...totalsComputed(totals), exhaustedBallots: String(exhausted) });
-			const elected = electedIn(totals);
-			if (elected !== undefined) {
-				events.push({ type: 'OptionElected', option: elected });
-				return { events, elected: [elected] };
-			}
-			// A tie for last looks back on the earlier rounds, then to the lot order.
-			const exclusion = excludeLast(lowestOf(totals), round, (tied) =>
-				tieForLast(tied, earlier, lotOrder),
+		return (lotOrder) => {
+			// The ballots that count for each continuing option, in the poll's order, which the trace follows.
+			const countingFor = new Map(
+				options.map((option): [OptionIdentifier, Placed[]] => [option, []]),
 			);
-			events.push(...exclusion.events);
-			excluded = { option: exclusion.option, ballots: countingFor.get(exclusion.option) };
-			countingFor.delete(exclusion.option);
-			earlier.push(totals);
-		}
+			let { exhausted } = moveOn(unplaced, countingFor);
+			const events: TraceEvent[] = [];
+			// Each earlier round's totals, which a tie for last looks back on.
+			const earlier: ReadonlyMap<OptionIdentifier, Integer>[] = [];
+			let excluded: Excluded | undefined;
+			for (let round = 1; ; round += 1) {
+				events.push({ type: 'RoundStarted', round });
+				if (excluded?.ballots !== undefined && excluded.ballots.length > 0) {
+					const moved = moveOn(excluded.ballots, countingFor);
+					exhausted = add(exhausted, moved.exhausted);
+					events.push({
+						type: 'BallotsTransferred',
+						from: excluded.option,
+						received: writtenTotals(moved.received),
+						exhausted: String(moved.exhausted),
+					});
+				}
+				const totals = totalsOf(countingFor);
+				events.push({ ...totalsComputed(totals), exhaustedBallots: String(exhausted) });
+				const elected = electedIn(totals);
+				if (elected !== undefined) {
+					events.push({ type: 'OptionElected', option: elected });
+					return { events, elected: [elected] };
+				}
+				// A tie for last looks back on the earlier rounds, then to the lot order.
+				const exclusion = excludeLast(lowestOf(totals), round, (tied) =>
+					tieForLast(tied, earlier, lotOrder),
+				);
+				events.push(...exclusion.events);
+				excluded = { option: exclusion.option, ballots: countingFor.get(exclusion.option) };
+				countingFor.delete(exclusion.option);
+				earlier.push(totals);
+			}
+		};
 	},
 };
 
