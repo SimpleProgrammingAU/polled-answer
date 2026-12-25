@@ -46,7 +46,8 @@ export const rankedPairs1: SpecVersion<RankedPairsRules> = {
 	count({ options, ballots }) {
 		const counts = countHeadToHead(options, ballots);
 		const computed = headToHeadCountsComputed(counts);
-		const groups = byMargin(defeatsIn(counts));
+		// Sorted once, since no lot order changes it, and comparing long identifiers is slow.
+		const groups = byMargin(defeatsIn(counts).toSorted(byOptions));
 		return (lotOrder) => {
 			const kept: Kept = {
 				chains: new Map(options.map((option) => [option, new Set<OptionIdentifier>()])),
@@ -89,7 +90,8 @@ function byMargin(defeats: readonly Defeat[]): [Integer, Defeat[]][] {
 // Takes equally strong defeats, as step 3 of Counting says, and gives their events in the order trace
 // schema v1 fixes: first each that closes a cycle with the defeats kept before them, which is set
 // aside, then the rest, either all kept, or in the order their tie-break point gives them, after its
-// `TieBroken`. Where the spec version leaves the order open, the defeats go by their options.
+// `TieBroken`. Where the spec version leaves the order open, the defeats go by their options, the
+// order they come in.
 function takeEquallyStrong(
 	margin: Integer,
 	defeats: readonly Defeat[],
@@ -98,7 +100,7 @@ function takeEquallyStrong(
 ): TraceEvent[] {
 	const events: TraceEvent[] = [];
 	const rest: Defeat[] = [];
-	for (const defeat of defeats.toSorted(byOptions)) {
+	for (const defeat of defeats) {
 		if (isClosingCycle(defeat, kept)) {
 			events.push(defeatEvent('DefeatSetAside', defeat, margin));
 		} else {
@@ -126,8 +128,10 @@ function takeEquallyStrong(
 		order,
 	});
 	const tiedOrder = order.map(({ option }) => option);
-	const ordered = rest.toSorted((a, b) => byPlaces(a, b, tiedOrder));
-	for (const defeat of ordered) {
+	const ordered = rest
+		.map((defeat) => ({ defeat, places: defeatPlaces(defeat, tiedOrder) }))
+		.toSorted((a, b) => byPlaces(a.places, b.places));
+	for (const { defeat } of ordered) {
 		if (isClosingCycle(defeat, kept)) {
 			events.push(defeatEvent('DefeatSetAside', defeat, margin));
 		} else {
@@ -144,16 +148,23 @@ function isClosingCycle({ winner, loser }: Defeat, kept: Kept): boolean {
 }
 
 // Whether, with all of some defeats kept as well as those kept already, any of them would close a
-// cycle, which keeping them on a copy of the kept defeats shows.
+// cycle, when none does with those kept already alone. So one defeat never does. With more, keeping
+// them one at a time on a copy of the kept defeats shows it, at the first that closes a cycle.
 function isAnyClosingCycle(defeats: readonly Defeat[], kept: Kept): boolean {
+	if (defeats.length < 2) {
+		return false;
+	}
 	const trial: Kept = {
 		chains: new Map([...kept.chains].map(([option, leadsTo]) => [option, new Set(leadsTo)])),
 		beaten: new Set(kept.beaten),
 	};
 	for (const defeat of defeats) {
+		if (isClosingCycle(defeat, trial)) {
+			return true;
+		}
 		keep(defeat, trial);
 	}
-	return defeats.some((defeat) => isClosingCycle(defeat, trial));
+	return false;
 }
 
 // Keeps a defeat: each option that leads to its winner, and its winner, now also leads to its loser
@@ -192,11 +203,13 @@ function byOptions(a: Defeat, b: Defeat): number {
 	return byUtf8(a.winner, b.winner) || byUtf8(a.loser, b.loser);
 }
 
-// Orders defeats as the tie-break point Equally strong defeats does: each defeat's two options are
-// taken in the order it gave them, and defeats go by their earlier options, then by their later.
-function byPlaces(a: Defeat, b: Defeat, tiedOrder: readonly OptionIdentifier[]): number {
-	const [aEarlier, aLater] = defeatPlaces(a, tiedOrder);
-	const [bEarlier, bLater] = defeatPlaces(b, tiedOrder);
+// Orders defeats by their places, as the tie-break point Equally strong defeats does: each defeat's
+// two options are taken in the order it gave them, and defeats go by their earlier options, then by
+// their later.
+function byPlaces(
+	[aEarlier, aLater]: readonly [number, number],
+	[bEarlier, bLater]: readonly [number, number],
+): number {
 	return aEarlier - bEarlier || aLater - bLater;
 }
 

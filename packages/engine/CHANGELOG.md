@@ -6,6 +6,7 @@ Changes to the tally engine, by its `version`. A result records the engine versi
 
 - `chancesOf`, which works out each option's chance: the share of all possible lot orders under which a count of the same ballots elects it, exact wherever that takes few enough counts, and over a sample of lot orders otherwise.
 - `count` checks each ballot once, before it groups those that mean the same, and no voting method's count checks them again. No result or trace changes.
+- `count` takes less time under Ranked Pairs, above all when options' identifiers are long and start alike. No result or trace changes.
 - `count` refuses ballots that aren't an array, such as a `Map` or a `Set`, which its types already rule out, with an `InvalidInputError` at `/ballots`.
 
 ## 0.2.0
