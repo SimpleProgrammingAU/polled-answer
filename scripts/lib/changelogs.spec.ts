@@ -1,9 +1,15 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
-import { changelogViolations, hasUnreleased } from './changelogs.ts';
+import { describe, expect, it, onTestFinished } from 'vitest';
+
+import { changelogViolations, hasUnreleased, releasedSectionViolations } from './changelogs.ts';
+import { temporaryRepo, type TemporaryRepo } from './temporary-repo.ts';
+import { readText } from './workspace.ts';
 
 const file = 'packages/api/CHANGELOG.md';
 
@@ -224,5 +230,249 @@ describe('hasUnreleased', () => {
 		const text = changelog(section('0.1.0 a/www.example.invalid', '- A change.'));
 		expect(() => changelogViolations('packages/api', '0.1.0', text)).toThrow(/didn't place/v);
 		expect(hasUnreleased(text)).toBe(true);
+	});
+});
+
+const manifestFile = 'packages/api/package.json';
+
+// The API's package.json at a version.
+function manifest(version: string): string {
+	return `${JSON.stringify({ name: '@polledanswer/api', version })}\n`;
+}
+
+// Tags the commit that's checked out as a package release, as whoever closes a release task does.
+function tag(repo: TemporaryRepo, version: string, name = '@polledanswer/api'): void {
+	repo.git('tag', '--annotate', `${name}@${version}`, '--message', `${name} ${version}`);
+}
+
+// A repository whose main branch has released 0.1.0, and has a change waiting for the next release.
+function releasedOnce(): TemporaryRepo {
+	const repo = temporaryRepo();
+	repo.commit({
+		[manifestFile]: manifest('0.1.0'),
+		[file]: changelog(section('0.1.0', '- A route.')),
+	});
+	tag(repo, '0.1.0');
+	repo.merge({
+		[file]: changelog(section('Unreleased', '- A limit.'), section('0.1.0', '- A route.')),
+	});
+	return repo;
+}
+
+// Merges a release PR for 0.2.0, which renames the Unreleased section, without tagging it.
+function release(repo: TemporaryRepo): void {
+	repo.merge({
+		[manifestFile]: manifest('0.2.0'),
+		[file]: changelog(section('0.2.0', '- A limit.'), section('0.1.0', '- A route.')),
+	});
+}
+
+// The same repository once 0.2.0 is released too.
+function releasedTwice(): TemporaryRepo {
+	const repo = releasedOnce();
+	release(repo);
+	tag(repo, '0.2.0');
+	return repo;
+}
+
+function changed(version: string, line: number): string {
+	return `${file}:${String(line)}: ${version}'s section isn't the one that its tag holds. A released version's section never changes: put it back as git show "@polledanswer/api@${version}:${file}" gives it, and list any change under ## Unreleased (CONTRIBUTING.md, "Changelogs").`;
+}
+
+// The violations in the released sections of a repository's packages/api.
+function check(repo: TemporaryRepo): string[] {
+	return releasedSectionViolations(repo.root, 'packages/api');
+}
+
+describe('releasedSectionViolations', () => {
+	it('finds nothing wrong with released sections as they were', () => {
+		expect(check(releasedOnce())).toEqual([]);
+		expect(check(releasedTwice())).toEqual([]);
+	});
+
+	// Git merges this without a conflict, since the release renamed the heading and the branch added a line further down.
+	it('rejects a change that a merge moved from Unreleased into the version released meanwhile', () => {
+		const repo = releasedOnce();
+		repo.git('switch', '--quiet', '--create', 'a-branch');
+		repo.commit({
+			[file]: changelog(
+				section('Unreleased', '- A limit.', '- A header.'),
+				section('0.1.0', '- A route.'),
+			),
+		});
+		repo.git('switch', '--quiet', 'main');
+		release(repo);
+		tag(repo, '0.2.0');
+		repo.git('merge', '--quiet', '--no-ff', '--message', 'Merge a branch', 'a-branch');
+		expect(readText(path.join(repo.root, file))).toBe(
+			changelog(
+				section('0.2.0', '- A limit.', '- A header.'),
+				section('0.1.0', '- A route.'),
+			),
+		);
+		expect(check(repo)).toEqual([changed('0.2.0', 5)]);
+	});
+
+	it.each([
+		['a word changed', ['- A path.']],
+		['a change added', ['- A route.', '- Another.']],
+		['a change removed', ['- Something else.']],
+		['prose added', ['Our first.', '', '- A route.']],
+		['a subheading added', ['### Added', '', '- A route.']],
+		['a word put in a code span', ['- A `route`.']],
+	])('rejects a released section with %s', (_, body) => {
+		const repo = releasedTwice();
+		repo.write({
+			[file]: changelog(section('0.2.0', '- A limit.'), section('0.1.0', ...body)),
+		});
+		expect(check(repo)).toEqual([changed('0.1.0', 9)]);
+	});
+
+	it('accepts a released section whose links, wrapping or comments change', () => {
+		const repo = temporaryRepo();
+		repo.commit({
+			[manifestFile]: manifest('0.1.0'),
+			[file]: changelog(section('0.1.0', '- A route, as [the guide](old.md) says.')),
+		});
+		tag(repo, '0.1.0');
+		const body = [
+			'<!-- A note. -->',
+			'',
+			'- A route, as',
+			'  [the guide](../new.md#routes) says.',
+		];
+		repo.write({ [file]: changelog(section('0.1.0', ...body)) });
+		expect(check(repo)).toEqual([]);
+		repo.write({ [file]: changelog(section('0.1.0', ...body)).replaceAll('\n', '\r\n') });
+		expect(check(repo)).toEqual([]);
+	});
+
+	it('reads a released changelog that was saved with a byte-order mark', () => {
+		const repo = temporaryRepo();
+		const text = section('0.1.0', '- A route.');
+		repo.commit({
+			[manifestFile]: manifest('0.1.0'),
+			[file]: `${String.fromCodePoint(0xfe_ff)}${text}`,
+		});
+		tag(repo, '0.1.0');
+		repo.write({ [file]: text });
+		expect(check(repo)).toEqual([]);
+	});
+
+	it('compares code blocks whatever their line endings', () => {
+		const repo = temporaryRepo();
+		const text = changelog(
+			section('0.1.0', '- A route:', '', '    ```sh', '    a', '    b', '    ```'),
+		);
+		repo.commit({ [manifestFile]: manifest('0.1.0'), [file]: text });
+		tag(repo, '0.1.0');
+		repo.write({ [file]: text.replaceAll('\n', '\r\n') });
+		expect(check(repo)).toEqual([]);
+		repo.write({ [file]: text.replace('    b', '    c') });
+		expect(check(repo)).toEqual([changed('0.1.0', 5)]);
+	});
+
+	it('rejects a changelog that has lost a released section', () => {
+		const repo = releasedTwice();
+		repo.write({ [file]: changelog(section('0.2.0', '- A limit.')) });
+		expect(check(repo)).toEqual([
+			`${file} has no section for 0.1.0, which has been released. A released version's section never changes: put it back as git show "@polledanswer/api@0.1.0:${file}" gives it (CONTRIBUTING.md, "Changelogs").`,
+		]);
+	});
+
+	it('lets the version that a release PR gives the package have no tag yet', () => {
+		const repo = releasedOnce();
+		repo.git('switch', '--quiet', '--create', 'a-release');
+		release(repo);
+		expect(check(repo)).toEqual([]);
+	});
+
+	it('lets a fix go under a version until it’s tagged, and goes by the commit that is', () => {
+		const repo = releasedOnce();
+		release(repo);
+		const fixed = changelog(
+			section('0.2.0', '- A limit.', '- A fix.'),
+			section('0.1.0', '- A route.'),
+		);
+		repo.merge({ [file]: fixed });
+		expect(check(repo)).toEqual([]);
+		tag(repo, '0.2.0');
+		expect(check(repo)).toEqual([]);
+		release(repo);
+		expect(check(repo)).toEqual([changed('0.2.0', 5)]);
+	});
+
+	it('leaves out a version released since the branch left the main branch', () => {
+		const repo = releasedOnce();
+		repo.git('branch', 'a-branch');
+		release(repo);
+		tag(repo, '0.2.0');
+		repo.git('switch', '--quiet', 'a-branch');
+		expect(check(repo)).toEqual([]);
+	});
+
+	it('says how to fetch the tags when a version before the package’s has none', () => {
+		const repo = releasedOnce();
+		repo.merge({
+			[manifestFile]: manifest('0.3.0'),
+			[file]: changelog(
+				section('0.3.0', '- A header.'),
+				section('0.2.0', '- A limit.'),
+				section('0.1.0', '- A route.'),
+			),
+		});
+		repo.git('tag', '--delete', '@polledanswer/api@0.1.0');
+		expect(check(repo)).toEqual([
+			`${file}: there's no tag here for 0.2.0 or 0.1.0, so nothing checks whether its section has changed since it was released. Fetch the tags with git fetch --tags https://github.com/SimpleProgrammingAU/polled-answer.git (CONTRIBUTING.md, "Getting set up").`,
+		]);
+	});
+
+	it.each([
+		['no changelog', undefined],
+		['no section for the version', changelog(section('Unreleased', '- A route.'))],
+	])('rejects a section whose tag holds %s', (_, text) => {
+		const repo = temporaryRepo();
+		repo.commit({ [manifestFile]: manifest('0.0.0') });
+		if (text !== undefined) {
+			repo.commit({ [file]: text });
+		}
+		tag(repo, '0.1.0');
+		repo.commit({
+			[manifestFile]: manifest('0.1.0'),
+			[file]: changelog(section('0.1.0', '- A route.')),
+		});
+		expect(check(repo)).toEqual([changed('0.1.0', 5)]);
+	});
+
+	it('goes by the package’s own tags, and only those of a version X.Y.Z', () => {
+		const repo = releasedOnce();
+		repo.commit({ [file]: changelog(section('0.0.9', '- Not a route.')) });
+		tag(repo, '0.0.9', '@polledanswer/api-client');
+		tag(repo, '0.1.0-rc.1');
+		tag(repo, 'latest');
+		repo.git('checkout', '--quiet', 'HEAD~1', '--', '.');
+		expect(check(repo)).toEqual([]);
+	});
+
+	it.each([
+		['no changelog', manifest('0.1.0'), undefined],
+		['no version it can read', manifest('1.0'), changelog(section('0.1.0', '- Not a route.'))],
+	])('leaves a package with %s to the check of its changelog', (_, packageJson, text) => {
+		const repo = releasedOnce();
+		repo.write({ [manifestFile]: packageJson, [file]: text });
+		expect(check(repo)).toEqual([]);
+	});
+
+	it('says why nothing is checked outside a repository', () => {
+		const root = mkdtempSync(path.join(tmpdir(), 'no-repo-'));
+		onTestFinished(() => {
+			rmSync(root, { recursive: true });
+		});
+		mkdirSync(path.join(root, 'packages/api'), { recursive: true });
+		writeFileSync(path.join(root, manifestFile), manifest('0.1.0'));
+		writeFileSync(path.join(root, file), changelog(section('0.1.0', '- A route.')));
+		expect(releasedSectionViolations(root, 'packages/api')).toEqual([
+			`${file}: nothing checks whether a released version's section has changed. Git can't read the repository here. Check that Git is installed, and that it trusts the directory, as git status shows.`,
+		]);
 	});
 });
