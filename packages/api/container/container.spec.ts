@@ -138,13 +138,14 @@ describe('the container', () => {
 	});
 
 	it('answers a count that is running when it is stopped, then exits cleanly', async () => {
+		const container = await compose(['ps', '--quiet', 'api']);
 		const answer = compareBallots(largestComparison());
 		await vi.waitFor(async () => {
 			await expect(logs()).resolves.toContain('/v1/compare');
 		}, 10_000);
-		// A request is logged once its headers arrive, just before its count starts.
-		await wait(500);
-		const container = await compose(['ps', '--quiet', 'api']);
+		// A request is logged once its headers arrive, just before its count starts. The stop follows soon after, while even a quick count is still running.
+		const first = await Promise.race([answer, wait(100, 'still counting')]);
+		expect(first).toBe('still counting');
 		await compose(['stop']);
 		const { status } = await answer;
 		expect(status).toBe(200);
