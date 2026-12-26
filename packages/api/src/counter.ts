@@ -10,24 +10,34 @@ import type { Attempt, countingTasks, Refusal } from './counting.ts';
 import { ApiError } from './errors.ts';
 import { PoolError, type PoolFailure, type WorkerPool } from './worker-pool.ts';
 
-/** The sandbox's tasks, as its workers do them. */
+/**
+The sandbox's tasks, as its workers do them.
+@since 0.2.0
+*/
 export type CountingTasks = typeof countingTasks;
 
 /**
 What a task gives when nothing refuses it.
 @typeParam Name - Which of the tasks.
+@since 0.2.0
 */
 export type ValueOf<Name extends keyof CountingTasks> =
 	ReturnType<CountingTasks[Name]> extends Attempt<infer Value> ? Value : never;
 
-/** Counts for one of the sandbox's routes: given a task's name, what it takes, and the reply the route will answer with, it gives what was counted. It rejects with an {@link ApiError}: an `invalid_request` when the count is refused, or an `unavailable` when it isn't finished. A count whose reply's connection closes first is dropped, unless it's running. Its time is charged to the address that asked for it, and it's a `rate_limited` when that address has used up its budget by the time a worker is free. */
+/**
+Counts for one of the sandbox's routes: given a task's name, what it takes, and the reply the route will answer with, it gives what was counted. It rejects with an {@link ApiError}: an `invalid_request` when the count is refused, or an `unavailable` when it isn't finished. A count whose reply's connection closes first is dropped, unless it's running. Its time is charged to the address that asked for it, and it's a `rate_limited` when that address has used up its budget by the time a worker is free.
+@since 0.2.0
+*/
 export type Counter = <Name extends keyof CountingTasks>(
 	name: Name,
 	input: Parameters<CountingTasks[Name]>[0],
 	reply: FastifyReply,
 ) => Promise<ValueOf<Name>>;
 
-/** What each of the sandbox's routes takes when it's registered. */
+/**
+What each of the sandbox's routes takes when it's registered.
+@since 0.2.0
+*/
 export interface SandboxOptions {
 	/** What counts for it. */
 	readonly counter: Counter;
@@ -41,6 +51,7 @@ The `invalid_request` that a refused count is answered with.
 ```ts
 const { code } = refusedWith({ message: 'A ballot is invalid.', details: [] }); // 'invalid_request'
 ```
+@since 0.2.0
 */
 export function refusedWith({ message, details }: Refusal): ApiError {
 	return new ApiError('invalid_request', message, { details });
@@ -89,6 +100,7 @@ Makes what counts for the sandbox's routes, from a pool of workers.
 const admitCount = () => refusedWith({ message: 'Not now.', details: [] });
 const counter = counterWith({ run: () => Promise.reject(new Error('Nothing counts here.')) }, { addressOf: () => '192.0.2.1', admitCount, charge: () => 0 });
 ```
+@since 0.2.0
 */
 export function counterWith(
 	pool: Pick<WorkerPool<CountingTasks>, 'run'>,

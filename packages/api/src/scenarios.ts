@@ -47,6 +47,7 @@ app.addSchema({ $id: 'Source', type: 'object' });
 app.addSchema({ $id: 'Dataset', type: 'object' });
 await app.register(scenarios, { prefix: '/v1' });
 ```
+@since 0.2.0
 */
 export const scenarios: FastifyPluginCallbackTypebox = (app, _options, done) => {
 	app.get(

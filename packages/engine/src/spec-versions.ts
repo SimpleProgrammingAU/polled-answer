@@ -19,12 +19,16 @@ import { validBallots, type BallotTypeId } from './validity.ts';
 Each spec version that the engine counts, keyed by its voting method's identifier and its number,
 as its module's path under `methods` names it, such as `plurality/1`. The type pairs each key with
 the entry for those rules, so an entry can't stand under another spec version's key.
+@since 0.1.0
 */
 export type SpecVersions = {
 	readonly [R in Rules as `${R['method']}/${R['specVersion']}`]: SpecVersion<R>;
 };
 
-/** Each spec version that the engine counts, which both a count and a check of a ballot look up. */
+/**
+Each spec version that the engine counts, which both a count and a check of a ballot look up.
+@since 0.1.0
+*/
 export const specVersions: SpecVersions = {
 	'plurality/1': plurality1,
 	'approval/1': approval1,
@@ -37,7 +41,10 @@ export const specVersions: SpecVersions = {
 	'au-stv-senate/1': australianSenateStv1,
 };
 
-/** A spec version that the engine counts, named as a poll's rules name it, and what its ballots are. */
+/**
+A spec version that the engine counts, named as a poll's rules name it, and what its ballots are.
+@since 0.2.0
+*/
 export interface CountedSpecVersion {
 	/** Its voting method's identifier, such as `plurality`. */
 	readonly method: Rules['method'];
@@ -54,6 +61,7 @@ of the table that counts look up. It's made from that table, so it names every s
 counts, and no other. Two voting methods can count the same ballots only when their ballot types are
 the same, which the ballots can't show: `['alice', 'bob']` is a multi-choice ballot and a ranked one,
 and means something different as each.
+@since 0.2.0
 */
 export const countedSpecVersions: readonly CountedSpecVersion[] = Object.freeze(
 	Object.entries(specVersions).map(([key, { ballotType }]) => {
@@ -82,6 +90,7 @@ Finds the spec version that a poll's rules name, among those the engine counts.
 ```ts
 const { ballotType } = specVersionOf({ method: 'approval', specVersion: 1, parameters: { marked: { min: 1, max: 'all' } } }); // 'multi-choice'
 ```
+@since 0.1.0
 */
 export function specVersionOf(rules: Rules): SpecVersion<Rules> {
 	const { method, specVersion } = rules;
@@ -123,6 +132,7 @@ Checks a poll's rules and its ballots, and gives its count under any lot order.
 const countUnder = countOf({ rules: { method: 'plurality', specVersion: 1, parameters: {} }, options: ['alice', 'bob'], ballots: ['alice', 'bob'] });
 const { elected } = countUnder(['bob', 'alice']); // ['bob']
 ```
+@since 0.3.0
 */
 export function countOf<R extends Rules>({
 	rules,

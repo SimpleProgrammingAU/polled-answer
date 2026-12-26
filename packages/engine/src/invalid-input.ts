@@ -1,7 +1,10 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-/** Where a count's input can't be counted, and why, as an {@link InvalidInputError} holds them. */
+/**
+Where a count's input can't be counted, and why, as an {@link InvalidInputError} holds them.
+@since 0.2.0
+*/
 export interface InvalidInputOptions extends ErrorOptions {
 	/**
 	Where in the input, as a JSON Pointer (RFC 6901) into it: `/rules/method`, `/rules/specVersion`,
@@ -24,6 +27,7 @@ from a count is a bug in the engine, never a mistake in its input.
 const error = new InvalidInputError({ path: '/options/1', message: "A poll's options must each be different." });
 const { path } = error; // '/options/1'
 ```
+@since 0.2.0
 */
 export class InvalidInputError extends RangeError {
 	/** Where in the input the mistake is, as a JSON Pointer (RFC 6901) into it. */

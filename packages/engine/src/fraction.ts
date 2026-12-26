@@ -10,6 +10,7 @@ An exact fraction that a count works out, such as a transfer value: a numerator 
 each an {@link Integer}, so that no fraction is ever floating point (ADR 0003). Only
 {@link fraction} makes one, and always in lowest terms, with a denominator above 0, so two equal
 fractions have the same numerator and denominator, and {@link writtenFraction} writes them the same.
+@since 0.1.0
 */
 export interface Fraction {
 	/** The numerator, which carries the fraction's sign. */
@@ -30,6 +31,7 @@ Makes a {@link Fraction} of two whole numbers, in lowest terms, with its sign on
 ```ts
 fraction(6, -16); // { numerator: -3n, denominator: 8n }
 ```
+@since 0.1.0
 */
 export function fraction(numerator: number | bigint, denominator: number | bigint): Fraction {
 	const top = integer(numerator);
@@ -57,6 +59,7 @@ large the numbers are, and rounds a negative product down too, away from 0.
 const { numerator: twelve } = fraction(12, 1);
 multiplyRoundedDown(twelve, fraction(7, 18)); // 4n
 ```
+@since 0.1.0
 */
 export function multiplyRoundedDown(multiplicand: Integer, multiplier: Fraction): Integer {
 	const product = multiplicand * multiplier.numerator;
@@ -75,6 +78,7 @@ Compares two {@link Fraction}s, as a sort's comparator does.
 ```ts
 compareFractions(fraction(3, 8), fraction(1, 2)); // -1
 ```
+@since 0.1.0
 */
 export function compareFractions(first: Fraction, second: Fraction): number {
 	// Both denominators are above 0, so multiplying across keeps the order.
@@ -96,6 +100,7 @@ two equal fractions are written the same.
 ```ts
 writtenFraction(fraction(16, 16)); // '1/1'
 ```
+@since 0.1.0
 */
 export function writtenFraction(value: Fraction): FractionString {
 	return `${String(value.numerator)}/${String(value.denominator)}`;

@@ -6,7 +6,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { changelogViolations, hasUnreleased, releasedSectionViolations } from './changelogs.ts';
+import { changelogViolations, releasedSectionViolations } from './changelogs.ts';
 import { temporaryDirectory, temporaryRepo, type TemporaryRepo } from './temporary-repo.ts';
 import { readText } from './workspace.ts';
 
@@ -202,33 +202,6 @@ describe('changelogViolations', () => {
 			`packages/api/package.json's version, "1.0", isn't written X.Y.Z.`,
 			`${file}:9: 0.2.0 is newer than 0.1.0, on line 5. List versions newest first.`,
 		]);
-	});
-});
-
-describe('hasUnreleased', () => {
-	it('finds an Unreleased section', () => {
-		const text = changelog(
-			section('Unreleased', '- A change.'),
-			section('0.1.0', '- Another.'),
-		);
-		expect(hasUnreleased(text)).toBe(true);
-	});
-
-	it.each([
-		['no changelog', undefined],
-		['a changelog of versions only', changelog(section('0.1.0', '- A change.'))],
-		['a heading in a code span', changelog(section('`Unreleased`', '- A change.'))],
-		['a heading in another case', changelog(section('unreleased', '- A change.'))],
-		['a ### heading', changelog(section('0.1.0', '### Unreleased', '', '- A change.'))],
-	])('finds none in %s', (_, text) => {
-		expect(hasUnreleased(text)).toBe(false);
-	});
-
-	// Lint's config reads each changelog as it loads, so a throw would stop lint for every file.
-	it('counts a heading the parser doesn’t place as an Unreleased section, rather than throwing', () => {
-		const text = changelog(section('0.1.0 a/www.example.invalid', '- A change.'));
-		expect(() => changelogViolations('packages/api', '0.1.0', text)).toThrow(/didn't place/v);
-		expect(hasUnreleased(text)).toBe(true);
 	});
 });
 

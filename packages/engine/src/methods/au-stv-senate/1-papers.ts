@@ -7,6 +7,7 @@ import type { OptionIdentifier } from '@polledanswer/schemas/trace/1';
 How a poll's Senate ballot papers are laid out: a square below the line for each option, and a
 square above the line for each group, as Australian Senate STV's spec version 1 describes the paper
 (docs/methods/specs/au-stv-senate/1.md, "Senate ballot papers").
+@since 0.1.0
 */
 export interface SenateBallotPaperLayout {
 	/** Every option, each with a square below the line, in the paper's order. */
@@ -23,6 +24,7 @@ export interface SenateBallotPaperLayout {
 The marks on one Senate ballot paper, each square's as it's recorded: the whole number written in
 it, or `undefined` when it's blank. A tick or a cross is recorded as the number 1. Squares beyond
 the end of either list are blank, so a list can leave off the blank squares at its end.
+@since 0.1.0
 */
 export interface SenateBallotPaperMarks {
 	/** The mark in each group's square above the line, in the layout's order of the groups. */
@@ -31,7 +33,10 @@ export interface SenateBallotPaperMarks {
 	readonly belowTheLine: readonly (number | undefined)[];
 }
 
-/** What a formal Senate ballot paper gives: where it counts, and the ballot it counts as. */
+/**
+What a formal Senate ballot paper gives: where it counts, and the ballot it counts as.
+@since 0.1.0
+*/
 export interface SenateBallotPaperReading {
 	/** Whether the paper counts below the line or above it. */
 	readonly counts: 'below' | 'above';
@@ -57,6 +62,7 @@ informal, and gives no ballot.
 const read = senateBallotPaperReader({ options: ['alice', 'bob', 'carol', 'dave'], groups: [['alice', 'bob'], ['carol', 'dave']] });
 const reading = read({ aboveTheLine: [2, 1], belowTheLine: [] }); // { counts: 'above', ballot: ['carol', 'dave', 'alice', 'bob'] }
 ```
+@since 0.1.0
 */
 export function senateBallotPaperReader(
 	layout: SenateBallotPaperLayout,

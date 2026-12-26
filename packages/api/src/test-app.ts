@@ -12,7 +12,10 @@ import { buildApp, type AppOptions, type SpecOptions } from './app.ts';
 import { escapeToken } from './json-pointer.ts';
 import { noAddressLimits } from './test-sandbox.ts';
 
-/** The parts of an OpenAPI document the check reads. Ajv reads the rest, such as the schemas a `$ref` names. */
+/**
+The parts of an OpenAPI document the check reads. Ajv reads the rest, such as the schemas a `$ref` names.
+@since 0.1.0
+*/
 export interface OpenApiDocument {
 	/** Each path's operations, by lowercase method, such as `get`. */
 	readonly paths: Readonly<
@@ -41,7 +44,10 @@ export interface OpenApiDocument {
 	>;
 }
 
-/** An app whose every response is checked against an OpenAPI document. Disposing it closes the app. */
+/**
+An app whose every response is checked against an OpenAPI document. Disposing it closes the app.
+@since 0.1.0
+*/
 export interface TestApp extends AsyncDisposable {
 	/**
 	Injects a request, as Fastify's `inject` does, and checks the response against the document.
@@ -305,6 +311,7 @@ Builds the API, as `buildApp` does but without its limits on each address, for a
 await using api = await testApp();
 const { statusCode } = await api.inject({ method: 'GET', url: '/v1/methods' }); // 200
 ```
+@since 0.1.0
 */
 export async function testApp(
 	options: AppOptions = {},
@@ -343,6 +350,7 @@ const document = {
 await using api = checked(app, document);
 const { statusCode } = await api.inject({ method: 'GET', url: '/ping' }); // 200
 ```
+@since 0.1.0
 */
 export function checked(app: FastifyInstance, document: OpenApiDocument): TestApp {
 	return checking(app, checkerFor(document));

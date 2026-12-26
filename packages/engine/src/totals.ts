@@ -15,6 +15,7 @@ import { add, integer, multiply, type Integer } from './integer.ts';
 What {@link sumTotals} adds up: a poll's options and valid ballots, and what each ballot gives each
 option.
 @typeParam Ballot - The ballot type's shape.
+@since 0.1.0
 */
 export interface SumInput<Ballot> {
 	/** The poll's options, each once, in the order the totals are to follow. */
@@ -43,6 +44,7 @@ large it grows. It takes the ballots as valid, and doesn't check them again.
 ```ts
 const totals = sumTotals({ options: ['alice', 'bob'], ballots: [{ ballot: ['alice'], size: 2n }, { ballot: ['alice', 'bob'], size: 1n }], marksOf: (ballot) => ballot.map((option) => [option, 1] as const), unmarked: 0 }); // new Map([['alice', 3n], ['bob', 1n]])
 ```
+@since 0.1.0
 */
 export function sumTotals<Ballot>({
 	options,
@@ -85,6 +87,7 @@ The trace's `TotalsComputed` event for each option's total, each written as a de
 ```ts
 totalsComputed(new Map([['alice', 32n], ['dave', -6n]])); // { type: 'TotalsComputed', totals: { alice: '32', dave: '-6' } }
 ```
+@since 0.1.0
 */
 export function totalsComputed(totals: ReadonlyMap<OptionIdentifier, bigint>): TotalsComputed {
 	return { type: 'TotalsComputed', totals: writtenTotals(totals) };
@@ -99,6 +102,7 @@ option's total, or the ballots each receives in a transfer.
 ```ts
 writtenTotals(new Map([['alice', 3n], ['bob', 0n]])); // { alice: '3', bob: '0' }
 ```
+@since 0.1.0
 */
 export function writtenTotals(
 	totals: ReadonlyMap<OptionIdentifier, bigint>,

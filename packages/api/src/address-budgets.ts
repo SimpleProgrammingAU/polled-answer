@@ -10,7 +10,10 @@ import fastifyPlugin from 'fastify-plugin';
 
 import { ApiError } from './errors.ts';
 
-/** The most that one address may use in a minute. */
+/**
+The most that one address may use in a minute.
+@since 0.2.0
+*/
 export interface AddressLimits {
 	/** Requests, including any refused for another reason. */
 	readonly requests: number;
@@ -28,6 +31,7 @@ Says what an address may use in a minute.
 ```ts
 const { answers } = allowancesOf({ requests: 120, counting: 10_000, answers: 20_971_520 }); // 'be sent 20 MB of answers'
 ```
+@since 0.2.0
 */
 export function allowancesOf(limits: AddressLimits): Readonly<Record<keyof AddressLimits, string>> {
 	return {
@@ -78,6 +82,7 @@ The addresses that share one budget: an IPv4 address alone, or the /64 that an I
 ```ts
 budgetKeyOf('2001:db8:1:2:3:4:5:6'); // '2001:db8:1:2::/64'
 ```
+@since 0.2.0
 */
 export function budgetKeyOf(from: string): string | undefined {
 	const { v4, v6 } = withPort.exec(from)?.groups ?? {};
@@ -108,6 +113,7 @@ const first = await app.inject('/');
 const second = await app.inject('/');
 const answers = [first.body, second.body]; // ['allowed', 'rate_limited']
 ```
+@since 0.2.0
 */
 export class AddressBudgets {
 	readonly #limits: AddressLimits;
@@ -215,7 +221,10 @@ export class AddressBudgets {
 	}
 }
 
-/** What {@link addressLimiter} takes when it's registered. */
+/**
+What {@link addressLimiter} takes when it's registered.
+@since 0.2.0
+*/
 export interface AddressLimiterOptions {
 	/** What it keeps each address to. */
 	readonly budgets: AddressBudgets;
@@ -231,6 +240,7 @@ import Fastify from 'fastify';
 const app = Fastify();
 await app.register(addressLimiter, { budgets: new AddressBudgets({ requests: 120, counting: 10_000, answers: 20_971_520 }) });
 ```
+@since 0.2.0
 */
 export const addressLimiter = fastifyPlugin<AddressLimiterOptions>(
 	(app, { budgets, except }, done) => {

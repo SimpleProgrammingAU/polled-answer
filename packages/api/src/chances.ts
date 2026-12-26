@@ -76,6 +76,7 @@ app.addSchema({ $id: 'Rules', type: 'object' });
 app.addSchema({ $id: 'Ballot', type: ['string', 'array', 'object'] });
 await app.register(chances, { prefix: '/v1', counter: () => Promise.reject(new Error('Nothing counts here.')) });
 ```
+@since 0.3.0
 */
 export const chances: FastifyPluginCallbackTypebox<SandboxOptions> = (app, { counter }, done) => {
 	app.post(

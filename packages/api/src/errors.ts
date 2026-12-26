@@ -21,7 +21,10 @@ import { Type, type Static } from 'typebox';
 
 import { escapeToken } from './json-pointer.ts';
 
-/** The error codes the API sends. Clients treat any other code by its HTTP status or, inside a 200, as a failure of the one thing it's given for. */
+/**
+The error codes the API sends. Clients treat any other code by its HTTP status or, inside a 200, as a failure of the one thing it's given for.
+@since 0.1.0
+*/
 export const ErrorCode = Type.Enum([
 	'invalid_request',
 	'unauthenticated',
@@ -34,7 +37,10 @@ export const ErrorCode = Type.Enum([
 	'unavailable',
 ]);
 
-/** A value {@link ErrorCode} accepts. */
+/**
+A value {@link ErrorCode} accepts.
+@since 0.1.0
+*/
 export type ErrorCode = Static<typeof ErrorCode>;
 
 /** The status each code is sent with, as docs/api-conventions.md tabulates them. */
@@ -52,7 +58,10 @@ const statuses: Readonly<Record<ErrorCode, number>> = {
 
 // Response schemas leave their objects open, so a field added later doesn't fail a client that validates against an older document.
 
-/** One place where a request failed its schema, in the `details` of an `invalid_request`. */
+/**
+One place where a request failed its schema, in the `details` of an `invalid_request`.
+@since 0.1.0
+*/
 export const ErrorDetail = Type.Object({
 	/** A JSON Pointer to the part of the request that failed. */
 	path: Type.String({
@@ -63,10 +72,16 @@ export const ErrorDetail = Type.Object({
 	message: Type.String({ description: 'What was wrong there, for a person to read.' }),
 });
 
-/** A value {@link ErrorDetail} accepts. */
+/**
+A value {@link ErrorDetail} accepts.
+@since 0.1.0
+*/
 export type ErrorDetail = Static<typeof ErrorDetail>;
 
-/** The most `details` an error body holds. A route that finds more sends the first this many, so that a small request can't get a very large answer. */
+/**
+The most `details` an error body holds. A route that finds more sends the first this many, so that a small request can't get a very large answer.
+@since 0.2.0
+*/
 export const maxDetails = 20;
 
 // What `details` holds, up to its limit.
@@ -93,7 +108,10 @@ const ErrorContent = Type.Object(
 	{ description: 'What went wrong.' },
 );
 
-/** The body of every error response: `{ "error": { "code", "message", "details"? } }`. */
+/**
+The body of every error response: `{ "error": { "code", "message", "details"? } }`.
+@since 0.1.0
+*/
 export const ErrorBody = Type.Object(
 	{
 		/** The error itself. */
@@ -102,7 +120,10 @@ export const ErrorBody = Type.Object(
 	{ $id: 'ErrorBody', description: 'The body of every error response.' },
 );
 
-/** A value {@link ErrorBody} accepts. */
+/**
+A value {@link ErrorBody} accepts.
+@since 0.1.0
+*/
 export type ErrorBody = Static<typeof ErrorBody>;
 
 /**
@@ -142,7 +163,10 @@ function isFailure(status: number): boolean {
 	return status >= 500;
 }
 
-/** What an {@link ApiError} takes besides its code and message. */
+/**
+What an {@link ApiError} takes besides its code and message.
+@since 0.2.0
+*/
 export interface ApiErrorOptions extends ErrorOptions {
 	/** Where the request is wrong, for an `invalid_request`. The client gets them, but the logs never do, since they can quote what the request holds. */
 	readonly details?: readonly ErrorDetail[];
@@ -160,6 +184,7 @@ Thrown, its code decides its status, so the two always agree with the convention
 ```ts no-run
 throw new ApiError('invalid_request', 'No such cursor.');
 ```
+@since 0.1.0
 */
 export class ApiError extends Error {
 	// Private, since the logs write an error's own fields, and these can quote the request.
@@ -168,9 +193,15 @@ export class ApiError extends Error {
 	override readonly name = 'ApiError';
 	/** The `error.code` the client receives, which also sets the HTTP status when the error is thrown. */
 	readonly code: ErrorCode;
-	/** In how many seconds the client should try again, if it should. */
+	/**
+	In how many seconds the client should try again, if it should.
+	@since 0.2.0
+	*/
 	readonly retryAfter: number | undefined;
-	/** Whether something is wrong with the API, so that the log records the error as one. */
+	/**
+	Whether something is wrong with the API, so that the log records the error as one.
+	@since 0.2.0
+	*/
 	readonly isFault: boolean;
 
 	/**
@@ -190,6 +221,7 @@ export class ApiError extends Error {
 	/**
 	Where the request is wrong, for the client, as `error.details`. A getter, so that the logs, which write an error's own fields, leave them out.
 	@returns The details, or nothing when the error has none.
+	@since 0.2.0
 	*/
 	get details(): readonly ErrorDetail[] | undefined {
 		return this.#details;
@@ -220,6 +252,7 @@ What an {@link ApiError} tells the client, as an {@link ErrorBody} holds it, for
 ```ts
 const { code } = errorContentOf(new ApiError('invalid_request', 'A ballot is invalid.')); // 'invalid_request'
 ```
+@since 0.2.0
 */
 export function errorContentOf({ code, message, details }: ApiError): ErrorBody['error'] {
 	return errorBody(code, message, details).error;
@@ -555,7 +588,10 @@ function sendConnectionError(this: FastifyInstance, error: ConnectionError, sock
 	socket.destroy(error);
 }
 
-/** The options for answering errors that Fastify takes only when an app is created. `buildApp` passes them, and its callers can't. */
+/**
+The options for answering errors that Fastify takes only when an app is created. `buildApp` passes them, and its callers can't.
+@since 0.1.0
+*/
 export const errorOptions = {
 	/** Answers a request that Fastify rejects before routing it, such as one with a malformed URL. */
 	frameworkErrors: sendError,
@@ -573,6 +609,7 @@ import Fastify from 'fastify';
 const app = Fastify(errorOptions);
 await app.register(errorHandlers);
 ```
+@since 0.1.0
 */
 export const errorHandlers = fastifyPlugin(
 	(app, _options, done) => {

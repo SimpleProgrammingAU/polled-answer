@@ -10,7 +10,10 @@ import { ApiError } from './errors.ts';
 // How many items a page holds when the request doesn't say.
 const defaultLimit = 50;
 
-/** `?limit=` and `?cursor=`, for any list. */
+/**
+`?limit=` and `?cursor=`, for any list.
+@since 0.1.0
+*/
 export const PageQuery = Type.Object(
 	{
 		/** How many items to return: from 1 to 100, and 50 when it's left out. */
@@ -33,7 +36,10 @@ export const PageQuery = Type.Object(
 	{ additionalProperties: false },
 );
 
-/** A value {@link PageQuery} accepts. */
+/**
+A value {@link PageQuery} accepts.
+@since 0.2.0
+*/
 export type PageQuery = Static<typeof PageQuery>;
 
 /**
@@ -47,6 +53,7 @@ The body of one page of a list.
 import { Type } from 'typebox';
 const MethodPage = pageOf(Type.Object({}), 'One page of voting methods.');
 ```
+@since 0.1.0
 */
 export function pageOf<Item extends TSchema>(item: Item, description: string) {
 	return Type.Object(
@@ -74,6 +81,7 @@ function cursorFor(id: string): string {
 /**
 One page of a list, as {@link pageOf} describes it.
 @typeParam Item - The type of an item.
+@since 0.2.0
 */
 export interface Page<Item> {
 	/** The page's items, in order. */
@@ -94,6 +102,7 @@ const pageFor = pagesOf(['alice', 'bob', 'carol'], (name) => name);
 const { items, nextCursor } = pageFor({ limit: 2 });
 const rest = pageFor({ limit: 2, cursor: String(nextCursor) }); // { items: ['carol'], nextCursor: null }
 ```
+@since 0.2.0
 */
 export function pagesOf<Item>(
 	items: readonly Item[],

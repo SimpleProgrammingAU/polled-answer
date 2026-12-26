@@ -300,6 +300,8 @@ function documentedDirectoriesIn(root: string): DocumentedDirectory[] {
 export interface DocumentedCode {
 	/** The directory whose package.json versions it, such as `packages/api`, or `.` for the root. */
 	readonly versionedBy: string;
+	/** Its directories, from the root, such as `packages/api/src`. One may not exist. */
+	readonly directories: readonly string[];
 	/** Globs for its directories' code, from the root, as {@link codeIn} makes them. */
 	readonly files: readonly string[];
 }
@@ -317,9 +319,9 @@ const versions = documentedCode('.').map(({ versionedBy }) => versionedBy); // [
 export function documentedCode(root: string): DocumentedCode[] {
 	return Map.groupBy(documentedDirectoriesIn(root), ({ versionedBy }) => versionedBy)
 		.entries()
-		.map(([versionedBy, directories]) => {
-			const files = directories.map(({ directory }) => codeIn(directory));
-			return { versionedBy, files };
+		.map(([versionedBy, documented]) => {
+			const directories = documented.map(({ directory }) => directory);
+			return { versionedBy, directories, files: directories.map((each) => codeIn(each)) };
 		})
 		.toArray();
 }
@@ -332,9 +334,17 @@ export interface DocumentedFile {
 	readonly tsconfig: string;
 }
 
-// Every file in a directory and the directories in it, dotfiles included, from the root. None when
-// it doesn't exist.
-function filesIn(root: string, directory: string): string[] {
+/**
+Lists every file in a directory and the directories in it, dotfiles included.
+@param root - The repository's root.
+@param directory - The directory's path from there, such as `packages/api/src`.
+@returns Each file's path from the root, or none when there's no such directory.
+@example
+```ts
+const hasPort = filesIn('.', 'packages/api/src').includes('packages/api/src/port.ts'); // true
+```
+*/
+export function filesIn(root: string, directory: string): string[] {
 	const absolute = path.join(root, directory);
 	return existsSync(absolute)
 		? readdirSync(absolute, { recursive: true, withFileTypes: true })

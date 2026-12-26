@@ -12,6 +12,7 @@ queue.add('alice', 'a2');
 queue.add('bob', 'b1');
 const taken = [queue.take(), queue.take(), queue.take()]; // ['a1', 'b1', 'a2']
 ```
+@since 0.2.0
 */
 export class FairQueue<Item> {
 	// Each owner's items, in the order they came, by owner, in the order of their turns. An owner with none isn't here.

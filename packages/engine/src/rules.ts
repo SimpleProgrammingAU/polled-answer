@@ -14,6 +14,7 @@ import type {
 A `count` parameter's value: how many of the poll's options, from `min` to `max`. Each is a safe
 integer of at least 1, or `'all'`, the poll's number of options (docs/methods/README.md, "The
 parameter format").
+@since 0.1.0
 */
 export interface CountValue {
 	/** The fewest. */
@@ -22,7 +23,10 @@ export interface CountValue {
 	readonly max: number | 'all';
 }
 
-/** A `range` parameter's value: every integer from `min` to `max`, two safe integers with `min` less than `max`. */
+/**
+A `range` parameter's value: every integer from `min` to `max`, two safe integers with `min` less than `max`.
+@since 0.1.0
+*/
 export interface RangeValue {
 	/** The lowest. */
 	readonly min: number;
@@ -30,7 +34,10 @@ export interface RangeValue {
 	readonly max: number;
 }
 
-/** Plurality's spec version 1 (docs/methods/specs/plurality/1.md). */
+/**
+Plurality's spec version 1 (docs/methods/specs/plurality/1.md).
+@since 0.1.0
+*/
 export interface PluralityRules {
 	/** The voting method's identifier. */
 	readonly method: 'plurality';
@@ -40,13 +47,19 @@ export interface PluralityRules {
 	readonly parameters: Readonly<Record<string, never>>;
 }
 
-/** Approval's parameters under its spec version 1, those of a multi-choice ballot. */
+/**
+Approval's parameters under its spec version 1, those of a multi-choice ballot.
+@since 0.1.0
+*/
 export interface ApprovalParameters {
 	/** How many options a ballot selects. */
 	readonly marked: CountValue;
 }
 
-/** Approval's spec version 1 (docs/methods/specs/approval/1.md). */
+/**
+Approval's spec version 1 (docs/methods/specs/approval/1.md).
+@since 0.1.0
+*/
 export interface ApprovalRules {
 	/** The voting method's identifier. */
 	readonly method: 'approval';
@@ -56,7 +69,10 @@ export interface ApprovalRules {
 	readonly parameters: ApprovalParameters;
 }
 
-/** Score's parameters under its spec version 1, those of a scored ballot. */
+/**
+Score's parameters under its spec version 1, those of a scored ballot.
+@since 0.1.0
+*/
 export interface ScoreParameters {
 	/** How many options a ballot scores. */
 	readonly marked: CountValue;
@@ -64,7 +80,10 @@ export interface ScoreParameters {
 	readonly scale: RangeValue;
 }
 
-/** Score's spec version 1 (docs/methods/specs/score/1.md). */
+/**
+Score's spec version 1 (docs/methods/specs/score/1.md).
+@since 0.1.0
+*/
 export interface ScoreRules {
 	/** The voting method's identifier. */
 	readonly method: 'score';
@@ -77,13 +96,17 @@ export interface ScoreRules {
 /**
 Instant-runoff's parameters under its spec version 1, those of a ranked ballot that it doesn't fix:
 it fixes `equalRankings` at `false`, so that no ballot ranks two options equally.
+@since 0.1.0
 */
 export interface InstantRunoffParameters {
 	/** How many options a ballot ranks. */
 	readonly marked: CountValue;
 }
 
-/** Instant-runoff's spec version 1 (docs/methods/specs/instant-runoff/1.md). */
+/**
+Instant-runoff's spec version 1 (docs/methods/specs/instant-runoff/1.md).
+@since 0.1.0
+*/
 export interface InstantRunoffRules {
 	/** The voting method's identifier. */
 	readonly method: 'instant-runoff';
@@ -93,7 +116,10 @@ export interface InstantRunoffRules {
 	readonly parameters: InstantRunoffParameters;
 }
 
-/** The Borda count's parameters under its spec version 1, those of a ranked ballot, neither of which it fixes. */
+/**
+The Borda count's parameters under its spec version 1, those of a ranked ballot, neither of which it fixes.
+@since 0.1.0
+*/
 export interface BordaParameters {
 	/** How many options a ballot ranks. */
 	readonly marked: CountValue;
@@ -101,7 +127,10 @@ export interface BordaParameters {
 	readonly equalRankings: boolean;
 }
 
-/** The Borda count's spec version 1 (docs/methods/specs/borda/1.md). */
+/**
+The Borda count's spec version 1 (docs/methods/specs/borda/1.md).
+@since 0.1.0
+*/
 export interface BordaRules {
 	/** The voting method's identifier. */
 	readonly method: 'borda';
@@ -111,7 +140,10 @@ export interface BordaRules {
 	readonly parameters: BordaParameters;
 }
 
-/** Schulze's parameters under its spec version 1, those of a ranked ballot, neither of which it fixes. */
+/**
+Schulze's parameters under its spec version 1, those of a ranked ballot, neither of which it fixes.
+@since 0.1.0
+*/
 export interface SchulzeParameters {
 	/** How many options a ballot ranks. */
 	readonly marked: CountValue;
@@ -119,7 +151,10 @@ export interface SchulzeParameters {
 	readonly equalRankings: boolean;
 }
 
-/** Schulze's spec version 1 (docs/methods/specs/schulze/1.md). */
+/**
+Schulze's spec version 1 (docs/methods/specs/schulze/1.md).
+@since 0.1.0
+*/
 export interface SchulzeRules {
 	/** The voting method's identifier. */
 	readonly method: 'schulze';
@@ -129,7 +164,10 @@ export interface SchulzeRules {
 	readonly parameters: SchulzeParameters;
 }
 
-/** Ranked Pairs' parameters under its spec version 1, those of a ranked ballot, neither of which it fixes. */
+/**
+Ranked Pairs' parameters under its spec version 1, those of a ranked ballot, neither of which it fixes.
+@since 0.1.0
+*/
 export interface RankedPairsParameters {
 	/** How many options a ballot ranks. */
 	readonly marked: CountValue;
@@ -137,7 +175,10 @@ export interface RankedPairsParameters {
 	readonly equalRankings: boolean;
 }
 
-/** Ranked Pairs' spec version 1 (docs/methods/specs/ranked-pairs/1.md). */
+/**
+Ranked Pairs' spec version 1 (docs/methods/specs/ranked-pairs/1.md).
+@since 0.1.0
+*/
 export interface RankedPairsRules {
 	/** The voting method's identifier. */
 	readonly method: 'ranked-pairs';
@@ -147,7 +188,10 @@ export interface RankedPairsRules {
 	readonly parameters: RankedPairsParameters;
 }
 
-/** Copeland's parameters under its spec version 1, those of a ranked ballot, neither of which it fixes. */
+/**
+Copeland's parameters under its spec version 1, those of a ranked ballot, neither of which it fixes.
+@since 0.1.0
+*/
 export interface CopelandParameters {
 	/** How many options a ballot ranks. */
 	readonly marked: CountValue;
@@ -155,7 +199,10 @@ export interface CopelandParameters {
 	readonly equalRankings: boolean;
 }
 
-/** Copeland's spec version 1 (docs/methods/specs/copeland/1.md). */
+/**
+Copeland's spec version 1 (docs/methods/specs/copeland/1.md).
+@since 0.1.0
+*/
 export interface CopelandRules {
 	/** The voting method's identifier. */
 	readonly method: 'copeland';
@@ -169,6 +216,7 @@ export interface CopelandRules {
 Australian Senate STV's parameters under its spec version 1: those of a ranked ballot that it
 doesn't fix, since it fixes `equalRankings` at `false`, so that no ballot ranks two options equally,
 and the one it adds, `seats`.
+@since 0.1.0
 */
 export interface AustralianSenateStvParameters {
 	/** How many options a ballot ranks. */
@@ -177,7 +225,10 @@ export interface AustralianSenateStvParameters {
 	readonly seats: number;
 }
 
-/** Australian Senate STV's spec version 1 (docs/methods/specs/au-stv-senate/1.md). */
+/**
+Australian Senate STV's spec version 1 (docs/methods/specs/au-stv-senate/1.md).
+@since 0.1.0
+*/
 export interface AustralianSenateStvRules {
 	/** The voting method's identifier. */
 	readonly method: 'au-stv-senate';
@@ -191,6 +242,7 @@ export interface AustralianSenateStvRules {
 A poll's rules, which its count follows: its voting method, by the identifier its method spec's
 folder gives it, its spec version and its parameters, for each spec version the engine counts. They
 freeze with the poll's options when it leaves Draft.
+@since 0.1.0
 */
 export type Rules =
 	| PluralityRules
@@ -203,7 +255,10 @@ export type Rules =
 	| CopelandRules
 	| AustralianSenateStvRules;
 
-/** The ballot type each voting method counts, by the voting method's identifier, as its catalogue entry names it. */
+/**
+The ballot type each voting method counts, by the voting method's identifier, as its catalogue entry names it.
+@since 0.1.0
+*/
 export interface BallotTypes {
 	/** Plurality counts single-choice ballots. */
 	readonly plurality: SingleChoiceBallot;
@@ -228,6 +283,7 @@ export interface BallotTypes {
 /**
 The shape of the ballots a poll's voting method counts.
 @typeParam R - The poll's rules.
+@since 0.1.0
 */
 export type BallotOf<R extends Rules> = BallotTypes[R['method']];
 
@@ -235,6 +291,7 @@ export type BallotOf<R extends Rules> = BallotTypes[R['method']];
 What a count takes, as the tie-break framework's "What the engine receives" says
 (docs/methods/tie-breaks/1.md): a poll's rules and options, its ballots, and its lot order.
 @typeParam R - The poll's rules, which say what its ballots are.
+@since 0.1.0
 */
 export interface CountInput<R extends Rules = Rules> {
 	/** The poll's rules: its voting method, spec version and parameters. */
@@ -251,7 +308,10 @@ export interface CountInput<R extends Rules = Rules> {
 	readonly lotOrder: readonly OptionIdentifier[];
 }
 
-/** What a check of one ballot takes: a poll's rules and options, and the ballot. */
+/**
+What a check of one ballot takes: a poll's rules and options, and the ballot.
+@since 0.1.0
+*/
 export interface BallotInput {
 	/** The poll's rules: its voting method, spec version and parameters. */
 	readonly rules: Rules;

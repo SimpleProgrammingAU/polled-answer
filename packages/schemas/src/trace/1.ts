@@ -6,16 +6,21 @@
 /**
 A whole number that a count works out from the ballots, as a decimal string: no leading zeros and
 no `+`, a `-` before a negative number, and `0` for zero (ADR 0014).
+@since 0.1.0
 */
 export type IntegerString = string;
 
 /**
 A fraction, as one string: its numerator and denominator in lowest terms, each an
 {@link IntegerString}, joined by `/`, as in `3/8`, `1/1` and `0/1` (ADR 0014).
+@since 0.1.0
 */
 export type FractionString = string;
 
-/** The identifier a poll gives one of its options: a string that isn't empty. */
+/**
+The identifier a poll gives one of its options: a string that isn't empty.
+@since 0.1.0
+*/
 export type OptionIdentifier = string;
 
 /**
@@ -23,10 +28,14 @@ A value for each option, by its identifier. An identifier can be any string that
 as `__proto__`, so build one with `Object.fromEntries` or from a `Map`, never by assigning to a key,
 which for `__proto__` sets the object's prototype instead.
 @typeParam Value - What each option has, such as its total.
+@since 0.1.0
 */
 export type ByOption<Value> = Readonly<Record<OptionIdentifier, Value>>;
 
-/** A trace: the step-by-step account of how a count reached its result. */
+/**
+A trace: the step-by-step account of how a count reached its result.
+@since 0.1.0
+*/
 export interface Trace {
 	/** The `$id` of the trace's schema, which names its format and its version. */
 	readonly schema: 'https://polledanswer.com/schemas/trace/1';
@@ -34,7 +43,10 @@ export interface Trace {
 	readonly events: readonly TraceEvent[];
 }
 
-/** One step of a count, named by its `type`. */
+/**
+One step of a count, named by its `type`.
+@since 0.1.0
+*/
 export type TraceEvent =
 	| RoundStarted
 	| QuotaComputed
@@ -49,7 +61,10 @@ export type TraceEvent =
 	| TieBroken
 	| ResultDeclared;
 
-/** A round starts, in a count that goes in rounds, such as instant-runoff or Australian Senate STV. */
+/**
+A round starts, in a count that goes in rounds, such as instant-runoff or Australian Senate STV.
+@since 0.1.0
+*/
 export interface RoundStarted {
 	/** The event's name. */
 	readonly type: 'RoundStarted';
@@ -57,7 +72,10 @@ export interface RoundStarted {
 	readonly round: number;
 }
 
-/** The quota, the number of votes that elects an option in an STV count with a quota. */
+/**
+The quota, the number of votes that elects an option in an STV count with a quota.
+@since 0.1.0
+*/
 export interface QuotaComputed {
 	/** The event's name. */
 	readonly type: 'QuotaComputed';
@@ -65,7 +83,10 @@ export interface QuotaComputed {
 	readonly quota: IntegerString;
 }
 
-/** Each option's total, once in a count without rounds, or at the end of each round. */
+/**
+Each option's total, once in a count without rounds, or at the end of each round.
+@since 0.1.0
+*/
 export interface TotalsComputed {
 	/** The event's name. */
 	readonly type: 'TotalsComputed';
@@ -79,7 +100,10 @@ export interface TotalsComputed {
 	readonly votesLostToRounding?: IntegerString;
 }
 
-/** Each option's head-to-head count over each other option. */
+/**
+Each option's head-to-head count over each other option.
+@since 0.1.0
+*/
 export interface HeadToHeadCountsComputed {
 	/** The event's name. */
 	readonly type: 'HeadToHeadCountsComputed';
@@ -87,7 +111,10 @@ export interface HeadToHeadCountsComputed {
 	readonly headToHeadCounts: ByOption<ByOption<IntegerString>>;
 }
 
-/** Under Schulze, each option's strength over each other option. */
+/**
+Under Schulze, each option's strength over each other option.
+@since 0.1.0
+*/
 export interface StrengthsComputed {
 	/** The event's name. */
 	readonly type: 'StrengthsComputed';
@@ -95,7 +122,10 @@ export interface StrengthsComputed {
 	readonly strengths: ByOption<ByOption<Strength | null>>;
 }
 
-/** One option's strength over another under Schulze: its strongest path's weakest defeat. */
+/**
+One option's strength over another under Schulze: its strongest path's weakest defeat.
+@since 0.1.0
+*/
 export interface Strength {
 	/** The weakest defeat's winner's head-to-head count over its loser. */
 	readonly winnerCount: IntegerString;
@@ -103,7 +133,10 @@ export interface Strength {
 	readonly loserCount: IntegerString;
 }
 
-/** A defeat that Ranked Pairs takes, to keep it or set it aside. */
+/**
+A defeat that Ranked Pairs takes, to keep it or set it aside.
+@since 0.1.0
+*/
 export interface Defeat {
 	/** The option that wins the defeat. */
 	readonly winner: OptionIdentifier;
@@ -113,19 +146,28 @@ export interface Defeat {
 	readonly margin: IntegerString;
 }
 
-/** Under Ranked Pairs, a defeat that the count keeps. */
+/**
+Under Ranked Pairs, a defeat that the count keeps.
+@since 0.1.0
+*/
 export interface DefeatKept extends Defeat {
 	/** The event's name. */
 	readonly type: 'DefeatKept';
 }
 
-/** Under Ranked Pairs, a defeat that the count sets aside, because it would close a cycle. */
+/**
+Under Ranked Pairs, a defeat that the count sets aside, because it would close a cycle.
+@since 0.1.0
+*/
 export interface DefeatSetAside extends Defeat {
 	/** The event's name. */
 	readonly type: 'DefeatSetAside';
 }
 
-/** A transfer: ballots that move to the continuing options they rank next, or are exhausted. */
+/**
+A transfer: ballots that move to the continuing options they rank next, or are exhausted.
+@since 0.1.0
+*/
 export interface BallotsTransferred {
 	/** The event's name. */
 	readonly type: 'BallotsTransferred';
@@ -139,7 +181,10 @@ export interface BallotsTransferred {
 	readonly exhausted: IntegerString;
 }
 
-/** An option elected to a seat, once for each seat it fills. */
+/**
+An option elected to a seat, once for each seat it fills.
+@since 0.1.0
+*/
 export interface OptionElected {
 	/** The event's name. */
 	readonly type: 'OptionElected';
@@ -147,7 +192,10 @@ export interface OptionElected {
 	readonly option: OptionIdentifier;
 }
 
-/** An option excluded from the count, or eliminated, as instant-runoff's spec version says. */
+/**
+An option excluded from the count, or eliminated, as instant-runoff's spec version says.
+@since 0.1.0
+*/
 export interface OptionExcluded {
 	/** The event's name. */
 	readonly type: 'OptionExcluded';
@@ -155,7 +203,10 @@ export interface OptionExcluded {
 	readonly option: OptionIdentifier;
 }
 
-/** A tie broken at a tie-break point, with enough for a verifier to repeat the tie-break. */
+/**
+A tie broken at a tie-break point, with enough for a verifier to repeat the tie-break.
+@since 0.1.0
+*/
 export interface TieBroken {
 	/** The event's name. */
 	readonly type: 'TieBroken';
@@ -171,7 +222,10 @@ export interface TieBroken {
 	readonly order: readonly TieBreakPlace[];
 }
 
-/** One place in the order a tie-break put the tied options in. */
+/**
+One place in the order a tie-break put the tied options in.
+@since 0.1.0
+*/
 export interface TieBreakPlace {
 	/** The option in this place. */
 	readonly option: OptionIdentifier;
@@ -179,7 +233,10 @@ export interface TieBreakPlace {
 	readonly settledBy: 'rules' | 'lotOrder';
 }
 
-/** The count's result, which is the trace's last event. */
+/**
+The count's result, which is the trace's last event.
+@since 0.1.0
+*/
 export interface ResultDeclared {
 	/** The event's name. */
 	readonly type: 'ResultDeclared';
@@ -187,7 +244,10 @@ export interface ResultDeclared {
 	readonly result: Result;
 }
 
-/** What a count gives: the options it elects to its seats, and the engine version that counted it. */
+/**
+What a count gives: the options it elects to its seats, and the engine version that counted it.
+@since 0.1.0
+*/
 export interface Result {
 	/** The version of the tally engine that counted the result, as semver writes it, such as `1.2.0`. */
 	readonly engineVersion: string;

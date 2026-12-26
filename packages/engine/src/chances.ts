@@ -19,6 +19,7 @@ import { countOf } from './spec-versions.ts';
 /**
 What working out chances takes: what `count` does, but for the lot order, and a sample of lot orders.
 @typeParam R - The poll's rules, which say what its ballots are.
+@since 0.3.0
 */
 export interface ChancesInput<R extends Rules = Rules> extends Omit<CountInput<R>, 'lotOrder'> {
 	/**
@@ -30,7 +31,10 @@ export interface ChancesInput<R extends Rules = Rules> extends Omit<CountInput<R
 	readonly sample: readonly (readonly OptionIdentifier[])[];
 }
 
-/** Each option's chance, and whether it's exact. */
+/**
+Each option's chance, and whether it's exact.
+@since 0.3.0
+*/
 export interface Chances {
 	/** The version of the tally engine that counted the ballots. */
 	readonly engineVersion: string;
@@ -58,6 +62,7 @@ counts under each lot order of the sample instead.
 const ballots = [['alice', 'bob'], ['bob', 'carol'], ['carol', 'alice']];
 const { chances } = chancesOf({ rules: { method: 'copeland', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, equalRankings: false } }, options: ['alice', 'bob', 'carol'], ballots, sample: [['bob', 'alice', 'carol']] }); // { alice: '1/3', bob: '1/3', carol: '1/3' }
 ```
+@since 0.3.0
 */
 export function chancesOf<R extends Rules>(input: ChancesInput<R>): Chances {
 	const { rules, options, ballots, sample } = input;

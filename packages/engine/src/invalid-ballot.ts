@@ -4,7 +4,10 @@
 import { InvalidInputError } from './invalid-input.ts';
 import type { BallotProblem } from './validity.ts';
 
-/** Which of a count's ballots is invalid, and why, as an {@link InvalidBallotError} holds them. */
+/**
+Which of a count's ballots is invalid, and why, as an {@link InvalidBallotError} holds them.
+@since 0.1.0
+*/
 export interface InvalidBallotOptions extends ErrorOptions {
 	/** The ballot's place in the count's ballots, counting from 0. */
 	readonly index: number;
@@ -22,6 +25,7 @@ const error = new InvalidBallotError({ index: 2, problems: [{ rule: 'shape', pat
 const { index } = error; // 2
 const { path } = error; // '/ballots/2'
 ```
+@since 0.1.0
 */
 export class InvalidBallotError extends InvalidInputError {
 	/** The ballot's place in the count's ballots, counting from 0. */

@@ -18,6 +18,7 @@ front of these.
 ```ts
 byLotOrder(new Set(['alice', 'bob']), ['bob', 'alice', 'carol', 'dave']); // [{ option: 'bob', settledBy: 'lotOrder' }, { option: 'alice', settledBy: 'lotOrder' }]
 ```
+@since 0.1.0
 */
 export function byLotOrder(
 	tied: ReadonlySet<OptionIdentifier>,
@@ -46,6 +47,7 @@ lot order alone breaks can end this way, once it knows which options it puts fir
 ```ts
 const { elected } = electFirst(new Set(['alice', 'carol']), ['bob', 'carol', 'alice']); // ['carol']
 ```
+@since 0.1.0
 */
 export function electFirst(
 	first: ReadonlySet<OptionIdentifier>,
@@ -64,7 +66,10 @@ export function electFirst(
 	return { events, elected: [earliest.option] };
 }
 
-/** The option a round excludes, and the events that exclude it. */
+/**
+The option a round excludes, and the events that exclude it.
+@since 0.3.0
+*/
 export interface Exclusion {
 	/** The option excluded. */
 	readonly option: OptionIdentifier;
@@ -85,6 +90,7 @@ option with the lowest total can end each round this way.
 ```ts
 const { option } = excludeLast(new Set(['alice', 'carol']), 2, (tied) => byLotOrder(tied, ['bob', 'carol', 'alice'])); // 'alice'
 ```
+@since 0.3.0
 */
 export function excludeLast(
 	last: ReadonlySet<OptionIdentifier>,

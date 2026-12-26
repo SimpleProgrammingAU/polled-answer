@@ -11,6 +11,7 @@ Escapes one reference token, so that a name holding `~` or `/` can sit in a poin
 ```ts
 escapeToken('a/b~c'); // 'a~1b~0c'
 ```
+@since 0.1.0
 */
 export function escapeToken(name: string): string {
 	return name.replaceAll('~', '~0').replaceAll('/', '~1');
@@ -24,6 +25,7 @@ Reads one escaped reference token back.
 ```ts
 unescapeToken('a~1b~0c'); // 'a/b~c'
 ```
+@since 0.1.0
 */
 export function unescapeToken(token: string): string {
 	return token.replaceAll('~1', '/').replaceAll('~0', '~');

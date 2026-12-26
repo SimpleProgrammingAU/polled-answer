@@ -73,7 +73,10 @@ const crossOrigin = {
 	strictPreflight: false,
 } as const satisfies FastifyCorsOptions;
 
-/** Fastify's options that callers may set. The rest decide how requests are validated, limited and answered with errors, and how the app closes, which the conventions fix. */
+/**
+Fastify's options that callers may set. The rest decide how requests are validated, limited and answered with errors, and how the app closes, which the conventions fix.
+@since 0.1.0
+*/
 export type AppOptions = Omit<
 	FastifyServerOptions,
 	| 'ajv'
@@ -82,7 +85,10 @@ export type AppOptions = Omit<
 	| keyof typeof requestLimits
 >;
 
-/** What specs change about the API, and nothing else does. */
+/**
+What specs change about the API, and nothing else does.
+@since 0.2.0
+*/
 export interface SpecOptions {
 	/** The module each of the sandbox's workers runs, such as one that fails as a bug in the engine would. By default, the one that counts. */
 	readonly countWorker?: URL;
@@ -102,6 +108,7 @@ The app holds every route to the schema rules (docs/api-conventions.md): `ready`
 const app = await buildApp({ logger: true });
 await app.listen({ port: 3000 });
 ```
+@since 0.1.0
 */
 export async function buildApp(
 	options: AppOptions = {},

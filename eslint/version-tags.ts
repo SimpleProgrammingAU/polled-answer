@@ -6,6 +6,7 @@ import type { Rule } from 'eslint';
 import {
 	compareVersions,
 	exactVersion,
+	isReleased,
 	releaseVersion,
 	unreleased,
 	type Version,
@@ -29,15 +30,19 @@ interface ApiComment {
 	holds it, when that is valid.
 	*/
 	readonly heldSince?: Since;
+	/**
+	Whether it's a later signature of an overloaded function. What it's in is the first signature,
+	which can be the newer one, since TypeScript takes the first signature that fits a call.
+	*/
+	readonly isLaterSignature: boolean;
 }
 
 /** What `@since` names: a version, or `Unreleased` for the next package release. */
 type Since = Version | typeof unreleased;
 
-/** The rule's options: the package's `version`, and whether its changelog has `## Unreleased`. */
+/** The rule's options: the package's `version`. */
 interface Options {
 	readonly version: string;
-	readonly hasUnreleased: boolean;
 }
 
 /** An export statement that declares something: enough to tell a function's name. */
@@ -77,20 +82,21 @@ function sinceText(since: Since): string {
 }
 
 /**
-Gates `@since` and `@deprecated` on the package's version (CONTRIBUTING.md, "Doc comments"). Either
-tag may only document the package's API, as `package-api.ts` selects it. Below 1.0.0 neither may
-appear. From 1.0.0 every exported declaration carries `@since X.Y.Z`, no newer than the package, or
-`@since Unreleased` for the next package release. `Unreleased` is newer than every version, and is
-allowed only while the package's changelog has an `## Unreleased` section, which a package release
-renames. A member's own `@since` is newer than the one it would have from the nearest export or
-member that holds it, and `@deprecated` says what to use instead. Configured with the package's
-`version`, and `hasUnreleased`, whether its changelog has that section.
+Gates `@since` and `@deprecated` on the package's version (CONTRIBUTING.md, "Versions"). Either tag
+may only document the package's API, as `package-api.ts` selects it. `@since` starts with the
+package's first release, so a package at 0.0.0 has none, and `@deprecated` starts at 1.0.0. From its
+first release every exported declaration carries `@since X.Y.Z`, no newer than the package, or
+`@since Unreleased` for the next package release, which is newer than every version. A member's own
+`@since` is newer than the one it would have from the nearest export or member that holds it, while
+an overloaded function's later signature may have any but its first signature's, and `@deprecated` says what to use instead. A doc comment has at most one of each. Configured with the
+package's `version`. Whether an `@since` names the right version takes the package's last release,
+so scripts/lib/since.ts checks that.
 */
 export const versionTags: Rule.RuleModule = {
 	meta: {
 		type: 'problem',
 		docs: {
-			description: "Gate `@since` and `@deprecated` on the package's version and changelog",
+			description: "Gate `@since` and `@deprecated` on the package's version",
 		},
 		schema: {
 			type: 'array',
@@ -99,9 +105,8 @@ export const versionTags: Rule.RuleModule = {
 					type: 'object',
 					properties: {
 						version: { type: 'string' },
-						hasUnreleased: { type: 'boolean' },
 					},
-					required: ['version', 'hasUnreleased'],
+					required: ['version'],
 					additionalProperties: false,
 				},
 			],
@@ -112,24 +117,28 @@ export const versionTags: Rule.RuleModule = {
 			invalidVersion:
 				'Give the package a version written `X.Y.Z` in its package.json, so `@since` and `@deprecated` can be checked. It has {{version}}.',
 			notApi: '`@{{tag}}` documents the package\'s API (CONTRIBUTING.md, "Doc comments"), so it belongs only on what\'s listed there.',
+			neverReleased:
+				'The package is at {{version}}, so it has never been released, and `@since` starts with its first package release. Leave it out until then.',
 			beforeOne:
-				'The package is at {{version}}, and `@{{tag}}` starts at 1.0.0. Until then, change or delete code rather than marking it.',
+				'The package is at {{version}}, and `@deprecated` starts at 1.0.0. Until then, change or delete code rather than marking it.',
 			missingSince:
-				"Give each exported declaration `@since X.Y.Z`, the version that added it. Until a package release adds it, write `@since Unreleased`, and list the change under the changelog's `## Unreleased`. The package is at {{version}}.",
+				'Give each exported declaration `@since X.Y.Z`, the version that added it. Until a package release adds it, write `@since Unreleased`. The package is at {{version}}.',
 			invalidSince:
 				'`@since` takes a version written `X.Y.Z`, such as `1.2.0`, or `Unreleased` until a package release adds what it documents.',
 			futureSince:
-				"`@since {{since}}` is newer than the package, which is at {{version}}. Until a package release adds it, write `@since Unreleased`, and list the change under the changelog's `## Unreleased`.",
-			noUnreleased:
-				"`@since Unreleased` stands for the next package release, but the package's changelog has no `## Unreleased` section. If a package release has added it, write that version, such as {{release}}. Otherwise list the change under `## Unreleased`.",
+				'`@since {{since}}` is newer than the package, which is at {{version}}. Until a package release adds it, write `@since Unreleased`.',
 			memberSince:
 				"A member's own `@since` must be newer than the one it would have from what it's in, {{held}}. Otherwise leave it out.",
+			signatureSince:
+				"The function's first signature has `@since {{held}}`, and a later one goes by it. Leave this one out.",
 			deprecatedReason: 'Say what to use instead after `@deprecated`.',
+			repeatedTag:
+				"A doc comment has at most one `@{{tag}}`. Keep the `@since` that's right, or say everything to use instead in one `@deprecated`.",
 		},
 	},
 	create: (context) => {
 		const { sourceCode } = context;
-		const [{ version: configuredVersion, hasUnreleased }] = context.options as [Options];
+		const [{ version: configuredVersion }] = context.options as [Options];
 		const version = releaseVersion(configuredVersion);
 		if (version === undefined) {
 			return {
@@ -144,6 +153,7 @@ export const versionTags: Rule.RuleModule = {
 				},
 			};
 		}
+		const hasSince = isReleased(version);
 		const isStable = version[0] >= 1;
 		const api = new Map<DocumentationComment, ApiComment>();
 		// Each exported function's `@since`, by name, which its later overload signatures go by.
@@ -152,32 +162,39 @@ export const versionTags: Rule.RuleModule = {
 		// it's in. The members inside it go by it.
 		const added = new Map<object, Since | undefined>();
 
-		// A doc comment's `@since`, when it's valid. One that noUnreleased rejects gives what the
-		// comment documents nothing to go by, so its members are checked against the package alone.
+		// A doc comment's `@since`, when it has one and it's valid. One of several gives what the comment
+		// documents nothing to go by, since any of them could be the wrong one, so its members are
+		// checked against the package alone.
 		const sinceOf = (comment: DocumentationComment | undefined): Since | undefined => {
-			const since = comment && tagsOf(comment).find((tag) => tag.name === 'since');
-			const named = since && readSince(since.text);
-			return named === unreleased && !hasUnreleased ? undefined : named;
+			const tags = comment ? tagsOf(comment).filter((tag) => tag.name === 'since') : [];
+			const [since] = tags;
+			return since && tags.length === 1 ? readSince(since.text) : undefined;
 		};
 
 		/**
 		Records a member's doc comment as the package's API.
 		@param comment - The member's doc comment, if it has one.
 		@param heldSince - The `@since` it would have from what it's in, if that's valid.
+		@param isLaterSignature - Whether it's an overloaded function's later signature.
 		*/
 		const recordMember = (
 			comment: DocumentationComment | undefined,
 			heldSince: Since | undefined,
+			isLaterSignature: boolean,
 		): void => {
 			if (comment !== undefined) {
-				api.set(comment, { kind: 'member', ...(heldSince && { heldSince }) });
+				api.set(comment, {
+					kind: 'member',
+					...(heldSince && { heldSince }),
+					isLaterSignature,
+				});
 			}
 		};
 
 		/**
 		Records an export statement's doc comment as the package's API, and reports one with no doc
-		comment from 1.0.0, since it needs `@since`. An overloaded function is documented on its first
-		signature, and each later one is a member of it.
+		comment once the package has been released, since it needs `@since`. An overloaded function is
+		documented on its first signature, and each later one is a member of it.
 		@param statement - The `export`, which the doc comment sits above.
 		*/
 		const recordExport = (statement: Rule.Node): void => {
@@ -187,12 +204,12 @@ export const versionTags: Rule.RuleModule = {
 				? declaration.id?.name
 				: undefined;
 			if (name !== undefined && signatures.has(name)) {
-				recordMember(comment, signatures.get(name));
+				recordMember(comment, signatures.get(name), true);
 				return;
 			}
 			if (comment !== undefined) {
-				api.set(comment, { kind: 'declaration' });
-			} else if (isStable) {
+				api.set(comment, { kind: 'declaration', isLaterSignature: false });
+			} else if (hasSince) {
 				context.report({
 					node: statement,
 					messageId: 'missingSince',
@@ -215,7 +232,8 @@ export const versionTags: Rule.RuleModule = {
 			const tags = tagsOf(comment).filter(
 				(tag) => tag.name === 'since' || tag.name === 'deprecated',
 			);
-			for (const tag of tags) {
+			for (const [index, tag] of tags.entries()) {
+				const isRepeated = tags.slice(0, index).some(({ name }) => name === tag.name);
 				const report = (messageId: string, data: Record<string, string> = {}): void => {
 					context.report({
 						loc: { line: tag.line, column: 0 },
@@ -226,27 +244,32 @@ export const versionTags: Rule.RuleModule = {
 				const since = readSince(tag.text);
 				if (role === undefined) {
 					report('notApi');
-				} else if (!isStable) {
+				} else if (!hasSince && tag.name === 'since') {
+					report('neverReleased');
+				} else if (!isStable && tag.name === 'deprecated') {
 					report('beforeOne');
+				} else if (isRepeated) {
+					report('repeatedTag');
 				} else if (tag.name === 'deprecated') {
 					if (tag.text === '') {
 						report('deprecatedReason');
 					}
 				} else if (since === undefined) {
 					report('invalidSince');
-				} else if (since === unreleased && !hasUnreleased) {
-					report('noUnreleased', { release: version.join('.') });
 				} else if (since !== unreleased && compareVersions(since, version) > 0) {
 					report('futureSince', { since: tag.text });
-				} else if (
-					role.heldSince !== undefined &&
-					compareSince(since, role.heldSince) <= 0
-				) {
-					report('memberSince', { held: sinceText(role.heldSince) });
+				} else if (role.heldSince !== undefined) {
+					const compared = compareSince(since, role.heldSince);
+					const held = sinceText(role.heldSince);
+					if (compared === 0 && role.isLaterSignature) {
+						report('signatureSince', { held });
+					} else if (compared <= 0 && !role.isLaterSignature) {
+						report('memberSince', { held });
+					}
 				}
 			}
 			if (
-				isStable &&
+				hasSince &&
 				role?.kind === 'declaration' &&
 				tags.every((tag) => tag.name !== 'since')
 			) {
@@ -265,7 +288,7 @@ export const versionTags: Rule.RuleModule = {
 				const holder = sourceCode.getAncestors(member).findLast((node) => added.has(node));
 				const heldSince = holder && added.get(holder);
 				const comment = documentationCommentOf(sourceCode, member);
-				recordMember(comment, heldSince);
+				recordMember(comment, heldSince, false);
 				added.set(member, sinceOf(comment) ?? heldSince);
 			},
 			'Program:exit'() {

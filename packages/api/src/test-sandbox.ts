@@ -11,26 +11,41 @@ import fc from 'fast-check';
 import type { AddressLimits } from './address-budgets.ts';
 import { requestLimits, sandboxLimits } from './limits.ts';
 
-/** The options of every poll here. */
+/**
+The options of every poll here.
+@since 0.2.0
+*/
 export const options: readonly string[] = ['alice', 'bob', 'carol'];
 
-/** The lot order of every poll here, which isn't the order of its options. */
+/**
+The lot order of every poll here, which isn't the order of its options.
+@since 0.2.0
+*/
 export const lotOrder: readonly string[] = ['carol', 'bob', 'alice'];
 
-/** No limits on what an address may ask for, since every request a spec makes comes from the same one, and a property's spec makes hundreds. */
+/**
+No limits on what an address may ask for, since every request a spec makes comes from the same one, and a property's spec makes hundreds.
+@since 0.2.0
+*/
 export const noAddressLimits: AddressLimits = {
 	requests: Infinity,
 	counting: Infinity,
 	answers: Infinity,
 };
 
-/** Rules, as a request to the sandbox gives them. */
+/**
+Rules, as a request to the sandbox gives them.
+@since 0.2.0
+*/
 export interface SandboxRules extends Omit<CountedSpecVersion, 'ballotType'> {
 	/** The poll's parameters. */
 	readonly parameters: object;
 }
 
-/** A poll to count, apart from its options and lot order, which every poll here shares. */
+/**
+A poll to count, apart from its options and lot order, which every poll here shares.
+@since 0.2.0
+*/
 export interface SandboxPoll {
 	/** The rules to count it under. */
 	readonly rules: SandboxRules;
@@ -38,10 +53,16 @@ export interface SandboxPoll {
 	readonly ballots: readonly unknown[];
 }
 
-/** A `marked` that lets a ballot mark any number of options. */
+/**
+A `marked` that lets a ballot mark any number of options.
+@since 0.2.0
+*/
 export const anyNumber: Readonly<Record<'min' | 'max', number | 'all'>> = { min: 1, max: 'all' };
 
-/** Ballots that each rank every option, with none ranked equally, so that each is valid under every voting method that counts ranked ballots. */
+/**
+Ballots that each rank every option, with none ranked equally, so that each is valid under every voting method that counts ranked ballots.
+@since 0.2.0
+*/
 export const rankings: readonly (readonly string[])[] = [
 	['alice', 'bob', 'carol'],
 	['bob', 'carol', 'alice'],
@@ -50,7 +71,10 @@ export const rankings: readonly (readonly string[])[] = [
 	['bob', 'alice', 'carol'],
 ];
 
-/** A poll under each spec version the engine counts, by its voting method's identifier and its number, in the engine's order. One the engine starts counting doesn't type-check until it has a poll here. */
+/**
+A poll under each spec version the engine counts, by its voting method's identifier and its number, in the engine's order. One the engine starts counting doesn't type-check until it has a poll here.
+@since 0.2.0
+*/
 export const polls: Readonly<
 	Record<`${SandboxRules['method']}/${SandboxRules['specVersion']}`, SandboxPoll>
 > = {
@@ -127,6 +151,7 @@ Names for a poll's options, each different and as short as it can be, for a poll
 ```ts
 named(3); // ['0', '1', '2']
 ```
+@since 0.2.0
 */
 export function named(size: number): string[] {
 	return Array.from({ length: size }, (_, index) => index.toString(36));
@@ -139,6 +164,7 @@ The largest request that `POST /v1/compare` takes, under the voting method that 
 ```ts
 const { length } = largestComparison(); // 524288
 ```
+@since 0.2.0
 */
 export function largestComparison(): string {
 	const names = named(sandboxLimits.options);
@@ -173,7 +199,10 @@ const countedMethods = countedSpecVersions.map(({ method }) => method);
 const anyMethod = fc.oneof(fc.constantFrom(...countedMethods), fc.string());
 const anyCount = fc.record({ min: fc.oneof(fc.integer(), fc.constant('all')), max: fc.integer() });
 
-/** Rules in a request's shape, with values of any kind. */
+/**
+Rules in a request's shape, with values of any kind.
+@since 0.2.0
+*/
 export const anyRules: fc.Arbitrary<unknown> = fc.record({
 	method: anyMethod,
 	specVersion: fc.oneof(fc.integer({ min: 0, max: 3 }), anyValue),
@@ -193,6 +222,7 @@ import fc from 'fast-check';
 const bodies = anyBody(anyRules);
 const { length } = fc.sample(bodies, 5); // 5
 ```
+@since 0.2.0
 */
 export function anyBody(rules: fc.Arbitrary<unknown>): fc.Arbitrary<unknown> {
 	const ballot = fc.oneof(anyValue, anyIdentifiers, fc.dictionary(fc.string(), fc.integer()));
@@ -210,7 +240,10 @@ export function anyBody(rules: fc.Arbitrary<unknown>): fc.Arbitrary<unknown> {
 	);
 }
 
-/** What {@link collecting} gives. */
+/**
+What {@link collecting} gives.
+@since 0.2.0
+*/
 export interface CollectedLogs {
 	/** The stream, for a logger to write to. */
 	readonly stream: Writable;
@@ -227,6 +260,7 @@ const { stream, text } = collecting();
 stream.write('request rejected');
 text(); // 'request rejected'
 ```
+@since 0.2.0
 */
 export function collecting(): CollectedLogs {
 	const logged: string[] = [];

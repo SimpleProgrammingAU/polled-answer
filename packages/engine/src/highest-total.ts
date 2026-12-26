@@ -24,6 +24,7 @@ They're only compared and written, never added up, so any `bigint`s do, such as 
 ```ts
 const { elected } = countByHighestTotal(new Map([['alice', 3n], ['bob', 3n], ['carol', 1n]]), ['bob', 'alice', 'carol']); // ['bob']
 ```
+@since 0.1.0
 */
 export function countByHighestTotal(
 	totals: ReadonlyMap<OptionIdentifier, bigint>,

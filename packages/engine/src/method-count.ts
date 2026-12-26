@@ -6,7 +6,10 @@ import type { OptionIdentifier, TraceEvent } from '@polledanswer/schemas/trace/1
 import type { BallotOf, CountInput, Rules } from './rules.ts';
 import type { CountedBallots, ValidBallots } from './validity.ts';
 
-/** What a spec version's count works out, for `count` to declare as its result. */
+/**
+What a spec version's count works out, for `count` to declare as its result.
+@since 0.1.0
+*/
 export interface MethodCount {
 	/** The count's events, in the order it takes its steps, up to its result. */
 	readonly events: readonly TraceEvent[];
@@ -18,6 +21,7 @@ export interface MethodCount {
 What a spec version's count takes before the lot order: the rest of what `count` takes, once it has
 checked everything in it.
 @typeParam R - The poll's rules, which say what its ballots are.
+@since 0.3.0
 */
 export interface ValidCountInput<R extends Rules> extends Omit<
 	CountInput<R>,
@@ -30,6 +34,7 @@ export interface ValidCountInput<R extends Rules> extends Omit<
 /**
 A poll's count under any lot order: given one, it gives what the count works out. It keeps nothing
 from one lot order to the next, so the same lot order always gives the same count.
+@since 0.3.0
 */
 export type CountByLotOrder = (lotOrder: readonly OptionIdentifier[]) => MethodCount;
 
@@ -37,6 +42,7 @@ export type CountByLotOrder = (lotOrder: readonly OptionIdentifier[]) => MethodC
 A spec version that the engine counts, as its module gives it: the ballots it counts, which a count
 checks first, and its count of them.
 @typeParam R - The rules of a poll counted under it.
+@since 0.1.0
 */
 export interface SpecVersion<R extends Rules> extends CountedBallots {
 	/**

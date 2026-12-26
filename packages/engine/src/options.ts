@@ -14,6 +14,7 @@ must be an identifier, once. It refuses the first option that makes a mistake.
 ```ts
 checkOptions(['alice', 'bob']);
 ```
+@since 0.3.0
 */
 export function checkOptions(options: readonly OptionIdentifier[]): void {
 	if (options.length === 0) {
@@ -51,6 +52,7 @@ Checks a lot order. It breaks a count's ties, so it must hold each of the poll's
 ```ts
 checkLotOrder(['alice', 'bob'], ['bob', 'alice'], '/lotOrder');
 ```
+@since 0.3.0
 */
 export function checkLotOrder(
 	options: readonly OptionIdentifier[],

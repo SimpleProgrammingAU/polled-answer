@@ -18,6 +18,7 @@ import { count } from '@polledanswer/engine';
 const { result } = count({ rules: { method: 'score', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, scale: { min: -2, max: 2 } } }, options: ['alice', 'bob'], ballots: [{ alice: 2 }, { bob: 1 }, { bob: 1 }], lotOrder: ['alice', 'bob'] });
 const { elected } = result; // ['bob']
 ```
+@since 0.1.0
 */
 export const score1: SpecVersion<ScoreRules> = {
 	ballotType: 'scored',

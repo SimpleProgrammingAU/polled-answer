@@ -35,6 +35,7 @@ import { count } from '@polledanswer/engine';
 const { result } = count({ rules: { method: 'schulze', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, equalRankings: false } }, options: ['alice', 'bob', 'carol'], ballots: [['alice', 'bob'], ['bob', 'carol'], ['carol', 'alice'], ['alice']], lotOrder: ['bob', 'alice', 'carol'] });
 const { elected } = result; // ['alice']
 ```
+@since 0.1.0
 */
 export const schulze1: SpecVersion<SchulzeRules> = {
 	ballotType: 'ranked',

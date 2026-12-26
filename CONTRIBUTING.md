@@ -30,9 +30,9 @@ pnpm install
 pnpm check
 ```
 
-`pnpm check` runs the type check, the dependency, changelog, method and schema checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. The sections below set out the conventions they check.
+`pnpm check` runs the type check, the dependency, changelog, method, schema and `@since` checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. The sections below set out the conventions they check.
 
-It needs the repository's tags, since it compares each released version's section of a [changelog](#changelogs) with the one its tag holds. A clone of a fork may not have them, so fetch them from the repository itself:
+It needs the repository's tags, since it compares each released version's section of a [changelog](#changelogs) with the one its tag holds, and each package's [`@since` tags](#versions) with its last release. A clone of a fork may not have them, so fetch them from the repository itself:
 
 ```sh
 git fetch --tags https://github.com/SimpleProgrammingAU/polled-answer.git
@@ -95,11 +95,13 @@ The port to listen on: `PORT`, or 3000 when it's unset or blank. `0` asks the sy
 ```ts
 portFrom({ PORT: '8080' }); // 8080
 ```
+@since 0.1.0
 */
 ````
 
 - The description comes first, and says more than the name does: lint rejects one that only repeats it.
 - Tags follow it, with no blank line before them. A comment with no tags can be one line: `/** … */`.
+- `@since` goes last, after any `@example`, so it's always on the line above the `*/`. Lint doesn't check that.
 - [`tsdoc.json`](tsdoc.json) lists the tags TSDoc and TypeDoc accept. Lint narrows them further: it rejects `@alias`, `@license`, `@author` and `@import`, and spellings such as `@template` and `@return` in favour of `@typeParam` and `@returns`.
 - Each package has a `tsdoc.json` that extends the root's, because tsdoc/syntax and TypeDoc read it from beside the package's tsconfig. Without one, `@enum` and `@since` count as unknown tags.
 - In prose, put `@` and braces inside backticks, as in `` `@fastify/swagger` ``. Otherwise TSDoc reads them as tags. Lint reports them but doesn't fix them.
@@ -116,7 +118,7 @@ portFrom({ PORT: '8080' }); // 8080
 | `@throws A {@link Error} when`        | On every function whose body throws (see [Errors](#errors)).                                      |
 | `@example`                            | On every exported function and class, default exports included (see [Examples](#examples)).       |
 | `@enum`                               | On an exported `as const` object whose values are all strings or numbers, negative ones included. |
-| `@since X.Y.Z` or `@since Unreleased` | From 1.0.0 (see [Versions](#versions)).                                                           |
+| `@since X.Y.Z` or `@since Unreleased` | On every export, once its package has been released (see [Versions](#versions)).                  |
 | `@deprecated …`                       | From 1.0.0 (see [Versions](#versions)).                                                           |
 
 An arrow function in an exported constant counts as an exported function. A destructured parameter takes one `@param`, under any name. `erasableSyntaxOnly` rules out TypeScript's `enum`s, so an `as const` object marked `@enum` is how an enumeration is written, and TypeDoc shows it as one.
@@ -160,23 +162,38 @@ Lint and the check read each `@example` the same way, so they accept the same fe
 
 #### Versions
 
-Below 1.0.0 a package's API can change freely, so lint rejects `@since` and `@deprecated`: change or delete the code instead. From 1.0.0:
+`@since` says which package release something first shipped in. It's a record for whoever reads the code, internal modules included, and not a promise: before 1.0.0 an export can still change or go. From a package's first release:
 
 - every exported declaration carries `@since X.Y.Z`, the version that added it, which is no newer than the package's own;
 - what a PR adds carries `@since Unreleased` instead, since the package release that adds it hasn't been given a version yet. The [release PR](#the-release-pr) replaces it with the version it releases. `Unreleased` is newer than every version;
-- a member added after what holds it carries its own `@since`, newer than the one it would have from there, and other members go by what holds them: a nested property by the property it's in, and so on up to the export. An overloaded function is documented on its first signature, and a signature added later is a member of it;
+- a member added after what holds it carries its own `@since`, newer than the one it would have from there, and other members go by what holds them: a nested property by the property it's in, and so on up to the export. An overloaded function is documented on its first signature, and the others go by it. One that a different release added carries its own `@since`, which is older than the first one's when a new signature was put first;
+- what moves to another module keeps its `@since`, and what's renamed starts again at `Unreleased`, since nothing had that name before.
+
+`@deprecated` starts at 1.0.0. Until then a package's API can change freely, so change or delete the code instead. From 1.0.0:
+
 - `@deprecated` says what to use instead, and `@typescript-eslint/no-deprecated` flags each use of the declaration. A deprecated export stays until a major version, as [versioning](docs/versioning.md#deprecation) says.
 
-Both tags document a package's API, so they belong only on what [Doc comments](#doc-comments) lists. A schema's property outside any export goes by the package's version alone. Lint reads each package's version from its `package.json`, and goes by the root's for `eslint` and `scripts`. So a package's bump to 1.0.0 fails lint until every export in it carries `@since 1.0.0`.
+A doc comment has at most one of each. When there's more than one thing to use instead, one `@deprecated` says so.
 
-Lint accepts `@since Unreleased` only while the package's [changelog](#changelogs) has an `## Unreleased` section. A PR that adds to the package's API lists the change there anyway, and a package release renames the section, so `pnpm check` fails on any `@since Unreleased` that the release PR missed. Lint can't tell what's new from what was there at the last package release, though, so review checks that what a PR adds carries `@since Unreleased`, not the version the package is at.
+Both tags document a package's API, so they belong only on what [Doc comments](#doc-comments) lists. A schema's property outside any export goes by the package's version alone. Lint reads each package's version from its `package.json`, and goes by the root's for `eslint` and `scripts`. The root is never released, and a package at 0.0.0 hasn't been yet, so their exports carry no `@since`. So a package's first release fails lint until every export in it carries `@since` with that version.
+
+Lint sees only the code as it is now, so it can't tell what's new. `pnpm check:since`, which `pnpm check` runs, compares each released package with the newest of its release tags that isn't newer than the package:
+
+- an export that release doesn't have says `Unreleased`, or the package's own version while that has no tag, as on a release PR. So does a member it doesn't have, of something it does, and a new signature of an overloaded function;
+- an export or member it does have says what it said there. That's its own `@since`, or without one, the one it goes by. Where it had neither, as in the releases before the tags were added, it may gain one that names that release or an older one;
+- no `Unreleased` is left in a package whose version has no tag yet.
+
+It finds an export by its name, in the same module or in one that no longer exports it, so a rename counts as new and a move doesn't. An unnamed default export has no name to follow, so it counts as new in another module. A type and a value with one name are two exports, so an interface that becomes a class counts as new. When several things share a name, such as an overloaded function's signatures, or a property that two of a union's types have, it goes by how many there are and what each `@since` says. When a tag it needs isn't in the clone, it says how to fetch it. [`scripts/lib/since.ts`](scripts/lib/since.ts) has the rules.
 
 #### Links
 
 No `{@link}` is required, but every one must resolve. A `Static<typeof X>` type alias beside a TypeBox schema links its schema:
 
 ```ts
-/** A value {@link ErrorBody} accepts. */
+/**
+A value {@link ErrorBody} accepts.
+@since 0.1.0
+*/
 export type ErrorBody = Static<typeof ErrorBody>;
 ```
 
@@ -367,7 +384,7 @@ Each voting method the engine counts counts a poll of 100,000 random ballots wit
 Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](packages/api/CHANGELOG.md) does. A package at 0.0.0 has never been released, so the check doesn't require one. Its first PR with code starts one all the same, with an `## Unreleased` section, and review checks that. A changelog is `# Changelog`, an introduction, then an `## Unreleased` section when changes are waiting for the next package release, then a section for each version, newest first:
 
 - Each `##` heading is `Unreleased`, or the version alone, written `X.Y.Z`, such as `## 0.1.0`, with no `v`, date or link.
-- `## Unreleased` comes first, once. A PR that changes a package lists its changes there, never under a version that's been released.
+- `## Unreleased` comes first, once. A PR that changes a package lists its changes there, never under a version that's been released. A new export that only the package's own code uses needs no entry, even though it carries [`@since`](#versions).
 - Each section lists its changes as list items. `###` headings, such as `### Fixed`, may group them. An `## Unreleased` with nothing in it is deleted.
 - The package's version has a section, and no section is newer. So a [package release](#package-releases) renames `## Unreleased` to the version it bumps the package to. A prerelease, such as `1.1.0-rc.1`, has no section of its own: its changes go under the version it leads to, `1.1.0`.
 - Once a version is [tagged](#tagging-a-package-release), its section never changes and is never deleted, even to fix a mistake in it. That covers its formatting as well as its words, such as a code span, or a blank line between items. The next version's section says what it left out or got wrong. Where its links lead, how its lines wrap and its HTML comments may still change, so that a doc it links to can move.
@@ -399,10 +416,10 @@ One release PR releases each package it bumps. Apart from such a correction, it 
 
 1. Bump the package's `version` in its `package.json`. A package at 0.0.0 becomes 0.1.0.
 2. Rename its changelog's `## Unreleased` section to the new version (see [Changelogs](#changelogs)).
-3. Replace each `@since Unreleased` in the package with the new version, as [Versions](#versions) says. `pnpm check` fails on any that's left, since step 2 renamed the section that allows it.
+3. Replace each `@since Unreleased` in the package with the new version, as [Versions](#versions) says. `pnpm check` fails on any that's left, until the version is tagged.
 4. For the API, regenerate the OpenAPI document, whose `info.version` is the package's version: `pnpm --filter @polledanswer/api gen:openapi`.
 5. For the engine, put its new version in each `engineVersion` of the responses that the README shows under [Counting ballots](README.md#counting-ballots) and [Showing how much a result depended on the lot order](README.md#showing-how-much-a-result-depended-on-the-lot-order). `pnpm check` fails until it's there, since it sends the README's requests to the API and compares the responses.
-6. At 1.0.0, give every export in the package `@since 1.0.0`, as [Versions](#versions) requires.
+6. At a package's first release, give every export in it `@since` with that version, as [Versions](#versions) requires.
 
 The maintainer merges it once CI passes with its branch up to date with `main`, so that the merge commit holds only what was checked. CI checks a pull request as merged with `main`, but doesn't run again when `main` moves, so if it moves before the merge, update the branch.
 

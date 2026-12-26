@@ -40,6 +40,7 @@ import { count } from '@polledanswer/engine';
 const { result } = count({ rules: { method: 'au-stv-senate', specVersion: 1, parameters: { marked: { min: 1, max: 'all' }, seats: 2 } }, options: ['alice', 'bob', 'carol'], ballots: [['alice', 'bob'], ['alice', 'bob'], ['alice', 'bob'], ['bob'], ['carol']], lotOrder: ['bob', 'alice', 'carol'] });
 const { elected } = result; // ['alice', 'bob']
 ```
+@since 0.1.0
 */
 export const australianSenateStv1: SpecVersion<AustralianSenateStvRules> = {
 	ballotType: 'ranked',

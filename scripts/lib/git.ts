@@ -56,6 +56,10 @@ export interface Tag {
 	readonly isInHistory: boolean;
 }
 
+/** How to get a tag that isn't in the clone, for messages that ask for one. */
+export const fetchTags =
+	'git fetch --tags https://github.com/SimpleProgrammingAU/polled-answer.git (CONTRIBUTING.md, "Getting set up")';
+
 // Why nothing can be read when Git doesn't work here, as a sentence that says what to do.
 const unreadable =
 	"Git can't read the repository here. Check that Git is installed, and that it trusts the directory, as git status shows.";

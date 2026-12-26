@@ -38,7 +38,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Every branch and tag, and its whole history. pnpm check:changelogs compares each released
-          # version's section with its tag's, pnpm check:methods compares docs/methods/ with where the
+          # version's section with its tag's, pnpm check:since compares each package's @since tags with
+          # what its last release's tag holds, pnpm check:methods compares docs/methods/ with where the
           # branch left main, and pnpm check:schemas compares the published schemas with the release
           # that published them.
           fetch-depth: 0

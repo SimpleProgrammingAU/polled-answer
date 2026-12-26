@@ -5,10 +5,16 @@ import type { OptionIdentifier } from '@polledanswer/schemas/trace/1';
 
 import { add, integer, type Integer } from './integer.ts';
 
-/** A single-choice ballot: the identifier of the one option it marks (docs/methods/ballot-types/1.md, "Single choice"). */
+/**
+A single-choice ballot: the identifier of the one option it marks (docs/methods/ballot-types/1.md, "Single choice").
+@since 0.1.0
+*/
 export type SingleChoiceBallot = OptionIdentifier;
 
-/** A multi-choice ballot: the options it selects, in an order that means nothing (docs/methods/ballot-types/1.md, "Multi-choice"). */
+/**
+A multi-choice ballot: the options it selects, in an order that means nothing (docs/methods/ballot-types/1.md, "Multi-choice").
+@since 0.1.0
+*/
 export type MultiChoiceBallot = readonly OptionIdentifier[];
 
 /**
@@ -17,6 +23,7 @@ poll's scale. An option it leaves out is unscored (docs/methods/ballot-types/1.m
 identifier can be any string that isn't empty, such as `__proto__`, so build one with
 `Object.fromEntries` or `JSON.parse`, never as an object literal, where `__proto__` sets the
 object's prototype instead of scoring an option.
+@since 0.1.0
 */
 export type ScoredBallot = Readonly<Record<OptionIdentifier, number>>;
 
@@ -24,6 +31,7 @@ export type ScoredBallot = Readonly<Record<OptionIdentifier, number>>;
 A ranked ballot: the options it ranks, most preferred first. Each entry is an option's identifier
 or, when the poll allows equal rankings, a group of two or more options ranked equally, in an order
 that means nothing (docs/methods/ballot-types/1.md, "Ranked").
+@since 0.1.0
 */
 export type RankedBallot = readonly (OptionIdentifier | readonly OptionIdentifier[])[];
 
@@ -31,6 +39,7 @@ export type RankedBallot = readonly (OptionIdentifier | readonly OptionIdentifie
 A graded ballot: each option it grades, by its identifier, with its grade, one of the poll's grade
 labels (docs/methods/ballot-types/1.md, "Graded"). Build one as a {@link ScoredBallot} is built,
 never as an object literal, so that an option named `__proto__` is graded.
+@since 0.1.0
 */
 export type GradedBallot = Readonly<Record<OptionIdentifier, string>>;
 
@@ -38,6 +47,7 @@ export type GradedBallot = Readonly<Record<OptionIdentifier, string>>;
 Ballots that mean the same, which a count handles once: one of them, and how many there are.
 @typeParam Ballot - The ballot type's shape.
 @typeParam N - What their number is: an `Integer`, as {@link groupBallots} counts them, or any `bigint`.
+@since 0.1.0
 */
 export interface IdenticalBallots<Ballot, N extends bigint = Integer> {
 	/** One of the ballots, which stands for them all. */
@@ -59,6 +69,7 @@ same, such as {@link multiChoiceKey}.
 ```ts
 groupBallots([['bob', 'alice'], ['carol'], ['alice', 'bob']], multiChoiceKey); // [{ ballot: ['bob', 'alice'], size: 2n }, { ballot: ['carol'], size: 1n }]
 ```
+@since 0.1.0
 */
 export function groupBallots<Ballot>(
 	ballots: readonly Ballot[],
@@ -86,6 +97,7 @@ What a single-choice ballot means, as {@link groupBallots} groups by: the option
 ```ts
 singleChoiceKey('carol'); // 'carol'
 ```
+@since 0.1.0
 */
 export function singleChoiceKey(ballot: SingleChoiceBallot): string {
 	return ballot;
@@ -100,6 +112,7 @@ order of their own, so that the order the ballot lists them in makes no differen
 ```ts
 const isSame = multiChoiceKey(['bob', 'alice']) === multiChoiceKey(['alice', 'bob']); // true
 ```
+@since 0.1.0
 */
 export function multiChoiceKey(ballot: MultiChoiceBallot): string {
 	return JSON.stringify(ballot.toSorted(byCodeUnits));
@@ -114,6 +127,7 @@ score, in an order of their own, so that the order of the ballot's members makes
 ```ts
 const isSame = scoredKey({ bob: 0, alice: 5 }) === scoredKey({ alice: 5, bob: 0 }); // true
 ```
+@since 0.1.0
 */
 export function scoredKey(ballot: ScoredBallot): string {
 	return membersKey(ballot);
@@ -128,6 +142,7 @@ grade, in an order of their own, so that the order of the ballot's members makes
 ```ts
 const isSame = gradedKey({ bob: 'Poor', alice: 'Good' }) === gradedKey({ alice: 'Good', bob: 'Poor' }); // true
 ```
+@since 0.3.0
 */
 export function gradedKey(ballot: GradedBallot): string {
 	return membersKey(ballot);
@@ -143,6 +158,7 @@ lists them in makes no difference.
 ```ts
 const isSame = rankedKey([['bob', 'alice'], 'carol']) === rankedKey([['alice', 'bob'], 'carol']); // true
 ```
+@since 0.1.0
 */
 export function rankedKey(ballot: RankedBallot): string {
 	return JSON.stringify(

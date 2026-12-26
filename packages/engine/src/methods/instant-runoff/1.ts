@@ -25,6 +25,7 @@ import { count } from '@polledanswer/engine';
 const { result } = count({ rules: { method: 'instant-runoff', specVersion: 1, parameters: { marked: { min: 1, max: 'all' } } }, options: ['alice', 'bob', 'carol'], ballots: [['alice'], ['bob', 'alice'], ['carol', 'bob'], ['carol']], lotOrder: ['bob', 'alice', 'carol'] });
 const { elected } = result; // ['carol']
 ```
+@since 0.1.0
 */
 export const instantRunoff1: SpecVersion<InstantRunoffRules> = {
 	ballotType: 'ranked',

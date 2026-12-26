@@ -27,7 +27,10 @@ const Licence = Type.Object(
 	{ description: 'The terms the ballots are under.' },
 );
 
-/** Where a real election's ballots come from, which both of the scenarios' routes give. */
+/**
+Where a real election's ballots come from, which both of the scenarios' routes give.
+@since 0.2.0
+*/
 export const Dataset = Type.Object(
 	{
 		/** The golden dataset's identifier. */
@@ -76,7 +79,10 @@ const listed = {
 	dataset: Type.Optional(Type.Unsafe<Static<typeof Dataset>>(Type.Ref('Dataset'))),
 };
 
-/** A scenario, as the list gives it, without its ballot sets. */
+/**
+A scenario, as the list gives it, without its ballot sets.
+@since 0.2.0
+*/
 export const ListedScenario = Type.Object(listed, {
 	description: 'A scenario, without its ballot sets.',
 });
@@ -95,7 +101,10 @@ const ComparisonRules = Type.Object(
 	{ description: 'One set of rules, as the sandbox takes them.' },
 );
 
-/** The body of a request to `POST /compare`. */
+/**
+The body of a request to `POST /compare`.
+@since 0.2.0
+*/
 export const Comparison = Type.Object(
 	{
 		/** The rules to count under. */
@@ -131,7 +140,10 @@ const ElectedUnder = Type.Object(
 	{ description: 'What one voting method elects.' },
 );
 
-/** A ballot set of a scenario. */
+/**
+A ballot set of a scenario.
+@since 0.2.0
+*/
 export const BallotSet = Type.Object(
 	{
 		/** Its identifier. */
@@ -157,10 +169,16 @@ export const BallotSet = Type.Object(
 	},
 );
 
-/** A value {@link BallotSet} accepts. */
+/**
+A value {@link BallotSet} accepts.
+@since 0.2.0
+*/
 export type BallotSet = Static<typeof BallotSet>;
 
-/** A scenario, in full. */
+/**
+A scenario, in full.
+@since 0.2.0
+*/
 export const Scenario = Type.Object(
 	{
 		...listed,
@@ -173,10 +191,16 @@ export const Scenario = Type.Object(
 	{ description: 'A scenario, in full.' },
 );
 
-/** A value {@link Scenario} accepts. */
+/**
+A value {@link Scenario} accepts.
+@since 0.2.0
+*/
 export type Scenario = Static<typeof Scenario>;
 
-/** A scenario in `scenarios.json`: its file, with its identifier and its sources written out. */
+/**
+A scenario in `scenarios.json`: its file, with its identifier and its sources written out.
+@since 0.2.0
+*/
 export type StoredScenario = Omit<ScenarioFile, 'sources'> & Pick<Scenario, 'id' | 'sources'>;
 
 /**
@@ -187,6 +211,7 @@ Writes out every ballot of a ballot set.
 ```ts
 ballotsIn([{ count: 2, ballot: 'Zoo' }, { count: 1, ballot: 'Museum' }]); // ['Zoo', 'Zoo', 'Museum']
 ```
+@since 0.2.0
 */
 export function ballotsIn(groups: readonly BallotGroup[]): unknown[] {
 	return groups.flatMap(({ count, ballot }) => Array.from({ length: count }, () => ballot));
@@ -228,6 +253,7 @@ const ballotSet = { id: 'all', description: 'Every ballot.', options, lotOrder: 
 const { ballotSets } = servedScenario({ id: 'outing', name: 'Outing', shows: 'A majority.', explanation: 'Two of three win.', sources: [], ballotSets: [ballotSet] });
 const sent = ballotSets.map(({ comparison }) => comparison.ballots); // [['Zoo', 'Zoo', 'Museum']]
 ```
+@since 0.2.0
 */
 export function servedScenario(stored: StoredScenario): Scenario {
 	return { ...stored, ballotSets: stored.ballotSets.map((each) => servedBallotSet(each)) };
