@@ -24,7 +24,7 @@ A package's API is what its users rely on. For `api`, that's its HTTP contract: 
 - A package release that changes the package's API, whether or not it breaks it, raises the minor version, as from 0.1.0 to 0.2.0. A fix that changes the API, such as one that accepts less than before, counts as a change to it.
 - One that only fixes bugs without changing the API, or leaves the API as it was, raises the patch version, as from 0.2.0 to 0.2.1.
 - An export's doc comment says which version added it, as `@since 0.2.0`. That's a record, not a promise to keep it.
-- Any poll but a government election ([roadmap §9](roadmap.md#9-out-of-scope)) may run before the API's 1.0.0, at its organisers' own risk. At `api.polledanswer.com`, polls will share a database server with the maintainer's other applications until they move to one of their own ([roadmap, phase 5](roadmap.md#phase-5-polling-api)).
+- Any poll but a government election ([roadmap §9](roadmap.md#9-out-of-scope)) may run before [1.0.0](#what-100-means), at its organisers' own risk. At `api.polledanswer.com`, polls will share a database server with the maintainer's other applications until they move to one of their own ([roadmap, phase 5](roadmap.md#phase-5-polling-api)).
 
 **From 1.0.0:**
 
@@ -32,11 +32,34 @@ A package's API is what its users rely on. For `api`, that's its HTTP contract: 
 - An additive change raises the minor version.
 - A fix that leaves the API as it was raises the patch version. For `api`, a fix that accepts less than before is a breaking change, as the API conventions say. For `engine`, a fix to how it counts is a patch, and a new engine version.
 
-A package at 0.0.0 has never been released. It becomes 0.1.0 at the first package release that contains its code. The API won't reach 1.0.0 before the polls at `api.polledanswer.com` have a Postgres of Polled Answer's own. Phase 5 can end before then, with the API still at 0.x. What else 1.0.0 needs isn't decided yet.
+A package at 0.0.0 has never been released. It becomes 0.1.0 at the first package release that contains its code, unless that's the one that brings every package to 1.0.0.
+
+## What 1.0.0 means
+
+From 1.0.0, anyone in a poll's audience can check the poll for tampering, in a deployment that issues receipts. 1.0.0 comes at the end of the roadmap's [phase 6](roadmap.md#phase-6-integrity-layer), and covers the whole application: the API, the engine, the schemas and the verifier reach it together, and are versioned independently again after that.
+
+It's the second of three milestones:
+
+1. **The first real poll,** at the end of phase 5, while every package is still at 0.x. It runs at its organisers' own risk.
+2. **1.0.0,** at the end of phase 6.
+3. **An independent security review,** in phase 8, once Polled Answer's use or income justifies the cost. 1.0.0 doesn't wait for it, and there hasn't been one yet.
+
+1.0.0 needs:
+
+- **Everything in phase 6.** With only the data its audience can see, a third party can confirm that a ballot is in the poll log and that the log was never rewritten, and recompute the result.
+- **A Postgres of Polled Answer's own at `api.polledanswer.com`,** so that receipts can be issued there.
+
+It doesn't promise:
+
+- **The same check without receipts.** A deployment can leave them off. Its polls' checkpoints and anchors still show that a poll log was never rewritten, but not that every ballot got into it.
+- **Anything new about earlier polls.** A poll that ran before phase 6 keeps the guarantees it had. Its audience can still recompute its result from its export, but can't prove that its poll log was never changed.
+- **Secrecy from the operator,** who could see how members voted in a secret poll. Encrypted ballots are for [phase 7](roadmap.md#phase-7-verifiable-secret-ballot).
+- **Protection from vote-buying.** Until phase 7, a receipt and the published ballots let a voter prove how they voted, and after it, remote voting still can't rule it out ([threat model §6](threat-model.md#6-known-limits)).
+- **Fitness for government elections,** which are [out of scope](roadmap.md#9-out-of-scope).
 
 ## Package releases
 
-Each roadmap phase ends with a package release of each package whose changelog lists changes since its last one. In between, a package is released when the maintainer asks for one, such as before deploying.
+Each roadmap phase ends with a package release of each package whose changelog lists changes since its last one. Phase 6 is the exception: it ends by bringing all four packages to [1.0.0](#what-100-means), whether or not each has changed. In between, a package is released when the maintainer asks for one, such as before deploying.
 
 Each package release gets an annotated git tag named `<package name>@<version>`, such as `@polledanswer/api@0.1.0`, on the commit that released it. The packages aren't published to npm yet, so a tag is how to get a version that was released.
 

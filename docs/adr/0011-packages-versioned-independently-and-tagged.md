@@ -16,4 +16,5 @@ status: accepted
 
 - Production runs the tag of an API release, never `main`, so what it serves is what its `info.version` describes. The plan was first to deploy from `main` and close that gap in phase 5. KAN-523, the first deployment, closed it.
 - The commit an API release tags can still hold engine code newer than the engine's last release, and from phase 5 a result records the engine version that counted it. So an engine that has changed since its last release is released with the API, or before it.
+- 1.0.0 is the one version that every package reaches together, `schemas` included, since it says something of the whole application ([versioning](../versioning.md#what-100-means)). So the engine's 1.0.0 may hold the same code as the version before it. If it does, its changelog says that the two count exactly alike. After 1.0.0, a new engine version means again that the code changed.
 - Which corrected engine version a recount uses is decided in phase 5, and how the verifier gets the engine version a result names, in phase 6.

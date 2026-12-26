@@ -1,6 +1,6 @@
 # Security
 
-Polled Answer counts ballots, and a flaw in how it counts, or in what it accepts, can change a result or stop a count. Reports of one are welcome. This says how to make one, and what happens next.
+Polled Answer counts ballots, and a flaw in how it counts, or in what it accepts, can change a result or stop a count. Reports of one are welcome, all the more because there's been no independent security review yet ([versioning](docs/versioning.md#what-100-means)). This says how to make one, and what happens next.
 
 ## Reporting a vulnerability
 
