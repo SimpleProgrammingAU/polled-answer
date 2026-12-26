@@ -399,7 +399,7 @@ A package release gives a package a new version, by the rules in [versioning](do
 
 ### When
 
-- **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Each phase has a task for this in the maintainer's tracker, ranked last among its tasks, so its end isn't missed, as the maintainer's [release process](docs/agents/issue-tracker.md#phases) says. If a package has an `## Unreleased` section, whoever works the task raises a release PR.
+- **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Phase 6 is the exception: it ends by bringing all four packages to [1.0.0](docs/versioning.md#what-100-means), whether or not each has changed. Each phase has a task for this in the maintainer's tracker, ranked last among its tasks, so its end isn't missed, as the maintainer's [release process](docs/agents/issue-tracker.md#phases) says. If a package has an `## Unreleased` section, or the phase is 6, whoever works the task raises a release PR.
 - **In between,** whenever the maintainer asks for one, such as before deploying. It gets a task in the maintainer's tracker too, whose closing includes [tagging](#tagging-a-package-release).
 
 ### The release PR
@@ -414,8 +414,8 @@ Correct a section that leaves something out, or gets something wrong, in the rel
 
 One release PR releases each package it bumps. Apart from such a correction, it changes nothing but these:
 
-1. Bump the package's `version` in its `package.json`. A package at 0.0.0 becomes 0.1.0.
-2. Rename its changelog's `## Unreleased` section to the new version (see [Changelogs](#changelogs)).
+1. Bump the package's `version` in its `package.json`. A package at 0.0.0 becomes 0.1.0, except in phase 6's release, which makes every package 1.0.0.
+2. Rename its changelog's `## Unreleased` section to the new version (see [Changelogs](#changelogs)). A package that reaches 1.0.0 with nothing unreleased gets a section that says nothing has changed since the version before it.
 3. Replace each `@since Unreleased` in the package with the new version, as [Versions](#versions) says. `pnpm check` fails on any that's left, until the version is tagged.
 4. For the API, regenerate the OpenAPI document, whose `info.version` is the package's version: `pnpm --filter @polledanswer/api gen:openapi`.
 5. For the engine, put its new version in each `engineVersion` of the responses that the README shows under [Counting ballots](README.md#counting-ballots) and [Showing how much a result depended on the lot order](README.md#showing-how-much-a-result-depended-on-the-lot-order). `pnpm check` fails until it's there, since it sends the README's requests to the API and compares the responses.

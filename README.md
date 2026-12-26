@@ -8,11 +8,12 @@ Today it's an education API. Send it ballots, and it counts them under one votin
 
 ## Where it is
 
-Polled Answer is built in the phases the [roadmap](docs/roadmap.md#5-phases) sets out, and it's in phase 4 of 8:
+Polled Answer is built in the phases the [roadmap](docs/roadmap.md#5-phases) sets out, and it has finished phase 4 of 8:
 
 - **Live now:** the education API, at `https://api.polledanswer.com`.
-- **Next:** organisations run real polls (phase 5). Then every poll becomes tamper-evident (phase 6), and a secret poll can keep its ballots from the operator, yet let anyone verify the count (phase 7).
-- **Nothing is promised before 1.0.0.** A route or field may change in any release, and [the API's changelog](packages/api/CHANGELOG.md) says so. Once polls can be run, one that runs before 1.0.0 does so at its organisers' own risk. At `api.polledanswer.com`, polls will share a database server with the maintainer's other applications at first, and the API won't reach 1.0.0 until the polls have one of their own ([versioning](docs/versioning.md#version-numbers)).
+- **Next:** a small website that counts the same ballots under different voting methods, side by side (phase 4a), and then organisations run real polls (phase 5). After that, every poll becomes tamper-evident (phase 6), and a secret poll can keep its ballots from the operator, yet let anyone verify the count (phase 7).
+- **Nothing is promised before 1.0.0,** which comes at the end of phase 6, when anyone in a poll's audience can check it for tampering, in a deployment that issues receipts ([what 1.0.0 means](docs/versioning.md#what-100-means)). Until then, a route or field may change in any release, and [the API's changelog](packages/api/CHANGELOG.md) says so. Once polls can be run, one that runs before 1.0.0 does so at its organisers' own risk. At `api.polledanswer.com`, polls will share a database server with the maintainer's other applications at first, and 1.0.0 waits until they have one of their own.
+- **There's been no independent security review yet,** and 1.0.0 won't wait for one. It comes once Polled Answer's use or income justifies the cost.
 
 ## Using the API
 

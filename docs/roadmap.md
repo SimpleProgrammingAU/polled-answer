@@ -1,6 +1,6 @@
 # Polled Answer: Development Roadmap
 
-_Revised 2026-10-17 after a design review. Decisions are recorded in [`docs/adr/`](adr/) and terms in [`GLOSSARY.md`](../GLOSSARY.md), whose vocabulary this document uses._
+_Revised 2026-10-17 after a design review, and 2026-12-27 once it was decided what 1.0.0 means. Decisions are recorded in [`docs/adr/`](adr/) and terms in [`GLOSSARY.md`](../GLOSSARY.md), whose vocabulary this document uses._
 
 ## 1. What we're building
 
@@ -35,11 +35,11 @@ Opinion-poll research (sampling, weighting, margins of error) is out of scope.
 
 These are not per-poll settings. They describe what the platform guarantees as each phase lands.
 
-| Level                 | Guarantees                                                                                                                                                                   | Arrives in |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Trusted               | The server counts correctly, and results are reproducible from the export                                                                                                    | Phase 5    |
-| Tamper-evident        | Merkle log, receipts, signed checkpoints and anchors. **Every poll**, once this phase ships, except that receipts at `api.polledanswer.com` [wait](#phase-6-integrity-layer) | Phase 6    |
-| End-to-end verifiable | Encrypted ballots: the operator can't see individual ballots, yet anyone can verify the count. **A per-poll option for secret polls**                                        | Phase 7    |
+| Level                 | Guarantees                                                                                                                                                               | Arrives in |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| Trusted               | The server counts correctly, and results are reproducible from the export                                                                                                | Phase 5    |
+| Tamper-evident        | Merkle log, receipts, signed checkpoints and anchors. **Every poll**, once this phase ships, except that a deployment [can leave receipts off](#phase-6-integrity-layer) | Phase 6    |
+| End-to-end verifiable | Encrypted ballots: the operator can't see individual ballots, yet anyone can verify the count. **A per-poll option for secret polls**                                    | Phase 7    |
 
 ## 5. Phases
 
@@ -49,7 +49,8 @@ graph LR
   P1a --> P2[2 Method planning]
   P2 --> P3[3 Tally engine]
   P3 --> P4[4 Education API]
-  P4 --> P5[5 Polling API]
+  P4 --> P4a[4a Education site]
+  P4a --> P5[5 Polling API]
   P5 --> P6[6 Integrity layer]
   P6 --> P7[7 Verifiable secret ballot]
   P6 --> P8[8 Hardening and certification]
@@ -57,7 +58,9 @@ graph LR
 
 Phase 1a comes before phase 2, so the specs phase 2 writes are checked from the start.
 
-Each phase ends with a package release of each package it changed ([CONTRIBUTING](../CONTRIBUTING.md#package-releases)).
+Each phase ends with a package release of each package it changed, and phase 6 with one of all four packages, as 1.0.0 ([CONTRIBUTING](../CONTRIBUTING.md#package-releases)).
+
+There are three milestones: the first real poll, at the end of phase 5, 1.0.0, at the end of phase 6, and an independent security review, in phase 8. [Versioning](versioning.md#what-100-means) says what 1.0.0 means, what it needs and what it doesn't promise.
 
 ---
 
@@ -122,7 +125,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
     - **1a.** Plurality (`plurality`), Approval (`approval`), Score (`score`).
     - **1b.** Instant-runoff (`instant-runoff`), Condorcet (Schulze `schulze`, Ranked Pairs `ranked-pairs`, Copeland `copeland`), Borda (`borda`).
     - **1c.** STV under the Australian Senate's counting rules (`au-stv-senate`).
-    - **1d (specified later).** Instant-runoff under the Australian House of Representatives' rules (`au-instant-runoff-house`), Meek STV (`stv-meek`), Hare-Clark under Tasmania's and the ACT's rules (`au-tas-hare-clark`, `au-act-hare-clark`), STAR (`star`), Majority Judgment (`majority-judgment`), party-list (D'Hondt `dhondt`, Sainte-Laguë `sainte-lague`, largest remainder with the Hare quota `largest-remainder-hare`), Block (`block`) and Proportional Approval (`proportional-approval`). Two of them ask more of later phases:
+    - **1d (specified later).** Instant-runoff under the Australian House of Representatives' rules (`au-instant-runoff-house`), Meek STV (`stv-meek`), Hare-Clark under Tasmania's and the ACT's rules (`au-tas-hare-clark`, `au-act-hare-clark`), STAR (`star`), Majority Judgment (`majority-judgment`), party-list (D'Hondt `dhondt`, Sainte-Laguë `sainte-lague`, largest remainder with the Hare quota `largest-remainder-hare`), Block (`block`) and Proportional Approval (`proportional-approval`). Block comes first, in [phase 5](#phase-5-polling-api). Two of the others ask more of later phases:
         - **Proportional Approval:** finding its exact winners is NP-hard, since it compares every set of as many options as there are seats: 184,756 sets for 10 seats among 20 options. Its spec bounds a poll's size, or follows sequential Proportional Approval, which would be a separate voting method.
         - **Party-list methods** can give one option several seats, so phase 3's result and trace allow for an option that holds more than one.
 
@@ -193,17 +196,37 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 
 ---
 
+### Phase 4a: Education site
+
+**Goal:** show anyone, not only a programmer, that the same ballots can have different winners.
+
+- **A design system** that all of Polled Answer's pages are built from. It meets WCAG 2.2 AA, and stays neutral, so that nothing makes one option look favoured.
+- **A website package,** built with SvelteKit, which phase 5's pages build on. Its accessibility is checked in CI, and anyone can deploy it, as they can the API.
+- **One page** that counts a scenario's ballots, or ones that a visitor enters, under several voting methods, side by side. A visitor's ballots are kept nowhere but in their browser. The full website comes [later](#later).
+- **Deployment** to `polledanswer.com`, in place of its placeholder page.
+
+**Exit:** the education site is live at `polledanswer.com`, and compares a scenario's ballots through the production API.
+
+---
+
 ### Phase 5: Polling API
 
-**Goal:** organisations run real polls, at their own risk until the API reaches 1.0.0 ([versioning](versioning.md#version-numbers)). At this stage the server is trusted to count correctly.
+**Goal:** organisations run real polls, at their own risk until [1.0.0](versioning.md#what-100-means). At this stage the server is trusted to count correctly.
 
+- **Decisions the poll log waits for,** since a record's schema never changes once it's published:
+    - how a member replaces a lost credential, when whatever replaces it is also a way to impersonate them;
+    - how several polls share one roll, so that a meeting that runs five polls doesn't enrol its members five times;
+    - whether a poll offers abstention, when a motion passes, such as one that needs 75%, and what a poll says when too few members voted. Polled Answer decides whether a motion passed, under rules frozen with the poll;
+    - what a poll holds about its question and options, such as each option's name and description, and the order a ballot shows them in.
 - **Organisations and organisers.** Polls belong to organisations. Organisers sign in with passkeys, with single-use recovery codes and an optional second passkey, and sign each amendment they make with one. Organisers acting through an integrator have no passkey here, so their amendments carry the integrator's request instead.
 - **Poll lifecycle** and **poll settings**, as in [§6](#6-poll-model), including roll review, trust points and annulment.
 - **Electorates, enrolment and credentials:**
+    - **Restricted electorates only.** Those that anyone may join wait for [phase 8](#phase-8-hardening-and-certification), with the protection from abuse that they need.
     - **Credentials:** invite codes and passkeys.
     - **Enrolment links:** sent by Polled Answer when SMTP is configured, or handed out by a link distributor otherwise, which the poll records as a trust point.
 - **Ballots:** validated against the ballot type, with at most one counted per credential, revoting as a per-poll setting, and idempotency keys.
-- **Results and export:** the result with its trace, and the poll's data, to its audience.
+- **Block voting** (`block`), specified and counted before the other voting methods in 1d, because many clubs and associations elect their committees that way.
+- **Results and export:** the result with its trace, and the poll's data, to its audience. Whether a poll's result also says how much it depended on the lot order, as the sandbox can, is decided in this phase.
 - **A poll log per poll,** holding:
     - the frozen rules;
     - each commitment of the roll and its credential set, salted per entry so nobody can test a guessed name against it, and never the names themselves;
@@ -214,8 +237,14 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 
     Records are canonical JSON ([ADR 0006](adr/0006-canonical-json-records.md)). The roll's reviewers, and each member for their own entry, get the salts they need to check its commitment. Until phase 6, the operator is trusted to keep the poll log intact.
 
-- **Minimal voter pages** on `polledanswer.com`, built with SvelteKit: enrol and vote. Passkey ceremonies only work in a page on that domain.
-- **A notice until 1.0.0,** which organisers see before they open a poll, and voters before they vote. It says that the poll is run at its organisers' own risk. At `api.polledanswer.com`, it also says that other applications share the polls' database server, for as long as they do. An integrator shows it to its own users before they open a poll.
+- **Pages** on `polledanswer.com`, added to phase 4a's website. Passkey ceremonies only work in a page on that domain.
+    - **For voters:** enrol and vote.
+    - **For organisers:** sign in, and run a poll from Draft to Tallied, with each amendment it needs.
+    - **For roll review:** the names and the count, for the roll's reviewers. Each member can also check that they're on it themselves.
+    - **For the audience:** the result, how the count reached it, and the poll's data.
+- **The operator's tools:** approve integrators, and organisations if this phase decides that they need it, recount the polls that a published engine bug affects, and see which polls need attention, without changing the database by hand.
+- **Privacy:** a privacy policy, terms, and limits on what personal data is collected and how long it's kept, API logs included. Personal data never enters the poll log, but a recorded poll whose audience is the public publishes who cast each ballot, permanently. Another operator's deployment needs a policy and terms of its own.
+- **A notice until 1.0.0,** which organisers see before they open a poll, and voters before they vote. It says that the poll is run at its organisers' own risk, and that there's been no independent security review. At `api.polledanswer.com`, it also says that other applications share the polls' database server, for as long as they do. An integrator shows it to its own users before they open a poll.
 - **Integrators:**
     - the operator approves each integrator and issues its key, which can be rotated and revoked;
     - a key acts only in organisations created through it;
@@ -223,32 +252,38 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
     - an integrator never enrols or votes for anyone.
 - **`spau-api-polls`:** a thin API on the SPAU platform that holds an integrator key. It checks the `orgs` claim in `X-Spau-Identity` on every request, so SPAU users act only in their own organisations. Built from `spau-api-template`.
 - **Storage:** PostgreSQL, which joins the API in the repository's `compose.yml`. The production server uses its shared `db` instead until that server is rebuilt on new hardware, and then a Postgres of Polled Answer's own. If the server is rebuilt before any poll is stored in the shared `db`, Polled Answer never uses it. So that moving takes only a dump and a restore, phase 5 needs nothing from Postgres but a database and ordinary roles of its own: no superuser, and no setting that covers the whole Postgres. Poll logs are append-only, enforced by database permissions. Migrations run at startup under an advisory lock.
+- **Before the first real poll:**
+    - an in-house security review of the polling API and its pages, against the [threat model](threat-model.md);
+    - monitoring, which alerts the operator when the API or a page is down, when a poll hasn't opened, closed or been counted on time, when a backup fails, and when the disk fills;
+    - a tested restore: a backup is restored elsewhere, and a poll recomputed from it.
 
-**Exit:** an organisation runs a poll from Draft to Tallied, and a SPAU client does the same through the portal.
+**Exit:** an organisation runs a real poll from Draft to Tallied, and a SPAU client does the same through the portal.
 
 ---
 
 ### Phase 6: Integrity layer
 
-**Goal:** every poll becomes tamper-evident.
+**Goal:** every poll becomes tamper-evident, and Polled Answer reaches [1.0.0](versioning.md#what-100-means).
 
-- **Each poll log becomes a Merkle log** (RFC 6962 hashing), which also holds incident records. Whether to use Tessera or an in-house log is decided by ADR.
-- **Receipts** with inclusion proofs, issued only once the ballot is durable on a second device. A spike designs the mechanism; streaming Postgres's write-ahead log to a separate disk is the leading option. Whatever the spike chooses, receipts at `api.polledanswer.com` wait until Polled Answer has a Postgres of its own there. The write-ahead log covers every database in a Postgres, so streaming a shared one would copy other applications' data too, and could hold up their writes. ([ADR 0004](adr/0004-no-receipt-until-ballot-is-durable.md))
+- **Each poll log becomes a Merkle log** (RFC 6962 hashing), which also holds incident records. Whether to use Tessera or an in-house log is decided by ADR. What happens to phase 5's poll logs is decided in this phase. Hashing one then can prove only that nothing in it has changed since. The API refuses to start on a restored log that's shorter than its latest published checkpoint.
+- **Receipts** with inclusion proofs, issued only once the ballot is durable on a second device ([ADR 0004](adr/0004-no-receipt-until-ballot-is-durable.md)). A spike designs the mechanism; streaming Postgres's write-ahead log to a separate disk is the leading option. A deployment can leave receipts off, such as one with no second device. Its checkpoints and anchors then show that a poll log was never rewritten, but not that every ballot got into it, which its polls record as a [trust point](threat-model.md#5-trust-points).
+- **A Postgres of Polled Answer's own at `api.polledanswer.com`.** Whatever the spike chooses, receipts there wait for it. The write-ahead log covers every database in a Postgres, so streaming a shared one would copy other applications' data too, and could hold up their writes.
 - **Credential check:** a member can see whether a ballot was cast with their credential, which exposes an impersonator. It never shows how many, so it doesn't reveal a revote to a coercer.
 - **Signed checkpoints** in the C2SP format, with consistency proofs. Publishing a checkpoint publishes turnout (see [§6](#6-poll-model)).
 - **Anchors:** at least two independent providers per checkpoint.
     - OpenTimestamps, through the public calendars, with a self-hosted calendar as the fallback;
     - an RFC 3161 timestamp authority, once its terms of use are checked.
-- **Volunteer witnesses** (optional) who verify and co-sign checkpoints.
 - **Audit endpoints:** checkpoints, inclusion proofs and consistency proofs.
 - **Verifier** as a CLI and in the browser, plus voter pages to **check a receipt** and **verify a result**.
-- **IPFS mirror:** the audit bundle of each tallied poll whose audience is public, on your own node plus optional volunteers.
-- **Integrity explainers** in the education API: step-by-step verification of a receipt, for visualising.
+- **Publishing to npm** each package that checking a result needs, from CI, so that anyone can get the engine version that a result names, and match it to its commit.
+- **A new notice,** in place of phase 5's. It says what 1.0.0 promises and, until there's been one, that there's been no independent security review.
 - **Signing key management:** a KMS, a published key history and a rotation procedure.
+- **Protection from attacks by many addresses,** which have to be stopped in front of the API. Voting is kept apart from the sandbox, so that costly counts can't slow a ballot down.
+- **Load testing:** the rush at poll close, and many voters behind one address, such as an AGM on the venue's Wi-Fi. It settles how large a poll 1.0.0 supports.
 
 > **Teaching caveat:** until phase 7, a receipt plus the published ballots lets a voter prove how they voted, which enables vote-buying. Secret polls that need protection against coercion wait for phase 7.
 
-**Exit:** with only the data its audience can see, a third party confirms a ballot's inclusion, confirms the poll log was never rewritten, and recomputes the result.
+**Exit:** in production, with only the data its audience can see, a third party confirms a ballot's inclusion, confirms the poll log was never rewritten, and recomputes the result. The API, the engine, the schemas and the verifier are released as 1.0.0.
 
 ---
 
@@ -271,15 +306,13 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 
 ### Phase 8: Hardening and certification
 
-Parts can start earlier, such as a security review of the polling API.
+**Goal:** Polled Answer is reviewed and certified by someone independent, and takes on polls that anyone may join. [1.0.0](versioning.md#what-100-means) waits for none of it. E-voting researchers may be asked to look at the integrity layer's design sooner, from phase 6.
 
-- **Security:** an external review and penetration test, a revisit of the [threat model](threat-model.md), and dependency and supply-chain checks.
+- **Security:** an independent security review and penetration test, once Polled Answer's use or income justifies the cost, then a revisit of the [threat model](threat-model.md). Dependency and supply-chain checks.
+- **Unrestricted electorates,** which anyone may join, with rate limits and abuse detection to raise the cost of joining more than once. Such a poll tells its organisers and its audience that one person may have voted more than once.
 - **Organisational certification:** ISO 27001 or SOC 2 readiness, then the audit.
 - **Hosting review:** an audit may not accept a home server. The container deployment keeps a move to a data centre cheap.
-- **Privacy:** data minimisation and a retention policy. Personal data never enters the poll log, but a recorded poll whose audience is the public publishes who cast each ballot, permanently.
-- **Abuse protection:** for unrestricted electorates.
-- **Load testing:** the spike at poll close, and many voters behind one address, such as an AGM on the venue's Wi-Fi.
-- **Operations:** observability, plus disaster-recovery drills, including the rule that a restored log may never be shorter than its latest published checkpoint.
+- **Operations:** disaster-recovery drills.
 - **Developer experience:** published API docs and a client SDK.
 
 **Exit:** organisational certification achieved.
@@ -288,12 +321,19 @@ Parts can start earlier, such as a security review of the polling API.
 
 ### Later
 
-- 1d voting methods
+- The 1d voting methods, except Block voting, which [phase 5](#phase-5-polling-api) counts
 - Runoff polls: when a poll's result calls for a runoff, Polled Answer creates the next poll, linked to it, and can open it automatically. Two-round runoff, and the other voting methods that need more than one round of voting, such as the exhaustive ballot, wait for it.
 - Ethereum wallet credentials
 - EAS export of records
 - Integrators forwarding signed identity assertions for Polled Answer to verify
 - Anonymous credentials from an outside identity issuer, proving each member is a distinct, eligible person without showing names
+- Volunteer witnesses who verify and co-sign checkpoints
+- An IPFS mirror of the audit bundle of each tallied poll whose audience is the public, on the operator's own node and volunteers'
+- Integrity explainers in the education API: a receipt verified step by step, for visualising
+- Reminder emails to members
+- Webhooks that tell an integrator what has happened to its polls
+- Pages in languages other than English
+- Results as a PDF or a CSV file
 - The full website, in this repository
 - Certification to the Swiss standard for government elections
 
@@ -308,6 +348,7 @@ Parts can start earlier, such as a security review of the polling API.
     - **Tallied:** the result records the engine version that counted it. When the operator publishes a bug in how that engine version counts the poll's voting method, it recounts the poll under the corrected engine, without needing the organisation's consent, and the recount supersedes the result by amendment. An error in a spec is fixed by a new spec version and causes no recount.
     - **Annulled:** an organiser in the poll's organisation declares the result void, by an amendment with a reason. The count stays published, and a recount still supersedes it, but the poll stays Annulled. The operator never annuls a poll: it publishes an incident record, and the organisation decides.
     - **Cancelled:** possible any time before Tallied. It's recorded, never deleted, and a cancelled poll is never tallied.
+- **Electorate:** restricted, to the members on its roll, or unrestricted, so that anyone may join. Unrestricted ones arrive in [phase 8](#phase-8-hardening-and-certification).
 - **Settings,** frozen with the rules:
     - **Secrecy:** a secret poll (the default) or a recorded poll.
     - **Audience:** the public, or the electorate. Restricted electorates default to the electorate, unrestricted ones to the public.
@@ -322,7 +363,7 @@ Parts can start earlier, such as a security review of the polling API.
 
 ## 7. Threat coverage
 
-The [threat model](threat-model.md) lists every threat, the phase that mitigates it and how, and what each phase still trusts. In short, phase 5 trusts the operator but lets anyone recompute the count, phase 6 makes tampering detectable, and phase 7 stops the operator seeing secret ballots. Fake identities in unrestricted electorates, and coercion in remote voting, can't be fully solved.
+The [threat model](threat-model.md) lists every threat, the phase that mitigates it and how, and what each phase still trusts. In short, phase 5 trusts the operator but lets anyone recompute the count, phase 6 makes tampering detectable where the deployment issues receipts, and phase 7 stops the operator seeing secret ballots. Fake identities in unrestricted electorates, which wait for phase 8, and coercion in remote voting can't be fully solved.
 
 ## 8. Technology
 
@@ -335,7 +376,7 @@ The [threat model](threat-model.md) lists every threat, the phase that mitigates
 | API                  | Fastify, JSON Schema 2020-12 (TypeBox) as the source of truth, generated OpenAPI ([ADR 0009](adr/0009-json-schema-2020-12.md))                                                |
 | Storage              | PostgreSQL, with append-only poll logs enforced by database permissions                                                                                                       |
 | Records              | RFC 8785 canonical JSON, SHA-256, RFC 6962, C2SP checkpoints, Ed25519 ([ADR 0006](adr/0006-canonical-json-records.md))                                                        |
-| Voter pages          | SvelteKit on `polledanswer.com`                                                                                                                                               |
+| Website              | SvelteKit on `polledanswer.com`                                                                                                                                               |
 | Deployment           | Docker Compose, self-contained in the repository                                                                                                                              |
 | Code hosting         | [GitHub](https://github.com/SimpleProgrammingAU/polled-answer), public since phase 4. Private on Bitbucket before then                                                        |
 
@@ -345,3 +386,4 @@ The [threat model](threat-model.md) lists every threat, the phase that mitigates
 - In-person voting equipment and US VVSG certification
 - Any paid blockchain dependency
 - Government elections, until the platform meets the Swiss requirements
+- Proxy votes and weighted votes, which break the rule that one ballot is counted per credential
