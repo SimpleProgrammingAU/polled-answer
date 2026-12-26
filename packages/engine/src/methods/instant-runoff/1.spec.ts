@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Instant-runoff's spec version 1's worked examples (docs/methods/specs/instant-runoff/1.md, "Worked examples"), each counted in full: its result and its trace. Then polls that reach what the examples don't: a total of exactly half the continuing ballots, a three-way tie for last, a tie that looks back past an earlier tie, and a poll with one option.
+// Instant-runoff's spec version 1's worked examples (docs/methods/specs/instant-runoff/1.md, "Worked examples"), each counted in full: its result and its trace. Then polls that reach what the examples don't: a total of exactly half the continuing ballots, a three-way tie for last, a tie that looks back past an earlier tie, and a poll with one option. And how often a count adds a ballot up.
 
 import type {
 	BallotsTransferred,
@@ -9,10 +9,12 @@ import type {
 	TieBroken,
 	TotalsComputed,
 } from '@polledanswer/schemas/trace/1';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
 	countExample,
+	exampleLotOrder,
+	exampleOptions,
 	fullPreferences,
 	optionalPreferences,
 	repeated,
@@ -20,6 +22,10 @@ import {
 } from '../../../testing/counting.ts';
 import { declared, elected, excluded, started } from '../../../testing/events.ts';
 import type { Count, CountValue, RankedBallot } from '../../count.ts';
+import { add } from '../../integer.ts';
+import { countOf } from '../../spec-versions.ts';
+
+vi.mock(import('../../integer.ts'), { spy: true });
 
 // Counts a poll with the examples' options and lot order, and optional preferences, unless it's
 // given its own.
@@ -58,6 +64,30 @@ function tieForLast(
 		round,
 		choosing: 1,
 		order: order.map(([option, settledBy]) => ({ option, settledBy })),
+	};
+}
+
+// How many times a count under the examples' lot order adds, and the options it excludes, in order.
+function additionsOf(ballots: readonly RankedBallot[]): {
+	readonly additions: number;
+	readonly excluded: readonly string[];
+} {
+	const countUnder = countOf({
+		rules: {
+			method: 'instant-runoff',
+			specVersion: 1,
+			parameters: { marked: optionalPreferences },
+		},
+		options: exampleOptions,
+		ballots,
+	});
+	vi.mocked(add).mockClear();
+	const { events } = countUnder(exampleLotOrder);
+	return {
+		additions: vi.mocked(add).mock.calls.length,
+		excluded: events
+			.filter((event) => event.type === 'OptionExcluded')
+			.map(({ option }) => option),
 	};
 }
 
@@ -296,6 +326,33 @@ describe("Instant-runoff's spec version 1", () => {
 				elected('carol'),
 			]),
 		);
+	});
+
+	// A poll's chances can take a count under each of many lot orders, so a count has to stay quick when
+	// a poll has many ballots that rank different options.
+	it('adds up a ballot that never moves once, however many rounds follow', () => {
+		// Dave is excluded, then carol, with or without the ballots that stay with alice and bob.
+		const ballots: RankedBallot[] = [
+			...repeated(['alice'], 3),
+			...repeated(['bob'], 3),
+			['carol'],
+			['carol', 'alice'],
+			['dave'],
+		];
+		// Each means something different, so the count can't handle any two of them as one.
+		const staying: RankedBallot[] = [
+			['alice', 'bob'],
+			['alice', 'carol'],
+			['alice', 'dave'],
+			['bob', 'alice'],
+			['bob', 'carol'],
+			['bob', 'dave'],
+		];
+		const fewer = additionsOf(ballots);
+		const more = additionsOf([...ballots, ...staying]);
+		expect(fewer.excluded).toStrictEqual(['dave', 'carol']);
+		expect(more.excluded).toStrictEqual(fewer.excluded);
+		expect(more.additions - fewer.additions).toBe(staying.length);
 	});
 
 	it('elects the only option of a poll with one, in round 1', () => {
