@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { IdenticalBallots, RankedBallot } from './ballots.ts';
 import {
@@ -10,6 +10,9 @@ import {
 	headToHeadCountsComputed,
 	type HeadToHeadCounts,
 } from './head-to-head.ts';
+import { add } from './integer.ts';
+
+vi.mock(import('./integer.ts'), { spy: true });
 
 // Each option's head-to-head counts, as plain arrays, so that a failure shows them.
 function listed(counts: HeadToHeadCounts<bigint>): [string, [string, bigint][]][] {
@@ -124,6 +127,22 @@ describe('countHeadToHead', () => {
 		expect(counts.get('alice')?.get('carol')).toBe(2n);
 		expect(counts.get('bob')?.get('carol')).toBe(2n);
 	});
+
+	// A comparison counts the same ballots under each of several sets of rules, so this has to stay
+	// quick when a poll has many options and each ballot ranks few of them.
+	it.each([3, 50])(
+		'adds only for the options a ballot ranks, in a poll of %d options',
+		(size) => {
+			const others = Array.from(
+				{ length: size - 2 },
+				(_, index) => `option-${String(index)}`,
+			);
+			vi.mocked(add).mockClear();
+			countHeadToHead(['alice', 'bob', ...others], [{ ballot: ['alice', 'bob'], size: 1n }]);
+			// One for each of alice and bob, and one for bob below alice.
+			expect(add).toHaveBeenCalledTimes(3);
+		},
+	);
 });
 
 describe('headToHeadCountsComputed', () => {

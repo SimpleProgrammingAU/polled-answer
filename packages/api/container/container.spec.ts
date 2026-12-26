@@ -138,16 +138,24 @@ describe('the container', () => {
 	});
 
 	it('answers a count that is running when it is stopped, then exits cleanly', async () => {
-		const answer = compareBallots(largestComparison());
+		const container = await compose(['ps', '--quiet', 'api']);
+		const body = largestComparison();
+		// Each answer's status, in the order they arrive. Eight counts take the workers a few seconds, so that a slow stop still arrives while they're busy.
+		const statuses: number[] = [];
+		const answers = Array.from({ length: 8 }, async () => {
+			const { status } = await compareBallots(body);
+			statuses.push(status);
+		});
 		await vi.waitFor(async () => {
 			await expect(logs()).resolves.toContain('/v1/compare');
 		}, 10_000);
 		// A request is logged once its headers arrive, just before its count starts.
-		await wait(500);
-		const container = await compose(['ps', '--quiet', 'api']);
+		await wait(100);
 		await compose(['stop']);
-		const { status } = await answer;
-		expect(status).toBe(200);
+		await Promise.all(answers);
+		// Those still waiting are refused at once, so the last to arrive was running.
+		expect(new Set(statuses)).toStrictEqual(new Set([200, 503]));
+		expect(statuses.at(-1)).toBe(200);
 		const exitCode = await run([
 			'inspect',
 			'--format',

@@ -44,6 +44,11 @@ The API runs on the production server, at `https://api.polledanswer.com`. It's b
 1. **A [package release](../../CONTRIBUTING.md#package-releases) of the API,** which tags the version. If the engine has changed since its own last release, it's released with the API or before it ([ADR 0011](../adr/0011-packages-versioned-independently-and-tagged.md)).
 2. **A migration entry in the docker repository,** which checks out that tag on the server, fetched from GitHub, then builds and recreates the API's container. Its README says how it's set up, under `docker-compose.polled-answer.yml`.
 
+For an API release, the entry times the slowest known request to `POST /v1/chances` and the slowest known to `POST /v1/compare`, since timing only one route would miss a slower request to the other. Each is sent twice at once, and has to take less than 3.8 seconds. The last count in a full queue ends about 31 times as long after it's asked for as one takes, going by [`countingLimits`](../../packages/api/src/limits.ts)' two workers and 60 waiting, and nginx and the API both give up after 120 seconds. So a change to either limit changes the 3.8 too. On 2026-12-26, with 50 options in each, the slowest known were:
+
+- **Chances** under Australian Senate STV with one seat, for 10,000 ballots that each rank 12 options, no option starting ahead of another.
+- **A comparison** under 10 sets of Ranked Pairs' or Schulze's rules, for 2,500 ballots that each rank every option.
+
 So a pull request's `## Deploying` says "Nothing", with that reason, except when it changes one of these:
 
 - **[`compose.yml`](../../compose.yml), or a setting.** The docker repository's fragment repeats what `compose.yml` sets, so it says what the next docker entry must change there.

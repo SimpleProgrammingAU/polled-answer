@@ -2,6 +2,10 @@
 
 Changes to the tally engine, by its `version`. A result records the engine version that counted it, and what an engine version counts never changes ([versioning](../../docs/versioning.md#engine-versions)).
 
+## Unreleased
+
+- `count` and `chancesOf` take less time under Instant-runoff, Schulze, Ranked Pairs and Copeland. No result or trace changes.
+
 ## 0.3.0
 
 - `chancesOf`, which works out each option's chance: the share of all possible lot orders under which a count of the same ballots elects it, exact wherever that takes few enough counts, and over a sample of lot orders otherwise.
