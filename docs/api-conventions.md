@@ -6,7 +6,7 @@ How Polled Answer's HTTP API is shaped. Every route follows these, and `packages
 
 - Resources live under `/v1`, such as `GET /v1/methods`. Operational endpoints sit outside it: `GET /health` answers while the API is up, for Docker and monitoring, and isn't part of the API's contract.
 - The API's version is the OpenAPI document's `info.version`, which is `packages/api/package.json`'s `version`. It follows semver, starting at `0.1.0`.
-- **Before 1.0.0, nothing is promised.** A breaking change may land in `/v1`, and is recorded in [`packages/api/CHANGELOG.md`](../packages/api/CHANGELOG.md). 1.0.0 is cut at the end of phase 5, once real polls and `spau-api-polls` depend on the API.
+- **Before 1.0.0, nothing is promised.** A breaking change may land in `/v1`, and is recorded in [`packages/api/CHANGELOG.md`](../packages/api/CHANGELOG.md). [Versioning](versioning.md#version-numbers) says what 1.0.0 waits for.
 - **From 1.0.0:**
     - Additive changes stay in `/v1` and raise the minor version. They are new routes, new optional request fields, new response fields and new error codes.
     - A breaking change raises the major version and is served under `/v2`, alongside `/v1`. Breaking changes include removing or renaming a route, field or code, changing a field's type or meaning, and accepting less than before.
