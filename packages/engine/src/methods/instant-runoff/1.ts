@@ -41,8 +41,8 @@ export const instantRunoff1: SpecVersion<InstantRunoffRules> = {
 			};
 		});
 		return (lotOrder) => {
-			// Where each continuing option stands, in the poll's order, which the trace follows.
-			const continuing = new Map<OptionIdentifier, Standing>();
+			// What each continuing option holds, in the poll's order, which the trace follows.
+			const continuing = new Map<OptionIdentifier, Holding>();
 			for (const option of options) {
 				continuing.set(option, { ballots: [], received: integer(0), total: integer(0) });
 			}
@@ -94,9 +94,9 @@ interface Placed {
 	readonly at: number;
 }
 
-// Where a continuing option stands: the ballots that count for it, how many of them the last move
+// What a continuing option holds: the ballots that count for it, how many of them the last move
 // brought it, and its total, which is how many they all are.
-interface Standing {
+interface Holding {
 	readonly ballots: Placed[];
 	received: Integer;
 	total: Integer;
@@ -109,15 +109,15 @@ interface Excluded {
 	readonly ballots: readonly Placed[] | undefined;
 }
 
-// Moves ballots to the continuing option each ranks highest after its place, adding them to where
-// that option stands, and gives how many are exhausted, since they rank none. Each option's total
+// Moves ballots to the continuing option each ranks highest after its place, adding them to what
+// that option holds, and gives how many are exhausted, since they rank none. Each option's total
 // only gains what it receives, so that a round never adds up the ballots that stay where they are.
 function moveOn(
 	ballots: readonly Placed[],
-	continuing: ReadonlyMap<OptionIdentifier, Standing>,
+	continuing: ReadonlyMap<OptionIdentifier, Holding>,
 ): Integer {
-	for (const standing of continuing.values()) {
-		standing.received = integer(0);
+	for (const holding of continuing.values()) {
+		holding.received = integer(0);
 	}
 	let exhausted = integer(0);
 	for (const placed of ballots) {
@@ -125,45 +125,45 @@ function moveOn(
 		if (next === undefined) {
 			exhausted = add(exhausted, placed.size);
 		} else {
-			const { standing, at } = next;
-			standing.ballots.push({ ranking: placed.ranking, size: placed.size, at });
-			standing.received = add(standing.received, placed.size);
+			const { holding, at } = next;
+			holding.ballots.push({ ranking: placed.ranking, size: placed.size, at });
+			holding.received = add(holding.received, placed.size);
 		}
 	}
-	for (const standing of continuing.values()) {
-		standing.total = add(standing.total, standing.received);
+	for (const holding of continuing.values()) {
+		holding.total = add(holding.total, holding.received);
 	}
 	return exhausted;
 }
 
-// Where the continuing option that ballots rank highest after their place stands, with its place in
-// their ranking, or `undefined` when they rank none, so that they're exhausted. An option excluded
-// earlier is passed over. Each ballot is valid, so every entry is one of the poll's options, never a
-// group, and only the end of the ranking isn't a string.
+// Finds the continuing option that ballots rank highest after their place. It gives what that option
+// holds, and its place in their ranking, or `undefined` when they rank none, so that they're
+// exhausted. An option excluded earlier is passed over. Each ballot is valid, so every entry is one of
+// the poll's options, never a group, and only the end of the ranking isn't a string.
 function nextPlace(
 	{ ranking, at }: Placed,
-	continuing: ReadonlyMap<OptionIdentifier, Standing>,
-): { readonly standing: Standing; readonly at: number } | undefined {
+	continuing: ReadonlyMap<OptionIdentifier, Holding>,
+): { readonly holding: Holding; readonly at: number } | undefined {
 	let place = at + 1;
 	for (let entry = ranking[place]; typeof entry === 'string'; entry = ranking[place]) {
-		const standing = continuing.get(entry);
-		if (standing !== undefined) {
-			return { standing, at: place };
+		const holding = continuing.get(entry);
+		if (holding !== undefined) {
+			return { holding, at: place };
 		}
 		place += 1;
 	}
 	return undefined;
 }
 
-// One number from where each continuing option stands, such as its total, in the poll's order. It's
-// a map of its own, which later rounds don't change.
+// One number from what each continuing option holds, such as its total, in the poll's order. It's a
+// map of its own, which later rounds don't change.
 function eachOf(
-	continuing: ReadonlyMap<OptionIdentifier, Standing>,
-	numberOf: (standing: Standing) => Integer,
+	continuing: ReadonlyMap<OptionIdentifier, Holding>,
+	numberOf: (holding: Holding) => Integer,
 ): ReadonlyMap<OptionIdentifier, Integer> {
 	const numbers = new Map<OptionIdentifier, Integer>();
-	for (const [option, standing] of continuing) {
-		numbers.set(option, numberOf(standing));
+	for (const [option, holding] of continuing) {
+		numbers.set(option, numberOf(holding));
 	}
 	return numbers;
 }

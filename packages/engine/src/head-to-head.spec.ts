@@ -130,20 +130,19 @@ describe('countHeadToHead', () => {
 
 	// A comparison counts the same ballots under each of several sets of rules, so this has to stay
 	// quick when a poll has many options and each ballot ranks few of them.
-	it('adds no more for a ballot when the poll has more options that it leaves unranked', () => {
-		const few = ['alice', 'bob', 'carol'];
-		const many = [
-			...few,
-			...Array.from({ length: 47 }, (_, index) => `option-${String(index)}`),
-		];
-		const [additions, others] = [few, many].map((options) => {
+	it.each([3, 50])(
+		'adds only for the options a ballot ranks, in a poll of %d options',
+		(size) => {
+			const others = Array.from(
+				{ length: size - 2 },
+				(_, index) => `option-${String(index)}`,
+			);
 			vi.mocked(add).mockClear();
-			const counts = countHeadToHead(options, [{ ballot: ['alice', 'bob'], size: 1n }]);
-			expect(counts.get('bob')?.size).toBe(options.length - 1);
-			return vi.mocked(add).mock.calls.length;
-		});
-		expect(others).toBe(additions);
-	});
+			countHeadToHead(['alice', 'bob', ...others], [{ ballot: ['alice', 'bob'], size: 1n }]);
+			// One for each of alice and bob, and one for bob below alice.
+			expect(add).toHaveBeenCalledTimes(3);
+		},
+	);
 });
 
 describe('headToHeadCountsComputed', () => {

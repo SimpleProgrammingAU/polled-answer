@@ -4,7 +4,7 @@ Changes to the tally engine, by its `version`. A result records the engine versi
 
 ## Unreleased
 
-- `count` takes less time under Instant-runoff, Schulze, Ranked Pairs and Copeland, and so does `chancesOf` under Instant-runoff. No result or trace changes.
+- `count` and `chancesOf` take less time under Instant-runoff, Schulze, Ranked Pairs and Copeland. No result or trace changes.
 
 ## 0.3.0
 

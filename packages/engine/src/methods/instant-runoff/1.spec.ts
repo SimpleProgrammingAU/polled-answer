@@ -330,7 +330,7 @@ describe("Instant-runoff's spec version 1", () => {
 
 	// A poll's chances can take a count under each of many lot orders, so a count has to stay quick when
 	// a poll has many ballots that rank different options.
-	it('adds up a ballot that never moves once, however many rounds follow', () => {
+	it('adds up only once a ballot that never moves, however many rounds follow', () => {
 		// Dave is excluded, then carol, with or without the ballots that stay with alice and bob.
 		const ballots: RankedBallot[] = [
 			...repeated(['alice'], 3),
