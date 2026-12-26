@@ -659,8 +659,12 @@ describe('version-tags on overloaded functions', () => {
 		expect(overloads('1.1.0')).toEqual([]);
 	});
 
-	it("rejects a later signature's @since not newer than the first's", () => {
-		expect(overloads('1.0.0')).toEqual(['memberSince']);
+	it('accepts one with an older @since, as when the first signature was added above it', () => {
+		expect(overloads('0.9.0')).toEqual([]);
+	});
+
+	it("rejects a later signature's @since that's the same as the first's", () => {
+		expect(overloads('1.0.0')).toEqual(['signatureSince']);
 	});
 });
 

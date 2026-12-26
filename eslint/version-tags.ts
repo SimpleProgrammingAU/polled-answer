@@ -30,6 +30,11 @@ interface ApiComment {
 	holds it, when that is valid.
 	*/
 	readonly heldSince?: Since;
+	/**
+	Whether it's a later signature of an overloaded function. What it's in is the first signature,
+	which can be the newer one, since TypeScript takes the first signature that fits a call.
+	*/
+	readonly isLaterSignature: boolean;
 }
 
 /** What `@since` names: a version, or `Unreleased` for the next package release. */
@@ -82,8 +87,8 @@ may only document the package's API, as `package-api.ts` selects it. `@since` st
 package's first release, so a package at 0.0.0 has none, and `@deprecated` starts at 1.0.0. From its
 first release every exported declaration carries `@since X.Y.Z`, no newer than the package, or
 `@since Unreleased` for the next package release, which is newer than every version. A member's own
-`@since` is newer than the one it would have from the nearest export or member that holds it, and
-`@deprecated` says what to use instead. A doc comment has at most one of each. Configured with the
+`@since` is newer than the one it would have from the nearest export or member that holds it, while
+an overloaded function's later signature may have any but its first signature's, and `@deprecated` says what to use instead. A doc comment has at most one of each. Configured with the
 package's `version`. Whether an `@since` names the right version takes the package's last release,
 so scripts/lib/since.ts checks that.
 */
@@ -124,6 +129,8 @@ export const versionTags: Rule.RuleModule = {
 				'`@since {{since}}` is newer than the package, which is at {{version}}. Until a package release adds it, write `@since Unreleased`.',
 			memberSince:
 				"A member's own `@since` must be newer than the one it would have from what it's in, {{held}}. Otherwise leave it out.",
+			signatureSince:
+				"The function's first signature has `@since {{held}}`, and a later one goes by it. Leave this one out.",
 			deprecatedReason: 'Say what to use instead after `@deprecated`.',
 			repeatedTag:
 				"A doc comment has at most one `@{{tag}}`. Keep the `@since` that's right, or say everything to use instead in one `@deprecated`.",
@@ -168,13 +175,19 @@ export const versionTags: Rule.RuleModule = {
 		Records a member's doc comment as the package's API.
 		@param comment - The member's doc comment, if it has one.
 		@param heldSince - The `@since` it would have from what it's in, if that's valid.
+		@param isLaterSignature - Whether it's an overloaded function's later signature.
 		*/
 		const recordMember = (
 			comment: DocumentationComment | undefined,
 			heldSince: Since | undefined,
+			isLaterSignature: boolean,
 		): void => {
 			if (comment !== undefined) {
-				api.set(comment, { kind: 'member', ...(heldSince && { heldSince }) });
+				api.set(comment, {
+					kind: 'member',
+					...(heldSince && { heldSince }),
+					isLaterSignature,
+				});
 			}
 		};
 
@@ -191,11 +204,11 @@ export const versionTags: Rule.RuleModule = {
 				? declaration.id?.name
 				: undefined;
 			if (name !== undefined && signatures.has(name)) {
-				recordMember(comment, signatures.get(name));
+				recordMember(comment, signatures.get(name), true);
 				return;
 			}
 			if (comment !== undefined) {
-				api.set(comment, { kind: 'declaration' });
+				api.set(comment, { kind: 'declaration', isLaterSignature: false });
 			} else if (hasSince) {
 				context.report({
 					node: statement,
@@ -245,11 +258,14 @@ export const versionTags: Rule.RuleModule = {
 					report('invalidSince');
 				} else if (since !== unreleased && compareVersions(since, version) > 0) {
 					report('futureSince', { since: tag.text });
-				} else if (
-					role.heldSince !== undefined &&
-					compareSince(since, role.heldSince) <= 0
-				) {
-					report('memberSince', { held: sinceText(role.heldSince) });
+				} else if (role.heldSince !== undefined) {
+					const compared = compareSince(since, role.heldSince);
+					const held = sinceText(role.heldSince);
+					if (compared === 0 && role.isLaterSignature) {
+						report('signatureSince', { held });
+					} else if (compared <= 0 && !role.isLaterSignature) {
+						report('memberSince', { held });
+					}
 				}
 			}
 			if (
@@ -272,7 +288,7 @@ export const versionTags: Rule.RuleModule = {
 				const holder = sourceCode.getAncestors(member).findLast((node) => added.has(node));
 				const heldSince = holder && added.get(holder);
 				const comment = documentationCommentOf(sourceCode, member);
-				recordMember(comment, heldSince);
+				recordMember(comment, heldSince, false);
 				added.set(member, sinceOf(comment) ?? heldSince);
 			},
 			'Program:exit'() {

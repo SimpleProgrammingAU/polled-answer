@@ -25,6 +25,14 @@ export interface NamedNode {
 	readonly declarations?: readonly NamedNode[];
 	/** An object pattern's properties. */
 	readonly properties?: readonly NamedNode[];
+	/** An array pattern's elements, with nothing where it skips one. */
+	readonly elements?: readonly (NamedNode | null)[];
+	/** What a pattern's rest element names. */
+	readonly argument?: NamedNode;
+	/** What a pattern gives a default to. */
+	readonly left?: NamedNode;
+	/** Whether a member's key is an expression in brackets. */
+	readonly computed?: boolean;
 	/** An export list's names. */
 	readonly specifiers?: readonly {
 		/** The name it exports. */
@@ -32,21 +40,40 @@ export interface NamedNode {
 	}[];
 }
 
-// A member's name: its key, with `#` for a private name.
-function keyName({ type, name, value }: NamedNode): string {
-	return `${type === 'PrivateIdentifier' ? '#' : ''}${String(name ?? value)}`;
+/** Gives a node's source text. */
+export type TextOf = (node: NamedNode) => string;
+
+// A member's name: its key, as it's written when it's computed, or with `#` for a private name.
+function keyName({ key, computed = false }: NamedNode, textOf: TextOf): string {
+	assert.ok(key);
+	if (computed) {
+		return `[${textOf(key)}]`;
+	}
+	return `${key.type === 'PrivateIdentifier' ? '#' : ''}${String(key.name ?? key.value)}`;
 }
 
-// The names a declaration binds: its own, or its variables', or a destructured object's.
+// The names in what a declaration binds: a name, or every one in a pattern, however deep.
+function namesIn(bound: NamedNode): string[] {
+	const { type, name, value, properties = [], elements = [], argument, left } = bound;
+	switch (type) {
+		case 'ObjectPattern': {
+			// A rest element has no value, and names what it's given itself.
+			return properties.flatMap((each) => namesIn((each.value ?? each) as NamedNode));
+		}
+		case 'ArrayPattern': {
+			return elements.flatMap((element) => (element ? namesIn(element) : []));
+		}
+		default: {
+			const inner = argument ?? left;
+			return inner ? namesIn(inner) : [String(name ?? value)];
+		}
+	}
+}
+
+// The names a declaration binds: its own, or its variables'.
 function namesOf(declaration: NamedNode): string[] {
 	const { declarations: variables = [declaration] } = declaration;
-	return variables.flatMap(({ id }) => {
-		return (
-			id?.properties?.map(({ value }) => String((value as NamedNode).name)) ?? [
-				String(id?.name),
-			]
-		);
-	});
+	return variables.flatMap(({ id }) => (id ? namesIn(id) : []));
 }
 
 /**
@@ -85,9 +112,10 @@ function isCandidate(node: NamedNode): boolean {
 
 /**
 Names what a doc comment could document by its path from its top-level statement, as in
-`Direction.up`, `Box[index]`, `Box()`, `new Box()` and `Doubler.#secret`.
+`Direction.up`, `Box[index]`, `Box()`, `new Box()`, `Doubler.#secret` and `Box.[Symbol.iterator]`.
 @param node - A top-level statement, a namespace's statement, a class's or interface's member, a type
 literal's member, or an object literal's property.
+@param textOf - Gives a node's source text, for a computed key.
 @returns Its name.
 @throws An {@link AssertionError} when the node isn't one of those.
 @example
@@ -95,10 +123,10 @@ literal's member, or an object literal's property.
 const program = { type: 'Program' };
 const box = { type: 'ClassDeclaration', id: { type: 'Identifier', name: 'Box' }, parent: program };
 const width = { type: 'PropertyDefinition', key: { type: 'Identifier', name: 'width' }, parent: { type: 'ClassBody', parent: box } };
-nameOf(width); // 'Box.width'
+nameOf(width, () => ''); // 'Box.width'
 ```
 */
-export function nameOf(node: NamedNode): string {
+export function nameOf(node: NamedNode, textOf: TextOf): string {
 	if (node.parent?.type === 'Program') {
 		return statementName(node);
 	}
@@ -107,7 +135,7 @@ export function nameOf(node: NamedNode): string {
 		owner = owner.parent;
 	}
 	assert.ok(owner);
-	const ownerName = nameOf(owner);
+	const ownerName = nameOf(owner, textOf);
 	if (node.parent?.type === 'TSModuleBlock') {
 		return `${ownerName}.${statementName(node)}`;
 	}
@@ -125,8 +153,7 @@ export function nameOf(node: NamedNode): string {
 			return `${ownerName}.static`;
 		}
 		default: {
-			assert.ok(node.key);
-			return `${ownerName}.${keyName(node.key)}`;
+			return `${ownerName}.${keyName(node, textOf)}`;
 		}
 	}
 }

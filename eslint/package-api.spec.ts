@@ -10,7 +10,7 @@ import ts from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 
 import { exportsOf } from '../scripts/lib/examples.ts';
-import { nameOf, statementName, type NamedNode } from './api-names.ts';
+import { nameOf, statementName, type NamedNode, type TextOf } from './api-names.ts';
 import { lintingOnly } from './linting-only.ts';
 import { apiDeclarations, apiMembers } from './package-api.ts';
 import { versionTags } from './version-tags.ts';
@@ -66,12 +66,13 @@ function read(code: string): Reading {
 	const exported: string[] = [];
 	const recorder: Rule.RuleModule = {
 		create: (context) => {
+			const textOf: TextOf = (node) => context.sourceCode.getText(node as Rule.Node);
 			return {
 				[candidate](node: Rule.Node) {
 					const { start } = context.sourceCode.getLoc(node);
 					const [offset] = context.sourceCode.getRange(node);
 					const named = node as unknown as NamedNode;
-					candidates.push({ name: nameOf(named), ...start, offset });
+					candidates.push({ name: nameOf(named, textOf), ...start, offset });
 					const { type, declaration, specifiers = [] } = named;
 					if (type === 'ExportNamedDeclaration' && !declaration) {
 						exported.push(...specifiers.map(({ exported: name }) => String(name.name)));
@@ -79,7 +80,7 @@ function read(code: string): Reading {
 				},
 				[api](node: Rule.Node) {
 					const statement = node as unknown as NamedNode;
-					matched.push(nameOf(statement));
+					matched.push(nameOf(statement, textOf));
 					if (statement.parent?.type === 'Program') {
 						exported.push(
 							...statementName(statement)
@@ -206,6 +207,22 @@ const table: [description: string, code: string, api: string[]][] = [
 		'an enumeration',
 		"export const Direction = { up: 'up', down: 'down' } as const;",
 		['Direction', 'Direction.up', 'Direction.down'],
+	],
+	[
+		'an object with a computed key',
+		"export const limits = { ['page']: 50, [Symbol.iterator]: 5 };",
+		['limits', "limits.['page']", 'limits.[Symbol.iterator]'],
+	],
+	['a module declared by its path', "declare module 'pages' {}", []],
+	[
+		'an array pattern',
+		'export const [first = 1, , [second], ...others] = pages;',
+		['first, second, others'],
+	],
+	[
+		'an object pattern with a default and a rest element',
+		'export const { page = 1, size: [width], ...others } = limits;',
+		['page, width, others'],
 	],
 	[
 		'an object with a quoted key',

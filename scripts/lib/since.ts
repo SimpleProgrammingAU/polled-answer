@@ -14,9 +14,8 @@ import {
 	documentationCommentOf,
 	isDocumentationComment,
 	tagsOf,
-	type Tag as ApiTag,
 } from '../../eslint/api-comments.ts';
-import { nameOf, type NamedNode } from '../../eslint/api-names.ts';
+import { nameOf, type NamedNode, type TextOf } from '../../eslint/api-names.ts';
 import { apiDeclarations, apiMembers } from '../../eslint/package-api.ts';
 import { fetchTags, tagsStarting, type Commit, type Tag } from './git.ts';
 import {
@@ -59,16 +58,13 @@ interface Item {
 	readonly line: number;
 	/** What its `@since` says, when it has one. Lint rejects a second. */
 	readonly since: string | undefined;
-	/** What the `@since` that it goes by without one of its own says, when what it's in has one. */
-	readonly heldSince: string | undefined;
-	/** Whether it's a function's or method's signature, without a body, as an overload's are. */
-	readonly isSignature: boolean;
-}
-
-/** A member of the package's API. */
-interface Member extends Item {
-	/** The nearest member that holds it, when one does. */
-	readonly holder: Member | undefined;
+	/**
+	What it goes by without an `@since` of its own: the nearest member that holds it, or else the
+	statement it's in, or a function's first signature for a later one.
+	*/
+	readonly holder: Item | undefined;
+	/** Whether it's a function's or method's signature alone, or has its body. */
+	readonly form: 'signature' | 'body' | undefined;
 }
 
 /** What a file declares under one name, exported or not. */
@@ -83,7 +79,7 @@ interface Declaration {
 	/** Each statement that declares it: one, or an overloaded function's signatures. */
 	readonly statements: readonly Item[];
 	/** The API's members in it, each after what holds it. */
-	readonly members: readonly Member[];
+	readonly members: readonly Item[];
 }
 
 /** What some code declares, and each `@since` in it. */
@@ -113,16 +109,22 @@ interface Pair {
 	readonly item: Item;
 	/** What it was, or nothing when it's new to the API. */
 	readonly former: Item | undefined;
-	/** Whether the release has something else with its name, as it does for a new signature. */
+	/** Whether the release has anything with its name, as it does for a new signature. */
 	readonly isAnother: boolean;
 }
+
+/**
+Whether something now could be something in the last release.
+@typeParam Kind - What both are.
+*/
+type Test<Kind> = (now: Kind, former: Kind) => boolean;
 
 /** What a package's `@since` tags are checked against. */
 interface Basis {
 	/** What messages call the last release, such as `@polledanswer/api 0.3.0`. */
 	readonly release: string;
-	/** Its version, or nothing before the first. */
-	readonly version: Version | undefined;
+	/** Its version, or 0.0.0 before the first. */
+	readonly version: Version;
 	/** What the `@since` of something new says. */
 	readonly next: string;
 }
@@ -133,9 +135,11 @@ const typeDeclarations: ReadonlySet<string | undefined> = new Set([
 	'TSTypeAliasDeclaration',
 ]);
 
-const signatures: ReadonlySet<string | undefined> = new Set([
-	'TSDeclareFunction',
-	'TSEmptyBodyFunctionExpression',
+const functionForms: ReadonlyMap<string | undefined, Item['form']> = new Map([
+	['TSDeclareFunction', 'signature'],
+	['TSEmptyBodyFunctionExpression', 'signature'],
+	['FunctionDeclaration', 'body'],
+	['FunctionExpression', 'body'],
 ]);
 
 // The rule that messages cite, and how they list versions.
@@ -143,11 +147,24 @@ const rule = 'CONTRIBUTING.md, "Versions"';
 const allOf = new Intl.ListFormat('en-AU', { type: 'conjunction' });
 
 // What an overload shows its users: its signatures, and not the implementation below them.
-function withoutImplementations<Kind extends Item>(items: readonly Kind[]): Kind[] {
-	const overloaded = new Set(
-		items.filter(({ isSignature }) => isSignature).map(({ name }) => name),
-	);
-	return items.filter(({ name, isSignature }) => isSignature || !overloaded.has(name));
+function withoutImplementations(items: readonly Item[]): Item[] {
+	const signatures = items.filter(({ form }) => form === 'signature');
+	const overloaded = new Set(signatures.map(({ name }) => name));
+	return items.filter(({ name, form }) => form !== 'body' || !overloaded.has(name));
+}
+
+// What tells one declaration from another. A type and a value with one name are two things.
+function keyOf({ name, isType }: Pick<Declaration, 'name' | 'isType'>): string {
+	return `${name} ${String(isType)}`;
+}
+
+// What an item's `@since` works out to: its own, or the one it goes by.
+function versionOf(item: Item): string | undefined {
+	let from: Item | undefined = item;
+	while (from !== undefined && from.since === undefined) {
+		from = from.holder;
+	}
+	return from?.since;
 }
 
 /**
@@ -165,84 +182,81 @@ function declaredIn(file: string, text: string, ignores: readonly string[]): Dec
 	const reader: Rule.RuleModule = {
 		create: ({ sourceCode }) => {
 			const exported = new Set<unknown>();
-			const members = new Map<unknown, { statement: unknown; member: Member }>();
-			const sinceAt = (node: Rule.Node): ApiTag | undefined => {
+			const statements = new Map<unknown, Item>();
+			const members = new Map<unknown, { statement: unknown; item: Item }>();
+			const textOf: TextOf = (node) => sourceCode.getText(node as unknown as Rule.Node);
+			const itemAt = (node: Rule.Node, holder: Item | undefined): Item => {
+				const named = node as unknown as NamedNode;
 				const comment = documentationCommentOf(sourceCode, node);
-				return comment && tagsOf(comment).find(({ name }) => name === 'since');
-			};
-			const itemAt = (node: Rule.Node, heldSince?: string): Item => {
-				const since = sinceAt(node);
-				const { declaration, value } = node as unknown as NamedNode;
+				const since = comment && tagsOf(comment).find(({ name }) => name === 'since');
+				const { type } =
+					named.declaration ?? (named.value as NamedNode | undefined) ?? named;
 				return {
-					name: nameOf(node as unknown as NamedNode),
+					name: nameOf(named, textOf),
 					file,
 					line: since?.line ?? sourceCode.getLoc(node).start.line,
 					since: since?.text,
-					heldSince,
-					isSignature: signatures.has(
-						(declaration ?? (value as NamedNode | undefined))?.type,
-					),
+					holder,
+					form: functionForms.get(type),
 				};
 			};
 			return {
-				[apiDeclarations.join(', ')](statement: Rule.Node) {
-					exported.add(statement);
-				},
-				[apiMembers.join(', ')](node: Rule.Node) {
-					const ancestors = sourceCode.getAncestors(node) as Rule.Node[];
-					const [, statement] = ancestors;
-					assert.ok(statement);
-					// What holds a member is visited before it, so it's here already.
-					const held = ancestors.findLast((ancestor) => members.has(ancestor));
-					const holder = members.get(held)?.member;
-					const heldSince = holder
-						? (holder.since ?? holder.heldSince)
-						: sinceAt(statement)?.text;
-					const member = { ...itemAt(node, heldSince), holder };
-					members.set(node, { statement, member });
-				},
-				'Program:exit'(program) {
-					// An import, an export list or an expression declares nothing.
-					const declaring = (program.body as Rule.Node[]).filter((statement) => {
+				Program({ body }) {
+					for (const statement of body as Rule.Node[]) {
 						const {
 							declaration,
 							declarations: variables,
 							id,
 						} = statement as unknown as NamedNode;
-						return declaration ?? variables ?? id;
-					});
-					const kinds = declaring.map((statement) => {
-						const { type, declaration } = statement as unknown as NamedNode;
+						// An import, an export list or an expression declares nothing.
+						if (!(declaration ?? variables ?? id)) {
+							continue;
+						}
+						const item = itemAt(statement, undefined);
+						const first = statements
+							.values()
+							.find(({ name, form }) => name === item.name && form === 'signature');
+						const holder = item.form === undefined ? undefined : first;
+						statements.set(statement, { ...item, holder });
+					}
+				},
+				[apiDeclarations.join(', ')](statement: Rule.Node) {
+					exported.add(statement);
+				},
+				[apiMembers.join(', ')](node: Rule.Node) {
+					const ancestors = sourceCode.getAncestors(node);
+					const [, statement] = ancestors;
+					// What holds a member is visited before it, so it's here already.
+					const held = ancestors.findLast((ancestor) => members.has(ancestor));
+					const holder = members.get(held)?.item ?? statements.get(statement);
+					members.set(node, { statement, item: itemAt(node, holder) });
+				},
+				'Program:exit'() {
+					const parts = [...statements].map(([statement, item]) => {
+						const { type, declaration } = statement as NamedNode;
+						const held = members
+							.values()
+							.filter((each) => each.statement === statement);
 						return {
-							item: itemAt(statement),
+							name: item.name,
+							item,
 							isType: typeDeclarations.has(declaration?.type ?? type),
 							isExported: exported.has(statement),
-							held: members
-								.values()
-								.filter((each) => each.statement === statement)
-								.map(({ member }) => member)
-								.toArray(),
+							members: held.map((each) => each.item).toArray(),
 						};
 					});
-					const named = Map.groupBy(
-						kinds,
-						({ item, isType }) => `${item.name} ${String(isType)}`,
-					);
+					const named = Map.groupBy(parts, keyOf);
 					for (const same of named.values()) {
 						const [first] = same;
 						assert.ok(first);
-						const { item, isType, isExported } = first;
-						// A later signature goes by the first one, as a member of it.
-						const later = same
-							.slice(1)
-							.map((each) => ({ ...each.item, heldSince: item.since }));
+						const { name, isType, isExported } = first;
 						declarations.push({
-							name: item.name,
+							name,
 							file,
 							isType,
 							isExported,
-							statements: withoutImplementations([item, ...later]),
-							members: withoutImplementations(same.flatMap(({ held }) => held)),
+							statements: withoutImplementations(same.map((each) => each.item)),
+							members: withoutImplementations(same.flatMap((each) => each.members)),
 						});
 					}
 					const found = sourceCode
@@ -304,32 +318,74 @@ function declaredBy(
 }
 
 /**
-Finds what a declaration was in the last release: the one with its name in the same file, or else in
-a file that no longer declares it, which it moved from. A type and a value with one name are two
-things. An export was one there too, since anything else is new to the API. A declaration that isn't
-exported may have been, and the API's members in it are still the same ones.
-@param declaration - The declaration, as it is now.
-@param before - What the release declares.
-@param now - What the package declares now.
-@returns What it was, or nothing when the release doesn't have it.
+Matches things there are now with what they were in the last release, each of those once at most.
+@typeParam Kind - What they are.
+@param items - Those there are now.
+@param formers - Those in the last release.
+@param tests - What makes one of each a match, the surest test first.
+@returns What each one was, for those that have a match.
 */
-function formerOf(
-	{ name, file, isType, isExported }: Declaration,
-	before: readonly Declaration[],
+function matchesOf<Kind>(
+	items: readonly Kind[],
+	formers: readonly Kind[],
+	tests: readonly Test<Kind>[],
+): Map<Kind, Kind> {
+	const matches = new Map<Kind, Kind>();
+	const left = new Set(formers);
+	for (const isMatch of tests) {
+		for (const item of items) {
+			const former = matches.has(item)
+				? undefined
+				: left.values().find((each) => isMatch(item, each));
+			if (former === undefined) {
+				continue;
+			}
+			matches.set(item, former);
+			left.delete(former);
+		}
+	}
+	return matches;
+}
+
+// Whether two declarations are both exported, or neither is.
+function isAlike(a: Declaration, b: Declaration): boolean {
+	return a.isExported === b.isExported;
+}
+
+// Whether a declaration could have moved from another file. Every default export without a name is
+// called `default`, so nothing says that one did.
+function canMove({ name }: Declaration): boolean {
+	return name !== 'default';
+}
+
+/**
+Finds what each declaration was in the last release: the one with its name in the same file, or else
+in a file that no longer declares it, which it moved from. When several could have moved, it goes by
+what each `@since` says. An export was one there too, since anything else is new to the API. One
+that's no longer exported may have been, and the API's members in it are still the same ones.
+@param now - What the package declares now.
+@param before - What the release declares.
+@param next - What the `@since` of something new says.
+@returns What each one was, for those that the release has.
+*/
+function formersOf(
 	now: readonly Declaration[],
-): Declaration | undefined {
-	const formerThatIs = (wasExported: boolean): Declaration | undefined => {
-		const isSame = (other: Declaration): boolean =>
-			other.name === name && other.isType === isType && other.isExported === wasExported;
-		const same = before.filter((other) => isSame(other));
-		const isStillIn = (place: string): boolean =>
-			now.some((other) => other.file === place && isSame(other));
-		return (
-			same.find((other) => other.file === file) ??
-			same.find((other) => !isStillIn(other.file))
-		);
-	};
-	return formerThatIs(isExported) ?? formerThatIs(true);
+	before: readonly Declaration[],
+	next: string,
+): Map<Declaration, Declaration> {
+	const sinceOf = ({ statements }: Declaration): string | undefined => statements[0]?.since;
+	const tests: Test<Declaration>[] = [
+		(a, b) => isAlike(a, b) && a.file === b.file,
+		(a, b) => isAlike(a, b) && canMove(a) && sinceOf(a) === sinceOf(b),
+		(a, b) => isAlike(a, b) && canMove(a) && sinceOf(a) !== next,
+		(a, b) => isAlike(a, b) && canMove(a),
+		(a, b) => b.isExported && canMove(a),
+	];
+	const formers = Map.groupBy(before, keyOf);
+	const named = [...Map.groupBy(now, keyOf)];
+	return new Map(
+		named.flatMap(([key, same]) => [...matchesOf(same, formers.get(key) ?? [], tests)]),
+	);
 }
 
 // The releases among a package's tags that aren't newer than its version, the newest first.
@@ -363,40 +419,46 @@ function untaggedIn(
 }
 
 // Whether an `@since` names something newer than a version.
-function isAfter(since: string | undefined, version: Version): boolean {
-	const said = since === undefined ? undefined : exactVersion(since);
+function isAfter(since: string, version: Version): boolean {
+	const said = exactVersion(since);
 	return since === unreleased || (said !== undefined && compareVersions(said, version) > 0);
 }
 
 /**
-Says what's wrong with an item's `@since`.
+Says what's wrong with an item's `@since`, by the version that it works out to.
 @param pair - The item, and what it was in the last release.
 @param basis - What it's checked against.
 @returns What it should say, or nothing when it's right.
 */
 function problemWith(
-	{ item: { name, since }, former, isAnother }: Pair,
+	{ item, former, isAnother }: Pair,
 	{ release, version, next }: Basis,
 ): string | undefined {
-	if (former === undefined || version === undefined) {
-		const why = isAnother
-			? `there are more of ${name} than in ${release}, so a new one`
-			: `${name} isn't in ${release}, so it`;
-		return since === next ? undefined : `${why} needs \`@since ${next}\``;
+	const { name, holder } = item;
+	const now = versionOf(item);
+	const expected = former === undefined ? next : versionOf(former);
+	if (now === expected) {
+		return undefined;
 	}
-	if (former.since !== undefined) {
-		return since === former.since
-			? undefined
-			: `${name} has \`@since ${former.since}\` in ${release}, so it keeps that`;
+	if (expected === undefined) {
+		return now !== undefined && isAfter(now, version)
+			? `${name} is in ${release} already, so its \`@since\` names the release that added it`
+			: undefined;
 	}
-	if (former.heldSince !== undefined) {
-		return since === undefined
-			? undefined
-			: `${name} goes by \`@since ${former.heldSince}\` in ${release}, from what it's in, so it needs none of its own`;
+	// What an export held goes by nothing once that isn't exported.
+	if (now === undefined && former !== undefined && former.since === undefined) {
+		return undefined;
 	}
-	return isAfter(since, version)
-		? `${name} is in ${release} already, so its \`@since\` names the release that added it`
-		: undefined;
+	if (holder !== undefined && versionOf(holder) === expected) {
+		return `${name} goes by \`@since ${expected}\`, from what it's in, so it needs none of its own`;
+	}
+	if (former !== undefined) {
+		return `${name} has \`@since ${expected}\` in ${release}, so it keeps that`;
+	}
+	const why = isAnother
+		? `there are more of ${name} than in ${release}, so a new one`
+		: `${name} isn't in ${release}, so it`;
+	return `${why} needs \`@since ${next}\``;
 }
 
 // Each violation's message, after the place it's at.
@@ -406,86 +468,51 @@ function messagesOf(violations: ReadonlyMap<string, string>): string[] {
 
 /**
 Pairs things that share a name with what they were in the last release. Several can, such as an
-overload's signatures, or a property that two of a union's types have, and nothing else tells them
-apart. So each goes with one that says what it does, and when there are more than there were, the
-ones that say they're new are.
+overload's signatures, or a property that two of a union's types have, and only what each `@since`
+works out to tells them apart. So when there are more than there were, the ones that say they're new
+are.
 @param items - Those there are now.
 @param formers - Those in the last release.
 @param next - What the `@since` of something new says.
 @returns Each one, in order, with what it was.
 */
 function pairsOf(items: readonly Item[], formers: readonly Item[], next: string): Pair[] {
-	const left = [...formers];
-	const formerly = new Map<Item, Item | undefined>();
-	for (const item of items) {
-		const index = left.findIndex(({ since }) => since === item.since);
-		if (index === -1) {
-			continue;
-		}
-		formerly.set(item, left[index]);
-		left.splice(index, 1);
-	}
-	const saysNew = ({ since }: Item): number => Number(since === next);
-	const changed = items
-		.filter((item) => !formerly.has(item))
-		.toSorted((a, b) => saysNew(a) - saysNew(b));
-	for (const [index, item] of changed.entries()) {
-		formerly.set(item, left[index]);
-	}
+	const matches = matchesOf(items, formers, [
+		(a, b) => versionOf(a) === versionOf(b),
+		(a) => versionOf(a) !== next,
+		(a) => a.since !== next,
+		() => true,
+	]);
 	const isAnother = formers.length > 0;
-	return items.map((item) => ({ item, former: formerly.get(item), isAnother }));
-}
-
-/**
-Pairs a declaration's members with what they were in the last release. What a new member holds goes
-by that member, so it's left out.
-@param members - The members there are now, each after what holds it.
-@param formers - Those in the last release.
-@param next - What the `@since` of something new says.
-@returns Each member that nothing new holds, with what it was.
-*/
-function memberPairs(members: readonly Member[], formers: readonly Member[], next: string): Pair[] {
-	const added = new Set<Item | undefined>();
-	// Every member with a name comes before any that one of them holds, so what's new is known by then.
-	const named = Map.groupBy(members, ({ name }) => name);
-	const pairs: Pair[] = [];
-	for (const [name, same] of named) {
-		const found = pairsOf(
-			same.filter(({ holder }) => !added.has(holder)),
-			formers.filter((former) => former.name === name),
-			next,
-		);
-		pairs.push(...found);
-		const known = found.filter(({ former }) => former !== undefined);
-		const old = new Set(known.map(({ item }) => item));
-		for (const member of same) {
-			if (!old.has(member)) {
-				added.add(member);
-			}
-		}
-	}
-	return pairs;
+	return items.map((item) => ({ item, former: matches.get(item), isAnother }));
 }
 
 /**
 Pairs everything whose `@since` needs checking with what it was in the last release: each export, and
-each member of something that release has too.
+each of the API's members. What a new declaration holds isn't new to anything, so when that isn't
+exported, and so has no `@since`, a member needs none either.
 @param now - What the package declares now.
 @param before - What the last release declares.
 @param next - What the `@since` of something new says.
-@returns Each one, with what it was.
+@returns Each one, after what it goes by, with what it was.
 */
 function allPairs(
 	now: readonly Declaration[],
 	before: readonly Declaration[],
 	next: string,
 ): Pair[] {
+	const formers = formersOf(now, before, next);
 	return now.flatMap((declaration) => {
-		const { statements, members, isExported } = declaration;
-		const former = formerOf(declaration, before, now);
+		const { statements, isExported } = declaration;
+		const former = formers.get(declaration);
+		const formerMembers = Map.groupBy(former?.members ?? [], ({ name }) => name);
+		const members = declaration.members.filter(
+			(member) => isExported || former !== undefined || versionOf(member) !== undefined,
+		);
+		const named = [...Map.groupBy(members, ({ name }) => name)];
 		return [
 			...(isExported ? pairsOf(statements, former?.statements ?? [], next) : []),
-			...(former ? memberPairs(members, former.members, next) : []),
+			...named.flatMap(([name, same]) => pairsOf(same, formerMembers.get(name) ?? [], next)),
 		];
 	});
 }
@@ -547,7 +574,7 @@ export function sinceViolations(root: string, directory: string): string[] {
 	const next = isTagged ? unreleased : own;
 	const basis: Basis = {
 		release: last === undefined ? 'any release' : `${name} ${last.text}`,
-		version: last?.version,
+		version: last?.version ?? [0, 0, 0],
 		next,
 	};
 	const before = last && {
@@ -560,12 +587,18 @@ export function sinceViolations(root: string, directory: string): string[] {
 		next,
 	);
 	const violations = new Map<string, string>();
+	const wrong = new Set<Item | undefined>();
 	for (const pair of pairs) {
 		const problem = problemWith(pair, basis);
 		if (problem === undefined) {
 			continue;
 		}
-		const { file, line, since } = pair.item;
+		wrong.add(pair.item);
+		const { file, line, since, holder } = pair.item;
+		// It goes by something that's wrong itself, so putting that right may put this right.
+		if (since === undefined && wrong.has(holder)) {
+			continue;
+		}
 		const not = since === undefined ? '' : `, not \`@since ${since}\``;
 		violations.set(`${file}:${String(line)}`, `${problem}${not} (${rule}).`);
 	}

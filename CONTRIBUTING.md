@@ -166,7 +166,7 @@ Lint and the check read each `@example` the same way, so they accept the same fe
 
 - every exported declaration carries `@since X.Y.Z`, the version that added it, which is no newer than the package's own;
 - what a PR adds carries `@since Unreleased` instead, since the package release that adds it hasn't been given a version yet. The [release PR](#the-release-pr) replaces it with the version it releases. `Unreleased` is newer than every version;
-- a member added after what holds it carries its own `@since`, newer than the one it would have from there, and other members go by what holds them: a nested property by the property it's in, and so on up to the export. An overloaded function is documented on its first signature, and a signature added later is a member of it;
+- a member added after what holds it carries its own `@since`, newer than the one it would have from there, and other members go by what holds them: a nested property by the property it's in, and so on up to the export. An overloaded function is documented on its first signature, and the others go by it. One that a different release added carries its own `@since`, which is older than the first one's when a new signature was put first;
 - what moves to another module keeps its `@since`, and what's renamed starts again at `Unreleased`, since nothing had that name before.
 
 `@deprecated` starts at 1.0.0. Until then a package's API can change freely, so change or delete the code instead. From 1.0.0:
@@ -180,10 +180,10 @@ Both tags document a package's API, so they belong only on what [Doc comments](#
 Lint sees only the code as it is now, so it can't tell what's new. `pnpm check:since`, which `pnpm check` runs, compares each released package with the newest of its release tags that isn't newer than the package:
 
 - an export that release doesn't have says `Unreleased`, or the package's own version while that has no tag, as on a release PR. So does a member it doesn't have, of something it does, and a new signature of an overloaded function;
-- an export or member it does have says what it said there. One without `@since` goes by what holds it, so it gains none of its own. Where nothing that holds it had one either, as in the releases before the tags were added, it may gain one that names that release or an older one;
+- an export or member it does have says what it said there. That's its own `@since`, or without one, the one it goes by. Where it had neither, as in the releases before the tags were added, it may gain one that names that release or an older one;
 - no `Unreleased` is left in a package whose version has no tag yet.
 
-It finds an export by its name, in the same module or in one that no longer exports it, so a rename counts as new and a move doesn't. A type and a value with one name are two exports, so an interface that becomes a class counts as new. When several things share a name, such as an overloaded function's signatures, or a property that two of a union's types have, it goes by how many there are and what each `@since` says. When a tag it needs isn't in the clone, it says how to fetch it. [`scripts/lib/since.ts`](scripts/lib/since.ts) has the rules.
+It finds an export by its name, in the same module or in one that no longer exports it, so a rename counts as new and a move doesn't. An unnamed default export has no name to follow, so it counts as new in another module. A type and a value with one name are two exports, so an interface that becomes a class counts as new. When several things share a name, such as an overloaded function's signatures, or a property that two of a union's types have, it goes by how many there are and what each `@since` says. When a tag it needs isn't in the clone, it says how to fetch it. [`scripts/lib/since.ts`](scripts/lib/since.ts) has the rules.
 
 #### Links
 
