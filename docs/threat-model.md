@@ -7,7 +7,7 @@ What could go wrong with a poll, who would want it to, and which phase of the [r
 This covers Polled Answer as the roadmap describes it: the tally engine, the polling API, the sandbox, the poll log, the verifier and the voter pages. The platform's guarantees grow by phase, through three integrity levels ([roadmap §4](roadmap.md#4-integrity-levels-as-a-teaching-framework)):
 
 - **Trusted** (phase 5): the operator counts correctly and keeps every poll log intact, and anyone can recompute the result from the export.
-- **Tamper-evident** (phase 6): every poll log becomes a Merkle log, with receipts, signed checkpoints and anchors.
+- **Tamper-evident** (phase 6): every poll log becomes a Merkle log, with receipts, signed checkpoints and anchors. At `api.polledanswer.com`, receipts wait until Polled Answer has a Postgres of its own ([roadmap, phase 6](roadmap.md#phase-6-integrity-layer)).
 - **End-to-end verifiable** (phase 7): a secret poll can encrypt its ballots, so the operator can't see them, yet anyone can verify the count.
 
 "Mitigated" often means _detected_ rather than _prevented_. From phase 6, most of what the operator could do wrong can't be stopped, but it can be proven.
@@ -104,6 +104,7 @@ What a poll still relies on that Polled Answer can't verify, by phase. Each one 
 - **Padding the roll when scrutineers review it.** Members can check that they're on the roll, but only whoever sees the names can spot someone who shouldn't be. When that's a few scrutineers rather than the whole electorate, padding is caught only if they catch it. Omissions are harder still: someone left off has no credential and can't check the roll, so they're caught only if a reviewer notices or they complain.
 
 - **Many addresses asking of the sandbox at once.** Each address has its own budget, so about 12 of them, or 12 of the 256 or more IPv6 /64s that one home often has, each asking for the costliest counts, can keep both workers busy. Counts are then refused, with a 503, but the API goes on answering everything else. An attack from very many addresses has to be stopped in front of the API, and nothing in the roadmap does that yet.
+- **Other applications on the database server.** Until polls at `api.polledanswer.com` have a Postgres of their own ([roadmap, phase 5](roadmap.md#phase-5-polling-api)), someone who breaks into another application on that server might reach them, and before phase 6 a change to a poll log might not show.
 
 ## 7. Review
 

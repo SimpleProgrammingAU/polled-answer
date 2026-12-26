@@ -35,11 +35,11 @@ Opinion-poll research (sampling, weighting, margins of error) is out of scope.
 
 These are not per-poll settings. They describe what the platform guarantees as each phase lands.
 
-| Level                 | Guarantees                                                                                                                            | Arrives in |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Trusted               | The server counts correctly, and results are reproducible from the export                                                             | Phase 5    |
-| Tamper-evident        | Merkle log, receipts, signed checkpoints and anchors. **Every poll**, once this phase ships                                           | Phase 6    |
-| End-to-end verifiable | Encrypted ballots: the operator can't see individual ballots, yet anyone can verify the count. **A per-poll option for secret polls** | Phase 7    |
+| Level                 | Guarantees                                                                                                                                                                   | Arrives in |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Trusted               | The server counts correctly, and results are reproducible from the export                                                                                                    | Phase 5    |
+| Tamper-evident        | Merkle log, receipts, signed checkpoints and anchors. **Every poll**, once this phase ships, except that receipts at `api.polledanswer.com` [wait](#phase-6-integrity-layer) | Phase 6    |
+| End-to-end verifiable | Encrypted ballots: the operator can't see individual ballots, yet anyone can verify the count. **A per-poll option for secret polls**                                        | Phase 7    |
 
 ## 5. Phases
 
@@ -195,7 +195,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 
 ### Phase 5: Polling API
 
-**Goal:** organisations run real, low-stakes polls. At this stage the server is trusted to count correctly.
+**Goal:** organisations run real polls, at their own risk until the API reaches 1.0.0 ([versioning](versioning.md#version-numbers)). At this stage the server is trusted to count correctly.
 
 - **Organisations and organisers.** Polls belong to organisations. Organisers sign in with passkeys, with single-use recovery codes and an optional second passkey, and sign each amendment they make with one. Organisers acting through an integrator have no passkey here, so their amendments carry the integrator's request instead.
 - **Poll lifecycle** and **poll settings**, as in [§6](#6-poll-model), including roll review, trust points and annulment.
@@ -215,13 +215,14 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
     Records are canonical JSON ([ADR 0006](adr/0006-canonical-json-records.md)). The roll's reviewers, and each member for their own entry, get the salts they need to check its commitment. Until phase 6, the operator is trusted to keep the poll log intact.
 
 - **Minimal voter pages** on `polledanswer.com`, built with SvelteKit: enrol and vote. Passkey ceremonies only work in a page on that domain.
+- **A notice until 1.0.0,** which organisers see before they open a poll, and voters before they vote. It says that the poll is run at its organisers' own risk. At `api.polledanswer.com`, it also says that other applications share the polls' database server, for as long as they do. An integrator shows it to its own users before they open a poll.
 - **Integrators:**
     - the operator approves each integrator and issues its key, which can be rotated and revoked;
     - a key acts only in organisations created through it;
     - every action is logged as "integrator X, for user Y, in organisation Z";
     - an integrator never enrols or votes for anyone.
 - **`spau-api-polls`:** a thin API on the SPAU platform that holds an integrator key. It checks the `orgs` claim in `X-Spau-Identity` on every request, so SPAU users act only in their own organisations. Built from `spau-api-template`.
-- **Storage:** PostgreSQL, which joins the API in the repository's `compose.yml`. The production server is planned to use its shared `db`, with Polled Answer's own database and role, which is settled before any poll has data there. Poll logs are append-only, enforced by database permissions. Migrations run at startup under an advisory lock.
+- **Storage:** PostgreSQL, which joins the API in the repository's `compose.yml`. The production server uses its shared `db` instead until that server is rebuilt on new hardware, and then a Postgres of Polled Answer's own. If the server is rebuilt before any poll is stored in the shared `db`, Polled Answer never uses it. So that moving takes only a dump and a restore, phase 5 needs nothing from Postgres but a database and ordinary roles of its own: no superuser, and no setting that covers the whole Postgres. Poll logs are append-only, enforced by database permissions. Migrations run at startup under an advisory lock.
 
 **Exit:** an organisation runs a poll from Draft to Tallied, and a SPAU client does the same through the portal.
 
@@ -232,7 +233,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 **Goal:** every poll becomes tamper-evident.
 
 - **Each poll log becomes a Merkle log** (RFC 6962 hashing), which also holds incident records. Whether to use Tessera or an in-house log is decided by ADR.
-- **Receipts** with inclusion proofs, issued only once the ballot is durable on a second device. A spike designs the mechanism; streaming Postgres's write-ahead log to a separate disk is the leading option. ([ADR 0004](adr/0004-no-receipt-until-ballot-is-durable.md))
+- **Receipts** with inclusion proofs, issued only once the ballot is durable on a second device. A spike designs the mechanism; streaming Postgres's write-ahead log to a separate disk is the leading option. Whatever the spike chooses, receipts at `api.polledanswer.com` wait until Polled Answer has a Postgres of its own there. The write-ahead log covers every database in a Postgres, so streaming a shared one would copy other applications' data too, and could hold up their writes. ([ADR 0004](adr/0004-no-receipt-until-ballot-is-durable.md))
 - **Credential check:** a member can see whether a ballot was cast with their credential, which exposes an impersonator. It never shows how many, so it doesn't reveal a revote to a coercer.
 - **Signed checkpoints** in the C2SP format, with consistency proofs. Publishing a checkpoint publishes turnout (see [§6](#6-poll-model)).
 - **Anchors:** at least two independent providers per checkpoint.
