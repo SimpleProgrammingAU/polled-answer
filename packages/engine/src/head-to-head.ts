@@ -9,7 +9,7 @@ import type {
 } from '@polledanswer/schemas/trace/1';
 
 import type { IdenticalBallots, RankedBallot } from './ballots.ts';
-import { add, integer, type Integer } from './integer.ts';
+import { add, integer, subtract, type Integer } from './integer.ts';
 import { writtenTotals } from './totals.ts';
 
 /**
@@ -46,8 +46,9 @@ Counts each option's head-to-head count over each other option, as Schulze's, Ra
 Copeland's spec versions 1 each do first (docs/methods/specs/schulze/1.md, "Counting"). A ballot
 ranks one option above another when it ranks the first higher than the second, or ranks the first
 and leaves the second unranked. It ranks neither of two options in one group above the other, nor
-either of two it leaves unranked. It handles each group of ballots that mean the same once. It takes
-the ballots as valid, and doesn't check them again.
+either of two it leaves unranked. It handles each group of ballots that mean the same once, and looks
+only at the options they rank, so a poll of many options that each ballot ranks few of stays quick.
+It takes the ballots as valid, and doesn't check them again.
 @param options - The poll's options, each once, in the order the counts are to follow.
 @param ballots - The poll's ranked ballots, each valid, in groups that each mean the same.
 @returns Each option's head-to-head count over each other option, `0` included.
@@ -61,30 +62,33 @@ export function countHeadToHead(
 	options: readonly OptionIdentifier[],
 	ballots: readonly IdenticalBallots<RankedBallot, bigint>[],
 ): HeadToHeadCounts {
-	const zero = integer(0);
-	const counts = new Map(
-		options.map((option): [OptionIdentifier, Map<OptionIdentifier, Integer>] => {
-			const others = options.filter((other) => other !== option);
-			return [option, new Map(others.map((other) => [other, zero]))];
-		}),
-	);
+	const standings = new Map<OptionIdentifier, Standing>();
 	for (const { ballot, size } of ballots) {
 		const ballotCount = integer(size);
-		const placeOf = placesOf(ballot);
-		for (const [option, over] of counts) {
-			const place = placeOf.get(option);
-			if (place === undefined) {
-				continue;
+		const higher: Standing[] = [];
+		for (const entry of ballot) {
+			const level: Standing[] = [];
+			const group = typeof entry === 'string' ? [entry] : entry;
+			for (const option of group) {
+				const standing = standingOf(option, standings);
+				standing.ranked = add(standing.ranked, ballotCount);
+				addTo(standing.below, higher, ballotCount);
+				addTo(standing.level, level, ballotCount);
+				level.push(standing);
 			}
-			for (const [other, count] of over) {
-				const otherPlace = placeOf.get(other);
-				if (otherPlace === undefined || otherPlace > place) {
-					over.set(other, add(count, ballotCount));
-				}
-			}
+			higher.push(...level);
 		}
 	}
-	return counts;
+	return new Map(
+		options.map((option): [OptionIdentifier, ReadonlyMap<OptionIdentifier, Integer>] => {
+			const others = options.filter((other) => other !== option);
+			const standing = standings.get(option);
+			return [
+				option,
+				new Map(others.map((other) => [other, countOver(standing, standings.get(other))])),
+			];
+		}),
+	);
 }
 
 /**
@@ -134,15 +138,62 @@ export function defeatsIn<N extends bigint>(counts: HeadToHeadCounts<N>): Defeat
 	return defeats;
 }
 
-// Each option a ballot ranks, with its place in the ranking, from 0, where options in one group share
-// a place.
-function placesOf(ranking: RankedBallot): Map<OptionIdentifier, number> {
-	const placeOf = new Map<OptionIdentifier, number>();
-	for (const [place, entry] of ranking.entries()) {
-		const ranked = typeof entry === 'string' ? [entry] : entry;
-		for (const option of ranked) {
-			placeOf.set(option, place);
+// Where an option that some ballot ranks stands against each other one: how many ballots rank it, and,
+// at each other option's index, how many rank it below that option, and level with it in one group. A
+// ballot that ranks two options level is in the list of only one of them.
+interface Standing {
+	readonly index: number;
+	ranked: Integer;
+	readonly below: Integer[];
+	readonly level: Integer[];
+}
+
+// Where an option stands, from the first ballot that ranks it on.
+function standingOf(
+	option: OptionIdentifier,
+	standings: Map<OptionIdentifier, Standing>,
+): Standing {
+	const known = standings.get(option);
+	if (known !== undefined) {
+		return known;
+	}
+	const standing: Standing = {
+		index: standings.size,
+		ranked: integer(0),
+		below: [],
+		level: [],
+	};
+	standings.set(option, standing);
+	return standing;
+}
+
+// Adds a number of ballots to one of an option's lists, at each of some other options' indexes.
+function addTo(counts: Integer[], others: readonly Standing[], ballotCount: Integer): void {
+	for (const { index } of others) {
+		counts[index] = add(counts[index] ?? integer(0), ballotCount);
+	}
+}
+
+// An option's head-to-head count over another: the ballots that rank it, less those that rank it
+// below the other or level with it. The rest rank it higher, or leave the other unranked. An option
+// that no ballot ranks has no standing.
+function countOver(option: Standing | undefined, other: Standing | undefined): Integer {
+	if (option === undefined) {
+		return integer(0);
+	}
+	if (other === undefined) {
+		return option.ranked;
+	}
+	let count = option.ranked;
+	const notOver = [
+		option.below[other.index],
+		option.level[other.index],
+		other.level[option.index],
+	];
+	for (const less of notOver) {
+		if (less !== undefined) {
+			count = subtract(count, less);
 		}
 	}
-	return placeOf;
+	return count;
 }

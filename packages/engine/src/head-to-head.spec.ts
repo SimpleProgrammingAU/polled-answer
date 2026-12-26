@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { IdenticalBallots, RankedBallot } from './ballots.ts';
 import {
@@ -10,6 +10,9 @@ import {
 	headToHeadCountsComputed,
 	type HeadToHeadCounts,
 } from './head-to-head.ts';
+import { add } from './integer.ts';
+
+vi.mock(import('./integer.ts'), { spy: true });
 
 // Each option's head-to-head counts, as plain arrays, so that a failure shows them.
 function listed(counts: HeadToHeadCounts<bigint>): [string, [string, bigint][]][] {
@@ -123,6 +126,23 @@ describe('countHeadToHead', () => {
 		expect(counts.get('carol')?.get('alice')).toBe(3n);
 		expect(counts.get('alice')?.get('carol')).toBe(2n);
 		expect(counts.get('bob')?.get('carol')).toBe(2n);
+	});
+
+	// A comparison counts the same ballots under each of several sets of rules, so this has to stay
+	// quick when a poll has many options and each ballot ranks few of them.
+	it('adds no more for a ballot when the poll has more options that it leaves unranked', () => {
+		const few = ['alice', 'bob', 'carol'];
+		const many = [
+			...few,
+			...Array.from({ length: 47 }, (_, index) => `option-${String(index)}`),
+		];
+		const [additions, others] = [few, many].map((options) => {
+			vi.mocked(add).mockClear();
+			const counts = countHeadToHead(options, [{ ballot: ['alice', 'bob'], size: 1n }]);
+			expect(counts.get('bob')?.size).toBe(options.length - 1);
+			return vi.mocked(add).mock.calls.length;
+		});
+		expect(others).toBe(additions);
 	});
 });
 
