@@ -32,7 +32,7 @@ A package's API is what its users rely on. For `api`, that's its HTTP contract: 
 - An additive change raises the minor version.
 - A fix that leaves the API as it was raises the patch version. For `api`, a fix that accepts less than before is a breaking change, as the API conventions say. For `engine`, a fix to how it counts is a patch, and a new engine version.
 
-A package at 0.0.0 has never been released. It becomes 0.1.0 at the first package release that contains its code, unless that's the one that brings every package to 1.0.0.
+A package at 0.0.0 has never been released. It becomes 0.1.0 at the first package release that contains its code, unless that's the one that brings all four packages to 1.0.0.
 
 ## What 1.0.0 means
 
@@ -44,14 +44,11 @@ It's the second of three milestones:
 2. **1.0.0,** at the end of phase 6.
 3. **An independent security review,** in phase 8, once Polled Answer's use or income justifies the cost. 1.0.0 doesn't wait for it, and there hasn't been one yet.
 
-1.0.0 needs:
-
-- **Everything in phase 6.** With only the data its audience can see, a third party can confirm that a ballot is in the poll log and that the log was never rewritten, and recompute the result.
-- **A Postgres of Polled Answer's own at `api.polledanswer.com`,** so that receipts can be issued there.
+1.0.0 needs everything in phase 6. With only the data a poll's audience can see, a third party can then confirm that a ballot is in the poll log and that the log was never rewritten, and recompute the result. That includes a Postgres of Polled Answer's own at `api.polledanswer.com`, since receipts there wait for it.
 
 It doesn't promise:
 
-- **The same check without receipts.** A deployment can leave them off. Its polls' checkpoints and anchors still show that a poll log was never rewritten, but not that every ballot got into it.
+- **The same check without receipts.** A deployment can leave them off. Its polls' checkpoints and anchors still show that a poll log was never rewritten, but not that every ballot got into it, so those polls [trust the operator](threat-model.md#5-trust-points) for that.
 - **Anything new about earlier polls.** A poll that ran before phase 6 keeps the guarantees it had. Its audience can still recompute its result from its export, but can't prove that its poll log was never changed.
 - **Secrecy from the operator,** who could see how members voted in a secret poll. Encrypted ballots are for [phase 7](roadmap.md#phase-7-verifiable-secret-ballot).
 - **Protection from vote-buying.** Until phase 7, a receipt and the published ballots let a voter prove how they voted, and after it, remote voting still can't rule it out ([threat model §6](threat-model.md#6-known-limits)).

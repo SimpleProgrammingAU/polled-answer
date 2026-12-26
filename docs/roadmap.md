@@ -58,7 +58,7 @@ graph LR
 
 Phase 1a comes before phase 2, so the specs phase 2 writes are checked from the start.
 
-Each phase ends with a package release of each package it changed ([CONTRIBUTING](../CONTRIBUTING.md#package-releases)).
+Each phase ends with a package release of each package it changed, and phase 6 with one of all four packages, as 1.0.0 ([CONTRIBUTING](../CONTRIBUTING.md#package-releases)).
 
 There are three milestones: the first real poll, at the end of phase 5, 1.0.0, at the end of phase 6, and an independent security review, in phase 8. [Versioning](versioning.md#what-100-means) says what 1.0.0 means, what it needs and what it doesn't promise.
 
@@ -215,7 +215,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 
 - **Decisions the poll log waits for,** since a record's schema never changes once it's published:
     - how a member replaces a lost credential, when whatever replaces it is also a way to impersonate them;
-    - how several polls share one roll, so that a meeting that fills five positions doesn't enrol its members five times;
+    - how several polls share one roll, so that a meeting that runs five polls doesn't enrol its members five times;
     - whether a poll offers abstention, when a motion passes, such as one that needs 75%, and what a poll says when too few members voted. Polled Answer decides whether a motion passed, under rules frozen with the poll;
     - what a poll holds about its question and options, such as each option's name and description, and the order a ballot shows them in.
 - **Organisations and organisers.** Polls belong to organisations. Organisers sign in with passkeys, with single-use recovery codes and an optional second passkey, and sign each amendment they make with one. Organisers acting through an integrator have no passkey here, so their amendments carry the integrator's request instead.
@@ -240,11 +240,11 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **Pages** on `polledanswer.com`, added to phase 4a's website. Passkey ceremonies only work in a page on that domain.
     - **For voters:** enrol and vote.
     - **For organisers:** sign in, and run a poll from Draft to Tallied, with each amendment it needs.
-    - **For the roll's reviewers:** the names and the count, and for each member, whether they're on it.
+    - **For roll review:** the names and the count, for the roll's reviewers. Each member can also check that they're on it themselves.
     - **For the audience:** the result, how the count reached it, and the poll's data.
-- **The operator's tools:** approve integrators, recount the polls that a published engine bug affects, and see which polls need attention, without changing the database by hand.
-- **Privacy:** a privacy policy, terms, and a limit on how long personal data is kept, API logs included. Personal data never enters the poll log, but a recorded poll whose audience is the public publishes who cast each ballot, permanently. Another operator's deployment needs a policy and terms of its own.
-- **A notice until 1.0.0,** which organisers see before they open a poll, and voters before they vote. It says that the poll is run at its organisers' own risk. At `api.polledanswer.com`, it also says that other applications share the polls' database server, for as long as they do. An integrator shows it to its own users before they open a poll.
+- **The operator's tools:** approve integrators, and organisations if this phase decides that they need it, recount the polls that a published engine bug affects, and see which polls need attention, without changing the database by hand.
+- **Privacy:** a privacy policy, terms, and limits on what personal data is collected and how long it's kept, API logs included. Personal data never enters the poll log, but a recorded poll whose audience is the public publishes who cast each ballot, permanently. Another operator's deployment needs a policy and terms of its own.
+- **A notice until 1.0.0,** which organisers see before they open a poll, and voters before they vote. It says that the poll is run at its organisers' own risk, and that there's been no independent security review. At `api.polledanswer.com`, it also says that other applications share the polls' database server, for as long as they do. An integrator shows it to its own users before they open a poll.
 - **Integrators:**
     - the operator approves each integrator and issues its key, which can be rotated and revoked;
     - a key acts only in organisations created through it;
@@ -254,7 +254,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **Storage:** PostgreSQL, which joins the API in the repository's `compose.yml`. The production server uses its shared `db` instead until that server is rebuilt on new hardware, and then a Postgres of Polled Answer's own. If the server is rebuilt before any poll is stored in the shared `db`, Polled Answer never uses it. So that moving takes only a dump and a restore, phase 5 needs nothing from Postgres but a database and ordinary roles of its own: no superuser, and no setting that covers the whole Postgres. Poll logs are append-only, enforced by database permissions. Migrations run at startup under an advisory lock.
 - **Before the first real poll:**
     - an in-house security review of the polling API and its pages, against the [threat model](threat-model.md);
-    - monitoring, which alerts the operator when the API is down, when a poll hasn't opened, closed or been counted on time, and when a backup fails;
+    - monitoring, which alerts the operator when the API or a page is down, when a poll hasn't opened, closed or been counted on time, when a backup fails, and when the disk fills;
     - a tested restore: a backup is restored elsewhere, and a poll recomputed from it.
 
 **Exit:** an organisation runs a real poll from Draft to Tallied, and a SPAU client does the same through the portal.
@@ -265,8 +265,8 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 
 **Goal:** every poll becomes tamper-evident, and Polled Answer reaches [1.0.0](versioning.md#what-100-means).
 
-- **Each poll log becomes a Merkle log** (RFC 6962 hashing), which also holds incident records. Whether to use Tessera or an in-house log is decided by ADR. Phase 5's poll logs are hashed too, which proves only that nothing in them has changed since. The API refuses to start on a restored log that's shorter than its latest published checkpoint.
-- **Receipts** with inclusion proofs, issued only once the ballot is durable on a second device. A spike designs the mechanism; streaming Postgres's write-ahead log to a separate disk is the leading option. A deployment can leave receipts off, such as one with no second device. Its checkpoints and anchors then show that a poll log was never rewritten, but not that every ballot got into it. ([ADR 0004](adr/0004-no-receipt-until-ballot-is-durable.md))
+- **Each poll log becomes a Merkle log** (RFC 6962 hashing), which also holds incident records. Whether to use Tessera or an in-house log is decided by ADR. What happens to phase 5's poll logs is decided in this phase. Hashing one then can prove only that nothing in it has changed since. The API refuses to start on a restored log that's shorter than its latest published checkpoint.
+- **Receipts** with inclusion proofs, issued only once the ballot is durable on a second device ([ADR 0004](adr/0004-no-receipt-until-ballot-is-durable.md)). A spike designs the mechanism; streaming Postgres's write-ahead log to a separate disk is the leading option. A deployment can leave receipts off, such as one with no second device. Its checkpoints and anchors then show that a poll log was never rewritten, but not that every ballot got into it, which its polls record as a [trust point](threat-model.md#5-trust-points).
 - **A Postgres of Polled Answer's own at `api.polledanswer.com`.** Whatever the spike chooses, receipts there wait for it. The write-ahead log covers every database in a Postgres, so streaming a shared one would copy other applications' data too, and could hold up their writes.
 - **Credential check:** a member can see whether a ballot was cast with their credential, which exposes an impersonator. It never shows how many, so it doesn't reveal a revote to a coercer.
 - **Signed checkpoints** in the C2SP format, with consistency proofs. Publishing a checkpoint publishes turnout (see [§6](#6-poll-model)).
@@ -276,6 +276,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **Audit endpoints:** checkpoints, inclusion proofs and consistency proofs.
 - **Verifier** as a CLI and in the browser, plus voter pages to **check a receipt** and **verify a result**.
 - **Publishing to npm** each package that checking a result needs, from CI, so that anyone can get the engine version that a result names, and match it to its commit.
+- **A new notice,** in place of phase 5's. It says what 1.0.0 promises and, until there's been one, that there's been no independent security review.
 - **Signing key management:** a KMS, a published key history and a rotation procedure.
 - **Protection from attacks by many addresses,** which have to be stopped in front of the API. Voting is kept apart from the sandbox, so that costly counts can't slow a ballot down.
 - **Load testing:** the rush at poll close, and many voters behind one address, such as an AGM on the venue's Wi-Fi. It settles how large a poll 1.0.0 supports.
@@ -305,7 +306,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 
 ### Phase 8: Hardening and certification
 
-**Goal:** Polled Answer is reviewed and certified by someone independent, and takes on polls that anyone may join. All of it comes after [1.0.0](versioning.md#what-100-means), which waits for none of it.
+**Goal:** Polled Answer is reviewed and certified by someone independent, and takes on polls that anyone may join. [1.0.0](versioning.md#what-100-means) waits for none of it. E-voting researchers may be asked to look at the integrity layer's design sooner, from phase 6.
 
 - **Security:** an independent security review and penetration test, once Polled Answer's use or income justifies the cost, then a revisit of the [threat model](threat-model.md). Dependency and supply-chain checks.
 - **Unrestricted electorates,** which anyone may join, with rate limits and abuse detection to raise the cost of joining more than once. Such a poll tells its organisers and its audience that one person may have voted more than once.
@@ -362,7 +363,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 
 ## 7. Threat coverage
 
-The [threat model](threat-model.md) lists every threat, the phase that mitigates it and how, and what each phase still trusts. In short, phase 5 trusts the operator but lets anyone recompute the count, phase 6 makes tampering detectable, and phase 7 stops the operator seeing secret ballots. Fake identities in unrestricted electorates, which wait for phase 8, and coercion in remote voting can't be fully solved.
+The [threat model](threat-model.md) lists every threat, the phase that mitigates it and how, and what each phase still trusts. In short, phase 5 trusts the operator but lets anyone recompute the count, phase 6 makes tampering detectable where the deployment issues receipts, and phase 7 stops the operator seeing secret ballots. Fake identities in unrestricted electorates, which wait for phase 8, and coercion in remote voting can't be fully solved.
 
 ## 8. Technology
 
