@@ -24,7 +24,7 @@ A package's API is what its users rely on. For `api`, that's its HTTP contract: 
 - A package release that changes the package's API, whether or not it breaks it, raises the minor version, as from 0.1.0 to 0.2.0. A fix that changes the API, such as one that accepts less than before, counts as a change to it.
 - One that only fixes bugs without changing the API, or leaves the API as it was, raises the patch version, as from 0.2.0 to 0.2.1.
 - An export's doc comment says which version added it, as `@since 0.2.0`. That's a record, not a promise to keep it.
-- Until the API reaches 1.0.0, anyone who runs a poll does so at their own risk. In production, polls are at first in a database server that the maintainer's other applications share ([roadmap, phase 5](roadmap.md#phase-5-polling-api)).
+- Any poll but a government election ([roadmap §9](roadmap.md#9-out-of-scope)) may run before the API's 1.0.0, at its organisers' own risk. At `api.polledanswer.com`, polls will share a database server with the maintainer's other applications until they move to one of their own ([roadmap, phase 5](roadmap.md#phase-5-polling-api)).
 
 **From 1.0.0:**
 
@@ -32,7 +32,7 @@ A package's API is what its users rely on. For `api`, that's its HTTP contract: 
 - An additive change raises the minor version.
 - A fix that leaves the API as it was raises the patch version. For `api`, a fix that accepts less than before is a breaking change, as the API conventions say. For `engine`, a fix to how it counts is a patch, and a new engine version.
 
-A package at 0.0.0 has never been released. It becomes 0.1.0 at the first package release that contains its code. The API won't reach 1.0.0 before production keeps its polls in a Postgres of Polled Answer's own. What else 1.0.0 needs isn't decided yet.
+A package at 0.0.0 has never been released. It becomes 0.1.0 at the first package release that contains its code. The API won't reach 1.0.0 before the polls at `api.polledanswer.com` have a Postgres of Polled Answer's own. Phase 5 can end before then, with the API still at 0.x. What else 1.0.0 needs isn't decided yet.
 
 ## Package releases
 

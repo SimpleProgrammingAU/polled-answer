@@ -12,7 +12,7 @@ Polled Answer is built in the phases the [roadmap](docs/roadmap.md#5-phases) set
 
 - **Live now:** the education API, at `https://api.polledanswer.com`.
 - **Next:** organisations run real polls (phase 5). Then every poll becomes tamper-evident (phase 6), and a secret poll can keep its ballots from the operator, yet let anyone verify the count (phase 7).
-- **Nothing is promised before 1.0.0.** A route or field may change in any release, and [the API's changelog](packages/api/CHANGELOG.md) says so. Once polls can be run, anyone who runs one before 1.0.0 does so at their own risk. In production, polls will share a database server with the maintainer's other applications at first, and the API won't reach 1.0.0 until they have one of their own ([versioning](docs/versioning.md#version-numbers)).
+- **Nothing is promised before 1.0.0.** A route or field may change in any release, and [the API's changelog](packages/api/CHANGELOG.md) says so. Once polls can be run, one that runs before 1.0.0 does so at its organisers' own risk. At `api.polledanswer.com`, polls will share a database server with the maintainer's other applications at first, and the API won't reach 1.0.0 until the polls have one of their own ([versioning](docs/versioning.md#version-numbers)).
 
 ## Using the API
 
