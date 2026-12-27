@@ -66,6 +66,11 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	outline-offset: var(--line-focus);
 }
 
+/* A sentence can name an option, and a name can be 100 letters with no space. */
+.pa-page p {
+	overflow-wrap: anywhere;
+}
+
 /* Read out by a screen reader, and not shown. */
 .pa-page .pa-hidden {
 	position: absolute;
@@ -317,7 +322,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 
 .pa-page .pa-link {
 	color: var(--brand);
-	overflow-wrap: break-word;
+	overflow-wrap: anywhere;
 	text-decoration: underline;
 	text-decoration-thickness: var(--line);
 	text-underline-offset: 0.18em;
@@ -1042,11 +1047,12 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 		gap: var(--space-2);
 	}
 
-	.pa-page .pa-grid-row {
-		grid-template-columns: minmax(0, 1fr) auto auto;
+	/* More cells than this stay under the name, as on a narrow screen, so that the name always has room. The middle column is as wide as the "Clear" button before there is one, so that nothing moves when it comes. */
+	.pa-page .pa-grid-row:not(:has(.pa-cell:nth-child(7), .pa-cell-word:nth-child(5))) {
+		grid-template-columns: minmax(9em, 1fr) minmax(4.1em, auto) auto;
 	}
 
-	.pa-page .pa-cells {
+	.pa-page .pa-grid-row:not(:has(.pa-cell:nth-child(7), .pa-cell-word:nth-child(5))) > .pa-cells {
 		grid-row: 1;
 		grid-column: 3;
 		gap: var(--space-2);

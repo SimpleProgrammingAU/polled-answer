@@ -6,7 +6,7 @@ A ballot that puts options in order, shown in whichever of three ways suits the 
 
 - **Number boxes**, the first view. The voter writes 1 beside their first choice, 2 beside their second, and so on, as on an Australian ballot paper.
 - **A list** that starts empty. The voter adds one option at a time, then can move or remove it. If it started full, the poll's own order would be a ready-made ballot.
-- **A grid,** when there are 10 options or fewer. Each option has a row of numbers to pick from.
+- **A grid,** when there are 10 options or fewer. Each option has a row of numbers to pick from, which goes under its name when there are more than six.
 
 Changing the view keeps every mark. The choice is kept only in the voter's browser, and is never sent to the server or stored with the ballot, because it could show that a voter has a disability.
 
