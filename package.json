@@ -27,6 +27,7 @@
 		"check:since": "node scripts/check-since.ts",
 		"check:spelling": "cspell --no-progress",
 		"check:types": "node scripts/check-types.ts",
+		"check:words": "node scripts/check-words.ts",
 		"gen:api-types": "node scripts/gen-api-types.ts",
 		"gen:catalogue": "node scripts/gen-served-file.ts catalogue && prettier --write packages/api/catalogue.json",
 		"gen:design-system": "node scripts/gen-design-system.ts",

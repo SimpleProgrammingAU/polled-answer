@@ -7,10 +7,14 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
 
+import { apiAddress } from './src/api-address.ts';
+
 export default defineConfig({
 	plugins: [
 		sveltekit({
 			adapter: adapter({ pages: 'dist', assets: 'dist' }),
+			// 404.html is served at any address that has nothing at it, however deep, so what it loads has to be named from the root.
+			paths: { relative: false },
 			csp: {
 				// SvelteKit adds the hash of each inline script it writes to the page's own policy.
 				mode: 'hash',
@@ -25,7 +29,8 @@ export default defineConfig({
 					],
 					'font-src': ['self'],
 					'img-src': ['self'],
-					'connect-src': ['self'],
+					// SvelteKit's types know only a few kinds of address, but it writes whatever it's given.
+					'connect-src': ['self', apiAddress(process.env.VITE_API_ADDRESS) as 'https:'],
 					'base-uri': ['none'],
 					'form-action': ['none'],
 				},
