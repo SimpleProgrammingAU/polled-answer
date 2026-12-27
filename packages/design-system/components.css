@@ -839,14 +839,6 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	overflow-wrap: anywhere;
 }
 
-/* The highlighter, as in a page's title, but level with the names around it. */
-.pa-page .pa-option-followed {
-	background: linear-gradient(var(--mark), var(--mark)) 0 72% / 100% 62% no-repeat;
-	font-weight: var(--subheading-weight);
-	-webkit-box-decoration-break: clone;
-	box-decoration-break: clone;
-}
-
 .pa-page .pa-results {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(min(var(--card-width), 100%), 1fr));
@@ -868,6 +860,15 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	font-size: var(--elected-size);
 	font-weight: var(--elected-weight);
 	line-height: var(--elected-line);
+}
+
+/* The highlighter hangs below the words, as it does in the header, and starts level with the names around it. */
+.pa-page .pa-option.pa-option-followed {
+	padding-bottom: 0.1em;
+	background: linear-gradient(var(--mark), var(--mark)) 0 100% / 100% calc(100% - 0.4em) no-repeat;
+	font-weight: var(--subheading-weight);
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
 }
 
 /* Words with no box around them, so that they don't look like a button. */
