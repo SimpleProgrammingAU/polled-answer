@@ -10,12 +10,19 @@ import { createRawSnippet, type Component, type ComponentProps, type Snippet } f
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 
+import { ballotViews, type BallotView } from '../src/ballot-view.ts';
+import type { BallotGroup } from '../src/ballots.ts';
+import { countField, markField, nameField, type EnteredBallots } from '../src/entered-ballots.ts';
+import BallotEditor from './BallotEditor/BallotEditor.svelte';
+import BallotGroups from './BallotGroups/BallotGroups.svelte';
+import Comparison from './Comparison/Comparison.svelte';
 import Counting from './Counting/Counting.svelte';
 import Credit from './Credit/Credit.svelte';
 import ErrorSummary from './ErrorSummary/ErrorSummary.svelte';
 import FieldError from './FieldError/FieldError.svelte';
 import Icon from './Icon/Icon.svelte';
 import Logo from './Logo/Logo.svelte';
+import MethodResult from './MethodResult/MethodResult.svelte';
 import Notice from './Notice/Notice.svelte';
 import Option from './Option/Option.svelte';
 import Radio from './Radio/Radio.svelte';
@@ -66,6 +73,17 @@ function page(...parts: readonly string[]): string {
 	return `<main class="pa-example">${parts.join('')}</main>`;
 }
 
+const animals = ['Platypus', 'Wombat', 'Kookaburra', 'Echidna', 'Galah'];
+
+const mascotBallots: readonly BallotGroup[] = [
+	{ count: 18, ballot: ['Platypus', 'Echidna', 'Galah', 'Kookaburra', 'Wombat'] },
+	{ count: 12, ballot: ['Wombat', 'Galah', 'Echidna', 'Kookaburra', 'Platypus'] },
+	{ count: 10, ballot: ['Kookaburra', 'Wombat', 'Galah', 'Echidna', 'Platypus'] },
+	{ count: 9, ballot: ['Echidna', 'Kookaburra', 'Galah', 'Wombat', 'Platypus'] },
+	{ count: 4, ballot: ['Galah', 'Wombat', 'Echidna', 'Kookaburra', 'Platypus'] },
+	{ count: 2, ballot: ['Galah', 'Kookaburra', 'Echidna', 'Wombat', 'Platypus'] },
+];
+
 function followGalah(id: string, options: readonly string[]): string {
 	return rendered(Select, {
 		label: 'Follow an option through every result',
@@ -77,6 +95,35 @@ function followGalah(id: string, options: readonly string[]): string {
 		value: 'Galah',
 	});
 }
+
+function ballotsShownAs(view: BallotView, label: string, index: number): string {
+	const id = view === 'table' ? ' id="g-table"' : '';
+	return `<section class="pa-stack${index === 0 ? '' : ' pa-divided'}"><h2 class="pa-heading"${id}>${label}</h2>${rendered(
+		Radio<BallotView>,
+		{ question: 'Show the ballots as', choices: ballotViews, value: view },
+	)}${rendered(BallotGroups, { ballots: mascotBallots, view, headingId: 'g-table' })}</section>`;
+}
+
+const enteredBallots: EnteredBallots = {
+	options: [
+		{ id: '1', name: 'Beach' },
+		{ id: '2', name: 'Forest' },
+		{ id: '3', name: 'Forest' },
+	],
+	groups: [
+		{ id: '1', count: '6', marks: { 1: '1', 2: '2', 3: '3' } },
+		{ id: '2', count: 'four', marks: { 1: '2', 2: '2', 3: '1' } },
+	],
+};
+
+const enteredErrors = new Map([
+	[nameField('3'), 'Another option has this name'],
+	[countField('2'), 'Enter a whole number, such as 12'],
+	[markField('2', '1'), '2 is used twice'],
+	[markField('2', '2'), '2 is used twice'],
+]);
+
+const howToRead = `<p class="pa-text">The voting methods are A to Z. Each result puts the elected option first, then the rest in the poll’s order.</p>${followGalah('follow', animals)}`;
 
 const icons = [
 	['arrow-up', 'Moves something up a list'],
@@ -90,6 +137,37 @@ const icons = [
 
 // What each component's example shows, from the component itself.
 const examples: Readonly<Record<string, string>> = {
+	BallotEditor: page(
+		'<h2 class="pa-heading">My ballots</h2>',
+		rendered(BallotEditor, {
+			ballots: enteredBallots,
+			errors: enteredErrors,
+			limits: {
+				options: { most: 10, reached: 'That’s the most options there can be: 10' },
+				groups: { most: 2, reached: 'That’s the most ballot groups there can be: 2' },
+			},
+		}),
+	),
+	BallotGroups: page(
+		...ballotViews.map(({ value, label }, index) => ballotsShownAs(value, label, index)),
+	),
+	Comparison: page(
+		rendered(Comparison, {
+			heading: 'Five results from the same 55 ballots',
+			id: 'c-heading',
+			options: animals,
+			lotOrder: animals,
+			results: [
+				{ name: 'Borda count', elected: ['Echidna'], href: '#borda' },
+				{ name: 'Copeland', elected: ['Galah'], href: '#copeland' },
+				{ name: 'Instant-runoff', elected: ['Kookaburra'], href: '#instant-runoff' },
+				{ name: 'Ranked Pairs', elected: ['Galah'], href: '#ranked-pairs' },
+				{ name: 'Schulze', elected: ['Galah'], href: '#schulze' },
+			],
+			followed: 'Galah',
+			children: holding(howToRead),
+		}),
+	),
 	Counting: page(
 		rendered(Counting, { message: 'Counting 55 ballots under five voting methods…' }),
 	),
@@ -125,6 +203,28 @@ const examples: Readonly<Record<string, string>> = {
 		'</ul>',
 	),
 	Logo: page(`<div>${rendered(Logo, { href: '#home' })}</div>`),
+	MethodResult: page(
+		'<p class="pa-text">Each result puts the elected options first, then the rest in the poll’s order.</p>',
+		followGalah('follow-result', animals),
+		`<p><strong>Lot order:</strong> ${animals.join(', then ')}</p>`,
+		'<div class="pa-results">',
+		rendered(MethodResult, {
+			name: 'Instant-runoff',
+			elected: ['Kookaburra'],
+			options: animals,
+			followed: 'Galah',
+			href: '#instant-runoff',
+		}),
+		rendered(MethodResult, {
+			name: 'Australian Senate STV, 2 seats',
+			elected: ['Kookaburra', 'Platypus'],
+			options: animals,
+			tie: 'The lot order broke a tie in this count.',
+			followed: 'Galah',
+			href: '#au-stv-senate',
+		}),
+		'</div>',
+	),
 	Notice: page(
 		rendered(Notice, {
 			heading: 'Nothing you enter is kept',
