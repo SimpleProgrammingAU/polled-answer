@@ -125,6 +125,10 @@ const config = {
 		/\.analyze\(/g,
 		// A TypeScript node's `initializer`.
 		/\.initializer\b/g,
+		// The place on the screen that `scrollIntoView` puts something.
+		/\bblock: 'center'/g,
+		// Svelte's `$bindable`.
+		/\$bindable\(/g,
 		// A skill's name.
 		/\bdomain-modeling\b/g,
 		// ConcreteSTV's name, whose possessive cspell splits at its capitals in code.

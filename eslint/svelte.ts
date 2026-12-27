@@ -30,6 +30,9 @@ export const svelteConfigs: Linter.Config[] = defineConfig(
 		languageOptions: { parserOptions: { parser: ts.parser } },
 		rules: {
 			'svelte/no-inline-styles': 'error',
+			// A `$props()` with one prop that can be bound has to be a `let`, which only the Svelte rule knows.
+			'prefer-const': 'off',
+			'svelte/prefer-const': 'error',
 			// A component's state is at the top of its script, and what it does assigns to it.
 			'unicorn/no-top-level-assignment-in-function': 'off',
 			'no-restricted-syntax': [
