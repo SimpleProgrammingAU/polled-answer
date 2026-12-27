@@ -2,6 +2,7 @@ node_modules
 
 # Output
 dist
+.svelte-kit
 
 # OS
 .DS_Store

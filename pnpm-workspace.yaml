@@ -2,6 +2,8 @@ packages:
   - packages/*
 
 allowBuilds:
+  # Storybook's. Its script only checks the binary that pnpm has already fetched as a package.
+  esbuild: false
   lefthook: true
 
 engineStrict: true

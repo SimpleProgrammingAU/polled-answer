@@ -7,5 +7,29 @@
 	"type": "module",
 	"engines": {
 		"node": ">=26 <27"
+	},
+	"exports": {
+		"./*.css": "./*.css",
+		"./*.svelte": "./components/*/*.svelte",
+		"./theme.ts": "./src/theme.ts"
+	},
+	"scripts": {
+		"check": "svelte-check --fail-on-warnings",
+		"build:docs": "storybook build --output-dir dist/storybook",
+		"docs": "storybook dev --host localhost --port 6006 --open --no-version-updates",
+		"test": "vitest run --coverage"
+	},
+	"devDependencies": {
+		"@storybook/addon-docs": "^11.1.0",
+		"@storybook/svelte-vite": "^11.1.0",
+		"@sveltejs/vite-plugin-svelte": "^7.4.0",
+		"@types/node": "^26.6.5",
+		"@vitest/coverage-v8": "^4.1.12",
+		"storybook": "^11.1.0",
+		"svelte": "^5.63.0",
+		"svelte-check": "^4.8.2",
+		"typescript": "~6.0.3",
+		"vite": "^8.4.5",
+		"vitest": "^4.1.12"
 	}
 }
