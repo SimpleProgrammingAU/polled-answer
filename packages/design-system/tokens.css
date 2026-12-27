@@ -117,6 +117,9 @@
 	--lede-narrow-size: 1.25rem;
 	--lede-narrow-line: 1.55;
 	--lede-narrow-weight: 400;
+	--list-heading-size: 1rem;
+	--list-heading-line: 1.3;
+	--list-heading-weight: 700;
 	--body-size: 1.125rem;
 	--body-line: 1.55;
 	--body-weight: 400;
@@ -129,8 +132,8 @@
 	--option-size: 1.25rem;
 	--option-line: 1.4;
 	--option-weight: 600;
-	--elected-size: 1.5rem;
-	--elected-line: 1.25;
+	--elected-size: 1.25rem;
+	--elected-line: 1.4;
 	--elected-weight: 700;
 	--state-size: 1rem;
 	--state-line: 1.3;

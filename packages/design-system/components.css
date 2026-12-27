@@ -166,6 +166,30 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	text-wrap: balance;
 }
 
+/* A box's heading has a line under it, from edge to edge. */
+.pa-page .pa-panel > .pa-subheading:first-child {
+	margin: calc(var(--space-5) * -1) calc(var(--space-6) * -1) 0;
+	padding: var(--space-3) var(--space-6);
+	border-bottom: var(--line) solid var(--rule);
+}
+
+/* The heading of a list in a box has a line beside it. */
+.pa-page .pa-list-heading {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	margin-bottom: var(--space-2);
+	font-size: var(--list-heading-size);
+	font-weight: var(--list-heading-weight);
+	line-height: var(--list-heading-line);
+}
+
+.pa-page .pa-list-heading::after {
+	flex: 1 1 0;
+	border-top: var(--line-thin) solid var(--hairline);
+	content: '';
+}
+
 .pa-page .pa-lede {
 	max-width: var(--measure);
 	font-size: var(--lede-narrow-size);
@@ -796,11 +820,6 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	margin-top: auto;
 }
 
-.pa-page .pa-elected {
-	padding-bottom: var(--space-4);
-	border-bottom: var(--line-thin) solid var(--hairline);
-}
-
 .pa-page .pa-elected .pa-option {
 	font-size: var(--elected-size);
 	font-weight: var(--elected-weight);
@@ -812,10 +831,6 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	font-size: var(--state-size);
 	font-weight: var(--state-weight);
 	line-height: var(--state-line);
-}
-
-.pa-page .pa-result .pa-state {
-	margin-bottom: var(--space-2);
 }
 
 /* An option's name lines up with the text around it, and its box stands out from there when it's followed. */

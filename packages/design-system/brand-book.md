@@ -48,7 +48,7 @@ The colours follow the visitor's device, until they choose Light or Dark in the 
 
 One family, Atkinson Hyperlegible Next, which the Braille Institute of America made for readers with low vision. It keeps apart the letters and numbers that are easily confused, such as I, l and 1, and 0 and O.
 
-- `title` once on a page, then `heading` and `subheading`. All are 800, and stand out by weight more than by size.
+- `title` once on a page, then `heading`, `subheading` and `list-heading`. Each level has a line of its own as well as a size, so that a heading is never just bolder text. See the Heading component.
 - `body` is 18px. Nothing is smaller than `small`, 16px, and nothing that matters is in it alone.
 - `option` for a name on a ballot, `elected` for one in a result.
 - Figures are all the same width, so numbers line up.
