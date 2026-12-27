@@ -1,0 +1,15 @@
+{
+	// Type-checks the pages, their code, the tests and the configs, with svelte-check. SvelteKit writes
+	// `$app/tsconfig` whenever the package is installed or checked. There is no build of the types.
+	"extends": ["../../tsconfig.base.json", "$app/tsconfig"],
+	"compilerOptions": {
+		"types": ["$app/types", "node"]
+	},
+	"include": [
+		"src/**/*.ts",
+		"src/**/*.svelte",
+		"static/**/*.js",
+		"browser/**/*.ts",
+		"vite.config.ts"
+	]
+}

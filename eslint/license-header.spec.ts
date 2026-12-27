@@ -4,6 +4,7 @@
 import path from 'node:path';
 
 import { ESLint, Linter } from 'eslint';
+import * as svelteParser from 'svelte-eslint-parser';
 import { describe, expect, it } from 'vitest';
 
 import config from '../eslint.config.js';
@@ -20,8 +21,8 @@ const website: Linter.Config[] = [
 
 const linter = new Linter();
 
-function messages(code: string, rules = apache): string[] {
-	return linter.verify(code, rules).map((message) => message.message);
+function messages(code: string, rules = apache, file?: string): string[] {
+	return linter.verify(code, rules, file).map((message) => message.message);
 }
 
 describe('license-header', () => {
@@ -98,6 +99,43 @@ describe('license-header', () => {
 	});
 });
 
+describe('license-header in a Svelte file', () => {
+	const file = 'SiteFooter.svelte';
+	const svelte: Linter.Config[] = [
+		{ files: ['**/*.svelte'], languageOptions: { parser: svelteParser } },
+		...website,
+	];
+
+	it.each(['\n', '\r\n'])('accepts the header as one HTML comment, with %j', (lineEnding) => {
+		const lines = [
+			'<!-- Copyright 2026-2031 Sam Janda',
+			'SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->',
+			'',
+			'<p>Text.</p>',
+			'',
+		];
+		expect(messages(lines.join(lineEnding), svelte, file)).toEqual([]);
+	});
+
+	it('rejects the header that code has', () => {
+		expect(
+			messages(
+				'// Copyright 2026 Sam Janda\n// SPDX-License-Identifier: LicenseRef-Polled-Answer-Website\n',
+				svelte,
+				file,
+			),
+		).toEqual([
+			'Start the file with `<!-- Copyright <year> Sam Janda` and `SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->`.',
+		]);
+	});
+
+	it('fixes a file by inserting the header', () => {
+		expect(linter.verifyAndFix('<p>Text.</p>\n', svelte, file).output).toBe(
+			'<!-- Copyright 2031 Sam Janda\nSPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->\n\n<p>Text.</p>\n',
+		);
+	});
+});
+
 describe('the licence that eslint.config.js asks for', () => {
 	const root = path.resolve(import.meta.dirname, '..');
 	const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: config });
@@ -105,6 +143,9 @@ describe('the licence that eslint.config.js asks for', () => {
 	it.each([
 		['packages/design-system/src/fixture.ts', 'LicenseRef-Polled-Answer-Website'],
 		['packages/design-system/fixture.spec.ts', 'LicenseRef-Polled-Answer-Website'],
+		['packages/design-system/components/Logo/Logo.svelte', 'LicenseRef-Polled-Answer-Website'],
+		['packages/website/src/fixture.ts', 'LicenseRef-Polled-Answer-Website'],
+		['packages/website/src/routes/+page.svelte', 'LicenseRef-Polled-Answer-Website'],
 		['packages/api/src/fixture.ts', 'Apache-2.0'],
 		['scripts/fixture.ts', 'Apache-2.0'],
 	])('in %s is %s', async (file, identifier) => {

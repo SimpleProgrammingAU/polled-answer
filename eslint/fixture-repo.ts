@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import markdown from '@eslint/markdown';
 import { Linter, type ESLint } from 'eslint';
+import * as svelteParser from 'svelte-eslint-parser';
 
 /** The rules a spec turns on, by name. */
 type Rules = NonNullable<ESLint.Plugin['rules']>;
@@ -29,17 +30,17 @@ export function source(...lines: string[]): string {
 }
 
 /**
-Config that turns some local rules on, for code and for Markdown. It parses Markdown as
+Config that turns some local rules on, for code, for Svelte files and for Markdown. It parses Markdown as
 eslint.config.js does: as GFM, with YAML front matter. But it uses `@eslint/markdown` as published,
 not the copy eslint.config.js lints with (eslint/markdown-plugin.ts), whose parse fails on a node
 the parser doesn't place. So the local rules still meet such nodes here, and how they handle them
 stays tested.
 @param rules - The rules, by name. Each is on as `local/<name>`, for the languages it lints: those
 in its meta, or both when it names none.
-@returns The config: a block for `.js` files, then one for `.md` files.
+@returns The config: a block for `.js` files, then one for `.svelte` files and one for `.md` files.
 @example
 ```ts
-const languages = fixtureConfig({}).map((block) => block.language); // [undefined, 'markdown/gfm']
+const languages = fixtureConfig({}).map((block) => block.language); // [undefined, undefined, 'markdown/gfm']
 ```
 */
 export function fixtureConfig(rules: Rules): Linter.Config[] {
@@ -57,6 +58,12 @@ export function fixtureConfig(rules: Rules): Linter.Config[] {
 	return [
 		{ files: ['**/*.js'], plugins: { local }, rules: on('js/js') },
 		{
+			files: ['**/*.svelte'],
+			plugins: { local },
+			languageOptions: { parser: svelteParser },
+			rules: on('js/js'),
+		},
+		{
 			files: ['**/*.md'],
 			plugins: { markdown, local },
 			language: 'markdown/gfm',
@@ -67,8 +74,8 @@ export function fixtureConfig(rules: Rules): Linter.Config[] {
 }
 
 /**
-Lints code, or Markdown when the file ends `.md`, with some local rules, as though it were a file in
-a repository. The file needn't exist.
+Lints code, or a Svelte file or Markdown when the file ends `.svelte` or `.md`, with some local
+rules, as though it were a file in a repository. The file needn't exist.
 @param text - The file's text.
 @param file - Where the file is, from the repository's root.
 @param rules - The rules, by name, as {@link fixtureConfig} takes them.

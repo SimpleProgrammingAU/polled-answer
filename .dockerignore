@@ -16,6 +16,7 @@
 !packages/schemas/src
 !packages/schemas/trace
 !packages/verifier/package.json
+!packages/website/package.json
 # Specs, and what only they use.
 **/*.spec.ts
 packages/api/src/test-*.ts

@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// What the rules that read prose share: where it is, in code's comments and strings and in Markdown's text, alt text and titles; which of it is quoted in code spans; and where to report what a rule finds in the rest.
+// What the rules that read prose share: where it is, in code's comments and strings, a Svelte file's text and attributes, and Markdown's text, alt text and titles; which of it is quoted in code spans; and where to report what a rule finds in the rest.
 
 import assert from 'node:assert/strict';
 
@@ -22,8 +22,9 @@ export interface Match {
 }
 
 /**
-Where a stretch of prose is: in code, as a comment or a string; in Markdown text, outside a link or
-as a link's text; or in an attribute, an alt text or a title, which can't hold a link.
+Where a stretch of prose is: in code, as a comment or a string, or anywhere in a Svelte file; in
+Markdown text, outside a link or as a link's text; or in Markdown's alt text or a title, which can't
+hold a link.
 */
 export type Place = 'code' | 'text' | 'link' | 'attribute';
 
@@ -48,7 +49,10 @@ export interface Reader<Found extends Match> {
 	readonly skipsDirectives?: boolean;
 }
 
-/** A stretch of prose in code: a comment, a run of `//` comments, a string or part of a template. */
+/**
+A stretch of prose in code: a comment, a run of `//` comments, a string, part of a template literal,
+or some of a Svelte file's text.
+*/
 interface Stretch {
 	/** Where it starts in the source. */
 	readonly start: number;
@@ -56,6 +60,16 @@ interface Stretch {
 	readonly text: string;
 	/** Whether it's an ESLint directive, such as `eslint-disable-next-line`, whose reason is prose. */
 	readonly isDirective: boolean;
+}
+
+/** A token, of JavaScript or of a Svelte file's markup. */
+interface Token {
+	/** What it is, such as `String`, or `HTMLText` in markup. */
+	readonly type: string;
+	/** Its text, as it is in the source. */
+	readonly value: string;
+	/** Where it starts and ends in the source. */
+	readonly range: readonly [number, number];
 }
 
 /** A node of text or a code span in a run of Markdown text. */
@@ -93,8 +107,8 @@ interface Run {
 // text. A doc comment's fence is one too.
 const codeSpans = /(?<!`)(?<ticks>`+)(?!`)[\s\S]*?(?<!`)\k<ticks>(?!`)/gv;
 
-// The markers around a comment's text: `//`, or `/*` and `*/`.
-const commentMarkers = /^\/[\/*]|\*\/$/gv;
+// The markers around a comment's text: `//`, or `/*` and `*/`, or HTML's in a Svelte file.
+const commentMarkers = /^\/[\/*]|\*\/$|^<!--|-->$/gv;
 
 // The delimiters around a part of a template literal: a backtick, or the `}` that closes an
 // expression, before it; and a backtick, or the `${` that opens an expression, after it.
@@ -163,11 +177,12 @@ function blank(text: string, delimiters: RegExp): string {
 }
 
 /**
-Finds the prose in some code: its comments, strings and template literals. Consecutive `//`
-comments with nothing but a line break between them are one stretch, so a phrase or a list that
-wraps a line is read whole. A directive is a stretch of its own.
+Finds the prose in some code: its comments, strings and template literals, and in a Svelte file, its
+HTML comments, its text and what its attributes say. Consecutive `//` comments with nothing but a
+line break between them are one stretch, so a phrase or a list that wraps a line is read whole, and
+so is text that no element or expression divides. A directive is a stretch of its own.
 @param sourceCode - The file being linted.
-@returns The stretches, in order: comments first, then strings and templates.
+@returns The stretches, in order: comments first, then everything else.
 */
 function proseIn(sourceCode: SourceCode): Stretch[] {
 	const stretches: Stretch[] = [];
@@ -202,14 +217,66 @@ function proseIn(sourceCode: SourceCode): Stretch[] {
 		}
 	}
 	endRun();
-	for (const token of sourceCode.ast.tokens) {
-		if (token.type === 'String') {
-			stretches.push({ start: token.range[0], text: token.value, isDirective: false });
-		} else if (token.type === 'Template') {
-			const text = blank(token.value, templateDelimiters);
-			stretches.push({ start: token.range[0], text, isDirective: false });
+	return [...stretches, ...proseInTokens(sourceCode)];
+}
+
+/**
+Reads the prose in one token that holds a stretch of its own: a string, part of a template literal,
+or an HTML comment.
+@param token - A token of any kind but a Svelte file's text.
+@returns Its stretch, or none when it isn't prose.
+*/
+function stretchesOf(token: Token): Stretch[] {
+	const { type, value } = token;
+	const [start] = token.range;
+	switch (type) {
+		case 'String': {
+			return [{ start, text: value, isDirective: false }];
+		}
+		case 'Template': {
+			return [{ start, text: blank(value, templateDelimiters), isDirective: false }];
+		}
+		case 'HTMLComment': {
+			const text = blank(value, commentMarkers);
+			return [{ start, text, isDirective: directive.test(text) }];
+		}
+		default: {
+			return [];
 		}
 	}
+}
+
+/**
+Finds the prose that isn't a comment of JavaScript's. A Svelte file's text comes as a token for each
+word and each space between them, which are joined here.
+@param sourceCode - The file being linted.
+@returns The stretches, in order.
+*/
+function proseInTokens(sourceCode: SourceCode): Stretch[] {
+	const stretches: Stretch[] = [];
+	// The run of a Svelte file's text being read, and where it ends in the source.
+	let run: { start: number; end: number; text: string } | undefined;
+	const endRun = (): void => {
+		if (run !== undefined) {
+			stretches.push({ start: run.start, text: run.text, isDirective: false });
+		}
+		run = undefined;
+	};
+	// ESLint's types name JavaScript's tokens alone.
+	for (const token of sourceCode.ast.tokens as readonly Token[]) {
+		const [start, end] = token.range;
+		if (token.type === 'HTMLText' && run?.end === start) {
+			run = { start: run.start, end, text: run.text + token.value };
+			continue;
+		}
+		endRun();
+		if (token.type === 'HTMLText') {
+			run = { start, end, text: token.value };
+		} else {
+			stretches.push(...stretchesOf(token));
+		}
+	}
+	endRun();
 	return stretches;
 }
 
@@ -388,16 +455,16 @@ export function outsideQuotes<Found extends Match>(
 
 /**
 Reads the prose in the file being linted, finds what a rule looks for there, and reports each one
-that's a problem. In code that's comments and strings, and in Markdown it's text, alt text and
-titles. Markdown's text is read as it renders, with the code spans beside it and across emphasis:
+that's a problem. In code that's comments and strings, and in a Svelte file its markup's text,
+attributes and comments too. In Markdown it's text, alt text and titles. Markdown's text is read as it renders, with the code spans beside it and across emphasis:
 without a blockquote's markers, and with an escape or a character reference as what it stands for.
 A code span is read with a backtick at each end, as a comment's is, so a word partly in one isn't
 joined to the text beside it. A hard line break ends what's read, as a link, an image or HTML does.
 Alt text is read as written, with a blockquote's markers blanked, since the parser drops its code
 spans, so an escape, a character reference or emphasis in it isn't read as it renders. A problem is
 reported where it is in the source, or on the node it's in when the node's text can't be read from
-the source. What's wholly quoted in a code span, and what's in a code block or an HTML comment,
-isn't read.
+the source. What's wholly quoted in a code span, and what's in a Markdown file's code block or HTML
+comment, isn't read.
 @typeParam Found - What the rule looks for, such as a citation.
 @param context - The rule's context, for the file being linted.
 @param reader - What the rule looks for, and what it makes of each one.
@@ -462,8 +529,7 @@ export function readProse<Found extends Match>(
 		}
 	};
 
-	// Code has comments and strings, and Markdown has text, alt text and titles, so each language
-	// visits only its own.
+	// Code and Svelte files parse to a program, and Markdown to a root, so each visits only its own.
 	if ((sourceCode.ast as { type: string }).type !== 'root') {
 		return {
 			Program() {

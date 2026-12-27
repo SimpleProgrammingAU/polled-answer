@@ -328,6 +328,47 @@ describe('componentViolations', () => {
 			["components/Thing/README.md names pa-thing, which components.css doesn't have."],
 		],
 		[
+			'nothing wrong with a component in Svelte',
+			{
+				'components/Thing/README.md': '# Thing\n\nA thing that\nholds things.\n\nMore.\n',
+				'components/Thing/Thing.svelte':
+					'<!--\n@component\nA thing that holds\nthings.\n-->\n<p>A thing</p>\n',
+				'components/Thing/Thing.stories.svelte': '',
+			},
+			[],
+		],
+		[
+			'a component in Svelte with no stories, and no description',
+			{ 'components/Thing/Thing.svelte': '<p>A thing</p>\n' },
+			[
+				'components/Thing is in Svelte, and has no Thing.stories.svelte.',
+				"components/Thing/Thing.svelte needs a @component comment that says what its README.md's first paragraph does.",
+			],
+		],
+		[
+			'a component in Svelte whose description is unlike its guidelines',
+			{
+				'components/Thing/README.md': '# Thing\n\nA thing that holds things.\n',
+				'components/Thing/Thing.svelte': '<!--\n@component\nA box.\n-->\n<p>A thing</p>\n',
+				'components/Thing/Thing.stories.svelte': '',
+			},
+			[
+				"components/Thing/Thing.svelte needs a @component comment that says what its README.md's first paragraph does.",
+			],
+		],
+		[
+			'a component in Svelte with no guidelines to compare its description with',
+			{
+				'components/Thing/README.md': undefined,
+				'components/Thing/Thing.svelte': '<!--\n@component\nA box.\n-->\n<p>A thing</p>\n',
+				'components/Thing/Thing.stories.svelte': '',
+			},
+			[
+				'components/Thing has no README.md.',
+				"components/Thing/Thing.svelte needs a @component comment that says what its README.md's first paragraph does.",
+			],
+		],
+		[
 			'a component with no example',
 			{ 'components/Other/README.md': '# Other\n' },
 			['components/Other has no example.html.'],

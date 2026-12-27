@@ -58,7 +58,7 @@ graph LR
 
 Phase 1a comes before phase 2, so the specs phase 2 writes are checked from the start.
 
-Each phase ends with a package release of each package it changed, and phase 6 with one of all four packages, as 1.0.0 ([CONTRIBUTING](../CONTRIBUTING.md#package-releases)).
+Each phase ends with a package release of each package it changed, and phase 6 with one of the API, the engine, the schemas and the verifier, as 1.0.0 ([CONTRIBUTING](../CONTRIBUTING.md#package-releases)).
 
 There are three milestones: the first real poll, at the end of phase 5, 1.0.0, at the end of phase 6, and an independent security review, in phase 8. [Versioning](versioning.md#what-100-means) says what 1.0.0 means, what it needs and what it doesn't promise.
 
@@ -370,13 +370,13 @@ The [threat model](threat-model.md) lists every threat, the phase that mitigates
 | Area                 | Choice                                                                                                                                                                        |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Language and runtime | TypeScript on Node 26                                                                                                                                                         |
-| Repository           | pnpm workspace: `engine`, `schemas`, `verifier`, `api`, `design-system`                                                                                                       |
+| Repository           | pnpm workspace: `engine`, `schemas`, `verifier`, `api`, `design-system`, `website`                                                                                            |
 | Quality              | Strictest TypeScript settings, ESLint (typescript-eslint's strict rules, unicorn and @eslint/markdown), Prettier and lefthook, determinism lint rules, Vitest with fast-check |
 | Counting             | Exact integer and BigInt fraction arithmetic ([ADR 0003](adr/0003-exact-arithmetic-in-counting.md))                                                                           |
 | API                  | Fastify, JSON Schema 2020-12 (TypeBox) as the source of truth, generated OpenAPI ([ADR 0009](adr/0009-json-schema-2020-12.md))                                                |
 | Storage              | PostgreSQL, with append-only poll logs enforced by database permissions                                                                                                       |
 | Records              | RFC 8785 canonical JSON, SHA-256, RFC 6962, C2SP checkpoints, Ed25519 ([ADR 0006](adr/0006-canonical-json-records.md))                                                        |
-| Website              | SvelteKit on `polledanswer.com`                                                                                                                                               |
+| Website              | SvelteKit on `polledanswer.com`, built into static files ([ADR 0020](adr/0020-the-website-is-static-files-and-the-browser-calls-the-api.md))                                  |
 | Deployment           | Docker Compose, self-contained in the repository                                                                                                                              |
 | Code hosting         | [GitHub](https://github.com/SimpleProgrammingAU/polled-answer), public since phase 4. Private on Bitbucket before then                                                        |
 

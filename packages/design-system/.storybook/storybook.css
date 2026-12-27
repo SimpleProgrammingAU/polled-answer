@@ -1,0 +1,9 @@
+/* Copyright 2026 Sam Janda
+SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
+
+/* The frame that an HTML example is shown in (HtmlExample.svelte). */
+.example-frame {
+	display: block;
+	width: 100%;
+	border: 0;
+}

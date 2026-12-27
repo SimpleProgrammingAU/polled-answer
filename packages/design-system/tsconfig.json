@@ -1,0 +1,17 @@
+{
+	// Type-checks the components, their code, the tests, Storybook's config and Vite's, with svelte-check.
+	// There is no build.
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"lib": ["esnext", "dom", "dom.iterable"],
+		"types": ["node", "svelte", "vite/client"]
+	},
+	"include": [
+		"src/**/*.ts",
+		"components/**/*.ts",
+		"components/**/*.svelte",
+		".storybook/**/*.ts",
+		".storybook/**/*.svelte",
+		"vite.config.ts"
+	]
+}

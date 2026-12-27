@@ -37,7 +37,7 @@ function pinCushion({ skipsDirectives }: { readonly skipsDirectives: boolean }):
 	};
 }
 
-// Lints code, or Markdown when `file` ends `.md`, with the rule.
+// Lints code, or a Svelte file or Markdown when `file` ends `.svelte` or `.md`, with the rule.
 function messages(
 	text: string,
 	file = 'src/fixture.js',
@@ -129,6 +129,53 @@ describe('prose in code', () => {
 	it('reports where the match is in a run of line comments', () => {
 		expect(messages('const a = 1;\n// A pin\n\t//   cushion.')).toMatchObject([
 			{ line: 2, column: 6, endLine: 3, endColumn: 14 },
+		]);
+	});
+});
+
+describe('prose in a Svelte file', () => {
+	const file = 'src/fixture.svelte';
+
+	it.each([
+		['text', '<p>A pin cushion.</p>'],
+		['text over two lines', '<p>\n\tA pin\n\tcushion.\n</p>'],
+		['text beside an expression', '<p>{a}, a pin cushion</p>'],
+		["an attribute's text", '<p title="A pin cushion, {a}">Text.</p>'],
+		['an HTML comment', '<!-- A pin cushion. -->'],
+		[
+			"an HTML comment that's a component's description",
+			'<!--\n@component\nA pin cushion.\n-->',
+		],
+		[
+			"a string in the component's script",
+			"<script>\n\tconst a = 'A pin cushion.';\n</script>",
+		],
+		["a comment in the component's script", '<script>\n\t// A pin cushion.\n</script>'],
+		['a string in an expression', "<p>{a ? 'A pin cushion.' : b}</p>"],
+		['a template literal in an expression', '<p>{`A pin cushion, ${a}`}</p>'],
+	])('reads %s', (_description, text) => {
+		expect(found(text, file)).toEqual(['Found in code.']);
+	});
+
+	it.each([
+		['text that an element divides', '<p>A pin <b>cushion</b>.</p>'],
+		['text that an expression divides', '<p>A pin {a} cushion.</p>'],
+		['text and the attribute before it', '<p title="pin">cushion</p>'],
+		['a code span in an HTML comment', '<!-- A `pin cushion`. -->'],
+	])("doesn't join or read %s", (_description, text) => {
+		expect(found(text, file)).toEqual([]);
+	});
+
+	it("skips a directive's reason when the rule asks", () => {
+		const text =
+			'<!-- eslint-disable-next-line local/other -- A pin cushion. -->\n<p>Text.</p>';
+		expect(found(text, file)).toEqual(['Found in code.']);
+		expect(messages(text, file, pinCushion({ skipsDirectives: true }))).toEqual([]);
+	});
+
+	it('reports where the match is', () => {
+		expect(messages('<h1>Title</h1>\n<p>\n\tA pin\n\tcushion.\n</p>', file)).toMatchObject([
+			{ line: 3, column: 4, endLine: 4, endColumn: 9 },
 		]);
 	});
 });

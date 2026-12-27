@@ -21,6 +21,8 @@ A task that adds a component, or changes how one looks, updates both in the same
 
 A comment on the artifact is answered in its thread. The change it asks for is made in the package first.
 
+The Svelte components, their stories and Storybook's settings aren't in the copy, so a change to one of those alone doesn't touch it.
+
 ## Checking the copy
 
 An `example.html` that looks right doesn't show that the copy does. claude.ai's page makes the properties its previews use from `tokens.json` itself. It has none for a text style's size, line height, weight or tracking, and it takes away the page's ground. `artifactFiles` in [`scripts/lib/design-system.ts`](../../scripts/lib/design-system.ts) puts both back, in the copy's `bundle.css`. The page can change without notice, so check it whenever the components' stylesheet or the tokens change:

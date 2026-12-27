@@ -15,11 +15,14 @@ export interface Manifest {
 	readonly bundledDependencies?: readonly string[] | boolean;
 }
 
-/** The packages whose runtime dependencies are limited, each by its folder in `packages`. */
+/** The packages that may depend at runtime only on what's listed for them, each by its folder in `packages`. */
 export const limitedPackages = ['schemas', 'engine', 'verifier'] as const;
 
-/** One of the packages whose runtime dependencies are limited, by its folder in `packages`. */
+/** One of the packages that may depend at runtime only on what's listed for it, by its folder in `packages`. */
 export type LimitedPackage = (typeof limitedPackages)[number];
+
+/** One of the packages whose runtime dependencies are checked: a limited one, or the API. */
+export type CheckedPackage = LimitedPackage | 'api';
 
 /**
 What each limited package may depend on at runtime. The schemas package depends on nothing, so the
@@ -36,6 +39,16 @@ export const allowlists: Readonly<Record<LimitedPackage, ReadonlySet<string>>> =
 		'@polledanswer/schemas',
 	]),
 };
+
+/**
+The packages that nobody but the maintainer may run for other people (ADR 0019). Anyone can deploy
+the API, so it can't depend on them. The limited packages can't either, since `allowlists` leaves
+them out.
+*/
+export const sourceAvailablePackages: ReadonlySet<string> = new Set([
+	'@polledanswer/design-system',
+	'@polledanswer/website',
+]);
 
 // A bundle list names what to bundle. `true` bundles everything in `dependencies`, which is counted
 // anyway.
@@ -74,16 +87,17 @@ function rule(name: LimitedPackage, allowed: ReadonlySet<string>): string {
 
 /**
 Checks the dependency rules: each limited package depends at runtime only on what `allowlists`
-gives it, and takes the repository's own packages from the workspace, with a `workspace:` specifier.
-@param manifestOf - Reads a limited package's `package.json`.
+gives it, and takes the repository's own packages from the workspace, with a `workspace:` specifier,
+and the API depends on nothing that another operator couldn't run.
+@param manifestOf - Reads a checked package's `package.json`.
 @returns A message for each dependency that breaks a rule, or none.
 @example
 ```ts
 dependencyViolations((name) => (name === 'engine' ? { dependencies: { lodash: '^4.17.21' } } : {})); // ['engine may depend only on @polledanswer/schemas, but depends on lodash.']
 ```
 */
-export function dependencyViolations(manifestOf: (name: LimitedPackage) => Manifest): string[] {
-	return limitedPackages.flatMap((name) => {
+export function dependencyViolations(manifestOf: (name: CheckedPackage) => Manifest): string[] {
+	const limited = limitedPackages.flatMap((name) => {
 		const allowed = allowlists[name];
 		const manifest = manifestOf(name);
 		const offList = [...runtimeDependencies(manifest)]
@@ -100,4 +114,11 @@ export function dependencyViolations(manifestOf: (name: LimitedPackage) => Manif
 			);
 		return [...offList, ...unlinked];
 	});
+	const sourceAvailable = [...runtimeDependencies(manifestOf('api'))]
+		.filter((dependency) => sourceAvailablePackages.has(dependency))
+		.map(
+			(dependency) =>
+				`api can't depend on ${dependency}, which only the maintainer may run for other people.`,
+		);
+	return [...limited, ...sourceAvailable];
 }

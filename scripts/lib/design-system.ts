@@ -8,6 +8,7 @@ import path from 'node:path';
 
 import { format, resolveConfig } from 'prettier';
 
+import { readGuidelines } from './guidelines.ts';
 import { readText } from './workspace.ts';
 
 /** The package that holds the design system, from the repository's root. */
@@ -434,8 +435,36 @@ function componentNames(directory: string): string[] {
 		.toSorted((a, b) => a.localeCompare(b));
 }
 
+// The comment that says what a Svelte component is, which Storybook and editors show.
+const componentComment = /<!--\s*@component\s(?<text>.*?)-->/sv;
+
+function onOneLine(text: string): string {
+	return text.replaceAll(/\s+/gv, ' ').trim();
+}
+
+// Storybook makes a page for a component from its README.md and its example.html until it's in Svelte, and from its stories after that. The page starts with the component's own description, then leaves out the README.md's first paragraph, so the two have to say the same.
+function svelteViolations(folder: string, name: string): string[] {
+	const component = path.join(folder, `${name}.svelte`);
+	if (!existsSync(component)) {
+		return [];
+	}
+	const guidelines = path.join(folder, 'README.md');
+	const first = existsSync(guidelines) ? readGuidelines(readText(guidelines)).description : '';
+	const description = componentComment.exec(readText(component))?.groups?.text ?? '';
+	return [
+		...(existsSync(path.join(folder, `${name}.stories.svelte`))
+			? []
+			: [`components/${name} is in Svelte, and has no ${name}.stories.svelte.`]),
+		...(description !== '' && onOneLine(description) === onOneLine(first)
+			? []
+			: [
+					`components/${name}/${name}.svelte needs a @component comment that says what its README.md's first paragraph does.`,
+				]),
+	];
+}
+
 /**
-Checks the components: that each has its guidelines and an example, that the examples and components.css have the same classes, and that every icon is drawn as its file is.
+Checks the components: that each has its guidelines and an example, that one in Svelte has its stories and says what it is, that the examples and components.css have the same classes, and that every icon is drawn as its file is.
 @param root - The repository's root.
 @param tokens - What tokens.json holds.
 @returns One line for each thing that's wrong.
@@ -469,6 +498,7 @@ export function componentViolations(root: string, tokens: Tokens): string[] {
 			}
 			found.push(...namedClassViolations(`components/${name}/README.md`, text, styled));
 		}
+		found.push(...svelteViolations(folder, name));
 		if (!existsSync(example)) {
 			return [...found, `components/${name} has no example.html.`];
 		}

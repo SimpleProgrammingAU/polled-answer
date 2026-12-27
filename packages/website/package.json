@@ -1,0 +1,35 @@
+{
+	"name": "@polledanswer/website",
+	"version": "0.0.0",
+	"description": "The pages at polledanswer.com.",
+	"private": true,
+	"license": "SEE LICENSE IN LICENSE.md",
+	"type": "module",
+	"engines": {
+		"node": ">=26 <27"
+	},
+	"scripts": {
+		"prepare": "svelte-kit sync",
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"check": "svelte-kit sync && svelte-check --fail-on-warnings",
+		"test": "vitest run --coverage",
+		"test:browser": "vitest run --config browser/vitest.config.ts"
+	},
+	"devDependencies": {
+		"@axe-core/playwright": "^4.14.1",
+		"@polledanswer/design-system": "workspace:*",
+		"@sveltejs/adapter-static": "^4.0.2",
+		"@sveltejs/kit": "^3.7.0",
+		"@sveltejs/vite-plugin-svelte": "^7.4.0",
+		"@types/node": "^26.6.5",
+		"@vitest/coverage-v8": "^4.1.12",
+		"playwright": "^1.66.1",
+		"svelte": "^5.63.0",
+		"svelte-check": "^4.8.2",
+		"typescript": "~6.0.3",
+		"vite": "^8.4.5",
+		"vitest": "^4.1.12"
+	}
+}
