@@ -1061,7 +1061,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	}
 }
 
-/* A device's own high-contrast colours replace the grounds, so what's picked or marked needs a sign that isn't a fill. */
+/* A device's own high-contrast colours replace the grounds, so what's picked or marked needs a sign that isn't a fill. A box that has the focus shows its ring instead, since an element has only one outline. */
 @media (forced-colors: active) {
 	.pa-page .pa-dot {
 		appearance: auto;
@@ -1082,7 +1082,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 			.pa-segments label:has(:checked),
 			.pa-ballot-row:has(:checked),
 			.pa-cell:has(:checked),
-			.pa-box:not(:placeholder-shown)
+			.pa-box:not(:placeholder-shown, :focus-visible)
 		) {
 		outline: var(--line-focus) solid Highlight;
 		outline-offset: calc(var(--line-focus) * -1);
