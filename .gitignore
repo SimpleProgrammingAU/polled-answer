@@ -3,6 +3,7 @@ node_modules
 # Output
 dist
 .svelte-kit
+debug-storybook.log
 
 # OS
 .DS_Store

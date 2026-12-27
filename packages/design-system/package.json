@@ -15,8 +15,8 @@
 	},
 	"scripts": {
 		"check": "svelte-check --fail-on-warnings",
-		"build:docs": "storybook build --output-dir dist/storybook",
-		"docs": "storybook dev --host localhost --port 6006 --open --no-version-updates",
+		"build:docs": "storybook build --disable-telemetry --output-dir dist/storybook",
+		"docs": "storybook dev --disable-telemetry --host localhost --port 6006 --open --no-version-updates",
 		"test": "vitest run --coverage"
 	},
 	"devDependencies": {

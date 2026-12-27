@@ -27,7 +27,7 @@ const config: StorybookConfig = {
 	}),
 	experimental_indexers: (existing = []) => [...existing, htmlExampleIndexer],
 	viteFinal: (vite) => ({ ...vite, plugins: [...(vite.plugins ?? []), htmlExamplePlugin()] }),
-	// Storybook reports how it's used to its makers unless it's told not to, and shows their news and tips.
+	// Storybook reports how it's used to its makers unless it's told not to, and shows their news and tips. The package's scripts tell it too, since it can't read this when this file fails to load, and it reports that.
 	core: { disableTelemetry: true, disableWhatsNewNotifications: true },
 	features: { sidebarOnboardingChecklist: false, menuOnboardingChecklist: false },
 };
