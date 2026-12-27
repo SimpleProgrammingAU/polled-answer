@@ -836,17 +836,15 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 
 /* Its border is always there, so following an option moves nothing. */
 .pa-page .pa-option {
-	display: inline-block;
-	max-width: 100%;
-	padding: var(--space-1) var(--space-2);
-	border: var(--line) solid transparent;
-	border-radius: var(--radius);
 	overflow-wrap: anywhere;
 }
 
+/* The highlighter, as in a page's title, but level with the names around it. */
 .pa-page .pa-option-followed {
-	border-color: var(--brand);
-	background: var(--mark);
+	background: linear-gradient(var(--mark), var(--mark)) 0 72% / 100% 62% no-repeat;
+	font-weight: var(--subheading-weight);
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
 }
 
 .pa-page .pa-results {
@@ -879,9 +877,9 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	line-height: var(--state-line);
 }
 
-/* An option's name lines up with the text around it, and its box stands out from there when it's followed. */
-.pa-page :is(.pa-others, .pa-elected > .pa-option, .pa-elected > ol, .pa-table th > .pa-option) {
-	margin-inline-start: calc((var(--space-2) + var(--line)) * -1);
+.pa-page :is(.pa-others, .pa-elected > ol) {
+	display: grid;
+	gap: var(--space-2);
 }
 
 /* It holds the hidden words in its cells too, which would otherwise widen the page. */
@@ -1067,18 +1065,13 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 		content: none;
 	}
 
-	.pa-page .pa-nav a[aria-current] {
+	.pa-page :is(.pa-nav a[aria-current], .pa-option-followed) {
 		text-decoration: underline;
 		text-decoration-thickness: var(--line-error);
 	}
 
-	.pa-page .pa-option:not(.pa-option-followed) {
-		border-color: Canvas;
-	}
-
 	.pa-page
 		:is(
-			.pa-option-followed,
 			.pa-choice:has(:checked),
 			.pa-segments label:has(:checked),
 			.pa-ballot-row:has(:checked),
