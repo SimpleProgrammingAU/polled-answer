@@ -1,0 +1,28 @@
+{/* Copyright 2026 Sam Janda */}
+{/* SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */}
+
+{/* The page that documents a component. A Svelte component's description is its `@component` comment, and its props' are their doc comments. */}
+
+import {
+	Controls,
+	Description,
+	Markdown,
+	Primary,
+	Stories,
+	Title,
+	useOf,
+} from '@storybook/addon-docs/blocks';
+
+import { guidelinesFor } from './guidelines.ts';
+
+export const Guidelines = () => {
+	const { preparedMeta } = useOf('meta', ['meta']);
+	return <Markdown>{guidelinesFor(preparedMeta.title)}</Markdown>;
+};
+
+<Title />
+<Description />
+<Primary />
+<Controls />
+<Guidelines />
+<Stories includePrimary={false} />
