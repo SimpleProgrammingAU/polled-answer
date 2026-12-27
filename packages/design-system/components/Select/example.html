@@ -14,13 +14,17 @@
 				<label class="pa-label" for="s-scenario">Scenario</label>
 				<div class="pa-select">
 					<select id="s-scenario">
-						<option>Alaska special general election, 2022</option>
-						<option>Centre squeeze</option>
-						<option>Condorcet cycle</option>
-						<option>Debian Project Leader election, 2006</option>
-						<option>Monotonicity failure</option>
-						<option selected>Same ballots, different winners</option>
-						<option>Spoiler effect</option></select
+						<optgroup label="Made-up ballots">
+							<option selected>Same ballots, different winners</option>
+							<option>Centre squeeze</option>
+							<option>Condorcet cycle</option>
+							<option>Monotonicity failure</option>
+							<option>Spoiler effect</option>
+						</optgroup>
+						<optgroup label="Real elections">
+							<option>Alaska special general election, 2022</option>
+							<option>Debian Project Leader election, 2006</option>
+						</optgroup></select
 					><svg
 						class="pa-icon"
 						data-icon="chevron-down"

@@ -12,7 +12,12 @@
 		<main class="pa-example">
 			<section class="pa-stack">
 				<h2 class="pa-heading">Number boxes</h2>
-				<div class="pa-notice pa-notice-error" role="alert" tabindex="-1">
+				<div
+					class="pa-notice pa-notice-error"
+					role="group"
+					tabindex="-1"
+					aria-labelledby="b-errors"
+				>
 					<svg
 						class="pa-icon"
 						data-icon="triangle-alert"
@@ -26,7 +31,9 @@
 						<path d="M12 17h.01" />
 					</svg>
 					<div>
-						<h3 class="pa-subheading">Two animals have the same number</h3>
+						<h3 class="pa-subheading" id="b-errors">
+							Two animals have the same number
+						</h3>
 						<p>Each animal needs a number of its own.</p>
 						<ul class="pa-notice-links">
 							<li>

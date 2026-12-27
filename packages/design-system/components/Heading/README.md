@@ -13,4 +13,4 @@ Bold alone doesn't make a heading, since options' names and labels are bold too.
 - Nothing in a box is larger than the box's heading, not even the name of an elected option.
 - A heading never has a fill or a border all the way around it, which would make it look like a button.
 
-Use `h1` to `h4` in the order of the page's outline, and don't skip a level. A screen reader's user moves through the page by them. A field's name is a `pa-label`, not a heading.
+Use `h1` to `h5` in the order of the page's outline, and don't skip a level. A screen reader's user moves through the page by them. A field's name is a `pa-label`, not a heading.

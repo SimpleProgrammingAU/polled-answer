@@ -19,7 +19,7 @@
 				>
 				<div class="pa-select">
 					<select id="follow-result">
-						<option>None</option>
+						<option value>None</option>
 						<option>Platypus</option>
 						<option>Wombat</option>
 						<option>Kookaburra</option>
@@ -35,6 +35,10 @@
 					</svg>
 				</div>
 			</div>
+			<p>
+				<strong>Lot order:</strong> Platypus, then Wombat, then Kookaburra, then Echidna,
+				then Galah
+			</p>
 			<div class="pa-results">
 				<article class="pa-panel pa-result">
 					<h2 class="pa-subheading">Instant-runoff</h2>
@@ -55,7 +59,9 @@
 							</li>
 						</ul>
 					</div>
-					<a class="pa-link pa-link-alone" href="#">How instant-runoff counted them</a>
+					<a class="pa-link pa-link-alone" href="#instant-runoff"
+						>How it works<span class="pa-hidden">: Instant-runoff</span></a
+					>
 				</article>
 				<article class="pa-panel pa-result">
 					<h2 class="pa-subheading">Australian Senate STV, 2 seats</h2>
@@ -66,10 +72,7 @@
 							<li><span class="pa-option">Platypus</span></li>
 						</ol>
 					</div>
-					<p>
-						Platypus and Wombat tied for the last seat, and the lot order put Platypus
-						first.
-					</p>
+					<p>The lot order broke a tie in this count.</p>
 					<div>
 						<h3 class="pa-list-heading">Not elected</h3>
 						<ul class="pa-others">
@@ -82,35 +85,11 @@
 							</li>
 						</ul>
 					</div>
-					<a class="pa-link pa-link-alone" href="#"
-						>How Australian Senate STV counted them</a
+					<a class="pa-link pa-link-alone" href="#au-stv-senate"
+						>How it works<span class="pa-hidden"
+							>: Australian Senate STV, 2 seats</span
+						></a
 					>
-				</article>
-				<article class="pa-panel pa-result">
-					<h2 class="pa-subheading">Schulze</h2>
-					<div class="pa-notice pa-notice-error">
-						<svg
-							class="pa-icon"
-							data-icon="triangle-alert"
-							viewBox="0 0 24 24"
-							aria-hidden="true"
-						>
-							<path
-								d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
-							/>
-							<path d="M12 9v4" />
-							<path d="M12 17h.01" />
-						</svg>
-						<div>
-							<p>
-								<strong>This count didn’t finish.</strong> The server took too long
-								to answer. The other results aren’t affected.
-							</p>
-						</div>
-					</div>
-					<button class="pa-button pa-button-quiet" type="button">
-						Try Schulze again
-					</button>
 				</article>
 			</div>
 		</main>

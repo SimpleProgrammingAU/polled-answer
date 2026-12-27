@@ -13,6 +13,10 @@ It's how a page shows what was counted, such as a scenario's ballots.
 
 "Show the ballots as" goes above them. It changes how the ballots look and nothing else, and applies wherever the site shows groups. The choice is kept only in the visitor's browser, and is never sent to the server, for the same reason as a ballot's view: see RankedBallot.
 
+## A long list
+
+More than 20 groups start as the 12 largest, with a button under them to show them all: "Show all 378 ballot groups". The same button then shows fewer. A bar's share is always of every ballot, shown or not.
+
 ## In every view
 
 - The largest group comes first, and groups of the same size keep the order they were entered in.
