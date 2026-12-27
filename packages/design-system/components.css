@@ -840,6 +840,14 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	line-height: var(--state-line);
 }
 
+/* An option that's out of the count. Its outline is inside, so the two labels are the same size. */
+.pa-page .pa-state-out {
+	outline: var(--line) solid var(--ink);
+	outline-offset: calc(var(--line) * -1);
+	background: transparent;
+	color: var(--ink);
+}
+
 /* An option's name lines up with the text around it, and its box stands out from there when it's followed. */
 .pa-page :is(.pa-others, .pa-elected > .pa-option, .pa-elected > ol, .pa-table th > .pa-option) {
 	margin-inline-start: calc((var(--space-2) + var(--line)) * -1);
@@ -901,11 +909,15 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	text-align: end;
 }
 
-.pa-page .pa-how {
+.pa-page .pa-table td > .pa-state {
 	display: block;
-	font-size: var(--state-size);
-	font-weight: var(--state-weight);
-	line-height: var(--state-line);
+	width: fit-content;
+	margin-top: var(--space-1);
+}
+
+/* The cell of the round that puts an option out of the count. */
+.pa-page .pa-table .pa-out {
+	background: var(--quiet);
 }
 
 /* Wide screens. The width is in em, so that larger text gets the narrow layout sooner. */
@@ -1028,6 +1040,10 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 
 	.pa-page .pa-state {
 		border: var(--line) solid CanvasText;
+	}
+
+	.pa-page .pa-state-out {
+		outline: none;
 	}
 
 	.pa-page .pa-counting-bar::before {

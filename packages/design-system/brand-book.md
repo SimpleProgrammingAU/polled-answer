@@ -35,6 +35,7 @@ One pink, on white or on soft charcoal, with everything else in ink. The light t
 - Page: `ground`, with `ink` text and `ink-soft` for what supports it.
 - Lines: `rule` for anything that holds the page together, `hairline` between rows in a box, and `outline` around something that can be filled in or picked.
 - Pink: `brand` for links, main buttons and the border of what's picked. `mark` is the highlighter behind it, and text on it is always `ink`.
+- Tables: `quiet` behind the cell of the round that puts an option out of the count, beside the word that says so.
 - Messages: `quiet` behind information, `warning` on `warning-ground`, `error` on `error-ground`. Each has an icon and words as well.
 
 Colour never carries a meaning alone. In greyscale, every state still has to be clear.
