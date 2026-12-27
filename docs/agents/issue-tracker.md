@@ -37,6 +37,10 @@ Each phase ends with a Task named `Phase N: Release the phase's packages`. It's 
 
 Either way, the release task goes through the [security alerts](#security-alerts) first. Then it runs the [golden tests](../../CONTRIBUTING.md#golden-tests), `pnpm test:golden`, and the [cross-checks](../../CONTRIBUTING.md#cross-checks), `pnpm test:cross-checks`, on `main` before the release, and its pull request's `## Checks`, or its comment when it has none, says so. It doesn't run the [container test](../../CONTRIBUTING.md#container-test) by hand. CI runs it on the release PR and again on the merge commit that's tagged, and with nothing to release, nothing is deployed.
 
+## Designs
+
+[`design.md`](design.md) names the design system, and says how its copy on claude.ai is kept in step with [`packages/design-system`](../../packages/design-system/README.md). A task that adds a visual element, or changes how one looks, reads it before making its design.
+
 ## Deploying
 
 The API runs on the production server, at `https://api.polledanswer.com`. It's built there from a release tag, never from `main`, so a merged change reaches its callers in two steps, each with a ticket:

@@ -224,6 +224,10 @@ _Avoid_: Formal ballot
 A paper that a voter marks by hand, such as a Senate ballot paper, whose marks a spec version's rules turn into a ballot when it's formal; an informal paper gives no ballot.
 _Avoid_: Ballot (for the paper)
 
+**Ballot view**:
+One of the ways a page shows a ballot for its voter to mark, such as number boxes or a list. The voter chooses it, and it changes nothing about the ballot.
+_Avoid_: Ballot format, ballot style, ballot layout
+
 **Superseded ballot**:
 A ballot replaced by the same voter's later ballot, in a poll that allows revoting. It stays in the poll log but is not counted.
 _Avoid_: Overwritten ballot, deleted ballot
