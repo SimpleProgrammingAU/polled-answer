@@ -88,5 +88,5 @@ Every page meets WCAG 2.2 AA. A ballot that someone can't cast by themselves isn
 - **Use the browser's own controls,** such as a radio button or a list, and change how they look rather than what they are.
 - **Everything has a name** that makes sense alone, such as "Move Wombat up".
 - **What changes is read out:** a count that starts or finishes, an error, a list's new order.
-- **A device's own high-contrast colours** replace these, so what's picked has an outline as well as a fill, and a followed option's name has an underline.
+- **A device's own high-contrast colours** replace these, so what's picked has an outline or the device's own highlight, and a followed option's name has an underline.
 - **There's no time limit** on filling in a ballot, other than the poll's own closing time.

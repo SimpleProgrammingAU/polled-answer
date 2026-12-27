@@ -1080,11 +1080,21 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 			.pa-choice:has(:checked),
 			.pa-segments label:has(:checked),
 			.pa-ballot-row:has(:checked),
-			.pa-cell:has(:checked),
 			.pa-box:not(:placeholder-shown, :focus-visible)
 		) {
 		outline: var(--line-focus) solid Highlight;
 		outline-offset: calc(var(--line-focus) * -1);
+	}
+
+	/* A cell shows no radio button, so an outline alone would be lost under the focus ring. */
+	.pa-page .pa-cell:has(:checked) {
+		--focus: CanvasText;
+
+		border-color: Highlight;
+		background: Highlight;
+		box-shadow: none;
+		color: HighlightText;
+		forced-color-adjust: none;
 	}
 
 	.pa-page .pa-counting-bar::before {
