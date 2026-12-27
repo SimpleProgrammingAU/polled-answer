@@ -16,8 +16,11 @@ function placeholder<const Words>(words: Words): Words {
 export const page = {
 	/** The comparison's title, with the phrase that's highlighted. */
 	title: placeholder({
+		/** What comes before that phrase. */
 		before: 'The same ballots can have ',
+		/** The phrase. */
 		highlighted: 'different winners',
+		/** What comes after it. */
 		after: '',
 	}),
 	/** Under the title. */

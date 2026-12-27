@@ -19,7 +19,9 @@ const count = load().methods.ranked.length; // 5
 export const load = (() => {
 	const catalogue = catalogueFile as readonly CatalogueMethod[];
 	return {
+		/** Every scenario, with the one that the page opens on first. */
 		scenarios: pageScenarios(scenariosFile, catalogue),
+		/** The voting methods that count a visitor's own ballots. */
 		methods: myMethods(catalogue),
 	};
 }) satisfies PageServerLoad;

@@ -155,10 +155,11 @@ describe('issuesIn', () => {
 		['a gap', ['3', '', '1'], { 1: messages.skipped(2) }],
 	])('finds %s on a ballot, and says it beside the box', (_, marks, expected) => {
 		const issues = issuesIn(entered({ marks }));
-		expect(Object.fromEntries(issues.map(({ field, message }) => [field, message]))).toEqual(
-			Object.fromEntries(
-				Object.entries(expected).map(([option, message]) => {
-					return [`ballots-1-option-${option}`, message];
+		expect(new Map(issues.map(({ field, message }) => [field, message]))).toEqual(
+			new Map(
+				Object.entries(expected).map(([box, message]) => {
+					const field = `ballots-1-option-${box}`;
+					return [field, message];
 				}),
 			),
 		);

@@ -6,13 +6,21 @@
 /** One of the ways that BallotGroups shows ballots. */
 export type BallotView = 'papers' | 'list' | 'table' | 'bars';
 
-/** Every view, with the words to pick it by. A page starts on the first. */
-export const ballotViews = [
+/** A view, as a visitor picks it. */
+export interface BallotViewChoice {
+	/** The view. */
+	readonly value: BallotView;
+	/** The words to pick it by. */
+	readonly label: string;
+}
+
+/** Every view. A page starts on the first. */
+export const ballotViews: readonly BallotViewChoice[] = [
 	{ value: 'papers', label: 'Ballot papers' },
 	{ value: 'list', label: 'A list' },
 	{ value: 'table', label: 'A table' },
 	{ value: 'bars', label: 'Bars' },
-] as const satisfies readonly { readonly value: BallotView; readonly label: string }[];
+];
 
 const key = 'ballot-view';
 

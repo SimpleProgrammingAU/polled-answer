@@ -43,6 +43,18 @@ async function heading(page: Page): Promise<string | null> {
 	return page.getByRole('heading', { level: 2 }).first().textContent();
 }
 
+// What each voting method elects, by the ballot set's description and the voting method's name, as the scenario's file says it.
+function electedIn({ ballotSets }: StoredScenario): unknown {
+	const sets = ballotSets.map(({ description, counts }) => {
+		const results = counts.map(({ rules, elected }) => {
+			const method = nameOf.get(rules.method);
+			return [method, elected];
+		});
+		return [description, Object.fromEntries(results) as unknown];
+	});
+	return Object.fromEntries(sets);
+}
+
 // What each voting method elected, by the ballot set's description and the voting method's name, as the page shows it.
 async function electedOn(page: Page, scenario: StoredScenario): Promise<unknown> {
 	const sets = await Promise.all(
@@ -73,21 +85,7 @@ describe('a scenario', () => {
 			expect(await page.getByText(scenario.shows).count()).toBe(0);
 			await count(page);
 			await untilCounted(page);
-			expect(await electedOn(page, scenario)).toEqual(
-				Object.fromEntries(
-					scenario.ballotSets.map(({ description, counts }) => {
-						return [
-							description,
-							Object.fromEntries(
-								counts.map(({ rules, elected }) => [
-									nameOf.get(rules.method),
-									elected,
-								]),
-							),
-						];
-					}),
-				),
-			);
+			expect(await electedOn(page, scenario)).toEqual(electedIn(scenario));
 			expect(await page.getByText(scenario.shows).count()).toBe(1);
 			expect(problems).toEqual([]);
 		},

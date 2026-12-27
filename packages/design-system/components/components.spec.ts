@@ -99,7 +99,7 @@ function followGalah(id: string, options: readonly string[]): string {
 function ballotsShownAs(view: BallotView, label: string, index: number): string {
 	const id = view === 'table' ? ' id="g-table"' : '';
 	return `<section class="pa-stack${index === 0 ? '' : ' pa-divided'}"><h2 class="pa-heading"${id}>${label}</h2>${rendered(
-		Radio<BallotView>,
+		Radio,
 		{ question: 'Show the ballots as', choices: ballotViews, value: view },
 	)}${rendered(BallotGroups, { ballots: mascotBallots, view, headingId: 'g-table' })}</section>`;
 }

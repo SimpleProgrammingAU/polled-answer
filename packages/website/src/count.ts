@@ -10,13 +10,13 @@ import { apiAddress } from './api-address.ts';
 import type { Countable } from './scenarios.ts';
 import { messages } from './words.ts';
 
-type Compare = paths['/v1/compare']['post'];
-
 /** The body of a request to compare voting methods. */
-export type CompareRequest = Compare['requestBody']['content']['application/json'];
+export type CompareRequest =
+	paths['/v1/compare']['post']['requestBody']['content']['application/json'];
 
 /** The API's answer to one. */
-export type CompareAnswer = Compare['responses'][200]['content']['application/json'];
+export type CompareAnswer =
+	paths['/v1/compare']['post']['responses'][200]['content']['application/json'];
 
 /** What one voting method made of the ballots, as the design system's Comparison shows it. */
 export interface Result {

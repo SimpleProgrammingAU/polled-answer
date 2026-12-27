@@ -63,11 +63,10 @@ writtenOut({ options: [{ id: '1', name: 'Zoo' }], groups: [] }); // '{"options":
 export function writtenOut({ options, groups }: EnteredBallots): string {
 	return JSON.stringify({
 		options: options.map(({ id, name }) => [id, name]),
-		groups: groups.map(({ id, count, marks }) => [
-			id,
-			count,
-			options.map((option) => marks[option.id] ?? ''),
-		]),
+		groups: groups.map(({ id, count, marks }) => {
+			const places = options.map((option) => marks[option.id] ?? '');
+			return [id, count, places];
+		}),
 	});
 }
 

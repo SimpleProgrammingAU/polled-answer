@@ -31,7 +31,11 @@ const hasPaths = types.includes('export type paths'); // true
 ```
 */
 export async function apiTypes(document: OpenAPI3): Promise<string> {
-	const types = astToString(await openapiTypes(document, { immutable: true }));
+	// A description goes in a comment of its own, and TypeDoc doesn't know the tag that openapi-typescript puts before it.
+	const types = astToString(await openapiTypes(document, { immutable: true })).replaceAll(
+		'@description ',
+		'',
+	);
 	const options = await resolveConfig(apiTypesPath);
 	return format(`${header}\n${types}`, { ...options, filepath: apiTypesPath });
 }
