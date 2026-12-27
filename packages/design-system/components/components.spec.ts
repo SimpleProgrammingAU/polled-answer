@@ -42,6 +42,8 @@ function exampleOf(name: string): string {
 const examples: Readonly<Record<string, string>> = {
 	Logo: `<main class="pa-example"><div>${rendered(Logo, { href: '#home' })}</div></main>`,
 	SiteFooter: rendered(SiteFooter, {})
+		// What the switch works by, which an example with no script has no use for.
+		.replaceAll(/ value="[a-z]+" autocomplete="off"/gv, '')
 		// An example's links lead nowhere.
 		.replace('https://simpleprogramming.com.au', '#simple-programming'),
 	SiteHeader: rendered(SiteHeader, {

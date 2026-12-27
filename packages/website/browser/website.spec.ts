@@ -110,6 +110,40 @@ describe('the switch between light and dark', () => {
 		expect(await themeOf(page)).toBe('dark');
 	});
 
+	it.each(['Device', 'Light'])(
+		"keeps what the visitor picks before the page's code has arrived, over %s",
+		async (earlier) => {
+			const { page } = await open('/');
+			await page.getByText(earlier, { exact: true }).click();
+			await page.route('**/_app/**/*.js', async (route) => {
+				await setTimeout(1000);
+				await route.continue();
+			});
+			await page.reload({ waitUntil: 'commit' });
+			await page.getByText('Dark', { exact: true }).click();
+			await untilRunning(page);
+			expect(await themeOf(page)).toBe('dark');
+			expect(await page.getByRole('radio', { name: 'Dark' }).isChecked()).toBe(true);
+			expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('dark');
+		},
+	);
+
+	it("keeps the visitor's last choice when they go back to a page that they made another on", async () => {
+		const { page } = await open('/');
+		const home = page.url();
+		await page.getByText('Dark', { exact: true }).click();
+		await page.goto('about:blank');
+		const later = await page.context().newPage();
+		await later.goto(home);
+		await untilRunning(later);
+		await later.getByText('Light', { exact: true }).click();
+
+		await page.goBack();
+		await untilRunning(page);
+		expect(await themeOf(page)).toBe('light');
+		expect(await page.getByRole('radio', { name: 'Light' }).isChecked()).toBe(true);
+	});
+
 	it('goes back to Device, and then keeps nothing in the browser', async () => {
 		const { page } = await open('/');
 		await page.getByText('Light', { exact: true }).click();

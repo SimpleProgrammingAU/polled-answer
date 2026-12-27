@@ -6,8 +6,6 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->
 The bottom of every page: who built the site, the Acknowledgement of Country, and the switch between light and dark.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
-
 	import { rememberTheme, shownTheme, showTheme, type Theme } from '../../src/theme.ts';
 
 	const choices: readonly { readonly theme: Theme; readonly label: string }[] = [
@@ -16,17 +14,28 @@ The bottom of every page: who built the site, the Acknowledgement of Country, an
 		{ theme: 'dark', label: 'Dark' },
 	];
 
-	let picked = $state<Theme>('device');
+	const isInBrowser = typeof document !== 'undefined';
 
-	// The page is built with the switch on Device. By the time it runs in a browser, it's already in the colours that the visitor picked before.
-	onMount(() => {
-		picked = shownTheme(document.documentElement);
-	});
+	// The page is built with the switch on Device. By the time this runs in a browser, the page is already in the colours that the visitor picked before.
+	let shown = $state<Theme>(isInBrowser ? shownTheme(document.documentElement) : 'device');
 
 	function pick(theme: Theme): void {
-		picked = theme;
+		shown = theme;
 		showTheme(theme, document.documentElement);
 		rememberTheme(theme, () => localStorage);
+	}
+
+	// A visitor can use the switch before this runs. What they picked is then on without having been built that way, until Svelte sets the switch to `shown`. `autocomplete` is off so that a choice the browser puts back, as when they go back to a page, isn't taken for a new one.
+	function pickedAlready(): Theme | undefined {
+		const picked = document.querySelector<HTMLInputElement>(
+			'input[name="theme"]:checked:not([checked])',
+		);
+		return choices.find(({ theme }) => theme === picked?.value)?.theme;
+	}
+
+	const early = isInBrowser ? pickedAlready() : undefined;
+	if (early !== undefined) {
+		pick(early);
 	}
 </script>
 
@@ -45,7 +54,9 @@ The bottom of every page: who built the site, the Acknowledgement of Country, an
 							class="pa-dot"
 							type="radio"
 							name="theme"
-							checked={theme === picked}
+							value={theme}
+							autocomplete="off"
+							checked={theme === shown}
 							onchange={() => {
 								pick(theme);
 							}}
