@@ -775,6 +775,11 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	gap: var(--space-4);
 }
 
+/* Its size sets it apart from the ballot below it, so it isn't bold as well. */
+.pa-page .pa-paper > .pa-subheading {
+	font-weight: var(--body-weight);
+}
+
 .pa-page .pa-paper > ol {
 	display: grid;
 	gap: var(--space-2);

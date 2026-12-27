@@ -6,7 +6,7 @@ It's how a page shows what was counted, such as a scenario's ballots.
 
 ## The views
 
-- **Ballot papers**, the first view. Each group is a box headed by its count, with the ballot filled in below. Its number boxes are in ink, because the highlighter is only for the visitor's own marks.
+- **Ballot papers**, the first view. Each group is a box headed by its count, with the ballot filled in below. The count is larger than the names, and not bold: its size is enough to set it apart. Its number boxes are in ink, because the highlighter is only for the visitor's own marks.
 - **A list.** Each group is a row, with its ranks one after another. It takes the least room.
 - **A table.** Each group is a row and each place is a column, so all the first choices can be read down one column. A wide one scrolls sideways in its box.
 - **Bars.** Each group has a bar for its share of the ballots, then its ballot as a sentence. The count is beside the bar in words, so the bar is hidden from screen readers.
