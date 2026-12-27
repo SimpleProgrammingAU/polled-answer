@@ -419,6 +419,7 @@ It fails when:
 - **a page breaks what axe calls best practice,** such as a heading that skips a level. Most of it is about a whole page, so it isn't asked of a component's example;
 - **anything scrolls sideways;**
 - **a page logs an error,** which is what the browser does when the page breaks its content security policy, or asks another site for anything;
+- **a page has no icon for the browser's tab,** or one that the browser can't draw;
 - **the switch between light and dark** forgets the visitor's choice, or shows the page in the wrong colours first.
 
 [`accessibility.spec.ts`](packages/website/browser/accessibility.spec.ts) proves the first three, on a page with one mistake at a time.

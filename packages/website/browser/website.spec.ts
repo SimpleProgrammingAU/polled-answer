@@ -66,6 +66,25 @@ describe('a page', () => {
 		});
 		await expect.poll(() => problems.join('\n')).toContain('Content Security Policy');
 	});
+
+	it.each(pages)('has icons for its tab that a browser can draw: %s', async (url) => {
+		const { page, problems } = await open(url);
+		const links = page.locator('link[rel="icon"]');
+		const icons = await links.evaluateAll(async (elements) => {
+			return Promise.all(
+				elements.map(async (link) => {
+					const image = new Image();
+					image.src = (link as HTMLLinkElement).href;
+					// It fails when the file isn't there, or isn't a picture.
+					await image.decode();
+					const { pathname } = new URL(image.src);
+					return pathname;
+				}),
+			);
+		});
+		expect(icons).toEqual(['/favicon.ico', '/favicon.svg']);
+		expect(problems).toEqual([]);
+	});
 });
 
 describe('the switch between light and dark', () => {
