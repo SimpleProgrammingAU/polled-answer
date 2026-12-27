@@ -10,15 +10,11 @@ import type { Page } from 'playwright';
 import { describe, expect, it } from 'vitest';
 
 import { toPosix } from '../../../scripts/lib/workspace.ts';
+import { labels } from '../src/words.ts';
 import { accessibilityProblems } from './accessibility.ts';
-import { browserFor, website, type Opened } from './browser.ts';
+import { browserFor, untilRunning, website, type Opened } from './browser.ts';
 
 const openPage = browserFor(website);
-
-// SvelteKit adds this element once the page's code runs, and then the page answers a visitor.
-async function untilRunning(page: Page): Promise<void> {
-	await page.locator('#svelte-announcer').waitFor({ state: 'attached' });
-}
 
 async function open(url: string): Promise<Opened> {
 	const opened = await openPage(url);
@@ -47,7 +43,7 @@ async function themeOf(page: Page): Promise<string | null> {
 
 describe('a page', () => {
 	it('has been built', () => {
-		expect(pages).toContain('/index.html');
+		expect(new Set(pages)).toEqual(new Set(['/404.html', '/index.html']));
 	});
 
 	it.each(pages)('is accessible, and keeps to its security policy: %s', async (url) => {
@@ -66,6 +62,31 @@ describe('a page', () => {
 		});
 		await expect.poll(() => problems.join('\n')).toContain('Content Security Policy');
 	});
+});
+
+describe('an address that has nothing at it', () => {
+	it.each(['/nothing', '/a/b/c', '/a/b/c/?d=e'])(
+		"shows the page that says so, in the visitor's colours: %s",
+		async (url) => {
+			const { page, problems } = await open('/');
+			await page.getByText('Dark', { exact: true }).click();
+			const dark = await ground(page);
+			const { href } = new URL(url, page.url());
+			const response = await page.goto(href);
+			await untilRunning(page);
+			expect(response?.status()).toBe(404);
+			expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe(
+				labels.notFound,
+			);
+			expect(await ground(page)).toBe(dark);
+			// The page's own address is the only thing that isn't there.
+			expect(problems).toEqual([expect.stringContaining('404')]);
+
+			await page.getByRole('link', { name: labels.compare }).click();
+			await page.getByRole('heading', { name: labels.myBallots }).waitFor();
+			expect(await page.title()).toBe(labels.site);
+		},
+	);
 });
 
 describe('the switch between light and dark', () => {
