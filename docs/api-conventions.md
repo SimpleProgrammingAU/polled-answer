@@ -142,7 +142,7 @@ Writes that could do harm if repeated, such as casting a ballot, take an `Idempo
 
     A name OpenAPI doesn't allow, or two schemas that would share one, stops the app starting.
 
-- `@fastify/swagger` generates the OpenAPI 3.1 document from the same schemas. `pnpm --filter @polledanswer/api gen:openapi` writes it to [`packages/api/openapi.json`](../packages/api/openapi.json), which is committed.
+- `@fastify/swagger` generates the OpenAPI 3.1 document from the same schemas. `pnpm --filter @polledanswer/api gen:openapi` writes it to [`packages/api/openapi.json`](../packages/api/openapi.json), which is committed. `pnpm gen:api-types` then writes [`packages/website/api-types.ts`](../packages/website/api-types.ts) from that, which is how the website knows what the API takes and answers.
 - Everything the document shows is described, and an app with a gap never starts:
     - Each route has a `summary` and a `description`, unless `hide: true` leaves it out of the document.
     - Each response has a description: in its schema, or in a `{ description, content }` wrapper around it, as the error responses have. A response that's a `$ref` takes the description of the schema it names.

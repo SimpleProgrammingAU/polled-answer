@@ -19,6 +19,7 @@
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.14.1",
+		"@polledanswer/api": "workspace:*",
 		"@polledanswer/design-system": "workspace:*",
 		"@sveltejs/adapter-static": "^4.0.2",
 		"@sveltejs/kit": "^3.7.0",

@@ -262,7 +262,7 @@ When cspell reports a word, it's one of these:
 These aren't checked:
 
 - `pnpm-lock.yaml` and `LICENSE`;
-- `packages/api/openapi.json`, which is built from strings in the API's code, and `packages/api/catalogue.json` and `packages/api/scenarios.json`, which are built from the files in `docs/methods/`, where they're checked;
+- `packages/api/openapi.json`, which is built from strings in the API's code, `packages/website/api-types.ts`, which is built from that, and `packages/api/catalogue.json` and `packages/api/scenarios.json`, which are built from the files in `docs/methods/`, where they're checked;
 - gitignored files;
 - the `_Avoid_:` lines in `GLOSSARY.md`, which name words not to use.
 
