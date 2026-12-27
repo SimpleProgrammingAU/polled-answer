@@ -3,12 +3,15 @@
 
 // Proves that the accessibility checks fail when they should, on a page with one mistake at a time.
 
+// CSS's property, and the name of axe's rule.
+// cspell:ignore color
+
 import { describe, expect, it } from 'vitest';
 
 import { accessibilityProblems, findingsNow } from './accessibility.ts';
-import { browserFor, buildWebsite, website } from './browser.ts';
+import { browserFor, website } from './browser.ts';
 
-const open = browserFor(website, buildWebsite);
+const open = browserFor(website);
 
 function pageWith(main: string): string {
 	return `<!doctype html>
@@ -28,7 +31,7 @@ describe('the accessibility checks', () => {
 	it.each([
 		['a button with no name', '<button type="button"></button>', 'button-name'],
 		['a field with no label', '<input type="text" />', 'label'],
-		['faint text', '<p style="color: #999">Text.</p>', 'color-contrast'], // cspell:disable-line
+		['faint text', '<p style="color: #999">Text.</p>', 'color-contrast'],
 		[
 			'targets that are too small and too close',
 			'<button type="button" style="all: unset; font-size: 10px">A</button><button type="button" style="all: unset; font-size: 10px">B</button>',

@@ -4,14 +4,16 @@
 // Checks the website's pages as they're built, which is as visitors get them.
 
 import { globSync } from 'node:fs';
+import { setTimeout } from 'node:timers/promises';
 
 import type { Page } from 'playwright';
 import { describe, expect, it } from 'vitest';
 
+import { toPosix } from '../../../scripts/lib/workspace.ts';
 import { accessibilityProblems } from './accessibility.ts';
-import { browserFor, buildWebsite, website, type Opened } from './browser.ts';
+import { browserFor, website, type Opened } from './browser.ts';
 
-const openPage = browserFor(website, buildWebsite);
+const openPage = browserFor(website);
 
 // SvelteKit adds this element once the page's code runs, and then the page answers a visitor.
 async function untilRunning(page: Page): Promise<void> {
@@ -24,13 +26,19 @@ async function open(url: string): Promise<Opened> {
 	return opened;
 }
 
-const pages = globSync('**/*.html', { cwd: website }).map(
-	(file) => `/${file.replaceAll('\\', '/')}`,
-);
+const pages = globSync('**/*.html', { cwd: website.folder }).map((file) => `/${toPosix(file)}`);
 
 // The page's own colours, which follow the theme it's in.
 async function ground(page: Page): Promise<string> {
 	return page.evaluate(() => getComputedStyle(document.body).getPropertyValue('background'));
+}
+
+// When something first happened to a page, or a file finished arriving, in milliseconds since the page was asked for.
+async function timeOf(page: Page, name: string): Promise<number | undefined> {
+	return page.evaluate((entryName) => {
+		const entry = performance.getEntriesByName(entryName).at(0);
+		return entry && entry.startTime + entry.duration;
+	}, name);
 }
 
 async function themeOf(page: Page): Promise<string | null> {
@@ -84,11 +92,21 @@ describe('the switch between light and dark', () => {
 		expect(await page.getByRole('radio', { name: 'Dark' }).isChecked()).toBe(true);
 	});
 
-	it("puts a page in the visitor's colours before any of its own code runs", async () => {
+	it("draws nothing before the page is in the visitor's colours", async () => {
 		const { page } = await open('/');
 		await page.getByText('Dark', { exact: true }).click();
+		// On a slow network, a page that didn't wait for theme.js would be drawn without it, and one that needed SvelteKit's code would never be right.
+		await page.route('**/theme.js', async (route) => {
+			await setTimeout(1000);
+			await route.continue();
+		});
 		await page.route('**/_app/**/*.js', (route) => route.abort());
 		await page.reload();
+		await expect.poll(() => timeOf(page, 'first-paint')).toBeDefined();
+		const drawn = await timeOf(page, 'first-paint');
+		const { href } = new URL('/theme.js', page.url());
+		const themeArrived = await timeOf(page, href);
+		expect(drawn).toBeGreaterThan(Number(themeArrived));
 		expect(await themeOf(page)).toBe('dark');
 	});
 

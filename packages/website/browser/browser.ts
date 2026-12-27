@@ -13,21 +13,35 @@ import { afterAll, beforeAll, onTestFinished } from 'vitest';
 
 const packages = path.join(import.meta.dirname, '../..');
 
-/** The design system's folder. */
-export const designSystem = path.join(packages, 'design-system');
+/** A folder of files to open in a browser. */
+export interface Site {
+	/** The folder's path. */
+	readonly folder: string;
+	/** The command that builds it, if it has to be built. */
+	readonly build?: string;
+}
 
-/** The website, as it's built. */
-export const website = path.join(packages, 'website/dist');
+/** The website, as visitors get it. */
+export const website: Site = {
+	folder: path.join(packages, 'website/dist'),
+	build: 'pnpm --filter @polledanswer/website build',
+};
 
-/** The command that builds the website. */
-export const buildWebsite = 'pnpm --filter @polledanswer/website build';
+/** The design system's documentation. */
+export const storybook: Site = {
+	folder: path.join(packages, 'design-system/dist/storybook'),
+	build: 'pnpm --filter @polledanswer/design-system build:docs',
+};
 
-/** Every component. Cover isn't one: it's a picture of the design system for claude.ai, laid out at one size. */
-export const componentNames: readonly string[] = readdirSync(
-	path.join(designSystem, 'components'),
+/** The design system's own files, whose examples need no build. */
+export const designSystem: Site = { folder: path.join(packages, 'design-system') };
+
+/** The name of every example. Each is a component's but Cover's, which is a picture of the design system for claude.ai. */
+export const exampleNames: readonly string[] = readdirSync(
+	path.join(designSystem.folder, 'components'),
 	{ withFileTypes: true },
 )
-	.filter((entry) => entry.isDirectory() && entry.name !== 'Cover')
+	.filter((entry) => entry.isDirectory())
 	.map(({ name }) => name);
 
 const contentTypes: Readonly<Record<string, string>> = {
@@ -66,7 +80,7 @@ async function serve(folder: string): Promise<{ url: string; close: () => void }
 	};
 }
 
-/** Opens a page of the files being checked. */
+/** A page that a check has opened. */
 export interface Opened {
 	/** The page. */
 	readonly page: Page;
@@ -75,24 +89,23 @@ export interface Opened {
 }
 
 /**
-Starts a browser and a server of some built files for a spec, and stops them after it.
-@param folder - The files' folder, which has to be built already.
-@param build - The command that builds it, for the message when it hasn't been.
+Starts a browser and a server of a site for a spec, and stops them after it.
+@param site - The site, which has to be built already.
 @returns Opens a page, by its path or a whole address, in a window of its own that no other test shares.
 */
-export function browserFor(folder: string, build: string): (url: string) => Promise<Opened> {
+export function browserFor({ folder, build }: Site): (url: string) => Promise<Opened> {
 	let browser: Browser;
-	let site: Awaited<ReturnType<typeof serve>>;
+	let server: Awaited<ReturnType<typeof serve>>;
 	beforeAll(async () => {
 		if (!existsSync(folder)) {
-			throw new Error(`There's no ${folder}. Run ${build} first.`);
+			throw new Error(`There's no ${folder}. Run ${String(build)} first.`);
 		}
-		site = await serve(folder);
+		server = await serve(folder);
 		browser = await chromium.launch();
 	});
 	afterAll(async () => {
 		await browser.close();
-		site.close();
+		server.close();
 	});
 	return async (url) => {
 		const context = await browser.newContext();
@@ -110,11 +123,11 @@ export function browserFor(folder: string, build: string): (url: string) => Prom
 			problems.push(error.message);
 		});
 		page.on('request', (request) => {
-			if (/^https?:/v.test(request.url()) && !request.url().startsWith(site.url)) {
+			if (/^https?:/v.test(request.url()) && !request.url().startsWith(server.url)) {
 				problems.push(`asks ${request.url()} for a file`);
 			}
 		});
-		const address = new URL(url, site.url);
+		const address = new URL(url, server.url);
 		await page.goto(address.href);
 		return { page, problems };
 	};

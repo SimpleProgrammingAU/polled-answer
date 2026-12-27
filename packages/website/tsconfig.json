@@ -10,7 +10,6 @@
 		"src/**/*.svelte",
 		"static/**/*.js",
 		"browser/**/*.ts",
-		"browser/**/*.svelte",
 		"vite.config.ts"
 	]
 }

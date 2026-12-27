@@ -9,10 +9,11 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { accessibilityProblems } from './accessibility.ts';
-import { browserFor, componentNames, designSystem } from './browser.ts';
+import { browserFor, exampleNames, storybook } from './browser.ts';
 
-const storybook = path.join(designSystem, 'dist/storybook');
-const open = browserFor(storybook, 'pnpm --filter @polledanswer/design-system build:docs');
+const open = browserFor(storybook);
+
+const componentNames = exampleNames.filter((name) => name !== 'Cover');
 
 interface Entry {
 	readonly id: string;
@@ -23,7 +24,7 @@ interface Entry {
 }
 
 function storybookEntries(): Entry[] {
-	const file = path.join(storybook, 'index.json');
+	const file = path.join(storybook.folder, 'index.json');
 	if (!existsSync(file)) {
 		// `browserFor` says what to build.
 		return [];

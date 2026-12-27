@@ -18,7 +18,7 @@ From this folder, after [getting set up](../../CONTRIBUTING.md#getting-set-up):
 - `src/app.html`: the HTML around every page.
 - `static/theme.js`: puts a page in the colours that the visitor picked, before it's drawn. A page loads it as a script of its own, since the rest of its code runs only after the page is on the screen.
 - `browser/`: the browser checks.
-- `vite.config.ts`: SvelteKit's settings, with the content security policy that every page carries. It allows only the website's own scripts, styles and fonts, so a page that needs anything else adds it there.
+- `vite.config.ts`: SvelteKit's settings, with the content security policy that every page carries. It allows only what the website itself serves, so a page that needs anything else, such as the API, adds it there.
 
 A page takes its look from the design system, and has no styles of its own ([Svelte files](../../CONTRIBUTING.md#svelte-files)).
 
