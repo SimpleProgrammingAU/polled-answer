@@ -15,14 +15,15 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
 # The manifests first, so that the install runs again only when a dependency changes. The design
-# system's and the verifier's are here because pnpm checks the lockfile against every package in the
-# workspace.
+# system's, the verifier's and the website's are here because pnpm checks the lockfile against every
+# package in the workspace.
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/api/package.json packages/api/
 COPY packages/design-system/package.json packages/design-system/
 COPY packages/engine/package.json packages/engine/
 COPY packages/schemas/package.json packages/schemas/
 COPY packages/verifier/package.json packages/verifier/
+COPY packages/website/package.json packages/website/
 # The API's dependencies and its workspace packages', without the development ones. --ignore-scripts
 # leaves out the repository's own `prepare`, which installs git hooks.
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter '@polledanswer/api...'

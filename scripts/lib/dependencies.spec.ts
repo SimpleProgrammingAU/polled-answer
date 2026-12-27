@@ -3,12 +3,12 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { dependencyViolations, type LimitedPackage, type Manifest } from './dependencies.ts';
+import { dependencyViolations, type CheckedPackage, type Manifest } from './dependencies.ts';
 
-// Reads these manifests, and an empty one for each limited package they leave out.
+// Reads these manifests, and an empty one for each checked package they leave out.
 function reading(
-	manifests: Partial<Record<LimitedPackage, Manifest>>,
-): (name: LimitedPackage) => Manifest {
+	manifests: Partial<Record<CheckedPackage, Manifest>>,
+): (name: CheckedPackage) => Manifest {
 	return (name) => manifests[name] ?? {};
 }
 
@@ -67,6 +67,18 @@ describe('dependencyViolations', () => {
 			const manifests = reading({ [name]: { dependencies: { [dependency]: specifier } } });
 			expect(dependencyViolations(manifests)).toEqual([
 				`${name} must take ${dependency} from the workspace, with a workspace: specifier, but asks for ${specifier}.`,
+			]);
+		},
+	);
+
+	it.each(['@polledanswer/design-system', '@polledanswer/website'])(
+		'rejects an API that depends on %s, which other operators may not run',
+		(dependency) => {
+			const manifests = reading({
+				api: { dependencies: { [dependency]: 'workspace:*', fastify: '^5.8.5' } },
+			});
+			expect(dependencyViolations(manifests)).toEqual([
+				`api can't depend on ${dependency}, which only the maintainer may run for other people.`,
 			]);
 		},
 	);

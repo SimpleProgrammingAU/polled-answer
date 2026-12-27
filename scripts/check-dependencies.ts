@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Fails when the schemas package, the engine or the verifier breaks its dependency rules (scripts/lib/dependencies.ts).
+// Fails when the schemas package, the engine, the verifier or the API breaks its dependency rules (scripts/lib/dependencies.ts).
 
 import path from 'node:path';
 
