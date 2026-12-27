@@ -40,6 +40,11 @@ const stories = storybookEntries().filter(
 	({ type, importPath }) => type === 'story' && importPath.endsWith('.stories.svelte'),
 );
 
+// The pages of the components that aren't in Svelte, which show an example.html.
+const htmlExamples = new Set(
+	documents.filter(({ importPath }) => importPath.endsWith('/README.md')).map(({ id }) => id),
+);
+
 function nameIn(title: string): string {
 	return title.split('/').at(-1) ?? title;
 }
@@ -56,6 +61,10 @@ describe('the documentation', () => {
 		const { page, problems } = await open(`/iframe.html?viewMode=docs&id=${id}`);
 		const heading = title === 'Brand book' ? "Polled Answer's brand book" : nameIn(title);
 		expect(await page.locator('#storybook-docs h1').first().textContent()).toBe(heading);
+		if (htmlExamples.has(id)) {
+			// The example comes after the heading, and logs an error when it can't be found.
+			await page.frameLocator('.example-frame').locator('.pa-page > *').first().waitFor();
+		}
 		expect(problems).toEqual([]);
 	});
 
