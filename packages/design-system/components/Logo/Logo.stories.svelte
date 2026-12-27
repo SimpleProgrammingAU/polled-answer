@@ -12,4 +12,4 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->
 	});
 </script>
 
-<Story name="Example" args={{ href: '#home' }} />
+<Story name="Example" />

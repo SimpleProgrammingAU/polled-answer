@@ -72,7 +72,14 @@ Drawn like a ballot paper: ruled lines, square boxes and plenty of white.
 
 A few from Lucide, always beside words. An icon never stands for an option, a voting method or a result. See the Icon component.
 
-There's no logo yet. A dashed box beside the name holds its place.
+## Logo
+
+The logo is a P, made by a ribbon that turns round an upright, with "AI" on a tag. It's temporary. It was made with AI, which is what the tag says, and a person will design the one that replaces it. See the Logo component.
+
+- **The logo is the picture alone.** The word mark is the name beside it, "Polled Answer", which is always text in the page's own font. The header of every page has both, in one link to the home page.
+- **Leave it as it's drawn:** its colours, its shape and its tag. It has no shadow, no box and no movement.
+- **It's never on an option, a voting method or a result,** and never stands for one.
+- **A browser's tab shows a simpler icon:** the ribbon's top turn, in white on a `brand` square. The whole logo can't be read at 16 pixels.
 
 ## Movement
 

@@ -16,14 +16,18 @@ import SiteHeader from './SiteHeader/SiteHeader.svelte';
 
 // HTML as a browser reads it, whatever white space and optional syntax it was written with.
 function normalised(html: string): string {
-	return html
-		.replaceAll(/<!--.*?-->/gsv, '')
-		.replaceAll(/\s+/gv, ' ')
-		.replaceAll(/ ?\/?>/gv, '>')
-		.replaceAll('=""', '')
-		.replaceAll(/(?<tag><[a-z][^>]*>) /gv, '$<tag>')
-		.replaceAll(' </', '</')
-		.trim();
+	return (
+		html
+			.replaceAll(/<!--.*?-->/gsv, '')
+			.replaceAll(/\s+/gv, ' ')
+			.replaceAll(/ ?\/?>/gv, '>')
+			.replaceAll('=""', '')
+			// A shape in a drawing closes itself in an example, and has an end tag once Svelte has written it.
+			.replaceAll('</path>', '')
+			.replaceAll(/(?<tag><[a-z][^>]*>) /gv, '$<tag>')
+			.replaceAll(' </', '</')
+			.trim()
+	);
 }
 
 function rendered<Props extends Record<string, unknown>>(
@@ -40,7 +44,7 @@ function exampleOf(name: string): string {
 
 // What each component's example shows, from the component itself.
 const examples: Readonly<Record<string, string>> = {
-	Logo: `<main class="pa-example"><div>${rendered(Logo, { href: '#home' })}</div></main>`,
+	Logo: `<main class="pa-example"><div>${rendered(Logo, {})}</div></main>`,
 	SiteFooter: rendered(SiteFooter, {})
 		// What the switch works by, which an example with no script has no use for.
 		.replaceAll(/ value="[a-z]+" autocomplete="off"/gv, '')
@@ -68,7 +72,7 @@ describe('a Svelte component', () => {
 describe('SiteHeader', () => {
 	it('has only the name when it has no links, as on a ballot', () => {
 		const html = rendered(SiteHeader, {});
-		expect(html).toContain('<a class="pa-logo" href="/">');
+		expect(html).toContain('<a class="pa-home" href="/">');
 		expect(html).not.toContain('<nav');
 	});
 });
