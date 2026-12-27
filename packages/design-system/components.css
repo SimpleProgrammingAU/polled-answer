@@ -769,6 +769,52 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	padding-block: var(--space-3);
 }
 
+.pa-page .pa-papers {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(13em, 100%), 1fr));
+	gap: var(--space-4);
+}
+
+.pa-page .pa-paper > ol {
+	display: grid;
+	gap: var(--space-2);
+	margin-top: var(--space-4);
+}
+
+.pa-page .pa-paper li {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: baseline;
+	gap: var(--space-3);
+	overflow-wrap: anywhere;
+}
+
+/* Like the box on a ballot, but in ink, because it isn't the visitor's own mark. */
+.pa-page .pa-paper-box {
+	display: grid;
+	min-width: 1.75em;
+	height: 1.75em;
+	place-content: center;
+	border: var(--line) solid var(--outline);
+	border-radius: var(--radius);
+	font-weight: var(--number-weight);
+}
+
+.pa-page .pa-share {
+	display: grid;
+	gap: var(--space-1);
+	padding-block: var(--space-3);
+	overflow-wrap: anywhere;
+}
+
+.pa-page .pa-share-bar {
+	width: 100%;
+	height: var(--space-3);
+	border: var(--line) solid var(--ink);
+	border-radius: var(--radius);
+	fill: var(--ink);
+}
+
 .pa-page .pa-ranks {
 	display: flex;
 	flex-wrap: wrap;
@@ -855,6 +901,15 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 
 .pa-page .pa-table-rounds {
 	min-width: var(--table-width);
+}
+
+.pa-page .pa-table.pa-table-ballots tbody th {
+	min-width: 0;
+}
+
+.pa-page .pa-table-ballots td {
+	min-width: 7em;
+	overflow-wrap: anywhere;
 }
 
 .pa-page .pa-table caption {
@@ -1036,6 +1091,10 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 
 	.pa-page .pa-counting-bar::before {
 		background: Highlight;
+	}
+
+	.pa-page .pa-share-bar {
+		fill: CanvasText;
 	}
 }
 
