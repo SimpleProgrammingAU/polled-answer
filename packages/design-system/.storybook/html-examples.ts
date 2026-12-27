@@ -3,10 +3,13 @@
 
 // Gives each component that isn't in Svelte yet a page in Storybook, made from its README.md and its example.html, so that every component has one from the day its folder is made. Its README.md stands for its stories.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import type { StorybookConfig } from '@storybook/svelte-vite';
+
+import { readGuidelines } from '../../../scripts/lib/guidelines.ts';
+import { readText, toPosix } from '../../../scripts/lib/workspace.ts';
 
 type Indexer = NonNullable<
 	Extract<StorybookConfig['experimental_indexers'], readonly unknown[]>
@@ -32,22 +35,21 @@ interface Example {
 
 // The example that a README.md is beside, or nothing when the component is in Svelte and has stories of its own.
 function exampleFor(file: string): Example | undefined {
-	const name = guidelines.exec(file.replaceAll('\\', '/'))?.groups?.name;
+	const name = guidelines.exec(toPosix(file))?.groups?.name;
 	const folder = path.dirname(file);
 	if (name === undefined || existsSync(path.join(folder, `${name}.svelte`))) {
 		return undefined;
 	}
-	const html = readFileSync(path.join(folder, 'example.html'), 'utf8');
+	const html = readText(path.join(folder, 'example.html')).replaceAll('\r\n', '\n');
 	const { group = '', height = '' } = card.exec(html)?.groups ?? {};
 	const body =
 		/<body class="pa-page">\n(?<body>.*?)\n\t<\/body>/sv.exec(html)?.groups?.body ?? '';
-	const [, description = ''] = readFileSync(file, 'utf8').split('\n\n', 2);
 	return {
 		name,
 		group,
 		height: Number(height),
 		markup: body.replaceAll(/^\t\t/gmv, ''),
-		description,
+		description: readGuidelines(readText(file)).description,
 	};
 }
 

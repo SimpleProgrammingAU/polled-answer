@@ -8,6 +8,7 @@ import path from 'node:path';
 
 import { format, resolveConfig } from 'prettier';
 
+import { readGuidelines } from './guidelines.ts';
 import { readText } from './workspace.ts';
 
 /** The package that holds the design system, from the repository's root. */
@@ -448,9 +449,7 @@ function svelteViolations(folder: string, name: string): string[] {
 		return [];
 	}
 	const guidelines = path.join(folder, 'README.md');
-	const [, first = ''] = existsSync(guidelines)
-		? readText(guidelines).split(/\r?\n\r?\n/v, 2)
-		: [];
+	const first = existsSync(guidelines) ? readGuidelines(readText(guidelines)).description : '';
 	const description = componentComment.exec(readText(component))?.groups?.text ?? '';
 	return [
 		...(existsSync(path.join(folder, `${name}.stories.svelte`))

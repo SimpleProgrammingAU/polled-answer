@@ -1,6 +1,8 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: LicenseRef-Polled-Answer-Website
 
+import { readGuidelines } from '../../../scripts/lib/guidelines.ts';
+
 const readmes = import.meta.glob<string>('../components/*/README.md', {
 	query: '?raw',
 	import: 'default',
@@ -14,6 +16,5 @@ Finds the guidelines to show on a component's page: its README.md, without the t
 */
 export function guidelinesFor(title: string): string {
 	const name = title.split('/').at(-1) ?? '';
-	const readme = readmes[`../components/${name}/README.md`] ?? '';
-	return readme.split('\n\n').slice(2).join('\n\n');
+	return readGuidelines(readmes[`../components/${name}/README.md`] ?? '').rest;
 }
