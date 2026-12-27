@@ -1,4 +1,4 @@
-<!-- @dsCard group="Counting" height=1470 -->
+<!-- @dsCard group="Counting" height=1480 -->
 <!doctype html>
 <html lang="en-AU">
 	<head>
@@ -12,24 +12,28 @@
 		<main class="pa-example">
 			<section class="pa-stack">
 				<h2 class="pa-heading">Five results from the same 55 ballots</h2>
-				<fieldset>
-					<legend class="pa-label">Follow an option through every result</legend>
-					<div class="pa-choices">
-						<label class="pa-choice"
-							><input class="pa-dot" type="radio" name="follow" />None</label
-						><label class="pa-choice"
-							><input class="pa-dot" type="radio" name="follow" />Platypus</label
-						><label class="pa-choice"
-							><input class="pa-dot" type="radio" name="follow" />Wombat</label
-						><label class="pa-choice"
-							><input class="pa-dot" type="radio" name="follow" />Kookaburra</label
-						><label class="pa-choice"
-							><input class="pa-dot" type="radio" name="follow" />Echidna</label
-						><label class="pa-choice"
-							><input class="pa-dot" type="radio" name="follow" checked />Galah</label
+				<div class="pa-field">
+					<label class="pa-label" for="follow"
+						>Follow an option through every result</label
+					>
+					<div class="pa-select">
+						<select id="follow">
+							<option>None</option>
+							<option>Platypus</option>
+							<option>Wombat</option>
+							<option>Kookaburra</option>
+							<option>Echidna</option>
+							<option selected>Galah</option></select
+						><svg
+							class="pa-icon"
+							data-icon="chevron-down"
+							viewBox="0 0 24 24"
+							aria-hidden="true"
 						>
+							<path d="m6 9 6 6 6-6" />
+						</svg>
 					</div>
-				</fieldset>
+				</div>
 				<div class="pa-results">
 					<article class="pa-panel pa-result">
 						<h3 class="pa-subheading">Borda</h3>
