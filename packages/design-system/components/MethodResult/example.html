@@ -1,0 +1,94 @@
+<!-- @dsCard group="Counting" height=850 -->
+<!doctype html>
+<html lang="en-AU">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>MethodResult</title>
+		<link rel="stylesheet" href="../../tokens.css" />
+		<link rel="stylesheet" href="../../components.css" />
+	</head>
+	<body class="pa-page">
+		<main class="pa-example">
+			<div class="pa-results">
+				<article class="pa-panel pa-result">
+					<h2 class="pa-subheading">Instant-runoff</h2>
+					<div class="pa-elected">
+						<span class="pa-state">Elected</span
+						><span class="pa-option">Kookaburra</span>
+					</div>
+					<div>
+						<p class="pa-small">Not elected, in the poll’s order</p>
+						<ul class="pa-others">
+							<li><span class="pa-option">Platypus</span></li>
+							<li><span class="pa-option">Wombat</span></li>
+							<li><span class="pa-option">Echidna</span></li>
+							<li>
+								<span class="pa-option pa-option-followed"
+									>Galah<span class="pa-hidden"> (following)</span></span
+								>
+							</li>
+						</ul>
+					</div>
+					<a class="pa-link pa-link-alone" href="#">How instant-runoff counted them</a>
+				</article>
+				<article class="pa-panel pa-result">
+					<h2 class="pa-subheading">Australian Senate STV, 2 seats</h2>
+					<div class="pa-elected">
+						<span class="pa-state">Elected</span>
+						<ol>
+							<li><span class="pa-option">Kookaburra</span></li>
+							<li><span class="pa-option">Platypus</span></li>
+						</ol>
+						<p class="pa-small">In the order they were elected</p>
+					</div>
+					<p>
+						Platypus and Wombat tied for the last seat, and the lot order put Platypus
+						first.
+					</p>
+					<div>
+						<p class="pa-small">Not elected, in the poll’s order</p>
+						<ul class="pa-others">
+							<li><span class="pa-option">Wombat</span></li>
+							<li><span class="pa-option">Echidna</span></li>
+							<li>
+								<span class="pa-option pa-option-followed"
+									>Galah<span class="pa-hidden"> (following)</span></span
+								>
+							</li>
+						</ul>
+					</div>
+					<a class="pa-link pa-link-alone" href="#"
+						>How Australian Senate STV counted them</a
+					>
+				</article>
+				<article class="pa-panel pa-result">
+					<h2 class="pa-subheading">Schulze</h2>
+					<div class="pa-notice pa-notice-error">
+						<svg
+							class="pa-icon"
+							data-icon="triangle-alert"
+							viewBox="0 0 24 24"
+							aria-hidden="true"
+						>
+							<path
+								d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+							/>
+							<path d="M12 9v4" />
+							<path d="M12 17h.01" />
+						</svg>
+						<div>
+							<p>
+								<strong>This count didn’t finish.</strong> The server took too long
+								to answer. The other results aren’t affected.
+							</p>
+						</div>
+					</div>
+					<button class="pa-button pa-button-quiet" type="button">
+						Try Schulze again
+					</button>
+				</article>
+			</div>
+		</main>
+	</body>
+</html>

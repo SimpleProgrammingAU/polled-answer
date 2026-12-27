@@ -1,0 +1,1044 @@
+/* Copyright 2026 Sam Janda
+SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
+
+/* Every component of Polled Answer's pages. It takes each colour, size and font from tokens.css, which is written from tokens.json, and never names one itself: `pnpm check:design-system` says so. Each class has a component in components/ that shows it and says how to use it. */
+
+/* Page */
+
+:root,
+[data-theme='light'] {
+	color-scheme: light;
+}
+
+[data-theme='dark'] {
+	color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme]) {
+		color-scheme: dark;
+	}
+}
+
+.pa-page {
+	margin: 0;
+	background: var(--ground);
+	color: var(--ink);
+	font-family: var(--font-sans);
+	font-size: var(--body-size);
+	font-weight: var(--body-weight);
+	line-height: var(--body-line);
+	font-variant-numeric: tabular-nums;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+.pa-page *,
+.pa-page *::before,
+.pa-page *::after {
+	box-sizing: border-box;
+}
+
+.pa-page :is(h1, h2, h3, h4, p, ul, ol, dl, dd, fieldset, legend, table, button, input, select) {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+}
+
+.pa-page :is(ul, ol) {
+	list-style: none;
+}
+
+.pa-page :is(strong, b) {
+	font-weight: var(--label-weight);
+}
+
+.pa-page fieldset {
+	min-width: 0;
+}
+
+/* An outline is drawn in forced colours as well, where a shadow isn't. */
+.pa-page :focus-visible {
+	outline: var(--line-focus) solid var(--focus);
+	outline-offset: var(--line-focus);
+}
+
+/* Read out by a screen reader, and not shown. */
+.pa-page .pa-hidden {
+	position: absolute;
+	width: var(--line-thin);
+	height: var(--line-thin);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Layout */
+
+.pa-page .pa-wrap {
+	position: relative;
+	max-width: var(--page-width);
+	margin-inline: auto;
+	padding-inline: var(--space-5);
+}
+
+.pa-page .pa-section {
+	padding-block: var(--space-9);
+}
+
+.pa-page .pa-section + .pa-section {
+	padding-top: 0;
+}
+
+.pa-page .pa-section + .pa-section > .pa-wrap {
+	padding-top: var(--space-9);
+}
+
+/* The divider lines up with the text, so that only the header's and the footer's lines cross the page. */
+.pa-page .pa-section + .pa-section > .pa-wrap::before {
+	position: absolute;
+	inset: 0 var(--space-5) auto;
+	border-top: var(--line) solid var(--rule);
+	content: '';
+}
+
+.pa-page .pa-divided {
+	padding-top: var(--space-6);
+	border-top: var(--line) solid var(--rule);
+}
+
+.pa-page .pa-stack {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6);
+}
+
+.pa-page .pa-columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-6);
+}
+
+.pa-page .pa-panel {
+	padding: var(--space-5) var(--space-6);
+	border: var(--line) solid var(--rule);
+	border-radius: var(--radius);
+	background: var(--ground);
+}
+
+.pa-page .pa-title {
+	max-width: 21ch;
+	font-size: var(--title-narrow-size);
+	font-weight: var(--title-narrow-weight);
+	line-height: var(--title-narrow-line);
+	letter-spacing: var(--title-narrow-tracking);
+	overflow-wrap: break-word;
+	text-wrap: balance;
+}
+
+.pa-page .pa-mark {
+	margin-inline: -0.08em;
+	padding-inline: 0.08em;
+	background: linear-gradient(var(--mark), var(--mark)) 0 72% / 100% 62% no-repeat;
+	color: inherit;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+
+.pa-page .pa-heading {
+	font-size: var(--heading-narrow-size);
+	font-weight: var(--heading-narrow-weight);
+	line-height: var(--heading-narrow-line);
+	letter-spacing: var(--heading-narrow-tracking);
+	overflow-wrap: break-word;
+	text-wrap: balance;
+}
+
+.pa-page .pa-subheading {
+	font-size: var(--subheading-size);
+	font-weight: var(--subheading-weight);
+	line-height: var(--subheading-line);
+	letter-spacing: var(--subheading-tracking);
+	overflow-wrap: break-word;
+	text-wrap: balance;
+}
+
+.pa-page .pa-lede {
+	max-width: var(--measure);
+	font-size: var(--lede-narrow-size);
+	font-weight: var(--lede-narrow-weight);
+	line-height: var(--lede-narrow-line);
+	text-wrap: pretty;
+}
+
+.pa-page .pa-text {
+	max-width: var(--measure);
+	text-wrap: pretty;
+}
+
+.pa-page .pa-small {
+	color: var(--ink-soft);
+	font-size: var(--small-size);
+	font-weight: var(--small-weight);
+	line-height: var(--small-line);
+}
+
+.pa-page .pa-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+}
+
+/* Logo, header and footer */
+
+.pa-page .pa-logo {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-height: var(--target);
+	color: var(--ink);
+	font-size: var(--site-name-size);
+	font-weight: var(--site-name-weight);
+	line-height: var(--site-name-line);
+	letter-spacing: var(--site-name-tracking);
+	text-decoration: none;
+}
+
+.pa-page .pa-logo-mark {
+	flex: none;
+	width: var(--logo);
+	height: var(--logo);
+	border: var(--line) dashed var(--ink);
+	border-radius: var(--radius);
+}
+
+.pa-page .pa-header {
+	border-bottom: var(--line) solid var(--rule);
+}
+
+.pa-page .pa-header-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-6);
+	padding-block: var(--space-3);
+}
+
+.pa-page .pa-nav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-6);
+}
+
+.pa-page .pa-nav a {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--target);
+	color: var(--ink);
+	font-weight: var(--option-weight);
+	text-decoration: none;
+}
+
+.pa-page .pa-nav a:hover {
+	text-decoration: underline;
+	text-decoration-thickness: var(--line);
+	text-underline-offset: 0.3em;
+}
+
+.pa-page .pa-nav a[aria-current] {
+	background: linear-gradient(var(--mark), var(--mark)) 0 70% / 100% 45% no-repeat;
+}
+
+.pa-page .pa-footer {
+	padding-block: var(--space-6) var(--space-9);
+	border-top: var(--line) solid var(--rule);
+}
+
+.pa-page .pa-footer-row {
+	display: grid;
+	gap: var(--space-6);
+}
+
+.pa-page .pa-segments {
+	display: inline-flex;
+	flex-wrap: wrap;
+	border: var(--line) solid var(--outline);
+	border-radius: var(--radius);
+	background: var(--field);
+}
+
+.pa-page .pa-segments label {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: var(--target);
+	padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+	font-weight: var(--option-weight);
+	cursor: pointer;
+}
+
+.pa-page .pa-segments label:has(:checked) {
+	background: var(--mark);
+}
+
+/* Icon, link and button */
+
+.pa-page .pa-icon {
+	flex: none;
+	width: var(--icon);
+	height: var(--icon);
+	fill: none;
+	stroke: currentColor;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-width: 2.4;
+}
+
+.pa-page .pa-link {
+	color: var(--brand);
+	overflow-wrap: break-word;
+	text-decoration: underline;
+	text-decoration-thickness: var(--line);
+	text-underline-offset: 0.18em;
+}
+
+.pa-page .pa-link:hover {
+	color: var(--ink);
+}
+
+/* A link on a line of its own, which is a target of its own. */
+.pa-page .pa-link-alone {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--target);
+}
+
+.pa-page .pa-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--control);
+	padding: var(--space-2) var(--space-6);
+	border: var(--line) solid var(--brand);
+	border-radius: var(--radius);
+	background: var(--brand);
+	color: var(--on-brand);
+	font-size: var(--label-size);
+	font-weight: var(--label-weight);
+	line-height: var(--subheading-line);
+	text-align: center;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+/* A margin rather than a gap, which hidden words would add a second one to. */
+.pa-page .pa-button > .pa-icon:not(:only-child) {
+	margin-inline-end: var(--space-2);
+}
+
+.pa-page .pa-button:hover {
+	border-color: var(--ink);
+	background: var(--ink);
+	color: var(--ground);
+}
+
+.pa-page .pa-button-quiet {
+	background: transparent;
+	color: var(--brand);
+}
+
+.pa-page .pa-button-quiet:hover {
+	background: var(--mark);
+	color: var(--ink);
+}
+
+/* A button in a row of them, such as beside an option, with one word or an icon. */
+.pa-page .pa-button-small {
+	min-width: var(--target);
+	min-height: var(--target);
+	padding: 0 var(--space-3);
+	border-color: var(--outline);
+	color: var(--ink);
+}
+
+.pa-page .pa-button-small:has(> .pa-icon:only-child) {
+	padding: 0;
+}
+
+/* Fields */
+
+.pa-page .pa-field {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--space-2);
+}
+
+.pa-page .pa-label {
+	font-size: var(--label-size);
+	font-weight: var(--label-weight);
+	line-height: var(--label-line);
+}
+
+.pa-page .pa-hint {
+	max-width: var(--measure);
+	color: var(--ink-soft);
+	font-size: var(--small-size);
+	font-weight: var(--small-weight);
+	line-height: var(--small-line);
+}
+
+.pa-page .pa-input {
+	width: 100%;
+	max-width: 30em;
+	min-height: var(--control);
+	padding: var(--space-2) var(--space-4);
+	border: var(--line) solid var(--outline);
+	border-radius: var(--radius);
+	background: var(--field);
+}
+
+.pa-page .pa-input-number {
+	max-width: 7em;
+}
+
+.pa-page .pa-select {
+	position: relative;
+	width: 100%;
+	max-width: 30em;
+}
+
+.pa-page .pa-select select {
+	width: 100%;
+	min-height: var(--control);
+	padding: var(--space-2) var(--space-10) var(--space-2) var(--space-4);
+	border: var(--line) solid var(--outline);
+	border-radius: var(--radius);
+	background: var(--field);
+	text-overflow: ellipsis;
+	appearance: none;
+	cursor: pointer;
+}
+
+.pa-page .pa-select .pa-icon {
+	position: absolute;
+	inset: 0 var(--space-3) 0 auto;
+	margin-block: auto;
+	pointer-events: none;
+}
+
+.pa-page :is(.pa-input, .pa-select select):hover {
+	border-color: var(--ink);
+}
+
+.pa-page :is(.pa-input, .pa-select select, .pa-box)[aria-invalid='true'] {
+	border: var(--line-error) solid var(--error);
+	background: var(--error-ground);
+}
+
+.pa-page .pa-field-error {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-2);
+	color: var(--error);
+	font-size: var(--small-size);
+	font-weight: var(--state-weight);
+	line-height: var(--small-line);
+}
+
+/* A group of choices has its name in a legend, which takes no gap from what it's in. */
+.pa-page legend.pa-label {
+	margin-bottom: var(--space-2);
+}
+
+/* Radio buttons and checkboxes */
+
+.pa-page .pa-dot {
+	display: inline-grid;
+	flex: none;
+	place-content: center;
+	width: var(--dot);
+	height: var(--dot);
+	border: var(--line) solid var(--outline);
+	background: var(--field);
+	appearance: none;
+	cursor: pointer;
+}
+
+.pa-page .pa-dot[type='radio'] {
+	border-radius: var(--radius-round);
+}
+
+.pa-page .pa-dot[type='radio']:checked {
+	border: calc(var(--dot) * 0.3) solid var(--brand);
+}
+
+.pa-page .pa-dot[type='checkbox'] {
+	border-radius: var(--radius);
+}
+
+.pa-page .pa-dot[type='checkbox']:checked {
+	border-color: var(--brand);
+	background: var(--brand);
+}
+
+.pa-page .pa-dot[type='checkbox']:checked::before {
+	width: calc(var(--dot) * 0.3);
+	height: calc(var(--dot) * 0.55);
+	border: solid var(--on-brand);
+	border-width: 0 var(--line-focus) var(--line-focus) 0;
+	transform: translateY(-12%) rotate(45deg);
+	content: '';
+}
+
+.pa-page .pa-choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+}
+
+.pa-page .pa-choice {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: var(--target);
+	max-width: 100%;
+	padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+	border: var(--line) solid var(--outline);
+	border-radius: var(--radius);
+	background: var(--field);
+	font-weight: var(--option-weight);
+	line-height: var(--option-line);
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+
+.pa-page .pa-choice:hover {
+	border-color: var(--ink);
+}
+
+.pa-page .pa-choice:has(:checked) {
+	border-color: var(--brand);
+	background: var(--mark);
+}
+
+/* The ring goes around the whole choice, since all of it can be pressed. */
+.pa-page :is(.pa-choice, .pa-segments label, .pa-ballot-row, .pa-cell):has(input:focus-visible) {
+	outline: var(--line-focus) solid var(--focus);
+	outline-offset: var(--line-focus);
+}
+
+.pa-page :is(.pa-choice, .pa-segments label, .pa-ballot-row, .pa-cell) > input:focus-visible {
+	outline: none;
+}
+
+/* Messages */
+
+.pa-page .pa-notice {
+	display: grid;
+	grid-template-columns: var(--icon) minmax(0, 1fr);
+	gap: var(--space-3);
+	padding: var(--space-4) var(--space-5);
+	border: var(--line) solid var(--rule);
+	border-radius: var(--radius);
+	background: var(--quiet);
+	overflow-wrap: break-word;
+}
+
+.pa-page .pa-notice-warning {
+	border-color: var(--warning);
+	background: var(--warning-ground);
+}
+
+.pa-page .pa-notice-warning > .pa-icon,
+.pa-page .pa-notice-warning .pa-subheading {
+	color: var(--warning);
+}
+
+.pa-page .pa-notice-error {
+	border-color: var(--error);
+	background: var(--error-ground);
+}
+
+.pa-page .pa-notice-error > .pa-icon,
+.pa-page .pa-notice-error .pa-subheading {
+	color: var(--error);
+}
+
+.pa-page .pa-notice-links {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+}
+
+.pa-page .pa-counting {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+
+.pa-page .pa-counting-bar {
+	position: relative;
+	height: var(--space-3);
+	overflow: hidden;
+	border: var(--line) solid var(--ink);
+	border-radius: var(--radius);
+}
+
+.pa-page .pa-counting-bar::before {
+	position: absolute;
+	inset: 0 60% 0 0;
+	background: var(--brand);
+	animation: pa-counting 1.6s ease-in-out infinite alternate;
+	content: '';
+}
+
+@keyframes pa-counting {
+	to {
+		inset: 0 0 0 60%;
+	}
+}
+
+/* Ballots */
+
+.pa-page .pa-ballot {
+	padding-inline: var(--space-5);
+	border: var(--line) solid var(--rule);
+	border-radius: var(--radius);
+}
+
+.pa-page .pa-ballot > * + * {
+	border-top: var(--line-thin) solid var(--hairline);
+}
+
+.pa-page .pa-option-name {
+	min-width: 0;
+	font-size: var(--option-size);
+	font-weight: var(--option-weight);
+	line-height: var(--option-line);
+	overflow-wrap: anywhere;
+}
+
+.pa-page .pa-ballot-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	min-height: var(--control);
+	padding-block: var(--space-4);
+	cursor: pointer;
+}
+
+.pa-page .pa-ballot-row:has(:checked) {
+	margin-inline: calc(var(--space-5) * -1);
+	padding-inline: var(--space-5);
+	background: var(--mark);
+}
+
+.pa-page .pa-box-row {
+	display: grid;
+	grid-template-columns: var(--box) minmax(0, 1fr);
+	align-items: center;
+	gap: var(--space-1) var(--space-4);
+	padding-block: var(--space-3);
+}
+
+.pa-page .pa-box {
+	width: var(--box);
+	height: var(--box);
+	border: var(--line) solid var(--outline);
+	border-radius: var(--radius);
+	background: var(--field);
+	font-size: var(--number-size);
+	font-weight: var(--number-weight);
+	line-height: var(--number-line);
+	text-align: center;
+}
+
+.pa-page .pa-box:hover {
+	border-color: var(--ink);
+}
+
+.pa-page .pa-box:not(:placeholder-shown):not([aria-invalid='true']) {
+	border-color: var(--brand);
+	background: var(--mark);
+}
+
+.pa-page .pa-box-row .pa-field-error {
+	grid-column: 2;
+}
+
+.pa-page .pa-order-row {
+	display: grid;
+	grid-template-columns: minmax(1.5em, auto) minmax(0, 1fr);
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
+	min-height: var(--control);
+	padding-block: var(--space-3);
+}
+
+.pa-page .pa-order-row .pa-actions {
+	grid-column: 2;
+	gap: var(--space-1);
+}
+
+.pa-page .pa-order-number {
+	font-size: var(--number-size);
+	font-weight: var(--number-weight);
+	line-height: var(--number-line);
+}
+
+/* The name's row is as tall as the button that clears a mark, so a row is the same height with a mark or without. */
+.pa-page .pa-grid-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-auto-rows: minmax(var(--target), auto);
+	align-items: center;
+	gap: var(--space-1) var(--space-3);
+	padding-block: var(--space-2);
+}
+
+.pa-page .pa-cells {
+	display: flex;
+	flex-wrap: wrap;
+	grid-row: 2;
+	grid-column: 1 / -1;
+	gap: var(--space-1);
+}
+
+.pa-page .pa-cell {
+	position: relative;
+	display: inline-grid;
+	place-content: center;
+	min-width: var(--target);
+	height: var(--target);
+	border: var(--line) solid var(--outline);
+	border-radius: var(--radius);
+	background: var(--field);
+	font-weight: var(--option-weight);
+	cursor: pointer;
+}
+
+/* A cell that holds a word, such as a grade. */
+.pa-page .pa-cell-word {
+	padding-inline: var(--space-3);
+}
+
+.pa-page .pa-cell > input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	appearance: none;
+	cursor: pointer;
+}
+
+.pa-page .pa-cell:hover {
+	border-color: var(--ink);
+}
+
+.pa-page .pa-cell:has(:checked) {
+	border-color: var(--brand);
+	background: var(--mark);
+	box-shadow: inset 0 0 0 var(--line) var(--brand);
+}
+
+.pa-page .pa-group {
+	display: grid;
+	gap: var(--space-1) var(--space-4);
+	padding-block: var(--space-3);
+}
+
+.pa-page .pa-ranks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-4);
+}
+
+.pa-page .pa-ranks li {
+	display: flex;
+	min-width: 0;
+	gap: var(--space-2);
+	overflow-wrap: anywhere;
+}
+
+.pa-page .pa-rank {
+	color: var(--ink-soft);
+}
+
+/* Counting */
+
+/* Its border is always there, so following an option moves nothing. */
+.pa-page .pa-option {
+	display: inline-block;
+	max-width: 100%;
+	padding: var(--space-1) var(--space-2);
+	border: var(--line) solid transparent;
+	border-radius: var(--radius);
+	overflow-wrap: anywhere;
+}
+
+.pa-page .pa-option-followed {
+	border-color: var(--brand);
+	background: var(--mark);
+}
+
+.pa-page .pa-results {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(var(--card-width), 100%), 1fr));
+	gap: var(--space-5);
+}
+
+.pa-page .pa-result {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+}
+
+.pa-page .pa-result > .pa-link-alone {
+	align-self: flex-start;
+	margin-top: auto;
+}
+
+.pa-page .pa-elected {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-2) calc(var(--space-3) + var(--space-2) + var(--line));
+	padding-bottom: var(--space-4);
+	border-bottom: var(--line-thin) solid var(--hairline);
+}
+
+.pa-page .pa-elected .pa-small {
+	flex-basis: 100%;
+}
+
+.pa-page .pa-elected ol {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.pa-page .pa-elected .pa-option {
+	font-size: var(--elected-size);
+	font-weight: var(--elected-weight);
+	line-height: var(--elected-line);
+}
+
+.pa-page .pa-state {
+	display: inline-block;
+	padding: var(--space-1) var(--space-2);
+	border-radius: var(--radius-small);
+	background: var(--ink);
+	color: var(--ground);
+	font-size: var(--state-size);
+	font-weight: var(--state-weight);
+	line-height: var(--state-line);
+}
+
+/* An option's name lines up with the text around it, and its box stands out from there when it's followed. */
+.pa-page :is(.pa-others, .pa-elected > .pa-option, .pa-elected > ol, .pa-table th > .pa-option) {
+	margin-inline-start: calc((var(--space-2) + var(--line)) * -1);
+}
+
+/* It holds the hidden words in its cells too, which would otherwise widen the page. */
+.pa-page .pa-scroll {
+	position: relative;
+	overflow-x: auto;
+	border: var(--line) solid var(--rule);
+	border-radius: var(--radius);
+}
+
+.pa-page .pa-table {
+	width: 100%;
+	border-spacing: 0;
+	border-collapse: separate;
+	text-align: start;
+}
+
+.pa-page .pa-table-rounds {
+	min-width: var(--table-width);
+}
+
+.pa-page .pa-table caption {
+	padding: var(--space-3) var(--space-4);
+	font-size: var(--label-size);
+	font-weight: var(--label-weight);
+	line-height: var(--label-line);
+	text-align: start;
+}
+
+.pa-page .pa-table :is(th, td) {
+	padding: var(--space-3) var(--space-4);
+	border-bottom: var(--line-thin) solid var(--hairline);
+	text-align: start;
+	vertical-align: baseline;
+}
+
+.pa-page .pa-table thead th {
+	border-bottom: var(--line) solid var(--rule);
+	font-weight: var(--label-weight);
+}
+
+.pa-page .pa-table caption + thead th {
+	border-top: var(--line-thin) solid var(--hairline);
+}
+
+.pa-page .pa-table tbody th {
+	min-width: 9em;
+	font-weight: var(--option-weight);
+}
+
+.pa-page .pa-table tbody tr:last-child > * {
+	border-bottom: 0;
+}
+
+.pa-page .pa-table .pa-number {
+	text-align: end;
+}
+
+.pa-page .pa-how {
+	display: block;
+	font-size: var(--state-size);
+	font-weight: var(--state-weight);
+	line-height: var(--state-line);
+}
+
+/* Wide screens. The width is in em, so that larger text gets the narrow layout sooner. */
+
+@media (min-width: 50em) {
+	.pa-page .pa-wrap {
+		padding-inline: var(--space-10);
+	}
+
+	.pa-page .pa-section {
+		padding-block: var(--space-13);
+	}
+
+	.pa-page .pa-section:first-child {
+		padding-top: var(--space-18);
+	}
+
+	.pa-page .pa-section + .pa-section > .pa-wrap {
+		padding-top: var(--space-13);
+	}
+
+	.pa-page .pa-section + .pa-section > .pa-wrap::before {
+		inset-inline: var(--space-10);
+	}
+
+	.pa-page .pa-columns {
+		grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+		align-items: start;
+		gap: var(--space-10);
+	}
+
+	.pa-page .pa-title {
+		font-size: var(--title-size);
+		font-weight: var(--title-weight);
+		line-height: var(--title-line);
+		letter-spacing: var(--title-tracking);
+	}
+
+	.pa-page .pa-heading {
+		font-size: var(--heading-size);
+		font-weight: var(--heading-weight);
+		line-height: var(--heading-line);
+		letter-spacing: var(--heading-tracking);
+	}
+
+	.pa-page .pa-lede {
+		font-size: var(--lede-size);
+		font-weight: var(--lede-weight);
+		line-height: var(--lede-line);
+	}
+
+	.pa-page .pa-footer-row {
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
+	}
+
+	.pa-page .pa-group {
+		grid-template-columns: 6em minmax(0, 1fr);
+	}
+
+	.pa-page .pa-order-row {
+		grid-template-columns: minmax(1.5em, auto) minmax(0, 1fr) auto;
+	}
+
+	.pa-page .pa-order-row .pa-actions {
+		grid-column: auto;
+		flex-wrap: nowrap;
+		gap: var(--space-2);
+	}
+
+	.pa-page .pa-grid-row {
+		grid-template-columns: minmax(0, 1fr) auto auto;
+	}
+
+	.pa-page .pa-cells {
+		grid-row: 1;
+		grid-column: 3;
+		gap: var(--space-2);
+	}
+}
+
+/* Someone who asks for less motion gets a bar that's still, beside the words that say what's happening. */
+@media (prefers-reduced-motion: reduce) {
+	.pa-page .pa-counting-bar::before {
+		animation: none;
+	}
+}
+
+/* A device's own high-contrast colours replace the grounds, so what's picked or marked needs a sign that isn't a fill. */
+@media (forced-colors: active) {
+	.pa-page .pa-dot {
+		appearance: auto;
+	}
+
+	.pa-page .pa-dot[type='checkbox']:checked::before {
+		content: none;
+	}
+
+	.pa-page .pa-nav a[aria-current] {
+		text-decoration: underline;
+		text-decoration-thickness: var(--line-error);
+	}
+
+	.pa-page .pa-option:not(.pa-option-followed) {
+		border-color: Canvas;
+	}
+
+	.pa-page
+		:is(
+			.pa-option-followed,
+			.pa-choice:has(:checked),
+			.pa-segments label:has(:checked),
+			.pa-ballot-row:has(:checked),
+			.pa-cell:has(:checked),
+			.pa-box:not(:placeholder-shown)
+		) {
+		outline: var(--line-focus) solid Highlight;
+		outline-offset: calc(var(--line-focus) * -1);
+	}
+
+	.pa-page .pa-state {
+		border: var(--line) solid CanvasText;
+	}
+
+	.pa-page .pa-counting-bar::before {
+		background: Highlight;
+	}
+}
+
+/* Only for the examples in components/, which need space around them. A page never uses it. */
+.pa-page .pa-example {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-6);
+	padding: var(--space-5);
+}

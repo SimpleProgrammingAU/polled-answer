@@ -30,7 +30,7 @@ pnpm install
 pnpm check
 ```
 
-`pnpm check` runs the type check, the dependency, changelog, method, schema and `@since` checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. The sections below set out the conventions they check.
+`pnpm check` runs the type check, the dependency, design system, changelog, method, schema and `@since` checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. The sections below set out the conventions they check.
 
 It needs the repository's tags, since it compares each released version's section of a [changelog](#changelogs) with the one its tag holds, and each package's [`@since` tags](#versions) with its last release. A clone of a fork may not have them, so fetch them from the repository itself:
 
@@ -237,7 +237,7 @@ The pre-commit hook lints only the files being committed, but renaming or deleti
 
 ## Spelling
 
-The repository is written in Australian English, and [cspell](https://cspell.org) checks its spelling: identifiers, comments and strings in code, Markdown with the code in it, JSON and YAML. `pnpm check:spelling` runs it, and so does `pnpm check`. The pre-commit hook runs it on the files being committed, and on every file when [`cspell.config.js`](cspell.config.js), [`cspell-words.txt`](cspell-words.txt) or `pnpm-lock.yaml` changes, since those change what cspell knows everywhere.
+The repository is written in Australian English, and [cspell](https://cspell.org) checks its spelling: identifiers, comments and strings in code, Markdown with the code in it, HTML, JSON and YAML. `pnpm check:spelling` runs it, and so does `pnpm check`. The pre-commit hook runs it on the files being committed, and on every file when [`cspell.config.js`](cspell.config.js), [`cspell-words.txt`](cspell-words.txt) or `pnpm-lock.yaml` changes, since those change what cspell knows everywhere.
 
 Only cspell's Australian English dictionary is on, so a US spelling in prose is an unknown word. Its dictionaries of code terms are on too, though, and they hold some US spellings. So the config's `flagWords` lists them: each word en-AU rejects whose Australian form, such as -ise for -ize or -our for -or, en-AU or the word list accepts. A dictionary update can add another, so add it to the list when one turns up. The spec fails on an entry no dictionary holds, because that word is already unknown.
 
@@ -378,6 +378,10 @@ On a server without a checkout, such as the production server, it runs in Docker
 Each voting method the engine counts counts a poll of 100,000 random ballots with 30 options in under 10 seconds, the slowest of three counts, in current Chromium and Firefox, and on a phone. Each ballot marks a random number of options in a random order, so almost no two are the same, and grouping identical ballots saves a count almost nothing: they're harder to count than a real poll's ballots. The random numbers start from the same value every time, so every measurement counts the same ballots ([`random-polls.ts`](packages/engine/performance/lib/random-polls.ts)).
 
 `pnpm performance:browser` builds the page that measures it and serves it, on your machine and to its network. Open the address it prints, `http://localhost:4173/`, or from a phone on the same network, the network address. The page's worker counts each poll, and the page shows each count's time and, at the target's size, whether the target is met. `?ballots=` and `?options=` change the polls' size, such as `?ballots=1000&options=5`. The server prints each line the page shows, so a phone's measurements reach the terminal. A firewall or a VPN on your machine can keep a phone from reaching it.
+
+## The design system
+
+The website's pages are built from [`packages/design-system`](packages/design-system/README.md), which says what's in it and how to change it. Its [brand book](packages/design-system/brand-book.md) has the rules that keep a page accessible, and stop it favouring an option or a voting method. `pnpm check:design-system` checks what a script can, and review checks the rest.
 
 ## Changelogs
 

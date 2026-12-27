@@ -1,0 +1,139 @@
+<!-- @dsCard group="Counting" height=1470 -->
+<!doctype html>
+<html lang="en-AU">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>Comparison</title>
+		<link rel="stylesheet" href="../../tokens.css" />
+		<link rel="stylesheet" href="../../components.css" />
+	</head>
+	<body class="pa-page">
+		<main class="pa-example">
+			<section class="pa-stack">
+				<h2 class="pa-heading">Five results from the same 55 ballots</h2>
+				<fieldset>
+					<legend class="pa-label">Follow an option through every result</legend>
+					<div class="pa-choices">
+						<label class="pa-choice"
+							><input class="pa-dot" type="radio" name="follow" />None</label
+						><label class="pa-choice"
+							><input class="pa-dot" type="radio" name="follow" />Platypus</label
+						><label class="pa-choice"
+							><input class="pa-dot" type="radio" name="follow" />Wombat</label
+						><label class="pa-choice"
+							><input class="pa-dot" type="radio" name="follow" />Kookaburra</label
+						><label class="pa-choice"
+							><input class="pa-dot" type="radio" name="follow" />Echidna</label
+						><label class="pa-choice"
+							><input class="pa-dot" type="radio" name="follow" checked />Galah</label
+						>
+					</div>
+				</fieldset>
+				<div class="pa-results">
+					<article class="pa-panel pa-result">
+						<h3 class="pa-subheading">Borda</h3>
+						<div class="pa-elected">
+							<span class="pa-state">Elected</span
+							><span class="pa-option">Echidna</span>
+						</div>
+						<div>
+							<p class="pa-small">Not elected, in the poll’s order</p>
+							<ul class="pa-others">
+								<li><span class="pa-option">Platypus</span></li>
+								<li><span class="pa-option">Wombat</span></li>
+								<li><span class="pa-option">Kookaburra</span></li>
+								<li>
+									<span class="pa-option pa-option-followed"
+										>Galah<span class="pa-hidden"> (following)</span></span
+									>
+								</li>
+							</ul>
+						</div>
+						<a class="pa-link pa-link-alone" href="#">How Borda counted them</a>
+					</article>
+					<article class="pa-panel pa-result">
+						<h3 class="pa-subheading">Copeland</h3>
+						<div class="pa-elected">
+							<span class="pa-state">Elected</span
+							><span class="pa-option pa-option-followed"
+								>Galah<span class="pa-hidden"> (following)</span></span
+							>
+						</div>
+						<div>
+							<p class="pa-small">Not elected, in the poll’s order</p>
+							<ul class="pa-others">
+								<li><span class="pa-option">Platypus</span></li>
+								<li><span class="pa-option">Wombat</span></li>
+								<li><span class="pa-option">Kookaburra</span></li>
+								<li><span class="pa-option">Echidna</span></li>
+							</ul>
+						</div>
+						<a class="pa-link pa-link-alone" href="#">How Copeland counted them</a>
+					</article>
+					<article class="pa-panel pa-result">
+						<h3 class="pa-subheading">Instant-runoff</h3>
+						<div class="pa-elected">
+							<span class="pa-state">Elected</span
+							><span class="pa-option">Kookaburra</span>
+						</div>
+						<div>
+							<p class="pa-small">Not elected, in the poll’s order</p>
+							<ul class="pa-others">
+								<li><span class="pa-option">Platypus</span></li>
+								<li><span class="pa-option">Wombat</span></li>
+								<li><span class="pa-option">Echidna</span></li>
+								<li>
+									<span class="pa-option pa-option-followed"
+										>Galah<span class="pa-hidden"> (following)</span></span
+									>
+								</li>
+							</ul>
+						</div>
+						<a class="pa-link pa-link-alone" href="#"
+							>How instant-runoff counted them</a
+						>
+					</article>
+					<article class="pa-panel pa-result">
+						<h3 class="pa-subheading">Ranked Pairs</h3>
+						<div class="pa-elected">
+							<span class="pa-state">Elected</span
+							><span class="pa-option pa-option-followed"
+								>Galah<span class="pa-hidden"> (following)</span></span
+							>
+						</div>
+						<div>
+							<p class="pa-small">Not elected, in the poll’s order</p>
+							<ul class="pa-others">
+								<li><span class="pa-option">Platypus</span></li>
+								<li><span class="pa-option">Wombat</span></li>
+								<li><span class="pa-option">Kookaburra</span></li>
+								<li><span class="pa-option">Echidna</span></li>
+							</ul>
+						</div>
+						<a class="pa-link pa-link-alone" href="#">How Ranked Pairs counted them</a>
+					</article>
+					<article class="pa-panel pa-result">
+						<h3 class="pa-subheading">Schulze</h3>
+						<div class="pa-elected">
+							<span class="pa-state">Elected</span
+							><span class="pa-option pa-option-followed"
+								>Galah<span class="pa-hidden"> (following)</span></span
+							>
+						</div>
+						<div>
+							<p class="pa-small">Not elected, in the poll’s order</p>
+							<ul class="pa-others">
+								<li><span class="pa-option">Platypus</span></li>
+								<li><span class="pa-option">Wombat</span></li>
+								<li><span class="pa-option">Kookaburra</span></li>
+								<li><span class="pa-option">Echidna</span></li>
+							</ul>
+						</div>
+						<a class="pa-link pa-link-alone" href="#">How Schulze counted them</a>
+					</article>
+				</div>
+			</section>
+		</main>
+	</body>
+</html>

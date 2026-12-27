@@ -21,6 +21,7 @@ canonicalisation
 canonicalised
 CBOR
 Certbot
+checkboxes
 Cobley
 commonmark
 Conitzer
@@ -36,9 +37,12 @@ explainers
 Faliszewski
 Felsenthal
 Govan
+greyscale
 Haris
 Hemaspaandra
 homomorphic
+hyperlegible
+Hyperlegible
 ianvs
 initialiser
 IPFS
@@ -52,6 +56,7 @@ Jörg
 Lackner
 Laguë
 Laraki
+lede
 lefthook
 Llull
 Machover
@@ -70,6 +75,8 @@ multiwinner
 Nicolaus
 nvmrc
 Oeconomicus
+oklab
+oklch
 overvote
 overvotes
 Pacuit
@@ -118,6 +125,7 @@ unscored
 unstub
 untriaged
 VVSG
+Wadawurrung
 Walther
 Warshall
 wayfinder

@@ -4,7 +4,7 @@
 // Spell-checks code, docs and config in Australian English (CONTRIBUTING.md, "Spelling"), for `pnpm check:spelling` and the pre-commit hook.
 
 // The files it checks, by extension.
-const checked = '{js,mjs,cjs,ts,mts,cts,md,json,yml,yaml}';
+const checked = '{js,mjs,cjs,ts,mts,cts,md,html,json,yml,yaml}';
 
 /** @type {import('cspell').CSpellUserSettings} */
 const config = {
@@ -133,6 +133,11 @@ const config = {
 	overrides: [
 		// The glossary's `_Avoid_:` lines name words not to use, US spellings among them.
 		{ filename: 'GLOSSARY.md', ignoreRegExpList: [/^_Avoid_: .*$/gm] },
+		// claude.ai's Design System type names its list of colours in US English.
+		{
+			filename: ['packages/design-system/tokens.json', 'scripts/lib/design-system*.ts'],
+			ignoreWords: ['color'], // cspell:disable-line
+		},
 	],
 };
 
