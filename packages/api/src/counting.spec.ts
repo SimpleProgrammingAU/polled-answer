@@ -5,6 +5,7 @@
 
 import { count, InvalidBallotError, InvalidInputError } from '@polledanswer/engine';
 import type * as Engine from '@polledanswer/engine';
+import fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { countChances, countEach, countOnce, refusalOf } from './counting.ts';
@@ -113,7 +114,10 @@ describe('countEach', () => {
 	it("gives each count's result, or why a ballot is invalid under its rules", () => {
 		const rules = [schulze, instantRunoff, schulze];
 		const input = { rules, options, ballots: [...rankings, tie], lotOrder };
-		const counted = { method: 'schulze', attempt: { value: { elected: ['alice'] } } };
+		const counted = {
+			method: 'schulze',
+			attempt: { value: { result: { elected: ['alice'] } } },
+		};
 		const refused = {
 			method: 'instant-runoff',
 			specVersion: 1,
@@ -121,6 +125,34 @@ describe('countEach', () => {
 		};
 		expect(countEach(input)).toMatchObject({ value: [counted, refused, counted] });
 	});
+
+	it.each(Object.values(polls))(
+		'gives $rules.method the same result under any lot order, when it says that the lot order broke no tie',
+		({ rules, ballots }) => {
+			// Few enough ballots that ties are common, and each of them valid under the rules.
+			const drawn = fc.array(fc.constantFrom(...ballots), { minLength: 1, maxLength: 6 });
+			const anyOrder = fc.shuffledSubarray([...options], { minLength: options.length });
+			const seen = new Set<boolean>();
+			fc.assert(
+				fc.property(drawn, anyOrder, anyOrder, (some, one, other) => {
+					const valueUnder = (order: readonly string[]) => {
+						const input = { rules: [rules as Rules], options, ballots: some };
+						const attempt = countEach({ ...input, lotOrder: order });
+						const first = 'value' in attempt ? attempt.value[0]?.attempt : undefined;
+						return first !== undefined && 'value' in first ? first.value : undefined;
+					};
+					const value = valueUnder(one);
+					seen.add(value?.lotOrderBrokeTie ?? true);
+					expect(value).toBeDefined();
+					if (value?.lotOrderBrokeTie === false) {
+						expect(valueUnder(other)).toStrictEqual(value);
+					}
+				}),
+				{ numRuns: 300 },
+			);
+			expect(seen).toStrictEqual(new Set([true, false]));
+		},
+	);
 
 	it('refuses them all for a mistake in the rules, where those rules are in the request', () => {
 		const rules = [schulze, { ...schulze, specVersion: 2 }];

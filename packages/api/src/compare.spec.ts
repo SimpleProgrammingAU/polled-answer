@@ -54,6 +54,7 @@ interface Comparison {
 		readonly method: string;
 		readonly specVersion: number;
 		readonly result?: { readonly elected: readonly string[] };
+		readonly lotOrderBrokeTie?: boolean;
 		readonly error?: ErrorBody['error'];
 	}[];
 	readonly lotOrder: readonly string[];
@@ -104,13 +105,17 @@ describe('POST /v1/compare', () => {
 					url: '/v1/tally',
 					payload: { rules, options, ballots, lotOrder },
 				});
-				const { result, error } = tallied.json<{ result?: unknown; error?: unknown }>();
+				const { result, trace, error } = tallied.json<{
+					result?: unknown;
+					trace?: unknown;
+					error?: unknown;
+				}>();
 				const { method, specVersion } = rules;
-				alone.push({
-					method,
-					specVersion,
-					...(error === undefined ? { result } : { error }),
-				});
+				const counted = {
+					result,
+					lotOrderBrokeTie: JSON.stringify([trace]).includes('"settledBy":"lotOrder"'),
+				};
+				alone.push({ method, specVersion, ...(error === undefined ? counted : { error }) });
 			}
 			expect(counts).toStrictEqual(alone);
 		},
@@ -148,6 +153,31 @@ describe('POST /v1/compare', () => {
 				schulze: ['bob'],
 			});
 		}
+	});
+
+	it('says whether the lot order broke a tie in each count, whether or not that chose the winner', async () => {
+		// Every option beats one other and loses to one, so Copeland ties all three. Under instant-runoff, bob and carol tie to be eliminated, and alice wins either way.
+		const cycle = [
+			...times(4, ['alice', 'bob', 'carol']),
+			...times(3, ['bob', 'carol', 'alice']),
+			...times(2, ['carol', 'alice', 'bob']),
+		];
+		const tieForLast = [['alice'], ['alice'], ['bob', 'alice'], ['carol', 'alice']];
+		await using api = await testApp();
+		const brokeTie = async (rules: readonly SandboxRules[], ballots: unknown) => {
+			const response = await api.inject(comparing({ rules, ballots }));
+			const { counts } = response.json<Comparison>();
+			return counts.map((each) => [each.method, each.lotOrderBrokeTie]);
+		};
+		expect(await brokeTie([copeland, schulze, instantRunoff], cycle)).toStrictEqual([
+			['copeland', true],
+			['schulze', false],
+			['instant-runoff', false],
+		]);
+		expect(await brokeTie([instantRunoff, schulze], tieForLast)).toStrictEqual([
+			['instant-runoff', true],
+			['schulze', false],
+		]);
 	});
 
 	it('draws one lot order for every count when the request gives none, and gives it', async () => {

@@ -100,11 +100,13 @@ describe('GET /v1/scenarios/{scenarioId}', () => {
 				comparison,
 			);
 			expect(compared.lotOrder).toEqual(comparison.lotOrder);
+			// Only Copeland leaves a scenario's winner to the lot order, in the Condorcet cycle.
 			expect(compared.counts).toEqual(
 				counts.map(({ elected, ...counted }) => {
 					return {
 						...counted,
 						result: expect.objectContaining({ elected }) as unknown,
+						lotOrderBrokeTie: id === 'condorcet-cycle' && counted.method === 'copeland',
 					};
 				}),
 			);
