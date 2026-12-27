@@ -447,9 +447,29 @@ describe('artifactFiles', () => {
 			'project/tokens.css',
 			'project/tokens.json',
 		]);
-		expect(files.get('project/components/bundle.css')).toBe(css);
 		expect(files.get('project/tokens.css')).toBe(await tokensStylesheet(tokens));
 		expect(files.get('project/fonts/a-font.woff2')).toEqual(Buffer.from('A font'));
+	});
+
+	it("adds what claude.ai's page leaves out of its examples to the components' stylesheet", async () => {
+		const files = artifactFiles(await designSystem());
+		expect(files.get('project/components/bundle.css')).toBe(`${css}
+/* claude.ai's page leaves two things out of its examples: the type, which is written here from tokens.json, and their ground. */
+
+:root {
+	--body-size: 1rem;
+	--body-line: 1.5;
+	--body-weight: 400;
+	--title-size: 2rem;
+	--title-line: 1;
+	--title-weight: 800;
+	--title-tracking: -0.02em;
+}
+
+.pa-page {
+	background: var(--ground) !important;
+}
+`);
 	});
 
 	it('leaves out what claude.ai adds: the titles, and the links to the stylesheets', async () => {

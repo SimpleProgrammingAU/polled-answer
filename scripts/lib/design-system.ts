@@ -152,6 +152,10 @@ function styleProperties({ name, ...style }: TextStyle): [string, string][] {
 	];
 }
 
+function typeProperties(tokens: Tokens): [string, string][] {
+	return textStyles(tokens).flatMap((style) => styleProperties(style));
+}
+
 function familyProperty([name, fonts]: [string, string]): [string, string] {
 	return [`font-${name}`, fonts.replaceAll('"', "'")];
 }
@@ -160,7 +164,7 @@ function familyProperty([name, fonts]: [string, string]): [string, string] {
 function plainProperties(tokens: Tokens): [string, string][] {
 	return [
 		...Object.entries(tokens.type.families).map((family) => familyProperty(family)),
-		...textStyles(tokens).flatMap((style) => styleProperties(style)),
+		...typeProperties(tokens),
 		...otherTokens(tokens).map(({ name, value }): [string, string] => [name, value]),
 	];
 }
@@ -532,6 +536,21 @@ export async function designSystemViolations(root: string): Promise<string[]> {
 	];
 }
 
+// claude.ai's page doesn't load tokens.css into its examples. It makes their properties from tokens.json itself, with none for the size, line height, weight or tracking of a text style. It also takes away the ground they're on, with an `!important` that only another one overrides.
+function forClaudePage(css: string, tokens: Tokens): string {
+	const type = typeProperties(tokens).map(([name, value]) => `\t--${name}: ${value};\n`);
+	return `${css}
+/* claude.ai's page leaves two things out of its examples: the type, which is written here from tokens.json, and their ground. */
+
+:root {
+${type.join('')}}
+
+.pa-page {
+\tbackground: var(--ground) !important;
+}
+`;
+}
+
 // claude.ai shows a page's title itself.
 function withoutTitle(markdown: string): string {
 	return markdown.replace(/^# .*(?:\r?\n)+/v, '');
@@ -550,13 +569,14 @@ const hasButton = files.has('project/components/Button/preview.html'); // true
 export function artifactFiles(root: string): Map<string, string | Buffer> {
 	const directory = path.join(root, designSystemDirectory);
 	const text = (...names: string[]): string => readText(path.join(directory, ...names));
+	const tokens = readTokens(root);
 	const files = new Map<string, string | Buffer>([
 		['project/README.md', withoutTitle(text('brand-book.md'))],
 		['project/tokens.json', text('tokens.json')],
 		['project/tokens.css', text('tokens.css')],
-		['project/components/bundle.css', text('components.css')],
+		['project/components/bundle.css', forClaudePage(text('components.css'), tokens)],
 	]);
-	for (const { file } of readTokens(root).type.fonts) {
+	for (const { file } of tokens.type.fonts) {
 		files.set(`project/${file}`, readFileSync(path.join(directory, file)));
 	}
 	for (const name of componentNames(directory)) {
@@ -568,7 +588,7 @@ export function artifactFiles(root: string): Map<string, string | Buffer> {
 		}
 		files.set(
 			`project/components/${name}/preview.html`,
-			// claude.ai adds the two stylesheets itself.
+			// claude.ai loads the components' stylesheet itself, and the tokens (`forClaudePage`).
 			text('components', name, 'example.html').replaceAll(
 				/^\s*<link rel="stylesheet" href="\.\.\/\.\.\/[^"]+" \/>\r?\n/gmv,
 				'',
