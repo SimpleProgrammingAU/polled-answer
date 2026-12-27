@@ -1,6 +1,6 @@
 # Runs `pnpm check` on each platform the tooling supports (CONTRIBUTING.md, "Supported platforms"), and
-# the container test and the generated polls' cross-checks on Linux (CONTRIBUTING.md, "Container test"
-# and "Cross-checks in CI").
+# the container test, the generated polls' cross-checks and the browser checks on Linux
+# (CONTRIBUTING.md, "Container test", "Cross-checks in CI" and "Browser checks").
 name: CI
 
 on:
@@ -174,3 +174,40 @@ jobs:
               exit 1
             fi
           done
+
+  # On Linux alone, since a page is the same files whatever built it.
+  website:
+    # main's ruleset requires this check by its name, as it does the check's.
+    name: Website
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The same commits as the check's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install pnpm
+        run: npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # Playwright fetches the version of Chromium that it was made for. A refusal that lasts fails
+      # this step rather than a check.
+      - name: Fetch Chromium
+        run: |
+          tries=1
+          until pnpm --filter @polledanswer/website exec playwright install --only-shell chromium; do
+            if [ "$tries" = 3 ]; then
+              echo "::error::Couldn't fetch Chromium in 3 tries. If this change didn't cause it, re-run the job."
+              exit 1
+            fi
+            tries=$((tries + 1))
+            sleep 30
+          done
+      - name: Browser checks
+        run: pnpm test:browser
