@@ -179,13 +179,6 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	text-wrap: pretty;
 }
 
-.pa-page .pa-small {
-	color: var(--ink-soft);
-	font-size: var(--small-size);
-	font-weight: var(--small-weight);
-	line-height: var(--small-line);
-}
-
 .pa-page .pa-actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -804,23 +797,8 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 }
 
 .pa-page .pa-elected {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: var(--space-2) calc(var(--space-3) + var(--space-2) + var(--line));
 	padding-bottom: var(--space-4);
 	border-bottom: var(--line-thin) solid var(--hairline);
-}
-
-.pa-page .pa-elected .pa-small {
-	flex-basis: 100%;
-}
-
-.pa-page .pa-elected ol {
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
-	max-width: 100%;
 }
 
 .pa-page .pa-elected .pa-option {
@@ -829,23 +807,15 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	line-height: var(--elected-line);
 }
 
+/* Words with no box around them, so that they don't look like a button. */
 .pa-page .pa-state {
-	display: inline-block;
-	padding: var(--space-1) var(--space-2);
-	border-radius: var(--radius-small);
-	background: var(--ink);
-	color: var(--ground);
 	font-size: var(--state-size);
 	font-weight: var(--state-weight);
 	line-height: var(--state-line);
 }
 
-/* An option that's out of the count. Its outline is inside, so the two labels are the same size. */
-.pa-page .pa-state-out {
-	outline: var(--line) solid var(--ink);
-	outline-offset: calc(var(--line) * -1);
-	background: transparent;
-	color: var(--ink);
+.pa-page .pa-result .pa-state {
+	margin-bottom: var(--space-2);
 }
 
 /* An option's name lines up with the text around it, and its box stands out from there when it's followed. */
@@ -924,8 +894,6 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 
 .pa-page .pa-table td > .pa-state {
 	display: block;
-	width: fit-content;
-	margin-top: var(--space-1);
 }
 
 /* The cell of the round that puts an option out of the count. */
@@ -1049,14 +1017,6 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 		) {
 		outline: var(--line-focus) solid Highlight;
 		outline-offset: calc(var(--line-focus) * -1);
-	}
-
-	.pa-page .pa-state {
-		border: var(--line) solid CanvasText;
-	}
-
-	.pa-page .pa-state-out {
-		outline: none;
 	}
 
 	.pa-page .pa-counting-bar::before {

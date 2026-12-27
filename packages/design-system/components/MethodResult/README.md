@@ -2,7 +2,8 @@
 
 One voting method's result, in a box.
 
-- **Elected options** come first, in the result's order, each with the word "Elected" in ink. The rest follow in the poll's order. When several are elected, the box says which order they're in.
+- **Elected options** come first, in the result's order, under the label "Elected". The rest follow under "Not elected, in the poll's order". When several are elected, their label says which order they're in.
+- **Labels** are bold words with no box or fill (`pa-state`), so that they don't look like a button.
 - **A tie** that the lot order broke is said in a sentence that names the options and what they tied for.
 - **A count that failed** keeps its place, and says that the others aren't affected.
 - The last line links to how the count went.
