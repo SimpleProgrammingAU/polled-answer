@@ -8,17 +8,17 @@ const licence = 'SPDX-License-Identifier: ';
 /** How a kind of file writes the header: what goes around its lines, which are comments. */
 interface Style {
 	/** What the copyright line starts with. */
-	readonly opening: string;
+	readonly beforeCopyright: string;
 	/** What the licence's line starts with. */
-	readonly second: string;
-	/** What ends the licence's line. */
-	readonly closing: string;
+	readonly beforeLicence: string;
+	/** What the licence's line ends with. */
+	readonly afterLicence: string;
 }
 
-const codeStyle: Style = { opening: '// ', second: '// ', closing: '' };
+const codeStyle: Style = { beforeCopyright: '// ', beforeLicence: '// ', afterLicence: '' };
 
 // A Svelte file is markup, so its header is an HTML comment.
-const svelteStyle: Style = { opening: '<!-- ', second: '', closing: ' -->' };
+const svelteStyle: Style = { beforeCopyright: '<!-- ', beforeLicence: '', afterLicence: ' -->' };
 
 const copyright = /^Copyright \d{4}(?:-\d{4})? Sam Janda$/v;
 
@@ -49,7 +49,7 @@ export function licenseHeader(year: number): Rule.RuleModule {
 		create: (context) => {
 			const identifier = String(context.options[0]);
 			const style = context.filename.endsWith('.svelte') ? svelteStyle : codeStyle;
-			const licenceLine = `${style.second}${licence}${identifier}${style.closing}`;
+			const licenceLine = `${style.beforeLicence}${licence}${identifier}${style.afterLicence}`;
 			return {
 				Program(node) {
 					// ESLint's lines end at CRLF too, so a file saved with Windows line endings isn't given a
@@ -57,8 +57,8 @@ export function licenseHeader(year: number): Rule.RuleModule {
 					const [first = '', second = ''] = context.sourceCode.lines;
 					if (
 						second === licenceLine &&
-						first.startsWith(style.opening) &&
-						copyright.test(first.slice(style.opening.length))
+						first.startsWith(style.beforeCopyright) &&
+						copyright.test(first.slice(style.beforeCopyright.length))
 					) {
 						return;
 					}
@@ -67,15 +67,15 @@ export function licenseHeader(year: number): Rule.RuleModule {
 						loc: { line: 1, column: 0 },
 						messageId: 'missing',
 						data: {
-							first: `${style.opening}Copyright <year> Sam Janda`,
+							first: `${style.beforeCopyright}Copyright <year> Sam Janda`,
 							second: licenceLine,
 						},
 						fix: (fixer) => {
-							return second.startsWith(style.second + licence)
+							return second.startsWith(style.beforeLicence + licence)
 								? []
 								: fixer.insertTextBeforeRange(
 										[0, 0],
-										`${style.opening}Copyright ${String(year)} Sam Janda\n${licenceLine}\n\n`,
+										`${style.beforeCopyright}Copyright ${String(year)} Sam Janda\n${licenceLine}\n\n`,
 									);
 						},
 					});
