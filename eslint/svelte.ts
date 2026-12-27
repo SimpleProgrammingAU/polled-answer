@@ -52,9 +52,9 @@ export const svelteConfigs: Linter.Config[] = defineConfig(
 		},
 	},
 	{
-		// A component is named as it's written in markup, and so is its folder. SvelteKit names a page's
-		// file, such as `+page.svelte`.
-		files: ['packages/design-system/**/*.svelte'],
+		// A component is named as it's written in markup, and so is its folder in the design system.
+		// SvelteKit names a page's file, such as `+page.svelte`.
+		files: ['packages/design-system/**/*.svelte', 'packages/website/src/parts/*.svelte'],
 		rules: {
 			'unicorn/filename-case': ['error', { case: 'pascalCase', checkDirectories: false }],
 		},
@@ -63,6 +63,11 @@ export const svelteConfigs: Linter.Config[] = defineConfig(
 		// What a browser gives the code it runs, such as `document`, which Node.js has none of.
 		files: [svelteFiles, codeIn('packages/design-system'), codeIn('packages/website')],
 		languageOptions: { globals: globals.browser },
+	},
+	{
+		// The website is at the root of its domain, so an address needs no base path put before it.
+		files: ['packages/website/**/*.svelte'],
+		rules: { 'svelte/no-navigation-without-resolve': 'off' },
 	},
 	{
 		// SvelteKit reads a page's options by these names.

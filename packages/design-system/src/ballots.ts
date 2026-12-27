@@ -111,7 +111,7 @@ Adds up the ballots in some groups.
 @returns How many ballots there are.
 @example
 ```ts
-ballotsIn([{ count: 2, ballot: 'Zoo' }, { count: 1, ballot: 'Museum' }]); // 3
+ballotsIn([{ count: 2 }, { count: 1 }]); // 3
 ```
 */
 export function ballotsIn(groups: readonly Pick<BallotGroup, 'count'>[]): number {

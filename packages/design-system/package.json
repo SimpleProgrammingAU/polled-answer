@@ -11,7 +11,7 @@
 	"exports": {
 		"./*.css": "./*.css",
 		"./*.svelte": "./components/*/*.svelte",
-		"./theme.ts": "./src/theme.ts"
+		"./*.ts": "./src/*.ts"
 	},
 	"scripts": {
 		"check": "svelte-check --fail-on-warnings",

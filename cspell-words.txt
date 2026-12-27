@@ -26,6 +26,7 @@ checkboxes
 Cobley
 commonmark
 Conitzer
+connectionrefused
 Containerfile
 COSE
 D'Hondt
@@ -55,6 +56,7 @@ Jeroen
 Jérôme
 jmateco
 Jörg
+labelledby
 Lackner
 Laguë
 Laraki
@@ -79,6 +81,7 @@ nvmrc
 Oeconomicus
 oklab
 oklch
+onmousedowncapture
 overvote
 overvotes
 Pacuit
@@ -91,6 +94,7 @@ preflib
 Procaccia
 Pukelsheim
 quicknet
+requestfinished
 revote
 revotes
 revoting

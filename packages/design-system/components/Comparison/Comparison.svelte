@@ -31,6 +31,8 @@ Several voting methods' results for the same ballots, side by side.
 		readonly heading: string;
 		/** The heading's `id`, by which a page moves the focus to it when the count finishes. */
 		readonly id: string;
+		/** The `id` of the heading over the ballots, when the page has more than one set of them. The results are named after both headings then, so that a screen reader can tell two sets' results apart. */
+		readonly ballotsId?: string;
 		/** Its heading's place in the page's outline. */
 		readonly level?: 2 | 3;
 		/** The results, in the order that the page says they're in. */
@@ -48,6 +50,7 @@ Several voting methods' results for the same ballots, side by side.
 	const {
 		heading,
 		id,
+		ballotsId,
 		level = 2,
 		results,
 		options,
@@ -57,7 +60,7 @@ Several voting methods' results for the same ballots, side by side.
 	}: Props = $props();
 </script>
 
-<section class="pa-stack" aria-labelledby={id}>
+<section class="pa-stack" aria-labelledby={ballotsId === undefined ? id : `${id} ${ballotsId}`}>
 	<svelte:element this={headingTag(level)} class="pa-heading" {id} tabindex="-1">
 		{heading}
 	</svelte:element>

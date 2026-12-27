@@ -312,6 +312,20 @@ describe('a Svelte component', () => {
 	});
 });
 
+describe('Comparison', () => {
+	it('is named after its ballots too, when the page has more than one set of them', () => {
+		const html = rendered(Comparison, {
+			heading: 'Results from these 55 ballots',
+			id: 'results',
+			ballotsId: 'ranked',
+			options: animals,
+			lotOrder: animals,
+			results: [],
+		});
+		expect(html).toContain('aria-labelledby="results ranked"');
+	});
+});
+
 describe('SiteHeader', () => {
 	it('has only the name when it has no links, as on a ballot', () => {
 		const html = rendered(SiteHeader, {});

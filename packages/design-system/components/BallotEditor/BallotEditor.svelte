@@ -38,7 +38,7 @@ Options and ballots for a visitor to fill in, with ballots that are exactly alik
 		readonly errors: ReadonlyMap<string, string>;
 		/** The most options and ballot groups there can be. */
 		readonly limits: { readonly options: Limit; readonly groups: Limit };
-		/** Runs when the visitor leaves an option's name, or a whole ballot group, with the `id` of each of its fields. A group is left as a whole because its numbers depend on each other. */
+		/** Runs when the visitor leaves an option's name, or a whole ballot group, with the `id` of each of its fields. When they leave by pressing something, it runs after the press, so what it adds to the page can't move what's pressed. A group is left as a whole because its numbers depend on each other. */
 		readonly onLeave?: (fields: readonly string[]) => void;
 	}
 
@@ -66,6 +66,28 @@ Options and ballots for a visitor to fill in, with ballots that are exactly alik
 		await focusOn(canRemoveMore && next !== undefined ? removeButton(next.field) : addButton);
 	}
 
+	// What the visitor leaves by pressing something waits until the press is over. An error that comes up during it would move the pressed button away, and nothing would happen.
+	let isPressing = false;
+	const left: (readonly string[])[] = [];
+
+	function leave(fields: readonly string[]): void {
+		if (isPressing) {
+			left.push(fields);
+		} else {
+			onLeave?.(fields);
+		}
+	}
+
+	function endPress(): void {
+		isPressing = false;
+		// The click comes straight after the button is let go.
+		setTimeout(() => {
+			for (const fields of left.splice(0)) {
+				onLeave?.(fields);
+			}
+		}, 0);
+	}
+
 	function leaveGroup(
 		{ currentTarget, relatedTarget }: FocusEvent,
 		fields: readonly string[],
@@ -75,7 +97,7 @@ Options and ballots for a visitor to fill in, with ballots that are exactly alik
 			relatedTarget instanceof Node &&
 			currentTarget.contains(relatedTarget);
 		if (!isInside) {
-			onLeave?.(fields);
+			leave(fields);
 		}
 	}
 
@@ -139,6 +161,14 @@ Options and ballots for a visitor to fill in, with ballots that are exactly alik
 	</div>
 {/snippet}
 
+<svelte:window
+	onmousedowncapture={() => {
+		isPressing = true;
+	}}
+	onmouseup={endPress}
+	ondragend={endPress}
+/>
+
 <div class="pa-columns">
 	<div class="pa-stack">
 		<h3 class="pa-subheading">Options</h3>
@@ -156,7 +186,7 @@ Options and ballots for a visitor to fill in, with ballots that are exactly alik
 						{...described(field)}
 						bind:value={option.name}
 						onblur={() => {
-							onLeave?.([field]);
+							leave([field]);
 						}}
 					/>
 					{#if canRemoveOption}
