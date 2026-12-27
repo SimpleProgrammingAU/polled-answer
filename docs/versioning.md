@@ -10,14 +10,15 @@ Each package has its own version, the `version` in its `package.json`, and follo
 - **`@polledanswer/engine`**, the tally engine. A result records the engine version that counted it (see [Engine versions](#engine-versions)).
 - **`@polledanswer/schemas`**, the schemas of the traces and records that verifiers read. Each schema has versions of its own (see [Schema versions](#schema-versions)).
 - **`@polledanswer/verifier`**, which checks a poll's result and integrity evidence.
+- **`@polledanswer/design-system`**, the look and the components of the website's pages. Only the website uses it.
 
 The packages are versioned independently ([ADR 0011](adr/0011-packages-versioned-independently-and-tagged.md)): a package release of one leaves the others' versions as they are. Each package's changelog, such as [the API's](../packages/api/CHANGELOG.md), lists the changes in each version.
 
-Two packages stay at 0.0.0 and are never released: the repository's root package, `polled-answer`, which holds the tooling, and `@polledanswer/design-system`, which only the website uses.
+Two packages stay at 0.0.0 and are never released: the repository's root package, `polled-answer`, which holds the tooling, and `@polledanswer/website`, whose deployment names the commit it was built from.
 
 ## Version numbers
 
-A package's API is what its users rely on. For `api`, that's its HTTP contract: its routes, fields and error codes. For `engine` and `verifier`, it's their exports, as [CONTRIBUTING](../CONTRIBUTING.md#doc-comments) lists them. For `schemas`, it's its schema files, at their paths, and the exports of its types.
+A package's API is what its users rely on. For `api`, that's its HTTP contract: its routes, fields and error codes. For `engine` and `verifier`, it's their exports, as [CONTRIBUTING](../CONTRIBUTING.md#doc-comments) lists them. For `schemas`, it's its schema files, at their paths, and the exports of its types. For `design-system`, it's its components and their props, its classes, its tokens and its exports, and how each component looks: a look changed on purpose is a change to its API, and one put back to what its guidelines say is a fix.
 
 **Before 1.0.0, nothing is promised.**
 
@@ -32,11 +33,11 @@ A package's API is what its users rely on. For `api`, that's its HTTP contract: 
 - An additive change raises the minor version.
 - A fix that leaves the API as it was raises the patch version. For `api`, a fix that accepts less than before is a breaking change, as the API conventions say. For `engine`, a fix to how it counts is a patch, and a new engine version.
 
-A package at 0.0.0 has never been released. It becomes 0.1.0 at the first package release that contains its code, unless that's the one that brings all four packages to 1.0.0.
+A package at 0.0.0 has never been released. It becomes 0.1.0 at the first package release that contains its code, unless that's the one that brings it to 1.0.0 with the others.
 
 ## What 1.0.0 means
 
-From 1.0.0, anyone in a poll's audience can check the poll for tampering, in a deployment that issues receipts. 1.0.0 comes at the end of the roadmap's [phase 6](roadmap.md#phase-6-integrity-layer), and covers the whole application: the API, the engine, the schemas and the verifier reach it together, and are versioned independently again after that.
+From 1.0.0, anyone in a poll's audience can check the poll for tampering, in a deployment that issues receipts. 1.0.0 comes at the end of the roadmap's [phase 6](roadmap.md#phase-6-integrity-layer), and covers the whole application: the API, the engine, the schemas and the verifier reach it together, and are versioned independently again after that. The design system isn't part of it, since only the website uses it.
 
 It's the second of three milestones:
 
@@ -56,7 +57,7 @@ It doesn't promise:
 
 ## Package releases
 
-Each roadmap phase ends with a package release of each package whose changelog lists changes since its last one. Phase 6 is the exception: it ends by bringing all four packages to [1.0.0](#what-100-means), whether or not each has changed. In between, a package is released when the maintainer asks for one, such as before deploying.
+Each roadmap phase ends with a package release of each package whose changelog lists changes since its last one. Phase 6 is the exception: it ends by bringing the four that [1.0.0](#what-100-means) covers to it, whether or not each has changed. In between, a package is released when the maintainer asks for one, such as before deploying.
 
 Each package release gets an annotated git tag named `<package name>@<version>`, such as `@polledanswer/api@0.1.0`, on the commit that released it. The packages aren't published to npm yet, so a tag is how to get a version that was released.
 

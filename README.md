@@ -139,8 +139,9 @@ curl https://api.polledanswer.com/v1/chances \
 - [`verifier`](packages/verifier): checks a poll's result and integrity evidence
 - [`api`](packages/api): the HTTP API
 - [`design-system`](packages/design-system): the look, the components and the rules that the website's pages are built from
+- [`website`](packages/website): the pages at `polledanswer.com`
 
-Each package but the design system has its own version, and its own changelog from its first code. [Versioning](docs/versioning.md) says what a version means, and how long an old one is supported.
+Each package but the website has its own version, and its own changelog from its first code. [Versioning](docs/versioning.md) says what a version means, and how long an old one is supported.
 
 ## Contributing
 
@@ -148,9 +149,9 @@ The code is [on GitHub](https://github.com/SimpleProgrammingAU/polled-answer), a
 
 ## Licence
 
-[Apache-2.0](LICENSE), apart from the website, its design system and the ballots of real elections. Every file of TypeScript or JavaScript starts with its licence's header, which lint enforces and `pnpm lint:fix` adds.
+[Apache-2.0](LICENSE), apart from the website, its design system and the ballots of real elections. Every file of TypeScript, JavaScript or Svelte starts with its licence's header, which lint enforces and `pnpm lint:fix` adds.
 
-The website, which is yet to come, and [its design system](packages/design-system) are source-available, not open source. Anyone may read them, and run them on their own computer to check them or to propose a change. Running them for other people, or using them in something else, needs permission. [Their licence](packages/design-system/LICENSE.md) has the terms, and [ADR 0019](docs/adr/0019-the-website-is-source-available-under-a-licence-of-its-own.md) says why they have one.
+[The website](packages/website) and [its design system](packages/design-system) are source-available, not open source. Anyone may read them, and run them on their own computer to check them or to propose a change. Running them for other people, or using them in something else, needs permission. [Their licence](packages/design-system/LICENSE.md) has the terms, and [ADR 0019](docs/adr/0019-the-website-is-source-available-under-a-licence-of-its-own.md) says why they have one.
 
 The ballots of real elections keep their own terms, which each scenario in [`docs/methods/scenarios/`](docs/methods/README.md#a-scenario) gives with its ballots:
 

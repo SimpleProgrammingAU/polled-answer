@@ -19,7 +19,7 @@ Two kinds of pull request have no issue:
 - **The maintainer's own.** Their work is planned in a private tracker, so the pull request's description says in full what changed and why.
 - **Dependabot's.** It raises one a month at most, which updates the actions that CI runs ([`dependabot.yml`](.github/dependabot.yml)).
 
-What you contribute is under the licence of the files you change. That's [Apache-2.0](LICENSE), as its section 5 says, except in [`packages/design-system`](packages/design-system), which has [a licence of its own](packages/design-system/LICENSE.md): under "Changes you propose", it says what you let the maintainer do with your change. You keep your copyright under either, and there's nothing to sign. For now, the header that lint adds to a source file names the maintainer, whoever wrote the file. It doesn't transfer your copyright, and its wording will change.
+What you contribute is under the licence of the files you change. That's [Apache-2.0](LICENSE), as its section 5 says, except in [`packages/website`](packages/website) and [`packages/design-system`](packages/design-system), which share [a licence of their own](packages/design-system/LICENSE.md): under "Changes you propose", it says what you let the maintainer do with your change. You keep your copyright under either, and there's nothing to sign. For now, the header that lint adds to a source file names the maintainer, whoever wrote the file. It doesn't transfer your copyright, and its wording will change.
 
 ## Getting set up
 
@@ -30,7 +30,7 @@ pnpm install
 pnpm check
 ```
 
-`pnpm check` runs the type check, the dependency, design system, changelog, method, schema and `@since` checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. The sections below set out the conventions they check.
+`pnpm check` runs the type check, the dependency, design system, changelog, method, schema and `@since` checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. The [website](#the-website) and the design system are type-checked by svelte-check, which also reports what Svelte's compiler finds wrong with a component, such as an image with no `alt`. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. The sections below set out the conventions they check.
 
 It needs the repository's tags, since it compares each released version's section of a [changelog](#changelogs) with the one its tag holds, and each package's [`@since` tags](#versions) with its last release. A clone of a fork may not have them, so fetch them from the repository itself:
 
@@ -42,7 +42,7 @@ Two versions of TypeScript are installed. The type check runs on TypeScript 7 (t
 
 ## Supported platforms
 
-The tooling runs on Linux, Windows and macOS. CI runs `pnpm check` on all three, on GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)), for every pull request and every push to `main`. It then makes a commit on each, to check that the pre-commit hook runs there. On Linux, it also runs the [container test](#container-test) and the [generated polls' cross-checks](#cross-checks-in-ci). [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
+The tooling runs on Linux, Windows and macOS. CI runs `pnpm check` on all three, on GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)), for every pull request and every push to `main`. It then makes a commit on each, to check that the pre-commit hook runs there. On Linux, it also runs the [container test](#container-test), the [generated polls' cross-checks](#cross-checks-in-ci) and the [browser checks](#browser-checks). [`.gitattributes`](.gitattributes) checks every text file out with LF line endings, so the tooling reads the same text on every platform, and [Portability](#portability) says how to keep code portable. A clone made before `.gitattributes` keeps its old line endings until its files are checked out again: with nothing uncommitted, run `git rm -r --cached .` and then `git reset --hard`.
 
 ## Pull requests
 
@@ -51,8 +51,9 @@ Before a pull request is ready for review, it names its issue, if it has one, an
 - `pnpm check` passes.
 - **The [golden tests](#golden-tests)**, `pnpm test:golden`, pass, if it changes how the engine counts (`packages/engine/src`), the golden tests, or the ballots of a [scenario](docs/methods/README.md#a-scenario) made from a golden dataset.
 - **The [cross-checks](#cross-checks)**, `pnpm test:cross-checks`, pass, if it changes how the engine counts (`packages/engine/src`) or the cross-checks (`packages/engine/cross-checks`).
+- **The [browser checks](#browser-checks)**, `pnpm test:browser`, pass, and the [checks by hand](#checks-by-hand) are done, if it changes the website or the design system.
 
-CI runs `pnpm check`, the [container test](#container-test) and the generated polls' cross-checks on each pull request, but not the golden tests or the golden datasets' cross-checks, so whoever makes the change runs `pnpm test:golden` and the whole of `pnpm test:cross-checks` when the list above asks for them. The pull request's description says which of them ran, and what they gave: each golden test's time, and each cross-check run's seed and the summary it prints.
+CI runs `pnpm check`, the [container test](#container-test), the generated polls' cross-checks and the browser checks on each pull request, but not the golden tests or the golden datasets' cross-checks, so whoever makes the change runs `pnpm test:golden` and the whole of `pnpm test:cross-checks` when the list above asks for them. The pull request's description says which of them ran, and what they gave: each golden test's time, each cross-check run's seed and the summary it prints, and what the checks by hand found.
 
 ## Commits
 
@@ -383,9 +384,61 @@ Each voting method the engine counts counts a poll of 100,000 random ballots wit
 
 The website's pages are built from [`packages/design-system`](packages/design-system/README.md), which says what's in it and how to change it. Its [brand book](packages/design-system/brand-book.md) has the rules that keep a page accessible, and stop it favouring an option or a voting method. `pnpm check:design-system` checks what a script can, and review checks the rest.
 
+`pnpm docs:design-system` opens its documentation in a browser, with [Storybook](https://storybook.js.org): the brand book, then a page for each component, with what it's for, an example to try, and its guidelines. A component in Svelte also has its props, from their doc comments. Storybook is only for whoever works on the pages, so it's published nowhere. It would report how it's used to its makers, and here it's told not to.
+
+A component becomes a Svelte component when a page first needs more of it than a class, and until then its page shows its `example.html`. One in Svelte has, in its folder:
+
+- `<Name>.svelte`, which starts with an `@component` comment that says what its `README.md`'s first paragraph does;
+- `<Name>.stories.svelte`, whose stories show it, the first with what's in `example.html`.
+
+It renders the markup in `example.html`, which `components.spec.ts` checks, so what's reviewed in one is what a page gets from the other.
+
+## The website
+
+[`packages/website`](packages/website/README.md) holds the pages, and its README says how to run them.
+
+### Svelte files
+
+The same lint rules apply to a `.svelte` file in the website and in the design system ([`eslint/svelte.ts`](eslint/svelte.ts)). Its script keeps the rules that all code does, and its text keeps the [glossary's terms](#glossary-terms). It also has these of its own:
+
+- **Props** are declared in an `interface Props`, and each has a doc comment.
+- **No `<style>`, and no `style` attribute.** How something looks belongs in the design system's `components.css`. A page's content security policy refuses an inline style too.
+- **The licence's header** is an HTML comment, the first thing in the file.
+
+### Browser checks
+
+`pnpm test:browser` builds the website and the design system's documentation, and checks them in Chromium, through [Playwright](https://playwright.dev). It opens every page of the website, every component's example and every Svelte component's stories, in light and dark, on a screen 320 pixels wide and one 1280 wide. The first run needs Playwright's browser, which this fetches:
+
+```sh
+pnpm --filter @polledanswer/website exec playwright install --only-shell chromium
+```
+
+It fails when:
+
+- **a page or a component breaks a rule of WCAG 2.2 at level A or AA** that [axe](https://github.com/dequelabs/axe-core) can check, such as a button with no name, text too faint to read, or a target too small to press;
+- **a page breaks what axe calls best practice,** such as a heading that skips a level. Most of it is about a whole page, so it isn't asked of a component's example;
+- **anything scrolls sideways;**
+- **a page logs an error,** which is what the browser does when the page breaks its content security policy, or asks another site for anything;
+- **the switch between light and dark** forgets the visitor's choice, or shows the page in the wrong colours first.
+
+When axe can't tell, it says "Needs review" and what to look at, and the check passes. So look at each one, and say in the pull request what you found. [`accessibility.spec.ts`](packages/website/browser/accessibility.spec.ts) shows that a page with each of these mistakes fails.
+
+`pnpm check` doesn't run them, since they need a browser. CI does, on Linux, for every pull request and every push to `main`, in a check of its own that a pull request must pass to merge ([`ci.yml`](.github/workflows/ci.yml)).
+
+### Checks by hand
+
+A script finds only some of what can go wrong, so whoever changes a page or a component also:
+
+- **uses it with a keyboard alone,** and sees where the focus is throughout;
+- **listens to it with a screen reader,** such as NVDA, VoiceOver or Orca;
+- **makes the text twice as large** in the browser's settings, and looks for anything cut off or covered;
+- **looks at it in high-contrast colours,** as Windows's contrast themes give, or Firefox's own colour settings.
+
+The pull request says which of these were done, on what, and what they found.
+
 ## Changelogs
 
-Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](packages/api/CHANGELOG.md) does. A package at 0.0.0 has never been released, so the check doesn't require one. Its first PR with code starts one all the same, with an `## Unreleased` section, and review checks that. The design system is never released, so it has none. A changelog is `# Changelog`, an introduction, then an `## Unreleased` section when changes are waiting for the next package release, then a section for each version, newest first:
+Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](packages/api/CHANGELOG.md) does. A package at 0.0.0 has never been released, so the check doesn't require one. Its first PR with code starts one all the same, with an `## Unreleased` section, and review checks that. The website is never released, so it has none. A changelog is `# Changelog`, an introduction, then an `## Unreleased` section when changes are waiting for the next package release, then a section for each version, newest first:
 
 - Each `##` heading is `Unreleased`, or the version alone, written `X.Y.Z`, such as `## 0.1.0`, with no `v`, date or link.
 - `## Unreleased` comes first, once. A PR that changes a package lists its changes there, never under a version that's been released. A new export that only the package's own code uses needs no entry, even though it carries [`@since`](#versions).
@@ -399,11 +452,11 @@ The package's version is the `version` in its `package.json`. It isn't the API's
 
 ## Package releases
 
-A package release gives a package a new version, by the rules in [versioning](docs/versioning.md#version-numbers). Each package is versioned on its own. The repository's root package and the design system are never released.
+A package release gives a package a new version, by the rules in [versioning](docs/versioning.md#version-numbers). Each package is versioned on its own. The repository's root package and the website are never released.
 
 ### When
 
-- **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Phase 6 is the exception: it ends by bringing all four packages to [1.0.0](docs/versioning.md#what-100-means), whether or not each has changed. Each phase has a task for this in the maintainer's tracker, ranked last among its tasks, so its end isn't missed, as the maintainer's [release process](docs/agents/issue-tracker.md#phases) says. If a package has an `## Unreleased` section, or the phase is 6, whoever works the task raises a release PR.
+- **At the end of each roadmap phase,** for each package whose changelog has an `## Unreleased` section. A change that needs no changelog entry, such as to a package's tests, doesn't make a package release. Phase 6 is the exception: it ends by bringing the API, the engine, the schemas and the verifier to [1.0.0](docs/versioning.md#what-100-means) together, whether or not each has changed. Each phase has a task for this in the maintainer's tracker, ranked last among its tasks, so its end isn't missed, as the maintainer's [release process](docs/agents/issue-tracker.md#phases) says. If a package has an `## Unreleased` section, or the phase is 6, whoever works the task raises a release PR.
 - **In between,** whenever the maintainer asks for one, such as before deploying. It gets a task in the maintainer's tracker too, whose closing includes [tagging](#tagging-a-package-release).
 
 ### The release PR
@@ -418,7 +471,7 @@ Correct a section that leaves something out, or gets something wrong, in the rel
 
 One release PR releases each package it bumps. Apart from such a correction, it changes nothing but these:
 
-1. Bump the package's `version` in its `package.json`. A package at 0.0.0 becomes 0.1.0, except in phase 6's release, which makes every package 1.0.0.
+1. Bump the package's `version` in its `package.json`. A package at 0.0.0 becomes 0.1.0, except in phase 6's release, which makes the four that it brings together 1.0.0.
 2. Rename its changelog's `## Unreleased` section to the new version (see [Changelogs](#changelogs)). A package that reaches 1.0.0 with nothing unreleased gets a section that says nothing has changed since the version before it.
 3. Replace each `@since Unreleased` in the package with the new version, as [Versions](#versions) says. `pnpm check` fails on any that's left, until the version is tagged.
 4. For the API, regenerate the OpenAPI document, whose `info.version` is the package's version: `pnpm --filter @polledanswer/api gen:openapi`.
