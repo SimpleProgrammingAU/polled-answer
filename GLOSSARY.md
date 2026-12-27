@@ -288,6 +288,14 @@ _Avoid_: Admin, host, provider, platform
 A running copy of Polled Answer, run by one operator.
 _Avoid_: Instance, installation, site
 
+**Website**:
+The pages at `polledanswer.com`, which only the maintainer runs.
+_Avoid_: Front end, web app
+
+**Visitor**:
+A person using the website, whatever part they play in a poll, if any.
+_Avoid_: User
+
 **Electorate**:
 The set of people entitled to vote in a poll.
 _Avoid_: Pool
