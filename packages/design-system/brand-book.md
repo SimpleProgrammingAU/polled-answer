@@ -9,7 +9,7 @@ Every word in the components' examples is a sample. The numbers are real: they'r
 A page that seems to prefer an option, or a voting method, has failed, however good it looks.
 
 - **Options are told apart by name alone.** They have no colour, letter, icon or picture. Every option has the same size, weight and space, and its name wraps rather than being cut short.
-- **`brand` and `mark` belong to the visitor.** On an option, they only ever show what the visitor marked, picked or chose to follow. What the count did is in `ink`.
+- **`brand` and `mark` belong to the visitor.** On an option, they only ever show what the visitor marked, picked or chose to follow, and what they chose is always on the same page. What the count did is in `ink`.
 - **`error` and `warning` are about the page,** such as a field to fix. They're never on an option or a result.
 - **Order is always said.** Options are in the poll's order. A result puts the elected ones first, in its own order, and says so. Voting methods are in the order the visitor picked them, or A to Z.
 - **Nothing celebrates.** There are no ticks, crosses, medals or confetti on a result, and nothing moves when it appears.
