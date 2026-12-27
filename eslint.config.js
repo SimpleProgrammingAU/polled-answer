@@ -172,6 +172,15 @@ export default defineConfig(
 		},
 	},
 	{
+		// The design system has a licence of its own (docs/adr/0019-the-website-is-source-available-under-a-licence-of-its-own.md).
+		files: [codeIn('packages/design-system')],
+		ignores: [exampleCode],
+		plugins: { local },
+		rules: {
+			'local/license-header': ['error', 'LicenseRef-Polled-Answer-Website'],
+		},
+	},
+	{
 		// Comments and strings cite ADRs and doc sections that exist. An example's code is checked in
 		// its doc comment.
 		files: [code],

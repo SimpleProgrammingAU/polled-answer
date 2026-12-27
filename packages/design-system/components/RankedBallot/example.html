@@ -1,0 +1,544 @@
+<!-- @dsCard group="Ballots" height=3930 -->
+<!doctype html>
+<html lang="en-AU">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>RankedBallot</title>
+		<link rel="stylesheet" href="../../tokens.css" />
+		<link rel="stylesheet" href="../../components.css" />
+	</head>
+	<body class="pa-page">
+		<main class="pa-example">
+			<section class="pa-stack">
+				<h2 class="pa-heading">Number boxes</h2>
+				<div class="pa-notice pa-notice-error" role="alert" tabindex="-1">
+					<svg
+						class="pa-icon"
+						data-icon="triangle-alert"
+						viewBox="0 0 24 24"
+						aria-hidden="true"
+					>
+						<path
+							d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+						/>
+						<path d="M12 9v4" />
+						<path d="M12 17h.01" />
+					</svg>
+					<div>
+						<h3 class="pa-subheading">Two animals have the same number</h3>
+						<p>Each animal needs a number of its own.</p>
+						<ul class="pa-notice-links">
+							<li>
+								<a class="pa-link pa-link-alone" href="#n-Wombat"
+									>Wombat: 2 is used twice</a
+								>
+							</li>
+							<li>
+								<a class="pa-link pa-link-alone" href="#n-Echidna"
+									>Echidna: 2 is used twice</a
+								>
+							</li>
+						</ul>
+					</div>
+				</div>
+				<fieldset>
+					<legend class="pa-label">Show the ballot as</legend>
+					<div class="pa-choices">
+						<label class="pa-choice"
+							><input class="pa-dot" type="radio" name="b-view-1" checked />Number
+							boxes</label
+						><label class="pa-choice"
+							><input class="pa-dot" type="radio" name="b-view-1" />A list</label
+						><label class="pa-choice"
+							><input class="pa-dot" type="radio" name="b-view-1" />A grid</label
+						>
+					</div>
+				</fieldset>
+				<div class="pa-ballot">
+					<div class="pa-box-row">
+						<input
+							class="pa-box"
+							id="n-Platypus"
+							type="text"
+							inputmode="numeric"
+							autocomplete="off"
+							placeholder=" "
+							value=""
+						/><label class="pa-option-name" for="n-Platypus">Platypus</label>
+					</div>
+					<div class="pa-box-row">
+						<input
+							class="pa-box"
+							id="n-Wombat"
+							type="text"
+							inputmode="numeric"
+							autocomplete="off"
+							placeholder=" "
+							value="2"
+							aria-invalid="true"
+							aria-describedby="n-Wombat-error"
+						/><label class="pa-option-name" for="n-Wombat">Wombat</label>
+						<p class="pa-field-error" id="n-Wombat-error">
+							<svg
+								class="pa-icon"
+								data-icon="triangle-alert"
+								viewBox="0 0 24 24"
+								aria-hidden="true"
+							>
+								<path
+									d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+								/>
+								<path d="M12 9v4" />
+								<path d="M12 17h.01" /></svg
+							>2 is used twice
+						</p>
+					</div>
+					<div class="pa-box-row">
+						<input
+							class="pa-box"
+							id="n-Kookaburra"
+							type="text"
+							inputmode="numeric"
+							autocomplete="off"
+							placeholder=" "
+							value="1"
+						/><label class="pa-option-name" for="n-Kookaburra">Kookaburra</label>
+					</div>
+					<div class="pa-box-row">
+						<input
+							class="pa-box"
+							id="n-Echidna"
+							type="text"
+							inputmode="numeric"
+							autocomplete="off"
+							placeholder=" "
+							value="2"
+							aria-invalid="true"
+							aria-describedby="n-Echidna-error"
+						/><label class="pa-option-name" for="n-Echidna">Echidna</label>
+						<p class="pa-field-error" id="n-Echidna-error">
+							<svg
+								class="pa-icon"
+								data-icon="triangle-alert"
+								viewBox="0 0 24 24"
+								aria-hidden="true"
+							>
+								<path
+									d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+								/>
+								<path d="M12 9v4" />
+								<path d="M12 17h.01" /></svg
+							>2 is used twice
+						</p>
+					</div>
+					<div class="pa-box-row">
+						<input
+							class="pa-box"
+							id="n-Galah"
+							type="text"
+							inputmode="numeric"
+							autocomplete="off"
+							placeholder=" "
+							value=""
+						/><label class="pa-option-name" for="n-Galah">Galah</label>
+					</div>
+				</div>
+				<div class="pa-actions">
+					<button class="pa-button" type="button">Check my ballot</button
+					><button class="pa-button pa-button-quiet" type="button">
+						Clear every number
+					</button>
+				</div>
+			</section>
+			<section class="pa-stack pa-divided">
+				<h2 class="pa-heading">A list, before anything is ranked</h2>
+				<fieldset>
+					<legend class="pa-label">Show the ballot as</legend>
+					<div class="pa-choices">
+						<label class="pa-choice"
+							><input class="pa-dot" type="radio" name="b-view-2" />Number
+							boxes</label
+						><label class="pa-choice"
+							><input class="pa-dot" type="radio" name="b-view-2" checked />A
+							list</label
+						><label class="pa-choice"
+							><input class="pa-dot" type="radio" name="b-view-2" />A grid</label
+						>
+					</div>
+				</fieldset>
+				<h3 class="pa-subheading">Your order</h3>
+				<p>You haven’t ranked any animals yet.</p>
+				<h3 class="pa-subheading">Not ranked</h3>
+				<ul class="pa-ballot">
+					<li class="pa-order-row">
+						<span class="pa-order-number" aria-hidden="true">–</span
+						><span class="pa-option-name">Platypus</span
+						><span class="pa-actions"
+							><button class="pa-button pa-button-quiet" type="button">
+								<svg
+									class="pa-icon"
+									data-icon="plus"
+									viewBox="0 0 24 24"
+									aria-hidden="true"
+								>
+									<path d="M5 12h14" />
+									<path d="M12 5v14" /></svg
+								>Rank next<span class="pa-hidden">: Platypus</span>
+							</button></span
+						>
+					</li>
+					<li class="pa-order-row">
+						<span class="pa-order-number" aria-hidden="true">–</span
+						><span class="pa-option-name">Wombat</span
+						><span class="pa-actions"
+							><button class="pa-button pa-button-quiet" type="button">
+								<svg
+									class="pa-icon"
+									data-icon="plus"
+									viewBox="0 0 24 24"
+									aria-hidden="true"
+								>
+									<path d="M5 12h14" />
+									<path d="M12 5v14" /></svg
+								>Rank next<span class="pa-hidden">: Wombat</span>
+							</button></span
+						>
+					</li>
+					<li class="pa-order-row">
+						<span class="pa-order-number" aria-hidden="true">–</span
+						><span class="pa-option-name">Kookaburra</span
+						><span class="pa-actions"
+							><button class="pa-button pa-button-quiet" type="button">
+								<svg
+									class="pa-icon"
+									data-icon="plus"
+									viewBox="0 0 24 24"
+									aria-hidden="true"
+								>
+									<path d="M5 12h14" />
+									<path d="M12 5v14" /></svg
+								>Rank next<span class="pa-hidden">: Kookaburra</span>
+							</button></span
+						>
+					</li>
+					<li class="pa-order-row">
+						<span class="pa-order-number" aria-hidden="true">–</span
+						><span class="pa-option-name">Echidna</span
+						><span class="pa-actions"
+							><button class="pa-button pa-button-quiet" type="button">
+								<svg
+									class="pa-icon"
+									data-icon="plus"
+									viewBox="0 0 24 24"
+									aria-hidden="true"
+								>
+									<path d="M5 12h14" />
+									<path d="M12 5v14" /></svg
+								>Rank next<span class="pa-hidden">: Echidna</span>
+							</button></span
+						>
+					</li>
+					<li class="pa-order-row">
+						<span class="pa-order-number" aria-hidden="true">–</span
+						><span class="pa-option-name">Galah</span
+						><span class="pa-actions"
+							><button class="pa-button pa-button-quiet" type="button">
+								<svg
+									class="pa-icon"
+									data-icon="plus"
+									viewBox="0 0 24 24"
+									aria-hidden="true"
+								>
+									<path d="M5 12h14" />
+									<path d="M12 5v14" /></svg
+								>Rank next<span class="pa-hidden">: Galah</span>
+							</button></span
+						>
+					</li>
+				</ul>
+			</section>
+			<section class="pa-stack pa-divided">
+				<h2 class="pa-heading">A list, with three animals ranked</h2>
+				<fieldset>
+					<legend class="pa-label">Show the ballot as</legend>
+					<div class="pa-choices">
+						<label class="pa-choice"
+							><input class="pa-dot" type="radio" name="b-view-3" />Number
+							boxes</label
+						><label class="pa-choice"
+							><input class="pa-dot" type="radio" name="b-view-3" checked />A
+							list</label
+						><label class="pa-choice"
+							><input class="pa-dot" type="radio" name="b-view-3" />A grid</label
+						>
+					</div>
+				</fieldset>
+				<h3 class="pa-subheading">Your order</h3>
+				<ol class="pa-ballot">
+					<li class="pa-order-row">
+						<span class="pa-order-number">1</span
+						><span class="pa-option-name">Kookaburra</span
+						><span class="pa-actions"
+							><button
+								class="pa-button pa-button-quiet pa-button-small pa-button-icon"
+								type="button"
+								aria-label="Move Kookaburra down"
+							>
+								<svg
+									class="pa-icon"
+									data-icon="arrow-down"
+									viewBox="0 0 24 24"
+									aria-hidden="true"
+								>
+									<path d="M12 5v14" />
+									<path d="m19 12-7 7-7-7" />
+								</svg></button
+							><button
+								class="pa-button pa-button-quiet pa-button-small"
+								type="button"
+							>
+								Remove<span class="pa-hidden"> Kookaburra</span>
+							</button></span
+						>
+					</li>
+					<li class="pa-order-row">
+						<span class="pa-order-number">2</span
+						><span class="pa-option-name">Wombat</span
+						><span class="pa-actions"
+							><button
+								class="pa-button pa-button-quiet pa-button-small pa-button-icon"
+								type="button"
+								aria-label="Move Wombat up"
+							>
+								<svg
+									class="pa-icon"
+									data-icon="arrow-up"
+									viewBox="0 0 24 24"
+									aria-hidden="true"
+								>
+									<path d="m5 12 7-7 7 7" />
+									<path d="M12 19V5" />
+								</svg></button
+							><button
+								class="pa-button pa-button-quiet pa-button-small pa-button-icon"
+								type="button"
+								aria-label="Move Wombat down"
+							>
+								<svg
+									class="pa-icon"
+									data-icon="arrow-down"
+									viewBox="0 0 24 24"
+									aria-hidden="true"
+								>
+									<path d="M12 5v14" />
+									<path d="m19 12-7 7-7-7" />
+								</svg></button
+							><button
+								class="pa-button pa-button-quiet pa-button-small"
+								type="button"
+							>
+								Remove<span class="pa-hidden"> Wombat</span>
+							</button></span
+						>
+					</li>
+					<li class="pa-order-row">
+						<span class="pa-order-number">3</span
+						><span class="pa-option-name">Echidna</span
+						><span class="pa-actions"
+							><button
+								class="pa-button pa-button-quiet pa-button-small pa-button-icon"
+								type="button"
+								aria-label="Move Echidna up"
+							>
+								<svg
+									class="pa-icon"
+									data-icon="arrow-up"
+									viewBox="0 0 24 24"
+									aria-hidden="true"
+								>
+									<path d="m5 12 7-7 7 7" />
+									<path d="M12 19V5" />
+								</svg></button
+							><button
+								class="pa-button pa-button-quiet pa-button-small"
+								type="button"
+							>
+								Remove<span class="pa-hidden"> Echidna</span>
+							</button></span
+						>
+					</li>
+				</ol>
+				<h3 class="pa-subheading">Not ranked</h3>
+				<ul class="pa-ballot">
+					<li class="pa-order-row">
+						<span class="pa-order-number" aria-hidden="true">–</span
+						><span class="pa-option-name">Platypus</span
+						><span class="pa-actions"
+							><button class="pa-button pa-button-quiet" type="button">
+								<svg
+									class="pa-icon"
+									data-icon="plus"
+									viewBox="0 0 24 24"
+									aria-hidden="true"
+								>
+									<path d="M5 12h14" />
+									<path d="M12 5v14" /></svg
+								>Rank next<span class="pa-hidden">: Platypus</span>
+							</button></span
+						>
+					</li>
+					<li class="pa-order-row">
+						<span class="pa-order-number" aria-hidden="true">–</span
+						><span class="pa-option-name">Galah</span
+						><span class="pa-actions"
+							><button class="pa-button pa-button-quiet" type="button">
+								<svg
+									class="pa-icon"
+									data-icon="plus"
+									viewBox="0 0 24 24"
+									aria-hidden="true"
+								>
+									<path d="M5 12h14" />
+									<path d="M12 5v14" /></svg
+								>Rank next<span class="pa-hidden">: Galah</span>
+							</button></span
+						>
+					</li>
+				</ul>
+			</section>
+			<section class="pa-stack pa-divided">
+				<h2 class="pa-heading">A grid</h2>
+				<fieldset>
+					<legend class="pa-label">Show the ballot as</legend>
+					<div class="pa-choices">
+						<label class="pa-choice"
+							><input class="pa-dot" type="radio" name="b-view-4" />Number
+							boxes</label
+						><label class="pa-choice"
+							><input class="pa-dot" type="radio" name="b-view-4" />A list</label
+						><label class="pa-choice"
+							><input class="pa-dot" type="radio" name="b-view-4" checked />A
+							grid</label
+						>
+					</div>
+				</fieldset>
+				<div class="pa-ballot">
+					<div class="pa-grid-row">
+						<span class="pa-option-name" id="b-grid-Platypus">Platypus</span>
+						<div class="pa-cells" role="radiogroup" aria-labelledby="b-grid-Platypus">
+							<label class="pa-cell"
+								><input type="radio" name="b-grid-Platypus" />1</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Platypus" />2</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Platypus" />3</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Platypus" />4</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Platypus" />5</label
+							>
+						</div>
+					</div>
+					<div class="pa-grid-row">
+						<span class="pa-option-name" id="b-grid-Wombat">Wombat</span
+						><button class="pa-button pa-button-quiet pa-button-small" type="button">
+							Clear<span class="pa-hidden"> Wombat</span>
+						</button>
+						<div class="pa-cells" role="radiogroup" aria-labelledby="b-grid-Wombat">
+							<label class="pa-cell"
+								><input type="radio" name="b-grid-Wombat" />1</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Wombat" checked />2</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Wombat" />3</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Wombat" />4</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Wombat" />5</label
+							>
+						</div>
+					</div>
+					<div class="pa-grid-row">
+						<span class="pa-option-name" id="b-grid-Kookaburra">Kookaburra</span
+						><button class="pa-button pa-button-quiet pa-button-small" type="button">
+							Clear<span class="pa-hidden"> Kookaburra</span>
+						</button>
+						<div class="pa-cells" role="radiogroup" aria-labelledby="b-grid-Kookaburra">
+							<label class="pa-cell"
+								><input type="radio" name="b-grid-Kookaburra" checked />1</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Kookaburra" />2</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Kookaburra" />3</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Kookaburra" />4</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Kookaburra" />5</label
+							>
+						</div>
+					</div>
+					<div class="pa-grid-row">
+						<span class="pa-option-name" id="b-grid-Echidna">Echidna</span
+						><button class="pa-button pa-button-quiet pa-button-small" type="button">
+							Clear<span class="pa-hidden"> Echidna</span>
+						</button>
+						<div class="pa-cells" role="radiogroup" aria-labelledby="b-grid-Echidna">
+							<label class="pa-cell"
+								><input type="radio" name="b-grid-Echidna" />1</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Echidna" />2</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Echidna" checked />3</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Echidna" />4</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Echidna" />5</label
+							>
+						</div>
+					</div>
+					<div class="pa-grid-row">
+						<span class="pa-option-name" id="b-grid-Galah">Galah</span>
+						<div class="pa-cells" role="radiogroup" aria-labelledby="b-grid-Galah">
+							<label class="pa-cell"
+								><input type="radio" name="b-grid-Galah" />1</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Galah" />2</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Galah" />3</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Galah" />4</label
+							><label class="pa-cell"
+								><input type="radio" name="b-grid-Galah" />5</label
+							>
+						</div>
+					</div>
+				</div>
+			</section>
+			<section class="pa-stack pa-divided">
+				<h2 class="pa-heading">Check your ballot</h2>
+				<ol class="pa-ballot">
+					<li class="pa-order-row">
+						<span class="pa-order-number">1</span
+						><span class="pa-option-name">Kookaburra</span>
+					</li>
+					<li class="pa-order-row">
+						<span class="pa-order-number">2</span
+						><span class="pa-option-name">Wombat</span>
+					</li>
+					<li class="pa-order-row">
+						<span class="pa-order-number">3</span
+						><span class="pa-option-name">Echidna</span>
+					</li>
+				</ol>
+				<p>You haven’t ranked 2 animals: Platypus and Galah.</p>
+				<div class="pa-actions">
+					<button class="pa-button" type="button">Cast my ballot</button
+					><button class="pa-button pa-button-quiet" type="button">
+						Change my ballot
+					</button>
+				</div>
+			</section>
+		</main>
+	</body>
+</html>

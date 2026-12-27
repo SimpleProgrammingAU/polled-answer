@@ -1,0 +1,124 @@
+<!-- @dsCard group="Counting" height=690 -->
+<!doctype html>
+<html lang="en-AU">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>CountRounds</title>
+		<link rel="stylesheet" href="../../tokens.css" />
+		<link rel="stylesheet" href="../../components.css" />
+	</head>
+	<body class="pa-page">
+		<main class="pa-example">
+			<section class="pa-stack">
+				<h2 class="pa-heading">How instant-runoff counted them</h2>
+				<p class="pa-text">
+					Each round eliminates the option with the fewest ballots. Those ballots then
+					count for the next option they rank.
+				</p>
+				<div class="pa-field">
+					<label class="pa-label" for="follow-rounds"
+						>Follow an option through every result</label
+					>
+					<div class="pa-select">
+						<select id="follow-rounds">
+							<option>None</option>
+							<option>Platypus</option>
+							<option>Wombat</option>
+							<option>Kookaburra</option>
+							<option>Echidna</option>
+							<option selected>Galah</option></select
+						><svg
+							class="pa-icon"
+							data-icon="chevron-down"
+							viewBox="0 0 24 24"
+							aria-hidden="true"
+						>
+							<path d="m6 9 6 6 6-6" />
+						</svg>
+					</div>
+				</div>
+				<div
+					class="pa-scroll"
+					role="region"
+					tabindex="0"
+					aria-label="Instant-runoff’s rounds"
+				>
+					<table class="pa-table pa-table-rounds">
+						<caption class="pa-hidden">
+							Instant-runoff’s rounds
+						</caption>
+						<thead>
+							<tr>
+								<th scope="col">Option</th>
+								<th scope="col">Round 1</th>
+								<th scope="col">Round 2</th>
+								<th scope="col">Round 3</th>
+								<th scope="col">Round 4</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<th scope="row"><span class="pa-option">Platypus</span></th>
+								<td>18</td>
+								<td>18</td>
+								<td>18</td>
+								<td>18</td>
+							</tr>
+							<tr>
+								<th scope="row"><span class="pa-option">Wombat</span></th>
+								<td>12</td>
+								<td>16</td>
+								<td class="pa-out">16<span class="pa-state">Eliminated</span></td>
+								<td>
+									<span aria-hidden="true">–</span
+									><span class="pa-hidden">Out of the count</span>
+								</td>
+							</tr>
+							<tr>
+								<th scope="row"><span class="pa-option">Kookaburra</span></th>
+								<td>10</td>
+								<td>12</td>
+								<td>21</td>
+								<td>37<span class="pa-state">Elected</span></td>
+							</tr>
+							<tr>
+								<th scope="row"><span class="pa-option">Echidna</span></th>
+								<td>9</td>
+								<td class="pa-out">9<span class="pa-state">Eliminated</span></td>
+								<td>
+									<span aria-hidden="true">–</span
+									><span class="pa-hidden">Out of the count</span>
+								</td>
+								<td>
+									<span aria-hidden="true">–</span
+									><span class="pa-hidden">Out of the count</span>
+								</td>
+							</tr>
+							<tr>
+								<th scope="row">
+									<span class="pa-option pa-option-followed"
+										>Galah<span class="pa-hidden"> (following)</span></span
+									>
+								</th>
+								<td class="pa-out">6<span class="pa-state">Eliminated</span></td>
+								<td>
+									<span aria-hidden="true">–</span
+									><span class="pa-hidden">Out of the count</span>
+								</td>
+								<td>
+									<span aria-hidden="true">–</span
+									><span class="pa-hidden">Out of the count</span>
+								</td>
+								<td>
+									<span aria-hidden="true">–</span
+									><span class="pa-hidden">Out of the count</span>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+		</main>
+	</body>
+</html>

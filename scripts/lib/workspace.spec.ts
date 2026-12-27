@@ -71,7 +71,13 @@ describe('readText', () => {
 
 describe('workspacePackages', () => {
 	it('lists the repository’s packages', () => {
-		expect(workspacePackages(root)).toEqual(['api', 'engine', 'schemas', 'verifier']);
+		expect(workspacePackages(root)).toEqual([
+			'api',
+			'design-system',
+			'engine',
+			'schemas',
+			'verifier',
+		]);
 	});
 
 	it('skips a stray file and a folder without a package.json', () => {

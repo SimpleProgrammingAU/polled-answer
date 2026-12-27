@@ -9,3 +9,4 @@ Polled Answer is not an API on the `simpleprogramming-com-au` platform, although
 ## Consequences
 
 - From phase 5 until the production server is rebuilt on new hardware, polls are kept in the Postgres that its other applications share, which puts Polled Answer on `db-net`. A certification in that time would take in everything on `db-net`, so the polls move to a Postgres of Polled Answer's own before any certification. Sharing means one Postgres to upgrade, back up and watch, and moving takes only a dump and a restore, so KAN-534 chose to share until then.
+- What third parties can deploy is the API, and the packages it's built from. The website has a licence of its own, which doesn't let them run it (ADR 0019).

@@ -19,7 +19,7 @@ Two kinds of pull request have no issue:
 - **The maintainer's own.** Their work is planned in a private tracker, so the pull request's description says in full what changed and why.
 - **Dependabot's.** It raises one a month at most, which updates the actions that CI runs ([`dependabot.yml`](.github/dependabot.yml)).
 
-What you contribute is under the repository's licence, [Apache-2.0](LICENSE), as its section 5 says. You keep your copyright, and there's nothing to sign. For now, the header that lint adds to a source file names the maintainer, whoever wrote the file. It doesn't transfer your copyright, and its wording will change.
+What you contribute is under the licence of the files you change. That's [Apache-2.0](LICENSE), as its section 5 says, except in [`packages/design-system`](packages/design-system), which has [a licence of its own](packages/design-system/LICENSE.md): under "Changes you propose", it says what you let the maintainer do with your change. You keep your copyright under either, and there's nothing to sign. For now, the header that lint adds to a source file names the maintainer, whoever wrote the file. It doesn't transfer your copyright, and its wording will change.
 
 ## Getting set up
 
@@ -30,7 +30,7 @@ pnpm install
 pnpm check
 ```
 
-`pnpm check` runs the type check, the dependency, changelog, method, schema and `@since` checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. The sections below set out the conventions they check.
+`pnpm check` runs the type check, the dependency, design system, changelog, method, schema and `@since` checks, lint (code, doc comments and Markdown), the spelling check, the doc check, format check and tests, which type-check and run each doc comment's example, as CI does. `pnpm docs` builds HTML docs from the doc comments into `dist/docs`. The sections below set out the conventions they check.
 
 It needs the repository's tags, since it compares each released version's section of a [changelog](#changelogs) with the one its tag holds, and each package's [`@since` tags](#versions) with its last release. A clone of a fork may not have them, so fetch them from the repository itself:
 
@@ -237,7 +237,7 @@ The pre-commit hook lints only the files being committed, but renaming or deleti
 
 ## Spelling
 
-The repository is written in Australian English, and [cspell](https://cspell.org) checks its spelling: identifiers, comments and strings in code, Markdown with the code in it, JSON and YAML. `pnpm check:spelling` runs it, and so does `pnpm check`. The pre-commit hook runs it on the files being committed, and on every file when [`cspell.config.js`](cspell.config.js), [`cspell-words.txt`](cspell-words.txt) or `pnpm-lock.yaml` changes, since those change what cspell knows everywhere.
+The repository is written in Australian English, and [cspell](https://cspell.org) checks its spelling: identifiers, comments and strings in code, Markdown with the code in it, HTML, JSON and YAML. `pnpm check:spelling` runs it, and so does `pnpm check`. The pre-commit hook runs it on the files being committed, and on every file when [`cspell.config.js`](cspell.config.js), [`cspell-words.txt`](cspell-words.txt) or `pnpm-lock.yaml` changes, since those change what cspell knows everywhere.
 
 Only cspell's Australian English dictionary is on, so a US spelling in prose is an unknown word. Its dictionaries of code terms are on too, though, and they hold some US spellings. So the config's `flagWords` lists them: each word en-AU rejects whose Australian form, such as -ise for -ize or -our for -or, en-AU or the word list accepts. A dictionary update can add another, so add it to the list when one turns up. The spec fails on an entry no dictionary holds, because that word is already unknown.
 
@@ -379,9 +379,13 @@ Each voting method the engine counts counts a poll of 100,000 random ballots wit
 
 `pnpm performance:browser` builds the page that measures it and serves it, on your machine and to its network. Open the address it prints, `http://localhost:4173/`, or from a phone on the same network, the network address. The page's worker counts each poll, and the page shows each count's time and, at the target's size, whether the target is met. `?ballots=` and `?options=` change the polls' size, such as `?ballots=1000&options=5`. The server prints each line the page shows, so a phone's measurements reach the terminal. A firewall or a VPN on your machine can keep a phone from reaching it.
 
+## The design system
+
+The website's pages are built from [`packages/design-system`](packages/design-system/README.md), which says what's in it and how to change it. Its [brand book](packages/design-system/brand-book.md) has the rules that keep a page accessible, and stop it favouring an option or a voting method. `pnpm check:design-system` checks what a script can, and review checks the rest.
+
 ## Changelogs
 
-Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](packages/api/CHANGELOG.md) does. A package at 0.0.0 has never been released, so the check doesn't require one. Its first PR with code starts one all the same, with an `## Unreleased` section, and review checks that. A changelog is `# Changelog`, an introduction, then an `## Unreleased` section when changes are waiting for the next package release, then a section for each version, newest first:
+Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](packages/api/CHANGELOG.md) does. A package at 0.0.0 has never been released, so the check doesn't require one. Its first PR with code starts one all the same, with an `## Unreleased` section, and review checks that. The design system is never released, so it has none. A changelog is `# Changelog`, an introduction, then an `## Unreleased` section when changes are waiting for the next package release, then a section for each version, newest first:
 
 - Each `##` heading is `Unreleased`, or the version alone, written `X.Y.Z`, such as `## 0.1.0`, with no `v`, date or link.
 - `## Unreleased` comes first, once. A PR that changes a package lists its changes there, never under a version that's been released. A new export that only the package's own code uses needs no entry, even though it carries [`@since`](#versions).
@@ -395,7 +399,7 @@ The package's version is the `version` in its `package.json`. It isn't the API's
 
 ## Package releases
 
-A package release gives a package a new version, by the rules in [versioning](docs/versioning.md#version-numbers). Each package is versioned on its own, and the repository's root package is never released.
+A package release gives a package a new version, by the rules in [versioning](docs/versioning.md#version-numbers). Each package is versioned on its own. The repository's root package and the design system are never released.
 
 ### When
 

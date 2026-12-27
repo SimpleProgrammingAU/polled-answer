@@ -1,0 +1,44 @@
+<!-- @dsCard group="Counting" height=260 -->
+<!doctype html>
+<html lang="en-AU">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>Option</title>
+		<link rel="stylesheet" href="../../tokens.css" />
+		<link rel="stylesheet" href="../../components.css" />
+	</head>
+	<body class="pa-page">
+		<main class="pa-example">
+			<div class="pa-field">
+				<label class="pa-label" for="follow-names"
+					>Follow an option through every result</label
+				>
+				<div class="pa-select">
+					<select id="follow-names">
+						<option>None</option>
+						<option>Wombat</option>
+						<option selected>Galah</option>
+						<option>Echidna</option></select
+					><svg
+						class="pa-icon"
+						data-icon="chevron-down"
+						viewBox="0 0 24 24"
+						aria-hidden="true"
+					>
+						<path d="m6 9 6 6 6-6" />
+					</svg>
+				</div>
+			</div>
+			<ul class="pa-others">
+				<li><span class="pa-option">Wombat</span></li>
+				<li>
+					<span class="pa-option pa-option-followed"
+						>Galah<span class="pa-hidden"> (following)</span></span
+					>
+				</li>
+				<li><span class="pa-option">Echidna</span></li>
+			</ul>
+		</main>
+	</body>
+</html>

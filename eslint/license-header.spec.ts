@@ -1,22 +1,27 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-import { Linter } from 'eslint';
+import path from 'node:path';
+
+import { ESLint, Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
+import config from '../eslint.config.js';
 import { licenseHeader } from './license-header.ts';
 
-const config = [
+const plugins = { local: { rules: { 'license-header': licenseHeader(2031) } } };
+const apache: Linter.Config[] = [{ plugins, rules: { 'local/license-header': 'error' } }];
+const website: Linter.Config[] = [
 	{
-		plugins: { local: { rules: { 'license-header': licenseHeader(2031) } } },
-		rules: { 'local/license-header': 'error' as const },
+		plugins,
+		rules: { 'local/license-header': ['error', 'LicenseRef-Polled-Answer-Website'] },
 	},
 ];
 
 const linter = new Linter();
 
-function messages(code: string): string[] {
-	return linter.verify(code, config).map((message) => message.message);
+function messages(code: string, rules = apache): string[] {
+	return linter.verify(code, rules).map((message) => message.message);
 }
 
 describe('license-header', () => {
@@ -67,9 +72,45 @@ describe('license-header', () => {
 	});
 
 	it('fixes a file by inserting the header, dated the given year', () => {
-		const { output } = linter.verifyAndFix('export const a = 1;\n', config);
+		const { output } = linter.verifyAndFix('export const a = 1;\n', apache);
 		expect(output).toBe(
 			'// Copyright 2031 Sam Janda\n// SPDX-License-Identifier: Apache-2.0\n\nexport const a = 1;\n',
 		);
+	});
+
+	it('takes the licence a file has to name as its option', () => {
+		const websiteFile =
+			'// Copyright 2026 Sam Janda\n// SPDX-License-Identifier: LicenseRef-Polled-Answer-Website\n';
+		expect(messages(websiteFile, website)).toEqual([]);
+		expect(messages(websiteFile)).toHaveLength(1);
+		expect(linter.verifyAndFix('export const a = 1;\n', website).output).toBe(
+			'// Copyright 2031 Sam Janda\n// SPDX-License-Identifier: LicenseRef-Polled-Answer-Website\n\nexport const a = 1;\n',
+		);
+	});
+
+	it('names the licence a file should have, and leaves the one it names for a person to change', () => {
+		const apacheFile =
+			'// Copyright 2026 Sam Janda\n// SPDX-License-Identifier: Apache-2.0\n\nexport const a = 1;\n';
+		expect(messages(apacheFile, website)).toEqual([
+			'Start the file with `// Copyright <year> Sam Janda` and `// SPDX-License-Identifier: LicenseRef-Polled-Answer-Website`.',
+		]);
+		expect(linter.verifyAndFix(apacheFile, website).output).toBe(apacheFile);
+	});
+});
+
+describe('the licence that eslint.config.js asks for', () => {
+	const root = path.resolve(import.meta.dirname, '..');
+	const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: config });
+
+	it.each([
+		['packages/design-system/src/fixture.ts', 'LicenseRef-Polled-Answer-Website'],
+		['packages/design-system/fixture.spec.ts', 'LicenseRef-Polled-Answer-Website'],
+		['packages/api/src/fixture.ts', 'Apache-2.0'],
+		['scripts/fixture.ts', 'Apache-2.0'],
+	])('in %s is %s', async (file, identifier) => {
+		const { rules } = (await eslint.calculateConfigForFile(path.join(root, file))) as {
+			rules: Record<string, unknown>;
+		};
+		expect(rules['local/license-header']).toEqual([2, identifier]);
 	});
 });

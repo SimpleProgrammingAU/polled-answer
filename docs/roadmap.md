@@ -18,8 +18,8 @@ Opinion-poll research (sampling, weighting, margins of error) is out of scope.
 - **Certification.** Design the protocol to the Swiss e-voting requirements, and pursue organisational certification (ISO/IEC 27001 or SOC 2) first. US VVSG certification describes a different product. ([ADR 0001](adr/0001-design-to-swiss-e-voting-certify-organisationally-first.md))
 - **Integrity without a blockchain.** A single operator keeps a tamper-evident log. Trust in the count is split across guardians in phase 7. ([ADR 0002](adr/0002-tamper-evident-log-instead-of-blockchain.md))
 - **No usage-based fees.** Nothing is charged per ballot or per poll. Everything is self-hosted except what ADR 0002 lists, and anything run by volunteers or donations is optional.
-- **Anyone can deploy it.** The repository alone is enough to run Polled Answer. Server-specific configuration lives elsewhere. ([ADR 0005](adr/0005-standalone-with-spau-as-first-integrator.md))
-- **Open source on publication.** Apache-2.0 headers from day one, and the repository is published on GitHub once the education API is live (phase 4), before any real ballot is cast.
+- **Anyone can deploy the API.** The repository alone is enough to run it. Server-specific configuration lives elsewhere. ([ADR 0005](adr/0005-standalone-with-spau-as-first-integrator.md)) The website isn't offered for others to run. ([ADR 0019](adr/0019-the-website-is-source-available-under-a-licence-of-its-own.md))
+- **Open source on publication.** Apache-2.0 headers from day one, and the repository is published on GitHub once the education API is live (phase 4), before any real ballot is cast. The website and its design system are source-available instead, under [a licence of their own](../packages/design-system/LICENSE.md).
 
 ## 3. Guiding principles
 
@@ -201,7 +201,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 **Goal:** show anyone, not only a programmer, that the same ballots can have different winners.
 
 - **A design system** that all of Polled Answer's pages are built from. It meets WCAG 2.2 AA, and stays neutral, so that nothing makes one option look favoured.
-- **A website package,** built with SvelteKit, which phase 5's pages build on. Its accessibility is checked in CI, and anyone can deploy it, as they can the API.
+- **A website package,** built with SvelteKit, which phase 5's pages build on. Its accessibility is checked in CI. It has the design system's licence, so only the maintainer runs it ([ADR 0019](adr/0019-the-website-is-source-available-under-a-licence-of-its-own.md)).
 - **One page** that counts a scenario's ballots, or ones that a visitor enters, under several voting methods, side by side. A visitor's ballots are kept nowhere but in their browser. The full website comes [later](#later).
 - **Deployment** to `polledanswer.com`, in place of its placeholder page.
 
@@ -237,7 +237,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 
     Records are canonical JSON ([ADR 0006](adr/0006-canonical-json-records.md)). The roll's reviewers, and each member for their own entry, get the salts they need to check its commitment. Until phase 6, the operator is trusted to keep the poll log intact.
 
-- **Pages** on `polledanswer.com`, added to phase 4a's website. Passkey ceremonies only work in a page on that domain.
+- **Pages** on `polledanswer.com`, added to phase 4a's website. Passkey ceremonies only work in a page on that domain. Another operator's deployment needs pages of its own ([ADR 0019](adr/0019-the-website-is-source-available-under-a-licence-of-its-own.md)).
     - **For voters:** enrol and vote.
     - **For organisers:** sign in, and run a poll from Draft to Tallied, with each amendment it needs.
     - **For roll review:** the names and the count, for the roll's reviewers. Each member can also check that they're on it themselves.
@@ -370,7 +370,7 @@ The [threat model](threat-model.md) lists every threat, the phase that mitigates
 | Area                 | Choice                                                                                                                                                                        |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Language and runtime | TypeScript on Node 26                                                                                                                                                         |
-| Repository           | pnpm workspace: `engine`, `schemas`, `verifier`, `api`                                                                                                                        |
+| Repository           | pnpm workspace: `engine`, `schemas`, `verifier`, `api`, `design-system`                                                                                                       |
 | Quality              | Strictest TypeScript settings, ESLint (typescript-eslint's strict rules, unicorn and @eslint/markdown), Prettier and lefthook, determinism lint rules, Vitest with fast-check |
 | Counting             | Exact integer and BigInt fraction arithmetic ([ADR 0003](adr/0003-exact-arithmetic-in-counting.md))                                                                           |
 | API                  | Fastify, JSON Schema 2020-12 (TypeBox) as the source of truth, generated OpenAPI ([ADR 0009](adr/0009-json-schema-2020-12.md))                                                |

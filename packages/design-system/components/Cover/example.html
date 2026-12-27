@@ -1,0 +1,80 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en-AU">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>Cover</title>
+		<link rel="stylesheet" href="../../tokens.css" />
+		<link rel="stylesheet" href="../../components.css" />
+		<style>
+			.cover {
+				position: relative;
+				height: 288px;
+				overflow: hidden;
+			}
+			.cover-art {
+				position: absolute;
+				top: 0;
+				right: 0;
+				width: 480px;
+				height: 288px;
+			}
+			.cover-line {
+				fill: none;
+				stroke: var(--rule);
+				stroke-width: var(--line);
+			}
+			.cover-art rect {
+				rx: var(--radius);
+				fill: var(--ink);
+			}
+			.cover-words {
+				position: absolute;
+				bottom: var(--space-6);
+				left: var(--space-6);
+				width: 420px;
+			}
+			.cover .cover-name {
+				font-size: calc(var(--title-size) * 1.5);
+				font-weight: var(--title-weight);
+				line-height: 0.95;
+				letter-spacing: var(--title-tracking);
+			}
+			.cover .cover-line-below {
+				margin-top: var(--space-4);
+				font-size: var(--small-size);
+			}
+		</style>
+	</head>
+	<body class="pa-page">
+		<main class="cover">
+			<!--
+The same 55 ballots under five voting methods: a column for each method, and a row for each option.
+The filled square in each column is the option that the method elects, from the engine's own counts.
+The lines are a ballot paper's: 2px, in ink, with the corners that every box here has.
+The squares are in ink, since they show what the counts did.
+-->
+			<svg class="cover-art" viewBox="0 0 480 288" aria-hidden="true">
+				<path class="cover-line" d="M0 57.6H480" />
+				<path class="cover-line" d="M0 115.2H480" />
+				<path class="cover-line" d="M0 172.8H480" />
+				<path class="cover-line" d="M0 230.4H480" />
+				<path class="cover-line" d="M1 0V288" />
+				<path class="cover-line" d="M96 0V288" />
+				<path class="cover-line" d="M192 0V288" />
+				<path class="cover-line" d="M288 0V288" />
+				<path class="cover-line" d="M384 0V288" />
+				<rect x="10" y="182.8" width="76" height="37.6" />
+				<rect x="106" y="240.4" width="76" height="37.6" />
+				<rect x="202" y="125.2" width="76" height="37.6" />
+				<rect x="298" y="240.4" width="76" height="37.6" />
+				<rect x="394" y="240.4" width="76" height="37.6" />
+			</svg>
+			<div class="cover-words">
+				<p class="cover-name">Polled <span class="pa-mark">Answer</span></p>
+				<p class="cover-line-below">The same ballots, counted in the open</p>
+			</div>
+		</main>
+	</body>
+</html>

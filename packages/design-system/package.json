@@ -1,0 +1,11 @@
+{
+	"name": "@polledanswer/design-system",
+	"version": "0.0.0",
+	"description": "The look, the components and the rules that Polled Answer's pages are built from.",
+	"private": true,
+	"license": "SEE LICENSE IN LICENSE.md",
+	"type": "module",
+	"engines": {
+		"node": ">=26 <27"
+	}
+}

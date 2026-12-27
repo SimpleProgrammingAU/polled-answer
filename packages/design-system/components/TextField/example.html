@@ -1,0 +1,62 @@
+<!-- @dsCard group="Forms" height=420 -->
+<!doctype html>
+<html lang="en-AU">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>TextField</title>
+		<link rel="stylesheet" href="../../tokens.css" />
+		<link rel="stylesheet" href="../../components.css" />
+	</head>
+	<body class="pa-page">
+		<main class="pa-example">
+			<div class="pa-field">
+				<label class="pa-label" for="t-name">Name of an option</label>
+				<p class="pa-hint" id="t-name-hint">Up to 100 characters.</p>
+				<input
+					class="pa-input"
+					id="t-name"
+					type="text"
+					aria-describedby="t-name-hint"
+					value="Kookaburra"
+				/>
+			</div>
+			<div class="pa-field">
+				<label class="pa-label" for="t-seats">Number of seats</label
+				><input
+					class="pa-input pa-input-number"
+					id="t-seats"
+					type="text"
+					inputmode="numeric"
+					value="1"
+				/>
+			</div>
+			<div class="pa-field">
+				<label class="pa-label" for="t-count">Number of ballots</label>
+				<p class="pa-field-error" id="t-count-error">
+					<svg
+						class="pa-icon"
+						data-icon="triangle-alert"
+						viewBox="0 0 24 24"
+						aria-hidden="true"
+					>
+						<path
+							d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+						/>
+						<path d="M12 9v4" />
+						<path d="M12 17h.01" /></svg
+					>Enter a whole number of ballots, such as 12
+				</p>
+				<input
+					class="pa-input pa-input-number"
+					id="t-count"
+					type="text"
+					inputmode="numeric"
+					aria-invalid="true"
+					aria-describedby="t-count-error"
+					value="twelve"
+				/>
+			</div>
+		</main>
+	</body>
+</html>
