@@ -27,14 +27,6 @@
 			}
 			.cover-art rect {
 				rx: var(--radius);
-			}
-			.cover-brand {
-				fill: var(--brand);
-			}
-			.cover-mark {
-				fill: var(--mark);
-			}
-			.cover-ink {
 				fill: var(--ink);
 			}
 			.cover-words {
@@ -61,7 +53,7 @@
 The same 55 ballots under five voting methods: a column for each method, and a row for each option.
 The filled square in each column is the option that the method elects, from the engine's own counts.
 The lines are a ballot paper's: 2px, in ink, with the corners that every box here has.
-The squares are in the three colours that the pages use most, which alternate and mean nothing.
+The squares are in ink, since they show what the counts did.
 -->
 			<svg class="cover-art" viewBox="0 0 480 288" aria-hidden="true">
 				<path class="cover-line" d="M0 57.6H480" />
@@ -73,14 +65,14 @@ The squares are in the three colours that the pages use most, which alternate an
 				<path class="cover-line" d="M192 0V288" />
 				<path class="cover-line" d="M288 0V288" />
 				<path class="cover-line" d="M384 0V288" />
-				<rect class="cover-ink" x="10" y="182.8" width="76" height="37.6" />
-				<rect class="cover-brand" x="106" y="240.4" width="76" height="37.6" />
-				<rect class="cover-mark" x="202" y="125.2" width="76" height="37.6" />
-				<rect class="cover-ink" x="298" y="240.4" width="76" height="37.6" />
-				<rect class="cover-brand" x="394" y="240.4" width="76" height="37.6" />
+				<rect x="10" y="182.8" width="76" height="37.6" />
+				<rect x="106" y="240.4" width="76" height="37.6" />
+				<rect x="202" y="125.2" width="76" height="37.6" />
+				<rect x="298" y="240.4" width="76" height="37.6" />
+				<rect x="394" y="240.4" width="76" height="37.6" />
 			</svg>
 			<div class="cover-words">
-				<p class="cover-name">Polled Answer</p>
+				<p class="cover-name">Polled <span class="pa-mark">Answer</span></p>
 				<p class="cover-line-below">The same ballots, counted in the open</p>
 			</div>
 		</main>

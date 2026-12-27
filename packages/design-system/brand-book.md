@@ -2,13 +2,13 @@
 
 Polled Answer shows how voting methods count ballots, and runs polls whose results anyone in their audience can check. Its pages have two jobs: to be understood by someone who has never thought about voting methods, and to give nobody a reason to think that they favour an option.
 
-Every word in the components' examples is a sample. The numbers are real: they're the engine's own counts of the scenario "Same ballots, different winners".
+Every word in the components' examples is a sample. The numbers are real: they're from the scenario "Same ballots, different winners", and from the engine's own counts of it.
 
 ## Neutrality
 
 A page that seems to prefer an option, or a voting method, has failed, however good it looks.
 
-- **Options are told apart by name alone.** They have no colour, letter, icon or picture. Every option has the same size, weight and space, and its name wraps rather than being cut short. The one exception is a closed drop-down, which can't wrap (see Option).
+- **Options are told apart by name alone.** They have no colour, letter, icon or picture. Every option has the same size, weight and space, and its name wraps rather than being cut short. There are two exceptions: a result shows the elected ones larger, though no bolder, and a closed drop-down can't wrap (see Option).
 - **`brand` and `mark` belong to the visitor.** On an option, they only ever show what the visitor marked, picked or chose to follow, and the control they used is always on the same page. What the count did is in `ink`.
 - **`error` and `warning` are about the page,** such as a field to fix. They're never on an option or a result.
 - **Order never depends on how an option did,** except that a result puts the elected ones first, in the order it elects them. Options are otherwise in the poll's order. A page of results says so once, above them, and not in each box. Voting methods are in the order the visitor picked them, or A to Z.
@@ -23,7 +23,7 @@ Plain, exact and even-handed.
 - **Write for someone new to it.** Use short sentences and everyday words. Explain a voting term the first time it's used on a page.
 - **Use the glossary's words,** and the same one each time: a poll, an option, a ballot, a voting method, a count, a result.
 - **Say what happens.** "Each round eliminates the option with the fewest ballots", not "The weakest options are knocked out".
-- **Speak to the visitor as "you",** and use "we" only for the people who run the site.
+- **Speak to the visitor as "you",** and use "we" only for the people who run the site. A button on a ballot is the exception, since it says what its voter would: "Clear my ballot".
 - **Give numbers as they are:** "18 of 55 ballots", not "a third" or "only 18".
 - **Write headings as sentences,** with a capital for the first word and for names. Voting methods keep the capitals that their own pages give them, so it's "Borda" and "Ranked Pairs", but "instant-runoff" inside a sentence.
 - **Use Australian English.** Leave out exclamation marks, emoji and jokes.
@@ -80,7 +80,7 @@ Almost none. Only the bar that shows a count is still going moves, and it's stil
 
 ## Accessibility
 
-Every page meets WCAG 2.2 AA. A vote that someone can't cast by themselves isn't a secret one.
+Every page meets WCAG 2.2 AA. A ballot that someone can't cast by themselves isn't a secret one.
 
 - **Everything works with a keyboard,** in the order it's read. The focus ring is `focus`, 3px thick with a gap, and is never removed.
 - **Everything that can be pressed** is at least 44px each way.

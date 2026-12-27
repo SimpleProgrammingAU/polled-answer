@@ -839,7 +839,6 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 
 /* Counting */
 
-/* Its border is always there, so following an option moves nothing. */
 .pa-page .pa-option {
 	overflow-wrap: anywhere;
 }
@@ -937,7 +936,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	font-weight: var(--label-weight);
 }
 
-.pa-page .pa-table caption + :is(thead, tbody) > tr:first-child > * {
+.pa-page .pa-table caption:not(.pa-hidden) + :is(thead, tbody) > tr:first-child > * {
 	border-top: var(--line-thin) solid var(--hairline);
 }
 
