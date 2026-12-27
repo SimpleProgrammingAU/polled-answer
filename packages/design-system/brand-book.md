@@ -11,7 +11,7 @@ A page that seems to prefer an option, or a voting method, has failed, however g
 - **Options are told apart by name alone.** They have no colour, letter, icon or picture. Every option has the same size, weight and space, and its name wraps rather than being cut short. The one exception is a closed drop-down, which can't wrap (see Option).
 - **`brand` and `mark` belong to the visitor.** On an option, they only ever show what the visitor marked, picked or chose to follow, and the control they used is always on the same page. What the count did is in `ink`.
 - **`error` and `warning` are about the page,** such as a field to fix. They're never on an option or a result.
-- **Order is always said.** Options are in the poll's order. A result puts the elected ones first, in its own order, and says so. Voting methods are in the order the visitor picked them, or A to Z.
+- **Order never depends on how an option did,** except that a result puts the elected ones first, in the order it elects them. Options are otherwise in the poll's order. A page of results says so once, above them, and not in each box. Voting methods are in the order the visitor picked them, or A to Z.
 - **Nothing celebrates.** There are no ticks, crosses, medals or confetti on a result, and nothing moves when it appears.
 - **No voting method is the right one.** Say what each asks of the ballots. Words such as "fair", "best", "wrong" and "wasted" take a side.
 - **Samples are never political.** Use animals, food or colours, never a party, a politician or an issue.
