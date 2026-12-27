@@ -8,8 +8,10 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 import { afterAll, beforeAll, onTestFinished } from 'vitest';
+
+import { apiAddress } from '../src/api-address.ts';
 
 const packages = path.join(import.meta.dirname, '../..');
 
@@ -19,12 +21,15 @@ export interface Site {
 	readonly folder: string;
 	/** The command that builds it, if it has to be built. */
 	readonly build?: string;
+	/** The other server that its pages may ask, by its origin. */
+	readonly api?: string;
 }
 
 /** The website, as visitors get it. */
 export const website: Site = {
 	folder: path.join(packages, 'website/dist'),
 	build: 'pnpm --filter @polledanswer/website build',
+	api: apiAddress(),
 };
 
 /** The design system's documentation. */
@@ -53,7 +58,7 @@ const contentTypes: Readonly<Record<string, string>> = {
 	'.woff2': 'font/woff2',
 };
 
-// Serves a folder's files as a plain web server does, which is how the website runs.
+// Serves a folder's files as a plain web server does, which is how the website runs. Like NGINX in front of the website, it answers for a file that isn't there with 404.html, when the site has one.
 async function serve(folder: string): Promise<{ url: string; close: () => void }> {
 	const root = path.resolve(folder);
 	const server = createServer((request, response) => {
@@ -61,7 +66,9 @@ async function serve(folder: string): Promise<{ url: string; close: () => void }
 		const asked = path.join(root, decodeURIComponent(pathname));
 		const file = pathname.endsWith('/') ? path.join(asked, 'index.html') : asked;
 		if (!file.startsWith(root + path.sep) || !existsSync(file) || !statSync(file).isFile()) {
-			response.writeHead(404).end();
+			const missing = path.join(root, '404.html');
+			response.writeHead(404, { 'content-type': contentTypes['.html'] });
+			response.end(existsSync(missing) ? readFileSync(missing) : undefined);
 			return;
 		}
 		const type = contentTypes[path.extname(file)] ?? 'application/octet-stream';
@@ -80,6 +87,14 @@ async function serve(folder: string): Promise<{ url: string; close: () => void }
 	};
 }
 
+/**
+Waits until a page of the website answers a visitor. SvelteKit adds the element that this waits for once the page's code runs.
+@param page - The page.
+*/
+export async function untilRunning(page: Page): Promise<void> {
+	await page.locator('#svelte-announcer').waitFor({ state: 'attached' });
+}
+
 /** A page that a check has opened. */
 export interface Opened {
 	/** The page. */
@@ -88,12 +103,24 @@ export interface Opened {
 	readonly problems: readonly string[];
 }
 
+/** How to open a page. */
+export interface OpenOptions {
+	/** What the visitor's browser is like, such as one that runs no JavaScript. */
+	readonly context?: BrowserContextOptions;
+	/** Runs before the page is asked for, such as to answer its requests. */
+	readonly before?: (page: Page) => Promise<void>;
+}
+
 /**
 Starts a browser and a server of a site for a spec, and stops them after it.
 @param site - The site, which has to be built already.
 @returns Opens a page, by its path or a whole address, in a window of its own that no other test shares.
 */
-export function browserFor({ folder, build }: Site): (url: string) => Promise<Opened> {
+export function browserFor({
+	folder,
+	build,
+	api,
+}: Site): (url: string, options?: OpenOptions) => Promise<Opened> {
 	let browser: Browser;
 	let server: Awaited<ReturnType<typeof serve>>;
 	beforeAll(async () => {
@@ -107,8 +134,8 @@ export function browserFor({ folder, build }: Site): (url: string) => Promise<Op
 		await browser.close();
 		server.close();
 	});
-	return async (url) => {
-		const context = await browser.newContext();
+	return async (url, { context: visitor, before } = {}) => {
+		const context = await browser.newContext(visitor);
 		onTestFinished(async () => {
 			await context.close();
 		});
@@ -123,11 +150,14 @@ export function browserFor({ folder, build }: Site): (url: string) => Promise<Op
 			problems.push(error.message);
 		});
 		page.on('request', (request) => {
-			if (/^https?:/v.test(request.url()) && !request.url().startsWith(server.url)) {
+			const { origin, protocol } = new URL(request.url());
+			const isElsewhere = origin !== server.url && origin !== api;
+			if (isElsewhere && /^https?:/v.test(protocol)) {
 				problems.push(`asks ${request.url()} for a file`);
 			}
 		});
 		const address = new URL(url, server.url);
+		await before?.(page);
 		await page.goto(address.href);
 		return { page, problems };
 	};
