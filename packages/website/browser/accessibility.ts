@@ -24,51 +24,70 @@ interface Options {
 	readonly within?: string;
 }
 
+interface Findings {
+	/** One line for each thing that's wrong. */
+	readonly problems: readonly string[];
+	/** Each thing that axe can't tell, so a person has to look. */
+	readonly forReview: readonly { readonly why: string; readonly where: string }[];
+}
+
 /**
 Checks a page as it is now.
 @param page - The page.
 @param options - How much of a page it is.
-@returns One line for each thing that's wrong.
+@returns What's wrong, and what a person has to look at.
 */
-export async function problemsNow(page: Page, { isWholePage, within }: Options): Promise<string[]> {
+export async function findingsNow(page: Page, { isWholePage, within }: Options): Promise<Findings> {
 	const axe = new AxeBuilder({ page });
 	axe.withTags(isWholePage ? [...wcag, bestPractice] : wcag);
 	if (within !== undefined) {
 		axe.include(within);
 	}
 	const { violations, incomplete } = await axe.analyze();
-	for (const { id, help, nodes } of incomplete) {
-		// Axe can't tell, so a person has to look.
-		console.warn(
-			`Needs review: ${id} (${help}), at ${nodes.map(({ target }) => target.join(' ')).join(', ')}`,
-		);
-	}
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
 	);
-	return [
-		...violations.flatMap(({ id, help, nodes }) =>
-			nodes.map(({ target }) => `${id}: ${help}, at ${target.join(' ')}`),
-		),
-		...(overflow > 0 ? [`scrolls ${String(overflow)}px sideways`] : []),
-	];
+	return {
+		problems: [
+			...violations.flatMap(({ id, help, nodes }) =>
+				nodes.map(({ target }) => `${id}: ${help}, at ${target.join(' ')}`),
+			),
+			...(overflow > 0 ? [`scrolls ${String(overflow)}px sideways`] : []),
+		],
+		forReview: incomplete.flatMap(({ id, nodes }) => {
+			return nodes.map(({ target, any, all, none }) => {
+				const reasons = [...any, ...all, ...none].map(({ message }) => message);
+				return { why: `${id}: ${reasons.join('; ')}`, where: target.join(' ') };
+			});
+		}),
+	};
 }
 
 /**
-Checks a page in light and dark, on a narrow screen and a wide one.
+Checks a page in light and dark, on a narrow screen and a wide one, and prints what a person has to
+look at.
 @param page - The page.
 @param options - How much of a page it is.
 @returns One line for each thing that's wrong, and where.
 */
 export async function accessibilityProblems(page: Page, options: Options): Promise<string[]> {
 	const problems: string[] = [];
+	const forReview: Findings['forReview'][number][] = [];
 	for (const colorScheme of colourSchemes) {
 		await page.emulateMedia({ colorScheme });
 		for (const width of widths) {
 			await page.setViewportSize({ width, height: 900 });
-			const found = await problemsNow(page, options);
-			problems.push(...found.map((each) => `${colorScheme}, ${String(width)}px: ${each}`));
+			const found = await findingsNow(page, options);
+			problems.push(
+				...found.problems.map((each) => `${colorScheme}, ${String(width)}px: ${each}`),
+			);
+			forReview.push(...found.forReview);
 		}
+	}
+	const byReason = Map.groupBy(forReview, ({ why }) => why);
+	for (const [why, places] of byReason) {
+		const where = new Set(places.map((place) => place.where));
+		console.warn(`Needs review: ${why}, at ${[...where].join(', ')}`);
 	}
 	return problems;
 }

@@ -13,6 +13,8 @@ export default defineConfig({
 		environment: 'node',
 		include: ['browser/**/*.spec.ts'],
 		expect: { requireAssertions: true },
+		// Vitest would choose one that hides what a passing check prints when an AI agent runs it, and what needs a review is printed.
+		reporters: ['default'],
 		// Each test loads a page, some of them at four sizes and colours.
 		testTimeout: 30_000,
 		hookTimeout: 30_000,

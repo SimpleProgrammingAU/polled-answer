@@ -421,7 +421,7 @@ It fails when:
 - **a page logs an error,** which is what the browser does when the page breaks its content security policy, or asks another site for anything;
 - **the switch between light and dark** forgets the visitor's choice, or shows the page in the wrong colours first.
 
-When axe can't tell, it says "Needs review" and what to look at, and the check passes. So look at each one, and say in the pull request what you found. [`accessibility.spec.ts`](packages/website/browser/accessibility.spec.ts) shows that a page with each of these mistakes fails.
+When axe can't tell, the check passes, and prints "Needs review" with what to look at and why. Most of them are text whose contrast it can't measure, such as a name over the highlighter or a score of one digit, and `pnpm check:design-system` covers those, since it knows which colours meet. Look at any other, and say in the pull request what you found. [`accessibility.spec.ts`](packages/website/browser/accessibility.spec.ts) shows that a page with each of these mistakes fails.
 
 `pnpm check` doesn't run them, since they need a browser. CI does, on Linux, for every pull request and every push to `main`, in a check of its own that a pull request must pass to merge ([`ci.yml`](.github/workflows/ci.yml)).
 

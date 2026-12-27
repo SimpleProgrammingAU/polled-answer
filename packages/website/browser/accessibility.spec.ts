@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { accessibilityProblems, problemsNow } from './accessibility.ts';
+import { accessibilityProblems, findingsNow } from './accessibility.ts';
 import { browserFor, buildWebsite, website } from './browser.ts';
 
 const open = browserFor(website, buildWebsite);
@@ -46,11 +46,22 @@ describe('the accessibility checks', () => {
 		expect(problems.some((problem) => problem.includes(rule))).toBe(true);
 	});
 
+	it("leave a person to look at contrast that axe can't measure", async () => {
+		const { page } = await open('about:blank');
+		await page.setContent(
+			pageWith('<p style="background: linear-gradient(white, black)">Text.</p>'),
+		);
+		const { problems, forReview } = await findingsNow(page, { isWholePage: false });
+		expect(problems).toEqual([]);
+		expect(forReview.map(({ why }) => why).join('\n')).toContain('background gradient');
+	});
+
 	it("find what's only good practice on a whole page, and not on an example", async () => {
 		const { page } = await open('about:blank');
 		await page.setContent(pageWith('<h4>Skips two levels</h4>'));
-		expect(await problemsNow(page, { isWholePage: false })).toEqual([]);
-		const problems = await problemsNow(page, { isWholePage: true });
+		const example = await findingsNow(page, { isWholePage: false });
+		expect(example.problems).toEqual([]);
+		const { problems } = await findingsNow(page, { isWholePage: true });
 		expect(problems.join('\n')).toContain('heading-order');
 	});
 });
