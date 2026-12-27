@@ -887,18 +887,31 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	vertical-align: baseline;
 }
 
+/* A header row and a header column look like one because they're marked up as one, so a screen reader is told the same. */
 .pa-page .pa-table thead th {
 	border-bottom: var(--line) solid var(--rule);
 	font-weight: var(--label-weight);
 }
 
-.pa-page .pa-table caption + thead th {
+.pa-page .pa-table caption + :is(thead, tbody) > tr:first-child > * {
 	border-top: var(--line-thin) solid var(--hairline);
 }
 
 .pa-page .pa-table tbody th {
 	min-width: 9em;
 	font-weight: var(--option-weight);
+}
+
+.pa-page .pa-table:has(tbody th) tr > :first-child {
+	border-inline-end: var(--line) solid var(--rule);
+}
+
+.pa-page
+	:is(
+		.pa-table-banded-rows tbody tr:nth-child(even) > *,
+		.pa-table-banded-columns tr > :nth-child(even)
+	) {
+	background: var(--quiet);
 }
 
 .pa-page .pa-table tbody tr:last-child > * {
