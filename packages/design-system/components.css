@@ -353,7 +353,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 }
 
 /* A margin rather than a gap, which hidden words would add a second one to. */
-.pa-page .pa-button > .pa-icon:not(:only-child) {
+.pa-page .pa-button:not(.pa-button-icon) > .pa-icon {
 	margin-inline-end: var(--space-2);
 }
 
@@ -373,7 +373,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	color: var(--ink);
 }
 
-/* A button in a row of them, such as beside an option, with one word or an icon. */
+/* A button in a row of them, such as beside an option, with one word or, with `pa-button-icon`, an icon. */
 .pa-page .pa-button-small {
 	min-width: var(--target);
 	min-height: var(--target);
@@ -382,7 +382,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	color: var(--ink);
 }
 
-.pa-page .pa-button-small:has(> .pa-icon:only-child) {
+.pa-page .pa-button-icon {
 	padding: 0;
 }
 
