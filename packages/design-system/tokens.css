@@ -1,5 +1,8 @@
 /* Polled Answer — generated from tokens.json */
 
+/* Copyright 2026 Sam Janda
+SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
+
 @font-face {
 	font-family: 'Atkinson Hyperlegible Next';
 	src: url('fonts/atkinson-hyperlegible-next-latin.woff2') format('woff2');
@@ -152,7 +155,6 @@
 	--space-13: 52px;
 	--space-18: 72px;
 	--radius: 4px;
-	--radius-small: 3px;
 	--radius-round: 50%;
 	--line-thin: 1px;
 	--line: 2px;

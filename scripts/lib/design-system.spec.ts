@@ -85,7 +85,17 @@ const tokens: Tokens = {
 
 const icon =
 	'<svg viewBox="0 0 24 24">\n  <path d="M12 9v4" />\n  <path d="M12 17h.01" />\n</svg>\n';
-const css = '.pa-page { color: var(--ink); }\n.pa-page .pa-icon { gap: var(--space-1); }\n';
+const licence =
+	'/* Copyright 2026 Sam Janda\nSPDX-License-Identifier: LicenseRef-Polled-Answer-Website */\n';
+const text = ['size', 'line', 'weight'].flatMap((part) => [`body-${part}`, `title-${part}`]);
+// Its stylesheet uses every token, as a design system's has to.
+const everyToken = [...pairColours, 'font-sans', ...text, 'title-tracking']
+	.map((name) => `var(--${name})`)
+	.join(' ');
+const css = `${licence}
+.pa-page { --all: ${everyToken}; }
+.pa-page .pa-icon { gap: var(--space-1); }
+`;
 const example = `<!-- @dsCard group="Page" height=90 -->
 <!doctype html>
 <html lang="en-AU">
@@ -388,6 +398,7 @@ describe('designSystemViolations', () => {
 	it('finds nothing wrong when Git has written its line endings as Windows does', async () => {
 		const changes = {
 			'tokens.css': windows(await tokensStylesheet(tokens)),
+			'components.css': windows(css),
 			'components/Thing/README.md': windows('# Thing\n\nA thing.\n'),
 			'components/Thing/example.html': windows(example),
 			'components/Cover/example.html': windows(coverPage),
@@ -420,8 +431,28 @@ describe('designSystemViolations', () => {
 		],
 		[
 			'a stylesheet with a size of its own',
-			{ 'components.css': css.replace('var(--space-1)', '12px') },
+			{ 'components.css': `${css}.pa-page { gap: 12px; }` },
 			'components.css writes 12px, where a token belongs.',
+		],
+		[
+			'a stylesheet without a header',
+			{ 'components.css': css.replace(licence, '') },
+			"components.css doesn't have the header of the licence it's under.",
+		],
+		[
+			"a stylesheet with another licence's header",
+			{ 'components.css': css.replace('LicenseRef-Polled-Answer-Website', 'Apache-2.0') },
+			"components.css doesn't have the header of the licence it's under.",
+		],
+		[
+			'a token that only a comment names',
+			{ 'components.css': css.replace('gap: var(--space-1);', '/* var(--space-1) */') },
+			'components.css never uses --space-1, which tokens.json has.',
+		],
+		[
+			'part of a text style that nothing uses',
+			{ 'components.css': css.replace('var(--title-tracking)', '') },
+			'components.css never uses --title-tracking, which tokens.json has.',
 		],
 	])('finds %s', async (_, changes, message) => {
 		expect(await designSystemViolations(await designSystem(changes))).toEqual([message]);

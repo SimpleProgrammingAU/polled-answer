@@ -109,12 +109,14 @@ export const colourPairs: readonly ColourPair[] = [
 	...pairs(3, ['brand'], ['field', 'mark']),
 	...pairs(3, ['rule', 'focus'], ['ground', 'quiet', 'mark', 'error-ground', 'warning-ground']),
 	...pairs(3, ['error'], ['field']),
+	...pairs(3, ['warning'], ['ground']),
 ];
 
 /**
 Reads tokens.json.
 @param root - The repository's root.
 @returns What it holds.
+@throws A {@link SyntaxError} when it isn't JSON.
 @example
 ```ts
 const { name } = readTokens('.'); // 'Polled Answer'
@@ -174,6 +176,10 @@ function writtenColour({ value }: Token, theme: string): string | undefined {
 	return typeof value === 'string' ? value : value[theme];
 }
 
+// The header of a stylesheet that's under the package's own licence, which is LICENSE.md. ESLint's `license-header` rule checks code's.
+const licenceHeader =
+	/^\/\* Copyright \d{4}(?:-\d{4})? Sam Janda\r?\nSPDX-License-Identifier: LicenseRef-Polled-Answer-Website \*\/$/mv;
+
 const alias = /^\{(?<name>[^\}]+)\}$/v;
 
 function declarations(properties: readonly (readonly [string, string])[]): string {
@@ -214,6 +220,7 @@ export async function tokensStylesheet(tokens: Tokens): Promise<string> {
 	const css = [
 		// The words that claude.ai's Design System page knows a generated file by.
 		`/* ${tokens.name} — generated from tokens.json */`,
+		'/* Copyright 2026 Sam Janda\nSPDX-License-Identifier: LicenseRef-Polled-Answer-Website */',
 		...faces,
 		`:root, [data-theme='${String(first)}'] { ${colours(String(first))} }`,
 		...others.map((theme) => `[data-theme='${theme}'] { ${colours(theme)} }`),
@@ -345,6 +352,16 @@ export function contrastViolations(
 	});
 }
 
+// What a stylesheet does, without the comments that say why.
+function withoutComments(css: string): string {
+	return css.replaceAll(/\/\*.*?\*\//gsv, '');
+}
+
+function usedProperties(css: string): Set<string> {
+	const uses = withoutComments(css).matchAll(/var\(--(?<name>[\w\-]+)/gv);
+	return new Set(uses.map(({ groups }) => String(groups?.name)));
+}
+
 /**
 Checks that a stylesheet takes every colour, size and font from the tokens. A width that a media query asks about is the exception, since a query can't read a token.
 @param file - The stylesheet's name, for the messages.
@@ -359,16 +376,13 @@ const wrong = stylesheetViolations('a.css', css, readTokens('.')); // ['a.css wr
 */
 export function stylesheetViolations(file: string, css: string, tokens: Tokens): string[] {
 	const names = new Set(propertyNames(tokens));
-	const rules = css.replaceAll(/\/\*.*?\*\//gsv, '').replaceAll(/@media[^\{]*/gv, '');
-	const used = new Set(
-		rules.matchAll(/var\(--(?<name>[\w\-]+)/gv).map(({ groups }) => String(groups?.name)),
-	);
+	const rules = withoutComments(css).replaceAll(/@media[^\{]*/gv, '');
 	const values = rules.matchAll(
 		/#[\da-f]{3,8}\b|\b(?:rgb|hsl|hwb|lab|lch|oklab|oklch|color|color-mix)\([^\)]*\)|(?<![\w.])\d*\.?\d+(?:px|rem|pt)\b/giv,
 	);
 	const written = new Set(values.map(([value]) => value));
 	return [
-		...used
+		...usedProperties(css)
 			.values()
 			.filter((name) => !names.has(name))
 			.map((name) => `${file} uses --${name}, which tokens.json doesn't have.`),
@@ -507,6 +521,7 @@ function namedClassViolations(where: string, text: string, styled: ReadonlySet<s
 Checks everything in packages/design-system that a check can.
 @param root - The repository's root.
 @returns One line for each thing that's wrong, or nothing.
+@throws A {@link SyntaxError} when tokens.json isn't JSON, or a {@link RangeError} when a pair of {@link colourPairs} names a colour that it doesn't have.
 @example
 ```ts
 const wrong = await designSystemViolations('.'); // []
@@ -522,16 +537,25 @@ export async function designSystemViolations(root: string): Promise<string[]> {
 	}
 	const stylesheet = path.join(directory, 'tokens.css');
 	const written = existsSync(stylesheet) ? readText(stylesheet).replaceAll('\r\n', '\n') : '';
+	const generated = await tokensStylesheet(tokens);
 	const css = readText(path.join(directory, 'components.css'));
+	// A colour that only another colour uses is in tokens.css.
+	const used = usedProperties(css + generated);
 	return [
 		...contrastViolations(tokens),
-		...(written === (await tokensStylesheet(tokens))
+		...(written === generated
 			? []
 			: ["tokens.css isn't what tokens.json gives. Run pnpm gen:design-system."]),
 		...tokens.type.fonts
 			.filter(({ file }) => !existsSync(path.join(directory, file)))
 			.map(({ file }) => `tokens.json has a font at ${file}, which isn't there.`),
+		...(licenceHeader.test(css)
+			? []
+			: ["components.css doesn't have the header of the licence it's under."]),
 		...stylesheetViolations('components.css', css, tokens),
+		...propertyNames(tokens)
+			.filter((name) => !used.has(name))
+			.map((name) => `components.css never uses --${name}, which tokens.json has.`),
 		...componentViolations(root, tokens),
 	];
 }
@@ -560,6 +584,7 @@ function withoutTitle(markdown: string): string {
 Makes the files of the design system's copy on claude.ai, where every session can find it. They're the package's own, under the names that claude.ai's Design System type gives them. Its index isn't one of them: `docs/agents/design.md` says how that's kept.
 @param root - The repository's root.
 @returns Each file's contents, by its path in the copy.
+@throws A {@link SyntaxError} when tokens.json isn't JSON.
 @example
 ```ts
 const files = artifactFiles('.');

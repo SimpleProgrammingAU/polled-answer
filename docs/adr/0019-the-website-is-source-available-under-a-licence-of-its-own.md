@@ -20,4 +20,4 @@ The maintainer wants the website to be theirs alone to run, and under Apache-2.0
 - Whatever has been pushed under Apache-2.0 stays available under it, so the licence went into the repository before the first file it covers.
 - Contributors keep the copyright in their changes. By proposing one, they let the maintainer use it as part of Polled Answer, and let others do so. There's nothing to sign.
 - GitHub's terms let its users view and fork any public repository, whatever its licence says.
-- Each source file's header names its licence, and lint checks that it's the right one for the file's folder. Code that the API needs as well belongs in a package under Apache-2.0, since nothing that another operator deploys can depend on the design system or the website.
+- The header of each file of TypeScript or JavaScript names its licence, and lint checks that it's the right one for the file's folder. `pnpm check:design-system` checks the design system's stylesheets. Code that the API needs as well belongs in a package under Apache-2.0, since nothing that another operator deploys can depend on the design system or the website.

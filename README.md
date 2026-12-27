@@ -148,7 +148,7 @@ The code is [on GitHub](https://github.com/SimpleProgrammingAU/polled-answer), a
 
 ## Licence
 
-[Apache-2.0](LICENSE), apart from the website, its design system and the ballots of real elections. Every source file starts with its licence's header, which lint enforces and `pnpm lint:fix` adds.
+[Apache-2.0](LICENSE), apart from the website, its design system and the ballots of real elections. Every file of TypeScript or JavaScript starts with its licence's header, which lint enforces and `pnpm lint:fix` adds.
 
 The website, which is yet to come, and [its design system](packages/design-system) are source-available, not open source. Anyone may read them, and run them on their own computer to check them or to propose a change. Running them for other people, or using them in something else, needs permission. [Their licence](packages/design-system/LICENSE.md) has the terms, and [ADR 0019](docs/adr/0019-the-website-is-source-available-under-a-licence-of-its-own.md) says why they have one.
 

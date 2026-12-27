@@ -25,10 +25,10 @@ To see a component, open its `example.html` in a browser. It needs no build and 
 
 - every token has a use written down, and every colour has a value in each theme;
 - two colours that meet on a page are far enough apart to read. A component that puts two others together adds them to `colourPairs` in [`scripts/lib/design-system.ts`](../../scripts/lib/design-system.ts);
-- `components.css` takes every colour and size from a token;
+- `components.css` takes every colour and size from a token, and uses every token;
 - each component has guidelines and an example, and each class is in an example;
 - an example draws an icon as its file in `icons/` does;
-- `tokens.css` is what `tokens.json` gives.
+- `tokens.css` is what `tokens.json` gives, and both stylesheets start with the licence's header.
 
 The package stays at version 0.0.0. Only the website uses it, so it's never released, and has no changelog.
 
@@ -38,4 +38,4 @@ This package isn't under the repository's Apache-2.0. It's source-available, und
 
 The fonts and the icons keep [their](fonts/LICENSE.txt) [own](icons/LICENSE.txt).
 
-Each source file here names that licence in its header, as `LicenseRef-Polled-Answer-Website`.
+Both stylesheets name that licence in a header, as `LicenseRef-Polled-Answer-Website`, and so would any code. The guidelines and examples have no header, since [`LICENSE.md`](LICENSE.md) covers everything here but the fonts and the icons.
