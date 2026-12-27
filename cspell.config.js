@@ -4,7 +4,7 @@
 // Spell-checks code, docs and config in Australian English (CONTRIBUTING.md, "Spelling"), for `pnpm check:spelling` and the pre-commit hook.
 
 // The files it checks, by extension.
-const checked = '{js,mjs,cjs,ts,mts,cts,md,html,json,yml,yaml}';
+const checked = '{js,mjs,cjs,ts,mts,cts,svelte,md,mdx,html,json,yml,yaml}';
 
 /** @type {import('cspell').CSpellUserSettings} */
 const config = {
@@ -12,8 +12,8 @@ const config = {
 	// Only Australian English, so a US spelling in prose is unknown.
 	language: 'en-AU',
 	import: ['@cspell/dict-en-au/cspell-ext.json'],
-	// `**` leaves out folders whose names start with a dot, so `.github` is named.
-	files: [`**/*.${checked}`, `.github/**/*.${checked}`],
+	// `**` leaves out folders whose names start with a dot, so each that holds our own files is named.
+	files: [`**/*.${checked}`, `.github/**/*.${checked}`, `**/.storybook/**/*.${checked}`],
 	useGitignore: true,
 	// `openapi.json` is built from strings in the API's code, and `catalogue.json` and `scenarios.json` from the files in `docs/methods/`, which are checked there.
 	ignorePaths: [
@@ -120,6 +120,8 @@ const config = {
 		/\bFST_ERR_\w+/g,
 		// `path.normalize` and `String.prototype.normalize`.
 		/\.normalize\(/g,
+		// axe's `analyze`.
+		/\.analyze\(/g,
 		// A TypeScript node's `initializer`.
 		/\.initializer\b/g,
 		// A skill's name.

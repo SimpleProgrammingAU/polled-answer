@@ -77,6 +77,7 @@ describe('workspacePackages', () => {
 			'engine',
 			'schemas',
 			'verifier',
+			'website',
 		]);
 	});
 

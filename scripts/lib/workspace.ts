@@ -15,6 +15,9 @@ const codeExtensions = '{js,mjs,cjs,ts,mts,cts}';
 /** Every JavaScript and TypeScript file, as a glob from the root. */
 export const code = `**/*.${codeExtensions}`;
 
+/** Every Svelte component and page, as a glob from the root. */
+export const svelteFiles = '**/*.svelte';
+
 /** Every spec, as a glob from the root. */
 export const specs = `**/*.spec.${codeExtensions}`;
 
@@ -128,7 +131,7 @@ ignored files.
 @returns Each package's folder name, in order.
 @example
 ```ts
-workspacePackages('.'); // ['api', 'design-system', 'engine', 'schemas', 'verifier']
+workspacePackages('.'); // ['api', 'design-system', 'engine', 'schemas', 'verifier', 'website']
 ```
 */
 export function workspacePackages(root: string): string[] {
@@ -212,7 +215,7 @@ Lists the packages that have sources, in a `src`, which TypeDoc documents.
 @returns Each package's directory, from the root, in order.
 @example
 ```ts
-packagesWithSources('.'); // ['packages/api', 'packages/engine', 'packages/schemas']
+packagesWithSources('.'); // ['packages/api', 'packages/design-system', 'packages/engine', 'packages/schemas', 'packages/website']
 ```
 */
 export function packagesWithSources(root: string): string[] {
@@ -313,7 +316,7 @@ root's version, and each package's `src` and `scripts`, which go by the package'
 @returns The tooling's code, then each package's.
 @example
 ```ts
-const versions = documentedCode('.').map(({ versionedBy }) => versionedBy); // ['.', 'packages/api', 'packages/design-system', 'packages/engine', 'packages/schemas', 'packages/verifier']
+const versions = documentedCode('.').map(({ versionedBy }) => versionedBy); // ['.', 'packages/api', 'packages/design-system', 'packages/engine', 'packages/schemas', 'packages/verifier', 'packages/website']
 ```
 */
 export function documentedCode(root: string): DocumentedCode[] {

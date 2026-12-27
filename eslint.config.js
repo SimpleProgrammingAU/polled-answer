@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: Apache-2.0
 
-// Lints code with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); Markdown with @eslint/markdown's recommended rules and a few more; links and citations between them with two local rules (CONTRIBUTING.md, "Links and citations"); and the glossary's terms in both with another (CONTRIBUTING.md, "Glossary terms"); and the JSON that others read, such as the machine-readable files in docs/methods/, with @eslint/json's recommended rules. It rejects an API spec that imports buildApp rather than injecting through testApp() (eslint/api-specs.ts). Prettier does the formatting.
+// Lints code, and the Svelte files of the website and its design system, with typescript-eslint's strict and stylistic type-checked rules, unicorn's rules and the local rules; Svelte files with eslint-plugin-svelte's recommended rules too; doc comments with eslint-plugin-jsdoc and eslint-plugin-tsdoc (CONTRIBUTING.md, "Doc comments"); Markdown with @eslint/markdown's recommended rules and a few more; links and citations between them with two local rules (CONTRIBUTING.md, "Links and citations"); and the glossary's terms in both with another (CONTRIBUTING.md, "Glossary terms"); and the JSON that others read, such as the machine-readable files in docs/methods/, with @eslint/json's recommended rules. It rejects an API spec that imports buildApp rather than injecting through testApp() (eslint/api-specs.ts). Prettier does the formatting.
 
 import path from 'node:path';
 
@@ -27,6 +27,7 @@ import { markdownLinks } from './eslint/markdown-links.ts';
 import { markdown } from './eslint/markdown-plugin.ts';
 import { apiDeclarations, apiFunctionsAndClasses, apiMembers } from './eslint/package-api.ts';
 import { functions, returnsTag, untypedFunctions } from './eslint/returns-tag.ts';
+import { componentProps, svelteConfigs } from './eslint/svelte.ts';
 import { versionTags } from './eslint/version-tags.ts';
 import {
 	code,
@@ -35,6 +36,7 @@ import {
 	exampleCode,
 	ignored,
 	packageVersion,
+	svelteFiles,
 	undocumented,
 } from './scripts/lib/workspace.ts';
 
@@ -95,7 +97,7 @@ export default defineConfig(
 	// What .gitignore ignores, and lint's fixtures (scripts/lib/workspace.ts).
 	globalIgnores(ignored(import.meta.dirname)),
 	{
-		files: [code],
+		files: [code, svelteFiles],
 		extends: [
 			js.configs.recommended,
 			ts.configs.strictTypeChecked,
@@ -108,6 +110,8 @@ export default defineConfig(
 			parserOptions: {
 				projectService: true,
 				tsconfigRootDir: import.meta.dirname,
+				// The same for every file, since typescript-eslint loads a project again when it changes.
+				extraFileExtensions: ['.svelte'],
 			},
 		},
 		rules: {
@@ -144,10 +148,12 @@ export default defineConfig(
 			'unicorn/name-replacements': [
 				'error',
 				{
-					// Names other APIs choose: Fastify's `request.params`, and Node's `process.env`.
+					// Names other APIs choose: Fastify's `request.params`, Node's `process.env`, and
+					// Svelte's `$props`.
 					allowList: {
 						params: true,
 						env: true,
+						Props: true,
 					},
 				},
 			],
@@ -156,15 +162,17 @@ export default defineConfig(
 	},
 	{
 		// JSON has null, such as a list's `nextCursor` on its last page, or a Schulze strength that's
-		// nothing in a trace.
-		files: ['packages/api/**/*.ts', 'packages/schemas/**/*.ts'],
+		// nothing in a trace. So do the browser's own functions, which the website calls.
+		files: ['api', 'schemas', 'design-system', 'website'].map((name) =>
+			codeIn(`packages/${name}`),
+		),
 		rules: {
 			'unicorn/no-null': 'off',
 		},
 	},
 	{
 		// Every source file carries its licence (see LICENSE). An example's code doesn't.
-		files: [code],
+		files: [code, svelteFiles],
 		ignores: [exampleCode],
 		plugins: { local },
 		rules: {
@@ -172,8 +180,8 @@ export default defineConfig(
 		},
 	},
 	{
-		// The design system has a licence of its own (docs/adr/0019-the-website-is-source-available-under-a-licence-of-its-own.md).
-		files: [codeIn('packages/design-system')],
+		// The website and its design system have a licence of their own (docs/adr/0019-the-website-is-source-available-under-a-licence-of-its-own.md). Every Svelte file is one of theirs.
+		files: [codeIn('packages/design-system'), codeIn('packages/website'), svelteFiles],
 		ignores: [exampleCode],
 		plugins: { local },
 		rules: {
@@ -181,9 +189,9 @@ export default defineConfig(
 		},
 	},
 	{
-		// Comments and strings cite ADRs and doc sections that exist. An example's code is checked in
-		// its doc comment.
-		files: [code],
+		// Comments, strings and a Svelte file's text cite ADRs and doc sections that exist. An example's
+		// code is checked in its doc comment.
+		files: [code, svelteFiles],
 		ignores: [exampleCode],
 		plugins: { local },
 		rules: {
@@ -191,9 +199,9 @@ export default defineConfig(
 		},
 	},
 	{
-		// Comments and strings use the glossary's terms, not the words it avoids. An example's code is
-		// in a fence, which isn't checked.
-		files: [code],
+		// Comments, strings and a Svelte file's text use the glossary's terms, not the words it avoids.
+		// An example's code is in a fence, which isn't checked.
+		files: [code, svelteFiles],
 		ignores: [exampleCode],
 		plugins: { local },
 		rules: {
@@ -210,10 +218,11 @@ export default defineConfig(
 		},
 	},
 	apiSpecs,
+	...svelteConfigs,
 	{
 		// Doc comments: a package's API has them (eslint/package-api.ts), and every doc comment is
 		// complete and valid TSDoc. TypeDoc checks links (typedoc.config.js).
-		files: documented,
+		files: [...documented, svelteFiles],
 		ignores: [...undocumented],
 		extends: [jsdoc.configs['flat/recommended-tsdoc-error']],
 		plugins: { local, tsdoc },
@@ -314,6 +323,21 @@ export default defineConfig(
 								'Name the error after an article: `@throws A {@link RangeError} when …`.',
 						},
 					],
+				},
+			],
+		},
+	},
+	{
+		// A component's API is its props, which Storybook shows with their doc comments. The design
+		// system's changelog says when each arrived, so they have no `@since`.
+		files: [svelteFiles],
+		rules: {
+			'jsdoc/require-jsdoc': [
+				'error',
+				{
+					require: { FunctionDeclaration: false },
+					contexts: [...componentProps],
+					enableFixer: false,
 				},
 			],
 		},
