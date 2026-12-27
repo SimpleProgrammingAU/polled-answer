@@ -5,6 +5,7 @@ Changes to the API, by `info.version`. Before 1.0.0, a breaking change can land 
 ## Unreleased
 
 - `POST /v1/compare` says of each count with a `result` whether the lot order broke a tie in it, as `lotOrderBrokeTie`. When it's `false`, the count gives the same result under any lot order.
+- A scenario may have a `scene`: who's voting and on what, to read before the ballots are counted, since it gives nothing away of what the scenario shows.
 
 ## 0.3.0
 

@@ -65,6 +65,13 @@ const listed = {
 	}),
 	/** Its name. */
 	name: Type.String({ description: 'Its name, for a person to read.' }),
+	/** Who's voting and on what, without what it shows. */
+	scene: Type.Optional(
+		Type.String({
+			description:
+				"Who's voting and on what, in a sentence or two, to read before the ballots are counted, since it gives nothing away of what the scenario shows. Left out when it hasn't been written yet.",
+		}),
+	),
 	/** What it shows, in a sentence. */
 	shows: Type.String({ description: 'What it shows, in a sentence.' }),
 	/** How its ballots show it. */

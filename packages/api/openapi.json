@@ -1054,6 +1054,10 @@
 														"type": "string",
 														"description": "Its name, for a person to read."
 													},
+													"scene": {
+														"type": "string",
+														"description": "Who's voting and on what, in a sentence or two, to read before the ballots are counted, since it gives nothing away of what the scenario shows. Left out when it hasn't been written yet."
+													},
 													"shows": {
 														"type": "string",
 														"description": "What it shows, in a sentence."
@@ -1155,6 +1159,10 @@
 										"name": {
 											"type": "string",
 											"description": "Its name, for a person to read."
+										},
+										"scene": {
+											"type": "string",
+											"description": "Who's voting and on what, in a sentence or two, to read before the ballots are counted, since it gives nothing away of what the scenario shows. Left out when it hasn't been written yet."
 										},
 										"shows": {
 											"type": "string",
