@@ -19,7 +19,7 @@ Two kinds of pull request have no issue:
 - **The maintainer's own.** Their work is planned in a private tracker, so the pull request's description says in full what changed and why.
 - **Dependabot's.** It raises one a month at most, which updates the actions that CI runs ([`dependabot.yml`](.github/dependabot.yml)).
 
-What you contribute is under the repository's licence, [Apache-2.0](LICENSE), as its section 5 says. You keep your copyright, and there's nothing to sign. For now, the header that lint adds to a source file names the maintainer, whoever wrote the file. It doesn't transfer your copyright, and its wording will change.
+What you contribute is under the licence of the files you change. That's [Apache-2.0](LICENSE), as its section 5 says, except in [`packages/design-system`](packages/design-system), which has [a licence of its own](packages/design-system/LICENSE.md): under "Changes you propose", it says what you let the maintainer do with your change. You keep your copyright under either, and there's nothing to sign. For now, the header that lint adds to a source file names the maintainer, whoever wrote the file. It doesn't transfer your copyright, and its wording will change.
 
 ## Getting set up
 
@@ -381,7 +381,7 @@ Each voting method the engine counts counts a poll of 100,000 random ballots wit
 
 ## Changelogs
 
-Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](packages/api/CHANGELOG.md) does. A package at 0.0.0 has never been released, so the check doesn't require one. Its first PR with code starts one all the same, with an `## Unreleased` section, and review checks that. A changelog is `# Changelog`, an introduction, then an `## Unreleased` section when changes are waiting for the next package release, then a section for each version, newest first:
+Each package whose version is past 0.0.0 has a `CHANGELOG.md`, as [the API](packages/api/CHANGELOG.md) does. A package at 0.0.0 has never been released, so the check doesn't require one. Its first PR with code starts one all the same, with an `## Unreleased` section, and review checks that. The design system is never released, so it has none. A changelog is `# Changelog`, an introduction, then an `## Unreleased` section when changes are waiting for the next package release, then a section for each version, newest first:
 
 - Each `##` heading is `Unreleased`, or the version alone, written `X.Y.Z`, such as `## 0.1.0`, with no `v`, date or link.
 - `## Unreleased` comes first, once. A PR that changes a package lists its changes there, never under a version that's been released. A new export that only the package's own code uses needs no entry, even though it carries [`@since`](#versions).
@@ -395,7 +395,7 @@ The package's version is the `version` in its `package.json`. It isn't the API's
 
 ## Package releases
 
-A package release gives a package a new version, by the rules in [versioning](docs/versioning.md#version-numbers). Each package is versioned on its own, and the repository's root package is never released.
+A package release gives a package a new version, by the rules in [versioning](docs/versioning.md#version-numbers). Each package is versioned on its own. The repository's root package and the design system are never released.
 
 ### When
 

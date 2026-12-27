@@ -2,7 +2,7 @@
 
 How to run your own Polled Answer, for its [operator](../GLOSSARY.md). It needs nothing but this repository, Docker and Git ([ADR 0005](adr/0005-standalone-with-spau-as-first-integrator.md)).
 
-For now, a deployment is the HTTP API alone: the voting methods, the scenarios and the sandbox, which counts ballots and keeps nothing. There's no database to run or back up until the polls of [phase 5](roadmap.md#phase-5-polling-api).
+For now, a deployment is the HTTP API alone: the voting methods, the scenarios and the sandbox, which counts ballots and keeps nothing. There's no database to run or back up until the polls of [phase 5](roadmap.md#phase-5-polling-api). The website at `polledanswer.com` won't be part of a deployment, since [its licence](../packages/design-system/LICENSE.md) doesn't let others run it ([ADR 0019](adr/0019-the-website-is-source-available-under-a-licence-of-its-own.md)). So from phase 5, a deployment needs pages of its own for its voters.
 
 ## What you need
 

@@ -13,7 +13,7 @@ Each package has its own version, the `version` in its `package.json`, and follo
 
 The packages are versioned independently ([ADR 0011](adr/0011-packages-versioned-independently-and-tagged.md)): a package release of one leaves the others' versions as they are. Each package's changelog, such as [the API's](../packages/api/CHANGELOG.md), lists the changes in each version.
 
-The repository's root package, `polled-answer`, holds the tooling. It stays at 0.0.0 and is never released.
+Two packages stay at 0.0.0 and are never released: the repository's root package, `polled-answer`, which holds the tooling, and `@polledanswer/design-system`, which only the website uses.
 
 ## Version numbers
 
