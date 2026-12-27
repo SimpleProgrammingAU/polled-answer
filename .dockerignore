@@ -9,6 +9,7 @@
 !packages/api/catalogue.json
 !packages/api/scenarios.json
 !packages/api/src
+!packages/design-system/package.json
 !packages/engine/package.json
 !packages/engine/src
 !packages/schemas/package.json

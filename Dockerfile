@@ -14,10 +14,12 @@ WORKDIR /app
 # it's written once.
 COPY package.json ./
 RUN npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
-# The manifests first, so that the install runs again only when a dependency changes. The verifier's is
-# here because pnpm checks the lockfile against every package in the workspace.
+# The manifests first, so that the install runs again only when a dependency changes. The design
+# system's and the verifier's are here because pnpm checks the lockfile against every package in the
+# workspace.
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/api/package.json packages/api/
+COPY packages/design-system/package.json packages/design-system/
 COPY packages/engine/package.json packages/engine/
 COPY packages/schemas/package.json packages/schemas/
 COPY packages/verifier/package.json packages/verifier/
