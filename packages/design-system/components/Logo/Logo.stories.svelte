@@ -13,3 +13,5 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->
 </script>
 
 <Story name="Example" />
+
+<Story name="Large" args={{ isLarge: true }} />

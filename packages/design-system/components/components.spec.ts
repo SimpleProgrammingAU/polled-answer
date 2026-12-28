@@ -211,7 +211,10 @@ const examples: Readonly<Record<string, string>> = {
 		),
 		'</ul>',
 	),
-	Logo: page(`<div>${rendered(Logo, {})}</div>`),
+	Logo: page(
+		`<div>${rendered(Logo, {})}</div>`,
+		`<div>${rendered(Logo, { isLarge: true })}</div>`,
+	),
 	MethodResult: page(
 		'<p class="pa-text">Each result puts the elected options first, then the rest in the poll’s order.</p>',
 		followGalah('follow-result', animals),
