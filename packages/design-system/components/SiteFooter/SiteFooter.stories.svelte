@@ -8,4 +8,6 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->
 	const { Story } = preview.meta({ title: 'Page/SiteFooter', component: SiteFooter });
 </script>
 
-<Story name="Example" />
+<Story name="Example" args={{ links: [{ href: '#ai', label: 'AI ethics' }] }} />
+
+<Story name="No links" />

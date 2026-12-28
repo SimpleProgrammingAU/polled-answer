@@ -300,7 +300,7 @@ const examples: Readonly<Record<string, string>> = {
 			value: 'same-ballots',
 		}),
 	),
-	SiteFooter: rendered(SiteFooter, {})
+	SiteFooter: rendered(SiteFooter, { links: [{ href: '#ai', label: 'AI ethics' }] })
 		// An example's links lead nowhere.
 		.replace('https://simpleprogramming.com.au', '#simple-programming'),
 	SiteHeader: rendered(SiteHeader, {
@@ -333,6 +333,23 @@ describe('Comparison', () => {
 			results: [],
 		});
 		expect(html).toContain('aria-labelledby="results ranked"');
+	});
+});
+
+describe('SiteFooter', () => {
+	it('has no row for links when it has none', () => {
+		expect(rendered(SiteFooter, {})).not.toContain('pa-footer-links');
+	});
+
+	it('says which link leads to the page that the visitor is on', () => {
+		const html = rendered(SiteFooter, {
+			links: [
+				{ href: '/ai', label: 'AI ethics', isCurrent: true },
+				{ href: '/privacy', label: 'Privacy' },
+			],
+		});
+		expect(html).toContain('href="/ai" aria-current="page"');
+		expect(html.match(/aria-current/gv)).toHaveLength(1);
 	});
 });
 

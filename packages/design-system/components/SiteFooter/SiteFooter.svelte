@@ -3,10 +3,21 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->
 
 <!--
 @component
-The bottom of every page: who built the site, the Acknowledgement of Country, and the switch between light and dark.
+The bottom of every page: who built the site, the Acknowledgement of Country, links to pages about the site, and the switch between light and dark.
 -->
 <script lang="ts">
 	import { rememberTheme, shownTheme, showTheme, type Theme } from '../../src/theme.ts';
+
+	interface Props {
+		/** The pages about the site, in order, and which of them the visitor is on. */
+		readonly links?: readonly {
+			readonly href: string;
+			readonly label: string;
+			readonly isCurrent?: boolean;
+		}[];
+	}
+
+	const { links = [] }: Props = $props();
 
 	const choices: readonly { readonly theme: Theme; readonly label: string }[] = [
 		{ theme: 'device', label: 'Device' },
@@ -41,11 +52,25 @@ The bottom of every page: who built the site, the Acknowledgement of Country, an
 
 <footer class="pa-footer">
 	<div class="pa-wrap pa-footer-row">
-		<p class="pa-text">
-			Built by <a class="pa-link" href="https://simpleprogramming.com.au">
-				Simple Programming
-			</a> on Wadawurrung Country, on land never ceded. Always was, always will be Aboriginal land.
-		</p>
+		<div class="pa-footer-about">
+			<p class="pa-text">
+				Built by <a class="pa-link" href="https://simpleprogramming.com.au">
+					Simple Programming
+				</a> on Wadawurrung Country, on land never ceded. Always was, always will be Aboriginal
+				land.
+			</p>
+			{#if links.length > 0}
+				<div class="pa-footer-links">
+					{#each links as { href, label, isCurrent } (href)}<a
+							class="pa-link pa-link-alone"
+							{href}
+							aria-current={isCurrent ? 'page' : undefined}
+						>
+							{label}
+						</a>{/each}
+				</div>
+			{/if}
+		</div>
 		<fieldset>
 			<legend class="pa-label">Colours</legend>
 			<div class="pa-segments">
