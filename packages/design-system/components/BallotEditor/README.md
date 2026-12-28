@@ -4,8 +4,9 @@ Options and ballots for a visitor to fill in, with ballots that are exactly alik
 
 It's for trying ballots out, not for casting one: whoever fills it in plays every voter. One voter's own ballot is a RankedBallot, a SingleChoiceBallot or one of the others.
 
-- **Options** come first, each with a field for its name. Until one has a name, the ballots call it "Option 1", and so on.
+- **Options** come first, each with a field for its name. Until one has a name, the ballots call it "Option 1", and so on. A name can have up to 100 characters, and the field takes no more.
 - **A ballot group** looks like the ballot paper it becomes in BallotGroups. How many ballots there are goes where that one has its heading. Under it is a number box for each option, as on a RankedBallot, with the same rules and the same words for a number that breaks one.
+- **The headings** are "Options", "Ballots", and one for each ballot group, a level further in. Give the first two the level that suits what they're under.
 - **An empty box** leaves the option unranked. Say so above the editor.
 - **Removing.** Each option has a "Remove" button until only two are left, and each ballot group until only one is. Removing an option takes its number off every ballot, and leaves the other numbers as they are, because only the visitor knows what they'd change them to.
 - **The most there can be.** Once there are as many options or groups as the page allows, a line that says so takes the place of the button that adds one.

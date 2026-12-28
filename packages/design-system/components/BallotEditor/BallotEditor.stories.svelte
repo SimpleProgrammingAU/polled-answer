@@ -16,6 +16,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->
 			{ id: '1', count: '6', marks: { 1: '1', 2: '2', 3: '3' } },
 			{ id: '2', count: 'four', marks: { 1: '2', 2: '2', 3: '1' } },
 		],
+		lastId: 3,
 	};
 	const errors = new Map([
 		['option-3', 'Another option has this name'],
@@ -29,6 +30,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->
 		component: BallotEditor,
 		parameters: { layout: 'padded' },
 		args: {
+			level: 3,
 			limits: {
 				options: { most: 10, reached: 'That’s the most options there can be: 10' },
 				groups: { most: 2, reached: 'That’s the most ballot groups there can be: 2' },
@@ -48,6 +50,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->
 				{ id: '2', name: '' },
 			],
 			groups: [{ id: '1', count: '', marks: {} }],
+			lastId: 2,
 		},
 		errors: new Map(),
 	}}

@@ -22,18 +22,23 @@ Options and ballots for a visitor to fill in, with ballots that are exactly alik
 		addGroup,
 		addOption,
 		countField,
+		groupLabel,
 		markField,
 		nameField,
+		optionLabel,
 		removeGroup,
 		removeOption,
 		type EnteredBallots,
 	} from '../../src/entered-ballots.ts';
+	import { headingTag, headingTagWithin, type HeadingLevel } from '../../src/heading.ts';
 	import FieldError from '../FieldError/FieldError.svelte';
 	import Icon from '../Icon/Icon.svelte';
 
 	interface Props {
 		/** What's entered so far, which the editor changes. */
 		ballots: EnteredBallots;
+		/** The place of its headings in the page's outline. */
+		readonly level: HeadingLevel;
 		/** What's wrong with each field, by its `id`. */
 		readonly errors: ReadonlyMap<string, string>;
 		/** The most options and ballot groups there can be. */
@@ -42,7 +47,7 @@ Options and ballots for a visitor to fill in, with ballots that are exactly alik
 		readonly onLeave?: (fields: readonly string[]) => void;
 	}
 
-	let { ballots = $bindable(), errors, limits, onLeave }: Props = $props();
+	let { ballots = $bindable(), level, errors, limits, onLeave }: Props = $props();
 
 	const fewestOptions = 2;
 
@@ -106,7 +111,7 @@ Options and ballots for a visitor to fill in, with ballots that are exactly alik
 			return {
 				option,
 				field: nameField(option.id),
-				label: `Option ${String(index + 1)}`,
+				label: optionLabel(index),
 			};
 		}),
 	);
@@ -115,7 +120,7 @@ Options and ballots for a visitor to fill in, with ballots that are exactly alik
 			return {
 				group,
 				field: countField(group.id),
-				label: `Ballot group ${String(index + 1)}`,
+				label: groupLabel(index),
 				boxes: options.map(({ option, label }) => {
 					return {
 						id: option.id,
@@ -171,7 +176,7 @@ Options and ballots for a visitor to fill in, with ballots that are exactly alik
 
 <div class="pa-columns">
 	<div class="pa-stack">
-		<h3 class="pa-subheading">Options</h3>
+		<svelte:element this={headingTag(level)} class="pa-subheading">Options</svelte:element>
 		<div class="pa-names">
 			{#each options as { option, field, label }, index (option.id)}
 				<div class="pa-name-row">
@@ -207,7 +212,7 @@ Options and ballots for a visitor to fill in, with ballots that are exactly alik
 		{/if}
 	</div>
 	<div class="pa-stack">
-		<h3 class="pa-subheading">Ballots</h3>
+		<svelte:element this={headingTag(level)} class="pa-subheading">Ballots</svelte:element>
 		<ul class="pa-editor">
 			{#each groups as { group, field, label, boxes }, index (group.id)}
 				<li>
@@ -220,7 +225,13 @@ Options and ballots for a visitor to fill in, with ballots that are exactly alik
 						}}
 					>
 						<div class="pa-editor-count">
-							<h4 class="pa-editor-name" id="{field}-heading">{label}</h4>
+							<svelte:element
+								this={headingTagWithin(level)}
+								class="pa-editor-name"
+								id="{field}-heading"
+							>
+								{label}
+							</svelte:element>
 							{#if canRemoveGroup}
 								{@render remove(field, label, async () => {
 									removeGroup(ballots, group.id);

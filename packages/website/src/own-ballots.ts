@@ -6,12 +6,15 @@
 import { ballotsIn, ranksOf, type BallotGroup } from '@polledanswer/design-system/ballots.ts';
 import {
 	countField,
+	groupLabel,
 	markField,
 	nameField,
+	optionLabel,
 	type EnteredBallots,
 	type EnteredGroup,
 	type EnteredOption,
 } from '@polledanswer/design-system/entered-ballots.ts';
+import { keepText, keptText } from '@polledanswer/design-system/storage.ts';
 
 import type { Countable } from './scenarios.ts';
 import { messages } from './words.ts';
@@ -25,7 +28,7 @@ export const mostEntered = {
 	options: 10,
 	/** Ballot groups. */
 	groups: 30,
-	/** Ballots, over every group. */
+	/** Ballots, over every ballot group. */
 	ballots: 10_000,
 } as const;
 
@@ -52,21 +55,18 @@ export interface Issue {
 }
 
 /**
-Writes out what's entered, so that it can be told from what it was. An empty box is the same as one that was never filled in.
+Writes out what's entered, so that it can be told from what it was. An empty box is the same as one that was never filled in, and an option or a ballot group is the same as one that was removed, once it's filled in the same.
 @param entered - What's in the editor.
 @returns The same text for the same ballots.
 @example
 ```ts
-writtenOut({ options: [{ id: '1', name: 'Zoo' }], groups: [] }); // '{"options":[["1","Zoo"]],"groups":[]}'
+writtenOut({ options: [{ id: '1', name: 'Zoo' }], groups: [], lastId: 1 }); // '{"options":["Zoo"],"groups":[]}'
 ```
 */
 export function writtenOut({ options, groups }: EnteredBallots): string {
 	return JSON.stringify({
-		options: options.map(({ id, name }) => [id, name]),
-		groups: groups.map(({ id, count, marks }) => {
-			const places = options.map((option) => marks[option.id] ?? '');
-			return [id, count, places];
-		}),
+		options: options.map(({ name }) => name),
+		groups: groups.map(({ count, marks }) => [count, options.map(({ id }) => marks[id] ?? '')]),
 	});
 }
 
@@ -88,6 +88,7 @@ export function noBallots(): MyBallots {
 		{
 			options: ['1', '2', '3'].map((id) => ({ id, name: '' })),
 			groups: [{ id: '1', count: '', marks: {} }],
+			lastId: 3,
 		},
 		[],
 	);
@@ -143,6 +144,7 @@ export function copyOf({
 					marks: Object.fromEntries(places),
 				};
 			}),
+			lastId: Math.max(options.length, ballots.length),
 		},
 		lotOrder.map((option) => idOf(option)),
 	);
@@ -154,7 +156,7 @@ Counts the ballot groups that have anything in them.
 @returns How many there are.
 @example
 ```ts
-groupsFilledIn({ options: [], groups: [{ id: '1', count: ' ', marks: { 1: '' } }] }); // 0
+groupsFilledIn({ options: [], groups: [{ id: '1', count: ' ', marks: { 1: '' } }], lastId: 1 }); // 0
 ```
 */
 export function groupsFilledIn({ groups }: EnteredBallots): number {
@@ -187,7 +189,7 @@ function nameIssues(options: readonly EnteredOption[]): Issue[] {
 		}
 		return {
 			field: nameField(id),
-			place: `Option ${String(index + 1)}`,
+			place: optionLabel(index),
 			message: isUnfilled ? messages.noName : messages.sameName,
 			isUnfilled,
 		};
@@ -261,7 +263,7 @@ function markIssues(
 		: markMessages(marks, options.length);
 	return options.flatMap(({ id, name }, index) => {
 		const message = wrong.get(id);
-		const option = name.trim() || `Option ${String(index + 1)}`;
+		const option = name.trim() || optionLabel(index);
 		return message === undefined
 			? []
 			: { field: markField(group.id, id), place: `${place}, ${option}`, message, isUnfilled };
@@ -271,7 +273,7 @@ function markIssues(
 function groupIssues({ options, groups }: EnteredBallots): Issue[] {
 	let total = 0;
 	return groups.flatMap((group, index) => {
-		const place = `Ballot group ${String(index + 1)}`;
+		const place = groupLabel(index);
 		const before = total;
 		total += wholeNumber(group.count) || 0;
 		return [...countIssue(group, place, before), ...markIssues(group, place, options)];
@@ -284,7 +286,7 @@ Finds everything that has to be fixed before the ballots can be counted.
 @returns Each thing that's wrong, in the order of their fields, with one at most for each field.
 @example
 ```ts
-const issues = issuesIn({ options: [{ id: '1', name: 'Zoo' }], groups: [{ id: '1', count: '3', marks: { 1: '1' } }] }); // []
+const issues = issuesIn({ options: [{ id: '1', name: 'Zoo' }], groups: [{ id: '1', count: '3', marks: { 1: '1' } }], lastId: 1 }); // []
 ```
 */
 export function issuesIn(entered: EnteredBallots): Issue[] {
@@ -297,7 +299,7 @@ Reads the ballots, to count them.
 @returns The options and the ballots, each ballot with its first choice first.
 @example
 ```ts
-const { ballots } = ballotsFrom({ options: [{ id: '1', name: 'Zoo' }, { id: '2', name: 'Museum' }], groups: [{ id: '1', count: '3', marks: { 1: '2', 2: '1' } }] });
+const { ballots } = ballotsFrom({ options: [{ id: '1', name: 'Zoo' }, { id: '2', name: 'Museum' }], groups: [{ id: '1', count: '3', marks: { 1: '2', 2: '1' } }], lastId: 2 });
 const [{ ballot } = {}] = ballots; // ['Museum', 'Zoo']
 ```
 */
@@ -335,14 +337,6 @@ export function firstChoicesOf(ballots: readonly BallotGroup[]): BallotGroup[] {
 
 const key = 'my-ballots';
 
-function keep(mine: MyBallots, storage: Pick<Storage, 'setItem' | 'removeItem'>): void {
-	if (writtenOut(mine.entered) === noBallots().startedAs) {
-		storage.removeItem(key);
-	} else {
-		storage.setItem(key, JSON.stringify(mine));
-	}
-}
-
 /**
 Keeps the ballots in the browser's tab, for a visitor who comes back to the page or loads it again. Nothing is kept while there's nothing entered.
 @param mine - What the visitor entered, and its lot order.
@@ -358,11 +352,8 @@ export function keepBallots(
 	mine: MyBallots,
 	storage: () => Pick<Storage, 'setItem' | 'removeItem'>,
 ): void {
-	try {
-		keep(mine, storage());
-	} catch {
-		// The ballots are still on the page, and now last until the visitor leaves it.
-	}
+	const isEmpty = writtenOut(mine.entered) === noBallots().startedAs;
+	keepText(key, isEmpty ? undefined : JSON.stringify(mine), storage);
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -391,24 +382,44 @@ function isGroup(value: unknown): value is EnteredGroup {
 	);
 }
 
-function isMyBallots(value: unknown): value is MyBallots {
+function areDistinct(ids: readonly string[]): boolean {
+	const { size } = new Set(ids);
+	return size === ids.length;
+}
+
+// Whether the editor can show these: no more than there can be, each with an `id` of its own that one added later won't get.
+function canShow(items: readonly { readonly id: string }[], most: number, lastId: number): boolean {
 	return (
-		isRecord(value) &&
-		isRecord(value.entered) &&
-		isListOf(value.entered.options, isOption) &&
-		isListOf(value.entered.groups, isGroup) &&
-		isText(value.startedAs) &&
-		isListOf(value.lotOrder, isText)
+		items.length <= most &&
+		areDistinct(items.map(({ id }) => id)) &&
+		items.every(({ id }) => /^[1-9]\d*$/v.test(id) && Number(id) <= lastId)
 	);
 }
 
-function readFrom(storage: Pick<Storage, 'getItem'>): unknown {
-	return JSON.parse(storage.getItem(key) ?? 'null');
+function isEntered(value: unknown): value is EnteredBallots {
+	return (
+		isRecord(value) &&
+		isListOf(value.options, isOption) &&
+		isListOf(value.groups, isGroup) &&
+		Number.isSafeInteger(value.lastId) &&
+		canShow(value.options, mostEntered.options, Number(value.lastId)) &&
+		canShow(value.groups, mostEntered.groups, Number(value.lastId))
+	);
 }
 
-function kept(storage: () => Pick<Storage, 'getItem'>): unknown {
+function isMyBallots(value: unknown): value is MyBallots {
+	return (
+		isRecord(value) &&
+		isEntered(value.entered) &&
+		isText(value.startedAs) &&
+		isListOf(value.lotOrder, isText) &&
+		areDistinct(value.lotOrder)
+	);
+}
+
+function read(text: string): unknown {
 	try {
-		return readFrom(storage());
+		return JSON.parse(text);
 	} catch {
 		return undefined;
 	}
@@ -417,13 +428,13 @@ function kept(storage: () => Pick<Storage, 'getItem'>): unknown {
 /**
 Reads the ballots that {@link keepBallots} kept.
 @param storage - Gives the tab's storage.
-@returns The ballots, or nothing when there are none, or when they're not in the shape that this version of the page keeps.
+@returns The ballots, or nothing when there are none, or when this version of the page couldn't have kept them.
 @example
 ```ts
 const mine = keptBallots(() => ({ getItem: () => null })); // undefined
 ```
 */
 export function keptBallots(storage: () => Pick<Storage, 'getItem'>): MyBallots | undefined {
-	const mine = kept(storage);
+	const mine = read(keptText(key, storage) ?? '');
 	return isMyBallots(mine) ? mine : undefined;
 }

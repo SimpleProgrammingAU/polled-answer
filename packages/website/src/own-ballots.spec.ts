@@ -5,7 +5,11 @@ import catalogue from '@polledanswer/api/catalogue.json' with { type: 'json' };
 import scenariosFile from '@polledanswer/api/scenarios.json' with { type: 'json' };
 import type { CatalogueMethod } from '@polledanswer/api/src/catalogue.ts';
 import type { StoredScenario } from '@polledanswer/api/src/scenario.ts';
-import type { EnteredBallots } from '@polledanswer/design-system/entered-ballots.ts';
+import {
+	addOption,
+	removeOption,
+	type EnteredBallots,
+} from '@polledanswer/design-system/entered-ballots.ts';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -48,6 +52,7 @@ function entered(
 				marks: Object.fromEntries(marks.map((mark, option) => [String(option + 1), mark])),
 			};
 		}),
+		lastId: Math.max(3, groups.length),
 	};
 }
 
@@ -55,6 +60,7 @@ function named(...names: readonly string[]): EnteredBallots {
 	return {
 		options: names.map((name, index) => ({ id: String(index + 1), name })),
 		groups: [{ id: '1', count: '1', marks: { 1: '1' } }],
+		lastId: names.length,
 	};
 }
 
@@ -241,6 +247,17 @@ it('tells changed ballots from the same ones, whatever was typed and taken out a
 	);
 });
 
+it('takes an option that was removed and entered again as no change', () => {
+	const before = writtenOut(named('Beach', 'Forest'));
+	const ballots = named('Beach', 'Forest');
+	removeOption(ballots, '2');
+	addOption(ballots);
+	expect(writtenOut(ballots)).not.toBe(before);
+	const [, added] = ballots.options;
+	expect(added).toEqual({ id: '3', name: '' });
+	expect(writtenOut({ ...ballots, options: named('Beach', 'Forest').options })).toBe(before);
+});
+
 it('counts the ballot groups that have anything in them', () => {
 	expect(
 		groupsFilledIn(
@@ -318,6 +335,28 @@ describe('keeping the ballots', () => {
 		],
 	])('ignores %s in its place', (_, text) => {
 		expect(keptBallots(tab({ 'my-ballots': text }).storage)).toBeUndefined();
+	});
+
+	it.each<[string, Partial<EnteredBallots>]>([
+		['two options with the same id', { options: ['1', '1'].map((id) => ({ id, name: '' })) }],
+		['an id that the next option could get', { lastId: 2 }],
+		["an id that isn't a number", { options: [{ id: 'one', name: '' }] }],
+		['a last id that is no whole number', { lastId: 3.5 }],
+		['more options than there can be', named(...Array.from({ length: 11 }, String))],
+		[
+			'more ballot groups than there can be',
+			entered(...Array.from({ length: 31 }, () => ({ marks: [] }))),
+		],
+	])('ignores %s', (_, changes) => {
+		const { storage } = tab();
+		keepBallots({ ...mine, entered: { ...mine.entered, ...changes } }, storage);
+		expect(keptBallots(storage)).toBeUndefined();
+	});
+
+	it('ignores a lot order that has an option twice', () => {
+		const { storage } = tab();
+		keepBallots({ ...mine, lotOrder: ['1', '1', '2'] }, storage);
+		expect(keptBallots(storage)).toBeUndefined();
 	});
 
 	it('goes on without when the browser refuses it storage', () => {

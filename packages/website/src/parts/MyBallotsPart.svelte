@@ -206,7 +206,13 @@ The visitor's own ballots, for them to fill in, and what each voting method make
 			{/if}
 		</div>
 		<div class="pa-divided pa-stack">
-			<BallotEditor bind:ballots={mine.entered} {errors} {limits} onLeave={pointOut} />
+			<BallotEditor
+				bind:ballots={mine.entered}
+				level={3}
+				{errors}
+				{limits}
+				onLeave={pointOut}
+			/>
 			<CountButton
 				label={labels.countMine}
 				{ballots}

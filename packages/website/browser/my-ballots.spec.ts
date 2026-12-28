@@ -7,7 +7,7 @@ import type { Locator, Page } from 'playwright';
 import { describe, expect, it } from 'vitest';
 
 import { mostEntered } from '../src/own-ballots.ts';
-import { issuesHeading, labels, messages, myResultsHeading } from '../src/words.ts';
+import { issuesHeading, labels, messages, myResultsHeading, page as words } from '../src/words.ts';
 import { accessibilityProblems } from './accessibility.ts';
 import { holdAnswers, refuseNext, websiteWithApi } from './api.ts';
 import { untilRunning } from './browser.ts';
@@ -219,17 +219,18 @@ describe("a visitor's own ballots", () => {
 			{ length: mostEntered.options },
 			(_, index) => `${String(index)}${'W'.repeat(99)}`,
 		);
+		const names = page.locator('.pa-names').getByRole('textbox');
 		for (const [index, name] of longest.entries()) {
-			await page.locator(`#option-${String(index + 1)}`).fill(name);
+			await names.nth(index).fill(name);
 		}
 		for (let group = 1; group <= mostEntered.groups; group += 1) {
-			const ballots = group === 1 ? '9,971' : '1';
-			await page.locator(`#ballots-${String(group)}`).fill(ballots);
+			const boxes = page
+				.getByRole('group', { name: `Ballot group ${String(group)}`, exact: true })
+				.getByRole('textbox');
+			await boxes.first().fill(group === 1 ? '9,971' : '1');
 			for (let option = 1; option <= mostEntered.options; option += 1) {
 				const mark = ((option + group) % mostEntered.options) + 1;
-				await page
-					.locator(`#ballots-${String(group)}-option-${String(option)}`)
-					.fill(String(mark));
+				await boxes.nth(option).fill(String(mark));
 			}
 		}
 		await count(page);
@@ -251,6 +252,19 @@ describe('something to fix', () => {
 		await box(page, 1, 'Forest').fill('1');
 		expect(await wrong.count()).toBe(0);
 		expect(await page.getByRole('group', { name: issuesHeading(1) }).count()).toBe(0);
+	});
+
+	it("isn't pointed out on an option that takes a removed one's place", async () => {
+		const { page } = await open('/');
+		await fillIn(page);
+		const names = page.locator('.pa-names');
+		await names.getByRole('textbox').last().fill('Beach');
+		await names.getByRole('textbox').first().focus();
+		await page.getByText(messages.sameName).waitFor();
+		await names.getByRole('button').last().click();
+		await page.getByRole('button', { name: 'Add an option' }).click();
+		expect(await names.getByRole('textbox').count()).toBe(3);
+		expect(await page.locator('.pa-field-error').count()).toBe(0);
 	});
 
 	it.each([
@@ -325,6 +339,43 @@ describe('the results', () => {
 		await count(page);
 		await results(page, 12).waitFor();
 		expect(await results(page, 11).count()).toBe(0);
+	});
+
+	it('say what order they are in', async () => {
+		const { page } = await open('/');
+		await fillIn(page);
+		await count(page);
+		const [first] = words.howToRead;
+		await results(page, 11).getByText(first).waitFor();
+		expect(await page.getByText(first).count()).toBe(1);
+	});
+
+	it("draw a place in the lot order for an option that takes a removed one's place", async () => {
+		const { page, sent } = await open('/?scenario=condorcet-cycle', {
+			before: async (starting) => {
+				await starting.addInitScript(() => {
+					// Always draws the last place.
+					crypto.getRandomValues = (array) => {
+						(array as unknown as Uint32Array).fill(2);
+						return array;
+					};
+				});
+			},
+		});
+		// Sushi is first in this set's lot order, and last of its options.
+		await page.getByRole('button', { name: labels.change }).last().click();
+		const names = page.locator('.pa-names');
+		expect(await names.getByRole('textbox').last().inputValue()).toBe('Sushi');
+		await names.getByRole('button').last().click();
+		await page.getByRole('button', { name: 'Add an option' }).click();
+		await names.getByRole('textbox').last().fill('Noodles');
+		for (const [index, mark] of ['3', '2', '1'].entries()) {
+			await box(page, index + 1, 'Noodles').fill(mark);
+		}
+		await count(page);
+		await expect.poll(() => sent.length).toBe(2);
+		const { lotOrder } = JSON.parse(sent[0] ?? '') as { lotOrder: string[] };
+		expect(lotOrder).toEqual(['1', '2', '3']);
 	});
 
 	it('keep a lot order while the ballots change', async () => {

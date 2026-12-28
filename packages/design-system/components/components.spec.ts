@@ -118,6 +118,7 @@ const enteredBallots: EnteredBallots = {
 		{ id: '1', count: '6', marks: { 1: '1', 2: '2', 3: '3' } },
 		{ id: '2', count: 'four', marks: { 1: '2', 2: '2', 3: '1' } },
 	],
+	lastId: 3,
 };
 
 const enteredErrors = new Map([
@@ -145,6 +146,7 @@ const examples: Readonly<Record<string, string>> = {
 		'<h2 class="pa-heading">My ballots</h2>',
 		rendered(BallotEditor, {
 			ballots: enteredBallots,
+			level: 3,
 			errors: enteredErrors,
 			limits: {
 				options: { most: 10, reached: 'That’s the most options there can be: 10' },

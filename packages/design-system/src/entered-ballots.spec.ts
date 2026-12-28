@@ -22,6 +22,7 @@ function entered(): EnteredBallots {
 			{ id: '1', count: '6', marks: { 1: '1', 2: '2' } },
 			{ id: '2', count: '5', marks: { 2: '1' } },
 		],
+		lastId: 2,
 	};
 }
 
@@ -29,9 +30,19 @@ describe('what a visitor enters', () => {
 	it('takes an option and a ballot group, each with an id of its own', () => {
 		const ballots = entered();
 		expect(addOption(ballots)).toBe('option-3');
-		expect(addGroup(ballots)).toBe('ballots-3');
+		expect(addGroup(ballots)).toBe('ballots-4');
 		expect(ballots.options.at(-1)).toEqual({ id: '3', name: '' });
-		expect(ballots.groups.at(-1)).toEqual({ id: '3', count: '', marks: {} });
+		expect(ballots.groups.at(-1)).toEqual({ id: '4', count: '', marks: {} });
+	});
+
+	it('never gives a new one the id of one that was removed', () => {
+		const ballots = entered();
+		removeOption(ballots, '2');
+		expect(addOption(ballots)).toBe('option-3');
+		removeOption(ballots, '3');
+		expect(addOption(ballots)).toBe('option-4');
+		removeGroup(ballots, '2');
+		expect(addGroup(ballots)).toBe('ballots-5');
 	});
 
 	it("loses an option's numbers with the option, and keeps the others", () => {

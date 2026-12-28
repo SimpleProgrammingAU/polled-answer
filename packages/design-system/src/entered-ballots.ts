@@ -5,7 +5,7 @@
 
 /** An option to fill in. */
 export interface EnteredOption {
-	/** Tells it from the others, whatever it's named. */
+	/** Tells it from the others, whatever it's named. It's a whole number, as text. */
 	readonly id: string;
 	/** Its name. */
 	name: string;
@@ -13,7 +13,7 @@ export interface EnteredOption {
 
 /** A ballot group to fill in. */
 export interface EnteredGroup {
-	/** Tells it from the others. */
+	/** Tells it from the others. It's a whole number, as text. */
 	readonly id: string;
 	/** How many ballots are in it. */
 	count: string;
@@ -27,6 +27,34 @@ export interface EnteredBallots {
 	options: EnteredOption[];
 	/** The ballot groups. */
 	groups: EnteredGroup[];
+	/** The highest `id` that an option or a ballot group has had. The next one gets a higher one, so that nothing kept about one that was removed is taken to be about another. */
+	lastId: number;
+}
+
+/**
+Writes what an option is called until it has a name.
+@param index - Its place among the options, from 0.
+@returns "Option" and its number, from 1.
+@example
+```ts
+optionLabel(0); // 'Option 1'
+```
+*/
+export function optionLabel(index: number): string {
+	return `Option ${String(index + 1)}`;
+}
+
+/**
+Writes what a ballot group is called.
+@param index - Its place among the ballot groups, from 0.
+@returns "Ballot group" and its number, from 1.
+@example
+```ts
+groupLabel(1); // 'Ballot group 2'
+```
+*/
+export function groupLabel(index: number): string {
+	return `Ballot group ${String(index + 1)}`;
 }
 
 /**
@@ -43,7 +71,7 @@ export function nameField(option: string): string {
 }
 
 /**
-Names the field that holds how many ballots are in a group.
+Names the field that holds how many ballots are in a ballot group.
 @param group - The group's `id`.
 @returns The field's `id` on the page.
 @example
@@ -69,9 +97,9 @@ export function markField(group: string, option: string): string {
 	return `${countField(group)}-${nameField(option)}`;
 }
 
-// The next `id` that no item has.
-function nextId(items: readonly { readonly id: string }[]): string {
-	return String(Math.max(0, ...items.map(({ id }) => Number(id))) + 1);
+function nextId(ballots: EnteredBallots): string {
+	ballots.lastId += 1;
+	return String(ballots.lastId);
 }
 
 /**
@@ -80,12 +108,12 @@ Adds an option with no name.
 @returns The `id` of the field for its name.
 @example
 ```ts
-addOption({ options: [{ id: '1', name: 'Zoo' }], groups: [] }); // 'option-2'
+addOption({ options: [{ id: '1', name: 'Zoo' }], groups: [], lastId: 1 }); // 'option-2'
 ```
 */
-export function addOption({ options }: EnteredBallots): string {
-	const id = nextId(options);
-	options.push({ id, name: '' });
+export function addOption(ballots: EnteredBallots): string {
+	const id = nextId(ballots);
+	ballots.options.push({ id, name: '' });
 	return nameField(id);
 }
 
@@ -95,12 +123,12 @@ Adds a ballot group with nothing filled in.
 @returns The `id` of the field for how many ballots are in it.
 @example
 ```ts
-addGroup({ options: [], groups: [] }); // 'ballots-1'
+addGroup({ options: [], groups: [], lastId: 0 }); // 'ballots-1'
 ```
 */
-export function addGroup({ groups }: EnteredBallots): string {
-	const id = nextId(groups);
-	groups.push({ id, count: '', marks: {} });
+export function addGroup(ballots: EnteredBallots): string {
+	const id = nextId(ballots);
+	ballots.groups.push({ id, count: '', marks: {} });
 	return countField(id);
 }
 
@@ -110,7 +138,7 @@ Takes away an option, and the number beside it on every ballot. The other number
 @param option - The option's `id`.
 @example
 ```ts
-const ballots = { options: [{ id: '1', name: 'Zoo' }], groups: [{ id: '1', count: '3', marks: { 1: '1' } }] };
+const ballots = { options: [{ id: '1', name: 'Zoo' }], groups: [{ id: '1', count: '3', marks: { 1: '1' } }], lastId: 1 };
 removeOption(ballots, '1');
 const { options } = ballots; // []
 ```
@@ -130,7 +158,7 @@ Takes away a ballot group.
 @param group - The group's `id`.
 @example
 ```ts
-const ballots = { options: [], groups: [{ id: '1', count: '3', marks: {} }] };
+const ballots = { options: [], groups: [{ id: '1', count: '3', marks: {} }], lastId: 1 };
 removeGroup(ballots, '1');
 const { groups } = ballots; // []
 ```
