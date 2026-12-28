@@ -177,9 +177,10 @@ describe('tsconfigsIn', () => {
 	});
 
 	// The sources of the engine, the schemas package and the verifier must run unchanged in Node and
-	// in a browser, so a tsconfig.src.json checks them without Node's types. tsconfigsIn names it
-	// only if it's there, so losing one would quietly drop that check.
-	it.each(['engine', 'schemas', 'verifier'])(
+	// in a browser, so a tsconfig.src.json checks them without Node's types. The website's and the
+	// design system's leaves out what browsers still in use lack. tsconfigsIn names it only if it's
+	// there, so losing one would quietly drop that check.
+	it.each(['engine', 'schemas', 'verifier', 'website', 'design-system'])(
 		'keeps a tsconfig.src.json for packages/%s',
 		(name) => {
 			expect(existsSync(path.join(root, 'packages', name, 'tsconfig.src.json'))).toBe(true);

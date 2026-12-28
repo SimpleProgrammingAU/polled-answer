@@ -26,6 +26,8 @@ From this folder, after [getting set up](../../CONTRIBUTING.md#getting-set-up):
 - `browser/`: the browser checks. Those that count ballots run the API's own code, so they never call the one in production.
 - `vite.config.ts`: SvelteKit's settings, with the content security policy that every page carries. It allows only what the website itself serves, and the API.
 
+A page uses no part of JavaScript newer than ES2024, since visitors' browsers can be a year or two old, and one missing function takes the whole page away. `tsconfig.src.json` checks that, here and in the design system, and a browser check runs the page without the newer functions.
+
 A page takes its look from the design system, and has no styles of its own ([Svelte files](../../CONTRIBUTING.md#svelte-files)).
 
 The website has no version and no changelog. A deployment names the commit it was built from.

@@ -13,7 +13,7 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
-		"check": "svelte-kit sync && svelte-check --fail-on-warnings",
+		"check": "svelte-kit sync && svelte-check --fail-on-warnings && svelte-check --fail-on-warnings --tsconfig ./tsconfig.src.json",
 		"test": "vitest run --coverage",
 		"test:browser": "vitest run --config browser/vitest.config.ts"
 	},

@@ -221,11 +221,9 @@ function markMessages(marks: readonly Mark[], last: number): ReadonlyMap<string,
 	if (wrong.length > 0) {
 		return new Map(saying(wrong, messages.notAPlace(last)));
 	}
-	const repeated = Map.groupBy(marks, ({ place }) => place)
-		.entries()
+	const repeated = [...Map.groupBy(marks, ({ place }) => place)]
 		.filter(([, those]) => those.length > 1)
-		.flatMap(([place, those]) => saying(those, messages.repeated(place, those.length)))
-		.toArray();
+		.flatMap(([place, those]) => saying(those, messages.repeated(place, those.length)));
 	if (repeated.length > 0) {
 		return new Map(repeated);
 	}

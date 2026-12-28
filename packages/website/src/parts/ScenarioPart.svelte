@@ -56,7 +56,7 @@ The scenarios: the one that the visitor picked, its ballots, and what each votin
 	let followed = $state('');
 	let view = $state<BallotView>('papers');
 
-	const isAnyCounted = $derived(counted.values().some((each) => 'results' in each));
+	const isAnyCounted = $derived([...counted.values()].some((each) => 'results' in each));
 	const firstCounted = $derived(
 		scenario.ballotSets.find(({ id }) => 'results' in (counted.get(id) ?? {})),
 	);

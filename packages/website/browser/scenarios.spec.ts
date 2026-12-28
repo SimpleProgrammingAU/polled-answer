@@ -146,6 +146,43 @@ describe('a scenario', () => {
 	);
 });
 
+it("works in a browser without ES2025's iterator helpers, such as Safari before 18.4", async () => {
+	const { page, problems } = await open('/', {
+		before: async (starting) => {
+			await starting.addInitScript(() => {
+				const arrayIterator = Object.getPrototypeOf([].values()) as object;
+				const iterator = Object.getPrototypeOf(arrayIterator) as Record<string, unknown>;
+				for (const helper of [
+					'drop',
+					'every',
+					'filter',
+					'find',
+					'flatMap',
+					'forEach',
+					'map',
+					'reduce',
+					'some',
+					'take',
+					'toArray',
+				]) {
+					// eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- An older browser has none of them.
+					delete iterator[helper];
+				}
+			});
+		},
+	});
+	expect(await page.evaluate(() => 'some' in [].values())).toBe(false);
+	await count(page);
+	await untilCounted(page);
+
+	const mine = page.getByRole('group', { name: 'Ballot group 1' });
+	await mine.getByLabel('Option 1').fill('1');
+	await mine.getByLabel('Option 2').fill('1');
+	await page.getByRole('button', { name: labels.countMine }).click();
+	await page.getByText(messages.repeated(1, 2)).first().waitFor();
+	expect(problems).toEqual([]);
+});
+
 describe('picking a scenario', () => {
 	it('shows it, forgets the last one, and puts it in the address to share', async () => {
 		const { page } = await open('/');

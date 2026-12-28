@@ -11,7 +11,7 @@ What Polled Answer's pages are built from: its look, its components, and the rul
 - `tokens.css`: the same as CSS custom properties, made from `tokens.json`. Nobody edits it.
 - `components.css`: the components, as classes that start with `pa-`. They work only inside an element with `pa-page`, so they can't change another page's look.
 - `components/`: a folder for each component, with its guidelines in `README.md` and an `example.html` that shows it. Those that a page uses are Svelte components too, each with its stories. `Cover` isn't a component: it's the picture that stands for the design system on claude.ai.
-- `src/`: the code that the components share.
+- `src/`: the code that the components share. Like the components, it uses no part of JavaScript newer than ES2024, which `tsconfig.src.json` checks, so that a page works in browsers a year or two old.
 - `.storybook/`: the settings of the documentation.
 - `fonts/` and `icons/`: other people's work, each with its licence beside it.
 
