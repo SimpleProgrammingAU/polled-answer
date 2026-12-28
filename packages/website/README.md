@@ -27,7 +27,7 @@ The website has no version and no changelog. A deployment names the commit it wa
 
 ## The browser icon
 
-It's the top turn of the design system's [logo](../design-system/brand-book.md#logo), in the light theme's `brand` and white. Like the logo, it's temporary, and was made with AI.
+It's the top turn of the design system's [logo](../design-system/brand-book.md#logo), in the light theme's `brand` and `on-brand`. A picture can't read a token, so it has a copy of each colour, and `src/favicon.spec.ts` fails when one is out of date. Like the logo, it's temporary, and was made with AI.
 
 A browser that can't use `favicon.svg` uses `favicon.ico`, which holds the same picture at 16, 32 and 48 pixels. Nothing checks that the two match, so when the SVG changes, make the other again with [ImageMagick](https://imagemagick.org), from this folder. It draws each size by itself, since a picture that's shrunk to 16 pixels is blurred:
 
