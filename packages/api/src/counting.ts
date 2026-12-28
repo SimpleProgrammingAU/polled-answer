@@ -165,14 +165,20 @@ export function countOnce(input: OneCount): Attempt<Count> {
 /**
 Whether the lot order broke a tie in a count.
 @param trace - The count's trace.
-@returns Whether it settled a place in any of the count's tie-breaks.
+@returns Whether it settled a place in any of the count's tie-breaks, apart from those that only choose an option to exclude, where the rules chose it. The lot order then puts the others in order for the trace, and nothing in the count depends on that.
 */
 function hasLotOrderTieBreak({ events }: Trace): boolean {
-	return events.some((event) => {
-		return (
-			event.type === 'TieBroken' &&
-			event.order.some(({ settledBy }) => settledBy === 'lotOrder')
-		);
+	return events.some((event, index) => {
+		if (event.type !== 'TieBroken') {
+			return false;
+		}
+		const next = events[index + 1];
+		const last = event.order.at(-1);
+		const isChosenByRules =
+			next?.type === 'OptionExcluded' &&
+			next.option === last?.option &&
+			last.settledBy === 'rules';
+		return !isChosenByRules && event.order.some(({ settledBy }) => settledBy === 'lotOrder');
 	});
 }
 

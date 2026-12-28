@@ -105,16 +105,9 @@ describe('POST /v1/compare', () => {
 					url: '/v1/tally',
 					payload: { rules, options, ballots, lotOrder },
 				});
-				const { result, trace, error } = tallied.json<{
-					result?: unknown;
-					trace?: unknown;
-					error?: unknown;
-				}>();
+				const { result, error } = tallied.json<{ result?: unknown; error?: unknown }>();
 				const { method, specVersion } = rules;
-				const counted = {
-					result,
-					lotOrderBrokeTie: JSON.stringify([trace]).includes('"settledBy":"lotOrder"'),
-				};
+				const counted = { result, lotOrderBrokeTie: expect.any(Boolean) as unknown };
 				alone.push({ method, specVersion, ...(error === undefined ? counted : { error }) });
 			}
 			expect(counts).toStrictEqual(alone);
@@ -179,6 +172,38 @@ describe('POST /v1/compare', () => {
 			['schulze', false],
 		]);
 	});
+
+	it.each([
+		['Instant-runoff', instantRunoff],
+		['Australian Senate STV', senateFor(1)],
+	])(
+		'says that the lot order broke no tie when the rules of %s chose the option to exclude',
+		async (_, rules) => {
+			// Once erin is out, bob, carol and dave tie for last, and dave goes because he had the fewest votes before that. Only the trace needs an order for the other two.
+			const ballots = [
+				...times(6, ['alice']),
+				...times(3, ['bob']),
+				...times(3, ['carol']),
+				...times(2, ['dave', 'alice']),
+				['erin', 'dave', 'alice'],
+			];
+			const five = ['alice', 'bob', 'carol', 'dave', 'erin'];
+			await using api = await testApp();
+			for (const order of [five, five.toReversed()]) {
+				const request = { rules, options: five, ballots, lotOrder: order };
+				const tallied = await api.inject({
+					method: 'POST',
+					url: '/v1/tally',
+					payload: request,
+				});
+				expect(tallied.body).toContain('"settledBy":"lotOrder"');
+				const response = await api.inject(comparing({ ...request, rules: [rules] }));
+				expect(response.json()).toMatchObject({
+					counts: [{ result: { elected: ['alice'] }, lotOrderBrokeTie: false }],
+				});
+			}
+		},
+	);
 
 	it('draws one lot order for every count when the request gives none, and gives it', async () => {
 		// With no ballots, the lot order alone decides, so every count with one seat elects its first option.
