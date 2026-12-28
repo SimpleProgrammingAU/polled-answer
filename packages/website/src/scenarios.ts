@@ -89,7 +89,7 @@ function methodFor(catalogue: readonly CatalogueMethod[], rules: Rules): Method 
 	);
 	if (method === undefined || version === undefined) {
 		throw new RangeError(
-			`The catalogue has no ${rules.method} ${String(rules.specVersion)}, which a scenario counts with.`,
+			`The catalogue has no ${rules.method} ${String(rules.specVersion)}, which the page counts with.`,
 		);
 	}
 	return { name: method.name, href: version.url, rules };
@@ -155,6 +155,7 @@ export function pageScenarios(
 Gives the voting methods that count a visitor's own ballots, each under its newest spec version.
 @param catalogue - The voting methods, as the API's `catalogue.json` holds them.
 @returns Those that count every choice, and those that count only the first.
+@throws A {@link RangeError} when the catalogue has no such voting method.
 @example
 ```ts
 const url = 'https://example.com/';

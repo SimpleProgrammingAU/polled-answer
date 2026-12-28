@@ -11,6 +11,7 @@ import type { PageServerLoad } from './$types';
 /**
 Reads what the page shows of the API's files, while the page is built.
 @returns The scenarios, and the voting methods for a visitor's own ballots.
+@throws A {@link RangeError} when a file lacks something that the page needs, which stops the build: the scenario it opens on, or a voting method.
 @example
 ```ts
 const count = load().methods.ranked.length; // 5

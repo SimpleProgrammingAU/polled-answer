@@ -20,7 +20,11 @@ const config = {
 	// Links resolve once the packages are merged, with these options.
 	externalSymbolLinkMappings: {
 		// So `@throws A {@link RangeError} when …` links built-in errors.
-		typescript: { Error: `${mdn}/Error`, RangeError: `${mdn}/RangeError` },
+		typescript: {
+			Error: `${mdn}/Error`,
+			RangeError: `${mdn}/RangeError`,
+			TypeError: `${mdn}/TypeError`,
+		},
 	},
 	// Packages take only these from the root, not the options above.
 	packageOptions: {

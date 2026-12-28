@@ -10,6 +10,7 @@ const production = 'https://api.polledanswer.com';
 Gives the address of the API that the pages call.
 @param other - The address of another, which a build is given as `VITE_API_ADDRESS`.
 @returns The API's origin, such as `https://api.polledanswer.com`.
+@throws A {@link TypeError} when the other address isn't one.
 @example
 ```ts
 apiAddress('http://localhost:3000/'); // 'http://localhost:3000'

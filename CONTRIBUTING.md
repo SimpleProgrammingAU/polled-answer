@@ -137,7 +137,7 @@ Give a function with a body the return type it has. Lint also rejects `@returns`
 
 #### Errors
 
-Lint requires the error to be named with a link after an article: `@throws A {@link RangeError} when …`. TypeScript reads braces straight after `@throws` as a type, and TypeDoc then can't resolve a link to a built-in error. TypeDoc links `Error` and `RangeError` to MDN ([`typedoc.config.js`](typedoc.config.js)); map any other built-in error there before linking it.
+Lint requires the error to be named with a link after an article: `@throws A {@link RangeError} when …`. TypeScript reads braces straight after `@throws` as a type, and TypeDoc then can't resolve a link to a built-in error. TypeDoc links `Error`, `RangeError` and `TypeError` to MDN ([`typedoc.config.js`](typedoc.config.js)); map any other built-in error there before linking it.
 
 Lint only sees `throw` statements in a function's own body. Document the errors that pass through from what it calls too; review checks those.
 
