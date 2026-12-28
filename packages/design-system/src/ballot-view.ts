@@ -3,6 +3,8 @@
 
 // How a visitor likes to see ballot groups. Like the page's colours (theme.ts), it's kept only in their browser, since it could show that they have a disability.
 
+import { keepText, keptText } from './storage.ts';
+
 /** One of the ways that BallotGroups shows ballots. */
 export type BallotView = 'papers' | 'list' | 'table' | 'bars';
 
@@ -24,22 +26,6 @@ export const ballotViews: readonly BallotViewChoice[] = [
 
 const key = 'ballot-view';
 
-function keep(view: BallotView, storage: Pick<Storage, 'setItem' | 'removeItem'>): void {
-	if (view === 'papers') {
-		storage.removeItem(key);
-	} else {
-		storage.setItem(key, view);
-	}
-}
-
-function keptIn(storage: () => Pick<Storage, 'getItem'>): string | null {
-	try {
-		return storage().getItem(key);
-	} catch {
-		return null;
-	}
-}
-
 /**
 Keeps the visitor's choice for their next page.
 @param view - What the visitor picked.
@@ -55,11 +41,7 @@ export function rememberBallotView(
 	view: BallotView,
 	storage: () => Pick<Storage, 'setItem' | 'removeItem'>,
 ): void {
-	try {
-		keep(view, storage());
-	} catch {
-		// The page already shows the choice, which now lasts until the visitor leaves it.
-	}
+	keepText(key, view === 'papers' ? undefined : view, storage);
 }
 
 /**
@@ -72,6 +54,6 @@ rememberedBallotView(() => ({ getItem: () => 'bars' })); // 'bars'
 ```
 */
 export function rememberedBallotView(storage: () => Pick<Storage, 'getItem'>): BallotView {
-	const kept = keptIn(storage);
+	const kept = keptText(key, storage);
 	return ballotViews.find(({ value }) => value === kept)?.value ?? 'papers';
 }
