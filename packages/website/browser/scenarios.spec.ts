@@ -287,12 +287,15 @@ describe('a count', () => {
 			},
 		});
 		const release = await holdAnswers(page);
+		// The clock goes on by itself until it's paused, and a slow computer would take it past the second.
+		await page.clock.pauseAt(Date.now() + 60_000);
 		await count(page);
 		const counting = page.getByText(messages.counting(55));
 		await page.clock.runFor(900);
 		expect(await counting.count()).toBe(0);
 		await page.clock.runFor(200);
 		await counting.waitFor();
+		await page.clock.resume();
 		expect(await accessibilityProblems(page, { isWholePage: true })).toEqual([]);
 		release();
 		await untilCounted(page);
