@@ -2,7 +2,7 @@
 
 The words over a part of a page that say what's in it, in four levels.
 
-- **Title** (`pa-title`): the page's own, once on each page, with the highlighter on one phrase.
+- **Title** (`pa-title`): the page's own, once on each page. The highlighter goes on one phrase of it, unless the title only names the page, as "Page not found" does.
 - **Heading** (`pa-heading`): over a section. The section's line is above it.
 - **Subheading** (`pa-subheading`): over a box. As the first thing in a `pa-panel` with `pa-stack`, it gets a line under it from edge to edge. In a notice, the icon goes beside it instead.
 - **List heading** (`pa-list-heading`): over a list in a box, such as "Elected". It's small, with a line running from it to the edge.
