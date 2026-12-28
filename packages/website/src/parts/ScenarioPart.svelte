@@ -14,7 +14,8 @@ The scenarios: the one that the visitor picked, its ballots, and what each votin
 	import { ballotsIn } from '@polledanswer/design-system/ballots.ts';
 	import Select, { type Choice } from '@polledanswer/design-system/Select.svelte';
 	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { page as here } from '$app/state';
+	import { onMount, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 
 	import { countBallots, type AskOptions, type Counted } from '../count.ts';
@@ -42,6 +43,13 @@ The scenarios: the one that the visitor picked, its ballots, and what each votin
 	const opening = $derived(scenarios[0]);
 	let picked = $state<string>();
 	const scenario = $derived(scenarios.find(({ id }) => id === picked) ?? opening);
+	// The scenario that the address names, or the opening one when it names none that there is. An address that share() wrote is in `shallow`, since the page is still the one that opened.
+	const addressed = $derived.by(() => {
+		const { searchParams } = here.shallow?.url ?? here.url;
+		const named = searchParams.get(parameter);
+		return scenarios.some(({ id }) => id === named) ? (named ?? opening.id) : opening.id;
+	});
+	let isStarted = false;
 
 	// What came of each ballot set, by its `id`.
 	const counted = new SvelteMap<string, Counted>();
@@ -72,9 +80,8 @@ The scenarios: the one that the visitor picked, its ballots, and what each votin
 		followed = '';
 	}
 
-	function pick(id: string): void {
-		show(id);
-		// The address follows, so that it can be shared. It isn't a new page, so Back still leaves this one.
+	// Puts a scenario in the address, so that it can be shared. It isn't a new page, so Back still leaves this one.
+	function share(id: string): void {
 		const { pathname } = location;
 		void goto(id === opening.id ? pathname : `${pathname}?${parameter}=${id}`, {
 			shallow: true,
@@ -82,14 +89,30 @@ The scenarios: the one that the visitor picked, its ballots, and what each votin
 		});
 	}
 
+	function pick(id: string): void {
+		show(id);
+		if (isStarted) {
+			share(id);
+		}
+	}
+
 	onMount(() => {
 		view = rememberedBallotView(() => localStorage);
-		// The page is built with the opening scenario, whatever the address asks for. A visitor who has already picked another keeps it.
-		const { searchParams } = new URL(location.href);
-		const asked = searchParams.get(parameter);
-		if (picked === undefined && scenarios.some(({ id }) => id === asked)) {
-			picked = asked ?? undefined;
-		}
+	});
+
+	// The page is built with the opening scenario, whatever the address names, and the address can change without the visitor picking anything: by Back, or by the link on the logo.
+	$effect(() => {
+		const id = addressed;
+		untrack(() => {
+			const early = isStarted ? undefined : picked;
+			isStarted = true;
+			if (early !== undefined) {
+				// A visitor who picked one before this ran keeps it.
+				share(early);
+			} else if (id !== scenario.id) {
+				show(id);
+			}
+		});
 	});
 
 	function resultsId(ballotSet: BallotSet): string {

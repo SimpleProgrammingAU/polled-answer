@@ -22,6 +22,10 @@ const scenarios = stored as readonly StoredScenario[];
 const nameOf = new Map((catalogue as readonly CatalogueMethod[]).map(({ id, name }) => [id, name]));
 const opening = scenarios.find(({ id }) => id === openingScenario);
 
+function scenarioName(id: string): string | undefined {
+	return scenarios.find((scenario) => scenario.id === id)?.name;
+}
+
 async function count(page: Page): Promise<void> {
 	await page.getByRole('button', { name: labels.count, exact: true }).click();
 }
@@ -161,6 +165,31 @@ describe('picking a scenario', () => {
 		expect(searchIn(page)).toBe('');
 	});
 
+	it('goes with the address when the link on the logo changes it, and when Back does', async () => {
+		const { page } = await open('/?scenario=alaska-2022');
+		await expect.poll(() => heading(page)).toBe(scenarioName('alaska-2022'));
+		await page.getByRole('banner').getByRole('link').click();
+		await expect.poll(() => heading(page)).toBe(opening?.name);
+		expect(searchIn(page)).toBe('');
+
+		await page.goBack();
+		await expect.poll(() => heading(page)).toBe(scenarioName('alaska-2022'));
+		expect(searchIn(page)).toBe('?scenario=alaska-2022');
+	});
+
+	it("goes with the address when Back leaves the visitor's own ballots", async () => {
+		const { page } = await open('/?scenario=alaska-2022');
+		await page.getByRole('link', { name: labels.useMyOwn }).click();
+		await page.getByLabel(labels.scenario).selectOption('centre-squeeze');
+		await expect.poll(() => searchIn(page)).toBe('?scenario=centre-squeeze');
+		expect(await heading(page)).toBe(scenarioName('centre-squeeze'));
+
+		await page.goBack();
+		await expect.poll(() => heading(page)).toBe(scenarioName('alaska-2022'));
+		expect(searchIn(page)).toBe('?scenario=alaska-2022');
+		expect(await page.getByLabel(labels.scenario).inputValue()).toBe('alaska-2022');
+	});
+
 	it('goes on with the opening one when the address names none that there is', async () => {
 		const { page } = await open('/?scenario=nothing');
 		expect(await heading(page)).toBe(opening?.name);
@@ -183,7 +212,8 @@ describe('picking a scenario', () => {
 					});
 			},
 		});
-		await expect.poll(() => heading(page)).toBe('Centre squeeze');
+		await expect.poll(() => searchIn(page)).toBe('?scenario=centre-squeeze');
+		expect(await heading(page)).toBe('Centre squeeze');
 		expect(await page.getByRole('radio', { name: 'Bars' }).isChecked()).toBe(true);
 		expect(await page.locator('.pa-share').count()).toBeGreaterThan(0);
 	});
