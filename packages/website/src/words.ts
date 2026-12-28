@@ -59,26 +59,38 @@ export const page = {
 		'What the page does, for someone who has never heard of it: count the same ballots with different voting methods, and compare the winners',
 	),
 	/** On the page about AI, under the heading "The temporary logo". */
-	temporaryLogo: placeholder([
-		'The logo, and the icon in the browser’s tab, are temporary',
-		'They were made with AI. The logo’s tag says so, but the icon is too small to have one',
-		'A person will design the ones that replace them',
-		'Why that’s different from the art that Simple Programming’s rules leave out',
-	]),
+	temporaryLogo: {
+		/** What comes before the logo. */
+		introduction:
+			'I am a firm believer that AI is not a substitute for human artistic expression. However, it is also what has given me the resources to be able to make this website. I have held the domain polledanswer.com for the better part of 10 years and now I can finally make use of it. So with that in mind, please bear with me and my AI slop imagery:',
+		/** What comes after it, as a list. */
+		points: [
+			'The logo (and browser tab icon) are temporary',
+			'They are AI generated and any other images that are AI generated will be just as clearly marked',
+			'A real human will be paid for the final graphic direction of the site',
+			placeholder('polledanswer.com will have no AI imagery in the future'),
+		],
+	},
 	/** Under the heading "How AI is used". */
-	howAiIsUsed: placeholder([
-		'AI writes code, tests and documentation, including the pages that set out each voting method’s rules',
-		'AI drafts the designs of the pages, and a person chooses between them and approves them',
-		'AI reviews code',
-		'A person reads the code before it goes live',
-		'A person writes the sentences on this website',
-		'AI has no part in counting ballots, and the ballots that a visitor enters are never given to one',
-	]),
+	howAiIsUsed: [
+		'The codebase behind this website would not have been possible without agents putting in the vast bulk of the code output. All code is pulled into production by hand.',
+		'No AI is involved in the counting of ballots or the resolution of outcomes.',
+		'No user-facing text is authored by AI.',
+	],
+	/** Under that: the sentence with the link to the rules on AI. */
+	aiStatement: {
+		/** What comes before the link. */
+		before: 'See ',
+		/** The words that are the link. */
+		link: 'Simple Programming’s AI ethics statement',
+		/** What comes after it. */
+		after: ' for further information.',
+	},
 	/** In place of a page that didn't load. */
-	notLoaded: placeholder([
-		'The connection may be why the page didn’t load',
-		'Any ballots that the visitor entered are still in this tab',
-	]),
+	notLoaded: [
+		'A connection error has occurred.',
+		'Don’t worry, any ballots you’ve entered are saved to the tab.',
+	],
 	/** On the page for an address that has nothing at it. */
 	notFound: placeholder([
 		'Nothing is at this address',
@@ -151,8 +163,6 @@ export const labels = {
 	temporaryLogo: 'The temporary logo',
 	/** The heading over what AI does. */
 	howAiIsUsed: 'How AI is used',
-	/** The link to the rules on AI. */
-	aiStatement: 'Simple Programming’s AI Ethics Statement',
 	/** The title in place of a page that didn't load. */
 	notLoaded: 'This page didn’t load',
 	/** The title of the page for an address that has nothing at it. */

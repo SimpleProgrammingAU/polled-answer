@@ -6,7 +6,7 @@
 import type { Locator, Page } from 'playwright';
 import { describe, expect, it } from 'vitest';
 
-import { labels } from '../src/words.ts';
+import { labels, page as words } from '../src/words.ts';
 import { accessibilityProblems } from './accessibility.ts';
 import { holdAnswers, websiteWithApi } from './api.ts';
 import {
@@ -64,7 +64,7 @@ describe('the page about AI', () => {
 
 	it('links to the rules on AI', async () => {
 		const { page } = await open('/ai');
-		const link = page.getByRole('main').getByRole('link', { name: labels.aiStatement });
+		const link = page.getByRole('main').getByRole('link', { name: words.aiStatement.link });
 		expect(await link.getAttribute('href')).toBe('https://simpleprogramming.com.au/ai-ethics');
 	});
 
