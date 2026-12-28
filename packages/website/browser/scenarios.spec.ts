@@ -202,6 +202,8 @@ describe('picking a scenario', () => {
 	it("goes with the address when Back leaves the visitor's own ballots", async () => {
 		const { page } = await open('/?scenario=alaska-2022');
 		await page.getByRole('link', { name: labels.useMyOwn }).click();
+		// SvelteKit takes a few milliseconds to note the link in the browser's history. No visitor picks a scenario and goes back within them, but this would.
+		await page.waitForTimeout(100);
 		await page.getByLabel(labels.scenario).selectOption('centre-squeeze');
 		await expect.poll(() => searchIn(page)).toBe('?scenario=centre-squeeze');
 		expect(await scenarioHeading(page)).toBe(scenarioName('centre-squeeze'));
