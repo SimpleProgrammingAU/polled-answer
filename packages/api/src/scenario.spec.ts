@@ -36,6 +36,12 @@ const stored: StoredScenario = {
 };
 
 describe('servedScenario', () => {
+	it('gives the scene of a scenario that has one', () => {
+		const scene = 'Four students choose an outing.';
+		expect(servedScenario({ ...stored, scene })).toHaveProperty('scene', scene);
+		expect(servedScenario(stored)).not.toHaveProperty('scene');
+	});
+
 	it('gives each ballot set as a comparison, with every ballot, and what each voting method elects', () => {
 		const { ballotSets, ...scenario } = stored;
 		expect(ballotSets).toHaveLength(1);

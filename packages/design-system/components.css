@@ -39,7 +39,8 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	box-sizing: border-box;
 }
 
-.pa-page :is(h1, h2, h3, h4, p, ul, ol, dl, dd, fieldset, legend, table, button, input, select) {
+.pa-page
+	:is(h1, h2, h3, h4, h5, p, ul, ol, dl, dd, fieldset, legend, table, button, input, select) {
 	margin: 0;
 	padding: 0;
 	border: 0;
@@ -121,6 +122,17 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	gap: var(--space-6);
 }
 
+/* The steps of a section, further apart than what's in each of them. */
+.pa-page .pa-parts {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-10);
+}
+
+.pa-page .pa-parts > .pa-divided {
+	padding-top: var(--space-10);
+}
+
 .pa-page .pa-columns {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -154,6 +166,8 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 }
 
 .pa-page .pa-heading {
+	/* Keeps it off the screen's edge when a link or a finished count goes to it. */
+	scroll-margin-top: var(--space-6);
 	font-size: var(--heading-narrow-size);
 	font-weight: var(--heading-narrow-weight);
 	line-height: var(--heading-narrow-line);
@@ -594,6 +608,10 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	color: var(--error);
 }
 
+.pa-page .pa-notice .pa-actions {
+	margin-top: var(--space-3);
+}
+
 .pa-page .pa-notice-links {
 	display: flex;
 	flex-direction: column;
@@ -694,6 +712,74 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 
 .pa-page .pa-box-row .pa-field-error {
 	grid-column: 2;
+}
+
+/* Ballots to fill in */
+
+.pa-page .pa-names {
+	display: grid;
+	gap: var(--space-5);
+}
+
+.pa-page .pa-name-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
+}
+
+.pa-page .pa-name-row > :is(.pa-label, .pa-field-error) {
+	grid-column: 1 / -1;
+}
+
+.pa-page .pa-editor {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(17em, 100%), 1fr));
+	gap: var(--space-4);
+}
+
+.pa-page .pa-editor > li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.pa-page .pa-editor .pa-box-row + .pa-box-row {
+	border-top: var(--line-thin) solid var(--hairline);
+}
+
+/* How many ballots there are goes where a ballot paper has its heading, with the same line under it. */
+.pa-page .pa-editor-count {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
+	margin: calc(var(--space-5) * -1) calc(var(--space-6) * -1) var(--space-2);
+	padding: var(--space-3) var(--space-6);
+	border-bottom: var(--line) solid var(--rule);
+}
+
+.pa-page .pa-editor-count > .pa-input {
+	width: 5.5em;
+	padding-inline: var(--space-3);
+}
+
+/* It's read before the field, and shown after it, so that the field stays beside its label. */
+.pa-page .pa-editor-count > .pa-field-error {
+	order: 1;
+	grid-column: 1 / -1;
+}
+
+.pa-page .pa-editor-name {
+	font-weight: var(--label-weight);
+}
+
+/* The only group has no button to remove it. */
+.pa-page .pa-editor-name:has(+ .pa-label) {
+	grid-column: 1 / -1;
+}
+
+.pa-page .pa-editor-count > .pa-label {
+	font-weight: var(--body-weight);
 }
 
 .pa-page .pa-order-row {
@@ -853,7 +939,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 
 .pa-page .pa-results {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(var(--card-width), 100%), 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(var(--card-width), 100%), 1fr));
 	gap: var(--space-5);
 }
 
@@ -881,6 +967,25 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	font-weight: var(--subheading-weight);
 	-webkit-box-decoration-break: clone;
 	box-decoration-break: clone;
+}
+
+/* Where ballots are from */
+
+.pa-page .pa-credit {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(17em, 100%), 1fr));
+	gap: var(--space-3) var(--space-6);
+	font-size: var(--small-size);
+	font-weight: var(--small-weight);
+	line-height: var(--small-line);
+}
+
+.pa-page .pa-credit dt {
+	font-weight: var(--label-weight);
+}
+
+.pa-page .pa-credit dd {
+	overflow-wrap: anywhere;
 }
 
 /* Words with no box around them, so that they don't look like a button. */

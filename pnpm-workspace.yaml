@@ -12,3 +12,6 @@ overrides:
   # eslint-plugin-tsdoc pins ~8.56, whose peer range stops below TypeScript 6. It only calls
   # getParserServices, so it shares the root's typescript-eslint instead.
   eslint-plugin-tsdoc>@typescript-eslint/utils: ^8.72.0
+  # openapi-typescript's peer range stops at TypeScript 5, but it writes the same types with 6. It uses
+  # TypeScript only to write them.
+  openapi-typescript>typescript:peer: ^5.0.0 || ^6.0.0

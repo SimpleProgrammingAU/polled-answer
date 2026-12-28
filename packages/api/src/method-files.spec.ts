@@ -760,6 +760,7 @@ describe('readScenarioFile', () => {
 
 	it.each([
 		['a scenario', scenario],
+		['a scenario with a scene', { ...scenario, scene: 'A class chooses an outing.' }],
 		['a golden dataset’s', { ...scenario, dataset }],
 		['two ballot sets', { ...scenario, ballotSets: [ballotSet, { ...ballotSet, id: 'two' }] }],
 		[

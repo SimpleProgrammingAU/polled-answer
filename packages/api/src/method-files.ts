@@ -771,6 +771,15 @@ export const ScenarioFile = Type.Object(
 	{
 		/** Its name. */
 		name: Name,
+		/**
+		Who's voting and on what, without what it shows.
+		@since Unreleased
+		*/
+		scene: Type.Optional(
+			text(
+				"Who's voting and on what, in a sentence or two, to read before the ballots are counted. It gives nothing away of what the scenario shows.",
+			),
+		),
 		/** What it shows, in a sentence. */
 		shows: text('What it shows, in a sentence.'),
 		/** How its ballots show it, in a paragraph of plain text. */

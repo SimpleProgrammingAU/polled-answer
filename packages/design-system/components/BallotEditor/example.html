@@ -1,0 +1,278 @@
+<!-- @dsCard group="Ballots" height=900 -->
+<!doctype html>
+<html lang="en-AU">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>BallotEditor</title>
+		<link rel="stylesheet" href="../../tokens.css" />
+		<link rel="stylesheet" href="../../components.css" />
+	</head>
+	<body class="pa-page">
+		<main class="pa-example">
+			<h2 class="pa-heading">My ballots</h2>
+			<div class="pa-columns">
+				<div class="pa-stack">
+					<h3 class="pa-subheading">Options</h3>
+					<div class="pa-names">
+						<div class="pa-name-row">
+							<label class="pa-label" for="option-1">Option 1</label
+							><input
+								class="pa-input"
+								id="option-1"
+								type="text"
+								maxlength="100"
+								value="Beach"
+							/><button
+								class="pa-button pa-button-quiet pa-button-small"
+								type="button"
+								id="remove-option-1"
+							>
+								Remove<span class="pa-hidden"> Option 1</span>
+							</button>
+						</div>
+						<div class="pa-name-row">
+							<label class="pa-label" for="option-2">Option 2</label
+							><input
+								class="pa-input"
+								id="option-2"
+								type="text"
+								maxlength="100"
+								value="Forest"
+							/><button
+								class="pa-button pa-button-quiet pa-button-small"
+								type="button"
+								id="remove-option-2"
+							>
+								Remove<span class="pa-hidden"> Option 2</span>
+							</button>
+						</div>
+						<div class="pa-name-row">
+							<label class="pa-label" for="option-3">Option 3</label>
+							<p class="pa-field-error" id="option-3-error">
+								<svg
+									class="pa-icon"
+									data-icon="triangle-alert"
+									viewBox="0 0 24 24"
+									aria-hidden="true"
+								>
+									<path
+										d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+									/>
+									<path d="M12 9v4" />
+									<path d="M12 17h.01" /></svg
+								>Another option has this name
+							</p>
+							<input
+								class="pa-input"
+								id="option-3"
+								type="text"
+								maxlength="100"
+								aria-invalid="true"
+								aria-describedby="option-3-error"
+								value="Forest"
+							/><button
+								class="pa-button pa-button-quiet pa-button-small"
+								type="button"
+								id="remove-option-3"
+							>
+								Remove<span class="pa-hidden"> Option 3</span>
+							</button>
+						</div>
+					</div>
+					<div class="pa-actions">
+						<button class="pa-button pa-button-quiet" type="button" id="add-option">
+							<svg
+								class="pa-icon"
+								data-icon="plus"
+								viewBox="0 0 24 24"
+								aria-hidden="true"
+							>
+								<path d="M5 12h14" />
+								<path d="M12 5v14" /></svg
+							>Add an option
+						</button>
+					</div>
+				</div>
+				<div class="pa-stack">
+					<h3 class="pa-subheading">Ballots</h3>
+					<ul class="pa-editor">
+						<li>
+							<div class="pa-panel" role="group" aria-labelledby="ballots-1-heading">
+								<div class="pa-editor-count">
+									<h4 class="pa-editor-name" id="ballots-1-heading">
+										Ballot group 1
+									</h4>
+									<button
+										class="pa-button pa-button-quiet pa-button-small"
+										type="button"
+										id="remove-ballots-1"
+									>
+										Remove<span class="pa-hidden"> Ballot group 1</span></button
+									><label class="pa-label" for="ballots-1">How many ballots</label
+									><input
+										class="pa-input"
+										id="ballots-1"
+										type="text"
+										inputmode="numeric"
+										value="6"
+									/>
+								</div>
+								<div>
+									<div class="pa-box-row">
+										<input
+											class="pa-box"
+											id="ballots-1-option-1"
+											type="text"
+											inputmode="numeric"
+											placeholder=" "
+											value="1"
+										/><label class="pa-option-name" for="ballots-1-option-1"
+											>Beach</label
+										>
+									</div>
+									<div class="pa-box-row">
+										<input
+											class="pa-box"
+											id="ballots-1-option-2"
+											type="text"
+											inputmode="numeric"
+											placeholder=" "
+											value="2"
+										/><label class="pa-option-name" for="ballots-1-option-2"
+											>Forest</label
+										>
+									</div>
+									<div class="pa-box-row">
+										<input
+											class="pa-box"
+											id="ballots-1-option-3"
+											type="text"
+											inputmode="numeric"
+											placeholder=" "
+											value="3"
+										/><label class="pa-option-name" for="ballots-1-option-3"
+											>Forest</label
+										>
+									</div>
+								</div>
+							</div>
+						</li>
+						<li>
+							<div class="pa-panel" role="group" aria-labelledby="ballots-2-heading">
+								<div class="pa-editor-count">
+									<h4 class="pa-editor-name" id="ballots-2-heading">
+										Ballot group 2
+									</h4>
+									<button
+										class="pa-button pa-button-quiet pa-button-small"
+										type="button"
+										id="remove-ballots-2"
+									>
+										Remove<span class="pa-hidden"> Ballot group 2</span></button
+									><label class="pa-label" for="ballots-2"
+										>How many ballots</label
+									>
+									<p class="pa-field-error" id="ballots-2-error">
+										<svg
+											class="pa-icon"
+											data-icon="triangle-alert"
+											viewBox="0 0 24 24"
+											aria-hidden="true"
+										>
+											<path
+												d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+											/>
+											<path d="M12 9v4" />
+											<path d="M12 17h.01" /></svg
+										>Enter a whole number, such as 12
+									</p>
+									<input
+										class="pa-input"
+										id="ballots-2"
+										type="text"
+										inputmode="numeric"
+										aria-invalid="true"
+										aria-describedby="ballots-2-error"
+										value="four"
+									/>
+								</div>
+								<div>
+									<div class="pa-box-row">
+										<input
+											class="pa-box"
+											id="ballots-2-option-1"
+											type="text"
+											inputmode="numeric"
+											placeholder=" "
+											aria-invalid="true"
+											aria-describedby="ballots-2-option-1-error"
+											value="2"
+										/><label class="pa-option-name" for="ballots-2-option-1"
+											>Beach</label
+										>
+										<p class="pa-field-error" id="ballots-2-option-1-error">
+											<svg
+												class="pa-icon"
+												data-icon="triangle-alert"
+												viewBox="0 0 24 24"
+												aria-hidden="true"
+											>
+												<path
+													d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+												/>
+												<path d="M12 9v4" />
+												<path d="M12 17h.01" /></svg
+											>2 is used twice
+										</p>
+									</div>
+									<div class="pa-box-row">
+										<input
+											class="pa-box"
+											id="ballots-2-option-2"
+											type="text"
+											inputmode="numeric"
+											placeholder=" "
+											aria-invalid="true"
+											aria-describedby="ballots-2-option-2-error"
+											value="2"
+										/><label class="pa-option-name" for="ballots-2-option-2"
+											>Forest</label
+										>
+										<p class="pa-field-error" id="ballots-2-option-2-error">
+											<svg
+												class="pa-icon"
+												data-icon="triangle-alert"
+												viewBox="0 0 24 24"
+												aria-hidden="true"
+											>
+												<path
+													d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+												/>
+												<path d="M12 9v4" />
+												<path d="M12 17h.01" /></svg
+											>2 is used twice
+										</p>
+									</div>
+									<div class="pa-box-row">
+										<input
+											class="pa-box"
+											id="ballots-2-option-3"
+											type="text"
+											inputmode="numeric"
+											placeholder=" "
+											value="1"
+										/><label class="pa-option-name" for="ballots-2-option-3"
+											>Forest</label
+										>
+									</div>
+								</div>
+							</div>
+						</li>
+					</ul>
+					<p class="pa-hint">That’s the most ballot groups there can be: 2</p>
+				</div>
+			</div>
+		</main>
+	</body>
+</html>

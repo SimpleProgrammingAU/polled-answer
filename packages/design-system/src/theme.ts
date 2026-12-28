@@ -3,19 +3,13 @@
 
 // The colours a visitor picks in the footer. They're kept only in the visitor's browser, and a browser can refuse a page its storage, in which case a choice lasts until the page is left. The website's `static/theme.js` reads the choice back, before the next page is drawn.
 
+import { keepText } from './storage.ts';
+
 /** The colours a visitor picks: what their device asks for, light or dark. */
 export type Theme = 'device' | 'light' | 'dark';
 
 /** The name the choice is kept under, as `static/theme.js` reads it. */
 export const themeKey = 'theme';
-
-function keep(theme: Theme, storage: Pick<Storage, 'setItem' | 'removeItem'>): void {
-	if (theme === 'device') {
-		storage.removeItem(themeKey);
-	} else {
-		storage.setItem(themeKey, theme);
-	}
-}
 
 /**
 Keeps the visitor's choice for their next page. The device's colours are kept as nothing at all, so a visitor who goes back to them leaves no trace.
@@ -32,11 +26,7 @@ export function rememberTheme(
 	theme: Theme,
 	storage: () => Pick<Storage, 'setItem' | 'removeItem'>,
 ): void {
-	try {
-		keep(theme, storage());
-	} catch {
-		// The page already shows the choice, which now lasts until the visitor leaves it.
-	}
+	keepText(themeKey, theme === 'device' ? undefined : theme, storage);
 }
 
 /**

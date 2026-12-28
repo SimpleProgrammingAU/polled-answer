@@ -10,7 +10,12 @@
 	</head>
 	<body class="pa-page">
 		<main class="pa-example">
-			<div class="pa-notice pa-notice-error" role="alert" tabindex="-1">
+			<div
+				class="pa-notice pa-notice-error"
+				role="group"
+				tabindex="-1"
+				aria-labelledby="e-heading"
+			>
 				<svg
 					class="pa-icon"
 					data-icon="triangle-alert"
@@ -24,7 +29,9 @@
 					<path d="M12 17h.01" />
 				</svg>
 				<div>
-					<h2 class="pa-subheading">Two things to fix before the count</h2>
+					<h2 class="pa-subheading" id="e-heading">
+						Two issues to resolve before the count
+					</h2>
 					<ul class="pa-notice-links">
 						<li>
 							<a class="pa-link pa-link-alone" href="#t-count"

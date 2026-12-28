@@ -134,6 +134,7 @@ So a voting method's identifier and spec version alone say how a poll counts. Th
 `scenarios/<scenario>.json` is a [scenario](../../GLOSSARY.md): ballots that show a phenomenon of voting methods, such as the spoiler effect. It holds:
 
 - `name`: its name;
+- `scene`, once it's written: who's voting and on what, in a sentence or two, to read before the ballots are counted, so it gives nothing away of what the scenario shows;
 - `shows`: what it shows, in a sentence;
 - `explanation`: how its ballots show it, in a paragraph of plain text, since the API serves it to be read as it is;
 - `sources`: the works that describe what it shows, or that its ballots come from, cited as a catalogue entry cites them;

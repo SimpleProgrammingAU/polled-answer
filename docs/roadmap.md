@@ -335,6 +335,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - Pages in languages other than English
 - Results as a PDF or a CSV file
 - The full website, in this repository
+- How each voting method's count went, on the page that compares them, such as each round and who was eliminated
 - Certification to the Swiss standard for government elections
 
 ## 6. Poll model

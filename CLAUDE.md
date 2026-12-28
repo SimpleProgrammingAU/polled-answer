@@ -14,7 +14,7 @@ The triage labels are in `~/.claude/kan/jira.md` (Triage labels).
 
 ### Designs
 
-`packages/design-system` is the source of every page's look: read its `brand-book.md` before any visual work. The maintainer's copy on claude.ai, and how it's kept in step, is in `docs/agents/design.md`.
+`packages/design-system` is the source of every page's look: read its `brand-book.md` before any visual work. The maintainer's copy on claude.ai, and how it's kept in step, is in `docs/agents/design.md`. The maintainer writes the website's words: `docs/agents/website-words.md` says how a page gets them.
 
 ### Domain docs
 

@@ -10,6 +10,7 @@
 		"src/**/*.svelte",
 		"static/**/*.js",
 		"browser/**/*.ts",
+		"api-types.ts",
 		"vite.config.ts"
 	]
 }

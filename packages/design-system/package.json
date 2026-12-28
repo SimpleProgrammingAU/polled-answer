@@ -11,10 +11,10 @@
 	"exports": {
 		"./*.css": "./*.css",
 		"./*.svelte": "./components/*/*.svelte",
-		"./theme.ts": "./src/theme.ts"
+		"./*.ts": "./src/*.ts"
 	},
 	"scripts": {
-		"check": "svelte-check --fail-on-warnings",
+		"check": "svelte-check --fail-on-warnings && svelte-check --fail-on-warnings --tsconfig ./tsconfig.src.json",
 		"build:docs": "storybook build --disable-telemetry --output-dir dist/storybook",
 		"docs": "storybook dev --disable-telemetry --host localhost --port 6006 --open --no-version-updates",
 		"test": "vitest run --coverage"

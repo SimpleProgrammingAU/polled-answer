@@ -137,7 +137,7 @@ Give a function with a body the return type it has. Lint also rejects `@returns`
 
 #### Errors
 
-Lint requires the error to be named with a link after an article: `@throws A {@link RangeError} when …`. TypeScript reads braces straight after `@throws` as a type, and TypeDoc then can't resolve a link to a built-in error. TypeDoc links `Error` and `RangeError` to MDN ([`typedoc.config.js`](typedoc.config.js)); map any other built-in error there before linking it.
+Lint requires the error to be named with a link after an article: `@throws A {@link RangeError} when …`. TypeScript reads braces straight after `@throws` as a type, and TypeDoc then can't resolve a link to a built-in error. TypeDoc links `Error`, `RangeError` and `TypeError` to MDN ([`typedoc.config.js`](typedoc.config.js)); map any other built-in error there before linking it.
 
 Lint only sees `throw` statements in a function's own body. Document the errors that pass through from what it calls too; review checks those.
 
@@ -262,7 +262,7 @@ When cspell reports a word, it's one of these:
 These aren't checked:
 
 - `pnpm-lock.yaml` and `LICENSE`;
-- `packages/api/openapi.json`, which is built from strings in the API's code, and `packages/api/catalogue.json` and `packages/api/scenarios.json`, which are built from the files in `docs/methods/`, where they're checked;
+- `packages/api/openapi.json`, which is built from strings in the API's code, `packages/website/api-types.ts`, which is built from that, and `packages/api/catalogue.json` and `packages/api/scenarios.json`, which are built from the files in `docs/methods/`, where they're checked;
 - gitignored files;
 - the `_Avoid_:` lines in `GLOSSARY.md`, which name words not to use.
 
@@ -405,6 +405,10 @@ The same lint rules apply to a `.svelte` file in the website and in the design s
 - **No `<style>`, and no `style` attribute.** How something looks belongs in the design system's `components.css`. A page's content security policy refuses an inline style too.
 - **The licence's header** is an HTML comment, the first thing in the file.
 
+### Words
+
+The maintainer writes every word on the website, and they're all in [`words.ts`](packages/website/src/words.ts). A change that needs new ones marks what it puts there with `placeholder()`, and the maintainer replaces it. `pnpm check:words` lists what's still to be written. It isn't part of `pnpm check`, so it holds up a deployment of the website, but not a pull request.
+
 ### Browser checks
 
 `pnpm test:browser` builds the website and the design system's documentation, and checks them in Chromium, through [Playwright](https://playwright.dev). It opens every page of the website, every example in the design system and every Svelte component's stories, in light and dark, on a screen 320 pixels wide and one 1280 wide. The first run needs Playwright's browser, which this fetches:
@@ -418,9 +422,11 @@ It fails when:
 - **a page or a component breaks a rule of WCAG 2.2 at level A or AA** that [axe](https://github.com/dequelabs/axe-core) can check, such as a button with no name, text too faint to read, or a target too small to press;
 - **a page breaks what axe calls best practice,** such as a heading that skips a level. Most of it is about a whole page, so it isn't asked of a component's example;
 - **anything scrolls sideways;**
-- **a page logs an error,** which is what the browser does when the page breaks its content security policy, or asks another site for anything;
+- **a page logs an error,** which is what the browser does when the page breaks its content security policy, or asks any other site but the API for anything;
 - **a page has no icon for the browser's tab,** or one that the browser can't draw;
-- **the switch between light and dark** forgets the visitor's choice, or shows the page in the wrong colours first.
+- **the switch between light and dark** forgets the visitor's choice, or shows the page in the wrong colours first;
+- **a scenario's winners aren't the ones its file names,** in any of its ballot sets. The checks run the API's own code, and never call the one in production;
+- **a visitor's ballots are lost,** such as when the API is busy or the page is loaded again, or are kept or sent anywhere they shouldn't be.
 
 [`accessibility.spec.ts`](packages/website/browser/accessibility.spec.ts) proves the first three, on a page with one mistake at a time.
 

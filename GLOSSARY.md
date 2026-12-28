@@ -198,6 +198,10 @@ _Avoid_: Example, demo, case study
 Ballots that are counted together, with their options and lot order. Unlike a poll's, they can be counted under several voting methods, which all count their ballot type.
 _Avoid_: Profile, preference schedule
 
+**Ballot group**:
+Identical ballots in a ballot set, shown or entered once with how many there are.
+_Avoid_: Group (on its own), bloc, pile
+
 **Cross-check**:
 A test that counts the same polls with the engine and with an independent implementation of their voting method, and compares what the two give. Each difference is fixed, or explained by a difference in their rules.
 _Avoid_: Differential test, oracle test, reference implementation

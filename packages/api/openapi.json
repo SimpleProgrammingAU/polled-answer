@@ -1054,6 +1054,10 @@
 														"type": "string",
 														"description": "Its name, for a person to read."
 													},
+													"scene": {
+														"type": "string",
+														"description": "Who's voting and on what, in a sentence or two, to read before the ballots are counted, since it gives nothing away of what the scenario shows. Left out when it hasn't been written yet."
+													},
 													"shows": {
 														"type": "string",
 														"description": "What it shows, in a sentence."
@@ -1155,6 +1159,10 @@
 										"name": {
 											"type": "string",
 											"description": "Its name, for a person to read."
+										},
+										"scene": {
+											"type": "string",
+											"description": "Who's voting and on what, in a sentence or two, to read before the ballots are counted, since it gives nothing away of what the scenario shows. Left out when it hasn't been written yet."
 										},
 										"shows": {
 											"type": "string",
@@ -1417,7 +1425,7 @@
 		"/v1/compare": {
 			"post": {
 				"summary": "Compare voting methods in the sandbox",
-				"description": "Counts the same ballots under each of the rules given, as if they were a poll's, and answers with each result, side by side. Nothing is stored. Every count uses the same lot order, so a difference between two results comes from their rules, never from chance. Each result is the one `POST /v1/tally` gives for the same rules, ballots and lot order, which also gives the trace that explains it. Every voting method must count the same ballot type, such as ranked ballots. To set Plurality beside voting methods that count ranked ballots, send the option each ballot ranks first to `POST /v1/tally`, with the same lot order: the API never converts ballots, since voters who mark one option might not mark the one they rank first. When a ballot is invalid under some of the rules, such as one that ranks options equally under `instant-runoff`, those counts have an `error` in place of a `result`, and the rest are still answered: the status is 200 even when every count has an error. Any other mistake is an `invalid_request` for the whole request, such as a parameter that a spec version doesn't take, or a ballot in the shape of no ballot type, such as a number. The body is at most 512 KB, and the schema gives the most of everything in it.",
+				"description": "Counts the same ballots under each of the rules given, as if they were a poll's, and answers with each result, side by side. Nothing is stored. Every count uses the same lot order, so a difference between two results comes from their rules, never from chance, and each says whether the lot order broke a tie in it. Each result is the one `POST /v1/tally` gives for the same rules, ballots and lot order, which also gives the trace that explains it. Every voting method must count the same ballot type, such as ranked ballots. To set Plurality beside voting methods that count ranked ballots, send the option each ballot ranks first to `POST /v1/tally`, with the same lot order: the API never converts ballots, since voters who mark one option might not mark the one they rank first. When a ballot is invalid under some of the rules, such as one that ranks options equally under `instant-runoff`, those counts have an `error` in place of a `result`, and the rest are still answered: the status is 200 even when every count has an error. Any other mistake is an `invalid_request` for the whole request, such as a parameter that a spec version doesn't take, or a ballot in the shape of no ballot type, such as a number. The body is at most 512 KB, and the schema gives the most of everything in it.",
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -1485,7 +1493,8 @@
 														"required": [
 															"method",
 															"specVersion",
-															"result"
+															"result",
+															"lotOrderBrokeTie"
 														],
 														"properties": {
 															"method": {
@@ -1498,6 +1507,10 @@
 															},
 															"result": {
 																"$ref": "#/components/schemas/trace.1-Result"
+															},
+															"lotOrderBrokeTie": {
+																"type": "boolean",
+																"description": "Whether the lot order broke a tie that the rules left, wherever in the count that was. When it's `false`, the count gives the same result under any lot order. When it's `true`, the result may or may not have depended on it: `POST /v1/chances` says how much."
 															}
 														},
 														"description": "A count, with its result."

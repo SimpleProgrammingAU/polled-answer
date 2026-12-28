@@ -210,11 +210,18 @@ export default defineConfig(
 	},
 	determinism,
 	{
-		// The engine's sources must run in browsers that lack ES2025's iterator helpers, which its
-		// tsconfig.src.json leaves out of their types, so they spread an iterator into an array instead.
-		files: [codeIn('packages/engine/src')],
+		// The engine, the website and the components must run in browsers that lack ES2025's iterator
+		// helpers, which their tsconfig.src.json leaves out of their types, so they spread an iterator
+		// into an array instead.
+		files: [
+			codeIn('packages/engine/src'),
+			codeIn('packages/website/src'),
+			codeIn('packages/design-system/src'),
+			svelteFiles,
+		],
 		rules: {
 			'unicorn/prefer-iterator-to-array': 'off',
+			'unicorn/prefer-iterator-helpers': 'off',
 		},
 	},
 	apiSpecs,

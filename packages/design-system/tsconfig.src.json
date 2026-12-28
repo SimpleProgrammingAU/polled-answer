@@ -1,0 +1,12 @@
+{
+	// Type-checks the components and their code alone, which have to run in browsers that are a year or
+	// two old. tsconfig.json adds the tests, the stories and the configs.
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		// No built-in newer than ES2024, the target, such as ES2025's iterator helpers.
+		"lib": ["es2024", "dom", "dom.iterable"],
+		"types": ["svelte"]
+	},
+	"include": ["src/**/*.ts", "components/**/*.svelte"],
+	"exclude": ["src/**/*.spec.ts", "components/**/*.stories.svelte"]
+}

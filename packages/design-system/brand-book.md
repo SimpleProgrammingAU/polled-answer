@@ -14,7 +14,7 @@ A page that seems to prefer an option, or a voting method, has failed, however g
 - **Order never depends on how an option did,** except that a result puts the elected ones first, in the order it elects them. Options are otherwise in the poll's order. A page of results says so once, above them, and not in each box. Voting methods are in the order the visitor picked them, or A to Z.
 - **Nothing celebrates.** There are no ticks, crosses, medals or confetti on a result, and nothing moves when it appears.
 - **No voting method is the right one.** Say what each asks of the ballots. Words such as "fair", "best", "wrong" and "wasted" take a side.
-- **Samples are never political.** Use animals, food or colours, never a party, a politician or an issue.
+- **Samples are never political.** Use animals, food or colours, never a party, a politician or an issue. A real election with its sources beside it, such as a scenario's, isn't a sample.
 
 ## Voice
 
@@ -23,9 +23,9 @@ Plain, exact and even-handed.
 - **Write for someone new to it.** Use short sentences and everyday words. Explain a voting term the first time it's used on a page.
 - **Use the glossary's words,** and the same one each time: a poll, an option, a ballot, a voting method, a count, a result.
 - **Say what happens.** "Each round eliminates the option with the fewest ballots", not "The weakest options are knocked out".
-- **Speak to the visitor as "you",** and use "we" only for the people who run the site. A button on a ballot is the exception, since it says what its voter would: "Clear my ballot".
+- **Speak to the visitor as "you",** and use "we" only for the people who run the site. Two things speak as the visitor instead: a button on a ballot, since it says what its voter would ("Clear my ballot"), and the headings, links and buttons for the visitor's own ballots ("My ballots", "Count my ballots"). A message about those ballots still says "you".
 - **Give numbers as they are:** "18 of 55 ballots", not "a third" or "only 18".
-- **Write headings as sentences,** with a capital for the first word and for names. Voting methods keep the capitals that their own pages give them, so it's "Borda" and "Ranked Pairs", but "instant-runoff" inside a sentence.
+- **Write headings as sentences,** with a capital for the first word and for names. Voting methods keep the capitals that their own pages give them, so it's "Borda count" and "Ranked Pairs", but "instant-runoff" inside a sentence.
 - **Use Australian English.** Leave out exclamation marks, emoji and jokes.
 
 ## Colour

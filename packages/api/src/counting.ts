@@ -13,7 +13,7 @@ import {
 	type Count,
 	type CountInput,
 } from '@polledanswer/engine';
-import type { Result } from '@polledanswer/schemas/trace/1';
+import type { Result, Trace } from '@polledanswer/schemas/trace/1';
 
 import type { ErrorDetail } from './errors.ts';
 import { sampleSizes, smallPoll } from './limits.ts';
@@ -84,6 +84,17 @@ export interface EachCount extends SharedInput {
 }
 
 /**
+What one count of several gives.
+@since Unreleased
+*/
+export interface CountedUnder {
+	/** The options it elects, and the engine version that counted it. */
+	readonly result: Result;
+	/** Whether the lot order broke a tie that the rules left, wherever in the count that was. The result may be the same under another lot order. */
+	readonly lotOrderBrokeTie: boolean;
+}
+
+/**
 One count of several, under one of the request's sets of rules.
 @since 0.2.0
 */
@@ -93,7 +104,7 @@ export interface CountUnder {
 	/** Its spec version. */
 	readonly specVersion: number;
 	/** What the count gives, or why a ballot is invalid under the rules. */
-	readonly attempt: Attempt<Result>;
+	readonly attempt: Attempt<CountedUnder>;
 }
 
 // Where the engine's input holds the rules.
@@ -152,9 +163,29 @@ export function countOnce(input: OneCount): Attempt<Count> {
 }
 
 /**
+Whether the lot order broke a tie in a count.
+@param trace - The count's trace.
+@returns Whether it settled a place in any of the count's tie-breaks, apart from those that only choose an option to exclude, where the rules chose it. The lot order then puts the others in order for the trace, and nothing in the count depends on that.
+*/
+function hasLotOrderTieBreak({ events }: Trace): boolean {
+	return events.some((event, index) => {
+		if (event.type !== 'TieBroken') {
+			return false;
+		}
+		const next = events[index + 1];
+		const last = event.order.at(-1);
+		const isChosenByRules =
+			next?.type === 'OptionExcluded' &&
+			next.option === last?.option &&
+			last.settledBy === 'rules';
+		return !isChosenByRules && event.order.some(({ settledBy }) => settledBy === 'lotOrder');
+	});
+}
+
+/**
 Counts the same ballots under each of several sets of rules.
 @param input - The request's rules, options and ballots, with the lot order every count shares.
-@returns Each count's result, in the rules' order, or, when a ballot is invalid under its rules, why. A mistake in the rules, the options or the lot order refuses them all, whatever the ballots are.
+@returns Each count's result, and whether the lot order broke a tie in it, in the rules' order, or, when a ballot is invalid under its rules, why. A mistake in the rules, the options or the lot order refuses them all, whatever the ballots are.
 @throws An {@link Error}, as the engine throws it, which only a bug in the engine does.
 @example
 ```ts
@@ -169,8 +200,9 @@ export function countEach({ rules, ...shared }: EachCount): Attempt<readonly Cou
 	for (const [index, each] of rules.entries()) {
 		const { method, specVersion } = each;
 		try {
-			const { result } = count({ rules: each, ...shared } as CountInput);
-			counts.push({ method, specVersion, attempt: { value: result } });
+			const { result, trace } = count({ rules: each, ...shared } as CountInput);
+			const value = { result, lotOrderBrokeTie: hasLotOrderTieBreak(trace) };
+			counts.push({ method, specVersion, attempt: { value } });
 		} catch (error) {
 			const refusal = refusalOf(error, `/rules/${String(index)}`);
 			if (!(error instanceof InvalidBallotError)) {

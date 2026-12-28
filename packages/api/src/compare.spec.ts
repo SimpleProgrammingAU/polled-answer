@@ -54,6 +54,7 @@ interface Comparison {
 		readonly method: string;
 		readonly specVersion: number;
 		readonly result?: { readonly elected: readonly string[] };
+		readonly lotOrderBrokeTie?: boolean;
 		readonly error?: ErrorBody['error'];
 	}[];
 	readonly lotOrder: readonly string[];
@@ -106,11 +107,8 @@ describe('POST /v1/compare', () => {
 				});
 				const { result, error } = tallied.json<{ result?: unknown; error?: unknown }>();
 				const { method, specVersion } = rules;
-				alone.push({
-					method,
-					specVersion,
-					...(error === undefined ? { result } : { error }),
-				});
+				const counted = { result, lotOrderBrokeTie: expect.any(Boolean) as unknown };
+				alone.push({ method, specVersion, ...(error === undefined ? counted : { error }) });
 			}
 			expect(counts).toStrictEqual(alone);
 		},
@@ -149,6 +147,63 @@ describe('POST /v1/compare', () => {
 			});
 		}
 	});
+
+	it('says whether the lot order broke a tie in each count, whether or not that chose the winner', async () => {
+		// Every option beats one other and loses to one, so Copeland ties all three. Under instant-runoff, bob and carol tie to be eliminated, and alice wins either way.
+		const cycle = [
+			...times(4, ['alice', 'bob', 'carol']),
+			...times(3, ['bob', 'carol', 'alice']),
+			...times(2, ['carol', 'alice', 'bob']),
+		];
+		const tieForLast = [['alice'], ['alice'], ['bob', 'alice'], ['carol', 'alice']];
+		await using api = await testApp();
+		const brokeTie = async (rules: readonly SandboxRules[], ballots: unknown) => {
+			const response = await api.inject(comparing({ rules, ballots }));
+			const { counts } = response.json<Comparison>();
+			return counts.map((each) => [each.method, each.lotOrderBrokeTie]);
+		};
+		expect(await brokeTie([copeland, schulze, instantRunoff], cycle)).toStrictEqual([
+			['copeland', true],
+			['schulze', false],
+			['instant-runoff', false],
+		]);
+		expect(await brokeTie([instantRunoff, schulze], tieForLast)).toStrictEqual([
+			['instant-runoff', true],
+			['schulze', false],
+		]);
+	});
+
+	it.each([
+		['Instant-runoff', instantRunoff],
+		['Australian Senate STV', senateFor(1)],
+	])(
+		'says that the lot order broke no tie when the rules of %s chose the option to exclude',
+		async (_, rules) => {
+			// Once erin is out, bob, carol and dave tie for last, and dave goes because he had the fewest votes before that. Only the trace needs an order for the other two.
+			const ballots = [
+				...times(6, ['alice']),
+				...times(3, ['bob']),
+				...times(3, ['carol']),
+				...times(2, ['dave', 'alice']),
+				['erin', 'dave', 'alice'],
+			];
+			const five = ['alice', 'bob', 'carol', 'dave', 'erin'];
+			await using api = await testApp();
+			for (const order of [five, five.toReversed()]) {
+				const request = { rules, options: five, ballots, lotOrder: order };
+				const tallied = await api.inject({
+					method: 'POST',
+					url: '/v1/tally',
+					payload: request,
+				});
+				expect(tallied.body).toContain('"settledBy":"lotOrder"');
+				const response = await api.inject(comparing({ ...request, rules: [rules] }));
+				expect(response.json()).toMatchObject({
+					counts: [{ result: { elected: ['alice'] }, lotOrderBrokeTie: false }],
+				});
+			}
+		},
+	);
 
 	it('draws one lot order for every count when the request gives none, and gives it', async () => {
 		// With no ballots, the lot order alone decides, so every count with one seat elects its first option.

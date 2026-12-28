@@ -1,0 +1,13 @@
+{
+	// Type-checks the page alone, which has to run in browsers that are a year or two old. tsconfig.json
+	// adds the tests and the configs, which run in Node.
+	"extends": ["../../tsconfig.base.json", "$app/tsconfig"],
+	"compilerOptions": {
+		"types": ["$app/types", "node"],
+		// No built-in newer than ES2024, the target, such as ES2025's iterator helpers. The page takes
+		// types from the API's files, which use Temporal, so that has to be here: the page can't use it.
+		"lib": ["es2024", "esnext.temporal", "dom", "dom.iterable"]
+	},
+	"include": ["src/**/*.ts", "src/**/*.svelte", "static/**/*.js"],
+	"exclude": ["src/**/*.spec.ts"]
+}
