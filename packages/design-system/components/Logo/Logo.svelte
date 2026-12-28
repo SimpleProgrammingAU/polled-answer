@@ -3,7 +3,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->
 
 <!--
 @component
-A ribbon that turns round an upright to make a P, with "AI" on a tag. It's temporary, and was made with AI.
+A P with a ribbon that turns round its stem, and "AI" on a tag. It's temporary, and was made with AI.
 -->
 <script lang="ts">
 	// It takes no props. TypeScript can't read a component that has no script.

@@ -34,7 +34,7 @@ One pink, on white or on soft charcoal, with everything else in ink. The light t
 
 - Page: `ground`, with `ink` text and `ink-soft` for what supports it.
 - Lines: `rule` for anything that holds the page together, `hairline` between rows in a box, and `outline` around something that can be filled in or picked.
-- Pink: `brand` for links, main buttons and the border of what's picked. `mark` is the highlighter behind it, and text on it is always `ink`.
+- Pink: `brand` for links, main buttons, the border of what's picked and the logo's ribbon. `mark` is the highlighter behind it, and text on it is always `ink`.
 - Tables: `quiet` behind every second row or column, or behind the cell of the round that puts an option out of the count, beside the word that says so. Never both in one table.
 - Messages: `quiet` behind information, `warning` on `warning-ground`, `error` on `error-ground`. Each has an icon and words as well.
 
@@ -49,7 +49,7 @@ The colours follow the visitor's device, until they choose Light or Dark in the 
 One family, Atkinson Hyperlegible Next, which the Braille Institute of America made for readers with low vision. It keeps apart the letters and numbers that are easily confused, such as I, l and 1, and 0 and O.
 
 - `title` once on a page, then `heading`, `subheading` and `list-heading`. Each level has a line of its own as well as a size, so that a heading is never just bolder text. See the Heading component.
-- `body` is 18px. Nothing is smaller than `small`, 16px, and nothing that matters is in it alone.
+- `body` is 18px. Nothing is smaller than `small`, 16px, and nothing that matters is in it alone. Only the "AI" on the logo's tag is smaller: it's part of a picture, and a screen reader is given it in words.
 - `option` for a name on a ballot, `elected` for one in a result.
 - Figures are all the same width, so numbers line up.
 - Sizes are in rem, so they follow the size that a visitor's browser is set to.
@@ -74,7 +74,7 @@ A few from Lucide, always beside words. An icon never stands for an option, a vo
 
 ## Logo
 
-The logo is a P, made by a ribbon that turns round an upright, with "AI" on a tag. It's temporary. It was made with AI, which is what the tag says, and a person will design the one that replaces it. See the Logo component.
+The logo is a P with a ribbon that turns round its stem, and "AI" on a tag. It's temporary. It was made with AI, which is what the tag says, and a person will design the one that replaces it. See the Logo component.
 
 - **The logo is the picture alone.** The word mark is the name beside it, "Polled Answer", which is always text in the page's own font. The header of every page has both, in one link to the home page.
 - **Leave it as it's drawn:** its colours, its shape and its tag. It has no shadow, no box and no movement.

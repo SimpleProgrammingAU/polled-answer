@@ -70,7 +70,7 @@ describe('a Svelte component', () => {
 });
 
 describe('SiteHeader', () => {
-	it('has only the name when it has no links, as on a ballot', () => {
+	it('has only the logo and the name when it has no links, as on a ballot', () => {
 		const html = rendered(SiteHeader, {});
 		expect(html).toContain('<a class="pa-home" href="/">');
 		expect(html).not.toContain('<nav');
