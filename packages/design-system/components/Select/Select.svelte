@@ -47,6 +47,11 @@ A list to choose one thing from, when there are too many to show at once.
 		return list?.value === built?.value ? undefined : list?.value;
 	}
 
+	// A choice can have the same words as another, or as a heading.
+	function keyOf(each: Choice | ChoiceGroup): string {
+		return 'choices' in each ? `under ${each.label}` : `choice ${each.value}`;
+	}
+
 	const early = typeof document === 'undefined' ? undefined : chosenAlready();
 	if (early !== undefined) {
 		value = early;
@@ -61,7 +66,7 @@ A list to choose one thing from, when there are too many to show at once.
 	<label class="pa-label" for={id}>{label}</label>
 	<div class="pa-select">
 		<select {id} autocomplete="off" bind:value>
-			{#each choices as each (each.label)}
+			{#each choices as each (keyOf(each))}
 				{#if 'choices' in each}
 					<optgroup label={each.label}>
 						{#each each.choices as choice (choice.value)}

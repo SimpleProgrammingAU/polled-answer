@@ -341,6 +341,21 @@ describe('the results', () => {
 		expect(await results(page, 11).count()).toBe(0);
 	});
 
+	it('follow an option that has the same name as the choice to follow none', async () => {
+		const { page, problems } = await open('/');
+		await fillIn(page);
+		await page.locator('.pa-names').getByRole('textbox').last().fill(labels.followNone);
+		await count(page);
+		await results(page, 11).waitFor();
+		const follow = results(page, 11).getByLabel(labels.follow);
+		expect(await follow.inputValue()).toBe('');
+		await follow.selectOption({ value: labels.followNone });
+		const followed = page.locator('.pa-option-followed').first();
+		await followed.waitFor();
+		expect(await followed.innerText()).toContain(labels.followNone);
+		expect(problems).toEqual([]);
+	});
+
 	it('say what order they are in', async () => {
 		const { page } = await open('/');
 		await fillIn(page);
