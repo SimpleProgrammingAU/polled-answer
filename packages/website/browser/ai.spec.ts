@@ -1,12 +1,13 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: LicenseRef-Polled-Answer-Website
 
-// Checks the page about AI: the footer's link to it, and that the page that compares voting methods still works for a visitor who comes from it or goes back.
+// Checks the page about AI: the footer's link to it, that the page that compares voting methods still works for a visitor who comes from it or goes back, and what they see when the connection drops on the way.
 
 import type { Locator, Page } from 'playwright';
 import { describe, expect, it } from 'vitest';
 
 import { labels } from '../src/words.ts';
+import { accessibilityProblems } from './accessibility.ts';
 import { holdAnswers, websiteWithApi } from './api.ts';
 import {
 	countMine,
@@ -34,6 +35,15 @@ async function follow(page: Page): Promise<void> {
 function addressOf(page: Page): string {
 	const { pathname, search } = new URL(page.url());
 	return pathname + search;
+}
+
+async function untilNotLoaded(page: Page): Promise<void> {
+	await page.getByRole('heading', { name: labels.notLoaded, level: 1 }).waitFor();
+}
+
+async function tryAgain(page: Page): Promise<void> {
+	await page.context().setOffline(false);
+	await page.getByRole('button', { name: labels.tryAgain }).click();
 }
 
 describe('the page about AI', () => {
@@ -111,5 +121,32 @@ describe('the page about AI', () => {
 		await page.getByRole('button', { name: labels.count, exact: true }).waitFor();
 		expect(await page.locator('article').count()).toBe(0);
 		expect(problems).toEqual([]);
+	});
+});
+
+describe('a page that the connection drops on the way to', () => {
+	it("says that it didn't load, and opens once the visitor tries again", async () => {
+		const { page } = await open('/');
+		await page.context().setOffline(true);
+		await footerLink(page).click();
+		await untilNotLoaded(page);
+		expect(await page.title()).toBe(`${labels.notLoaded} – ${labels.site}`);
+		expect(await accessibilityProblems(page, { isWholePage: true })).toEqual([]);
+
+		await tryAgain(page);
+		await page.getByRole('heading', { name: labels.ai, level: 1 }).waitFor();
+		expect(addressOf(page)).toBe('/ai');
+	});
+
+	it('gives back the ballots that the visitor entered, once they try again', async () => {
+		const { page } = await open('/');
+		await fillIn(page);
+		await follow(page);
+		await page.context().setOffline(true);
+		await page.goBack();
+		await untilNotLoaded(page);
+
+		await tryAgain(page);
+		await expect.poll(() => entered(page)).toEqual(filledIn);
 	});
 });

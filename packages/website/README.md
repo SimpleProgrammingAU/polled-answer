@@ -16,6 +16,7 @@ From this folder, after [getting set up](../../CONTRIBUTING.md#getting-set-up):
 ## What's here
 
 - `src/routes/`: the pages. `+layout.svelte` is what they all share: the design system's styles, the header and the footer.
+  `+error.svelte` takes the place of a page that didn't load, such as when the connection drops as a visitor follows a link.
   `ai/` is the page about AI, which the footer links to on every page. It's built into `ai.html`, so the web server has to look for an address with `.html` after it too.
   `404/` is the page for an address that has nothing at it. It's built into `404.html`, which the web server sends with the status 404.
 - `src/parts/`: the parts of the pages, nearly all of them for the one that compares voting methods. Each part holds its own state, and what they share is passed between them.

@@ -74,6 +74,11 @@ export const page = {
 		'A person writes the sentences on this website',
 		'AI has no part in counting ballots, and the ballots that a visitor enters are never given to one',
 	]),
+	/** In place of a page that didn't load. */
+	notLoaded: placeholder([
+		'The connection may be why the page didn’t load',
+		'Any ballots that the visitor entered are still in this tab',
+	]),
 	/** On the page for an address that has nothing at it. */
 	notFound: placeholder([
 		'Nothing is at this address',
@@ -148,6 +153,8 @@ export const labels = {
 	howAiIsUsed: 'How AI is used',
 	/** The link to the rules on AI. */
 	aiStatement: 'Simple Programming’s AI Ethics Statement',
+	/** The title in place of a page that didn't load. */
+	notLoaded: 'This page didn’t load',
 	/** The title of the page for an address that has nothing at it. */
 	notFound: 'Page not found',
 	/** The link from there to the comparison. */
