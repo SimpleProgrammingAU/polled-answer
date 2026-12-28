@@ -1,13 +1,13 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: LicenseRef-Polled-Answer-Website
 
-// Checks the scenarios on the website's page, with the API's own code counting their ballots.
+// Checks the scenarios on the page that compares voting methods, with the API's own code counting their ballots.
 
 import catalogue from '@polledanswer/api/catalogue.json' with { type: 'json' };
 import stored from '@polledanswer/api/scenarios.json' with { type: 'json' };
 import type { CatalogueMethod } from '@polledanswer/api/src/catalogue.ts';
 import type { StoredScenario } from '@polledanswer/api/src/scenario.ts';
-import type { Page, Request } from 'playwright';
+import type { Page } from 'playwright';
 import { describe, expect, it } from 'vitest';
 
 import { openingScenario } from '../src/scenarios.ts';
@@ -15,6 +15,7 @@ import { labels, messages, page as words } from '../src/words.ts';
 import { accessibilityProblems } from './accessibility.ts';
 import { holdAnswers, refuseNext, websiteWithApi } from './api.ts';
 import { untilRunning } from './browser.ts';
+import { countScenario, isForCount, scenarioHeading, untilCounted } from './comparison.ts';
 
 const open = websiteWithApi();
 
@@ -26,25 +27,9 @@ function scenarioName(id: string): string | undefined {
 	return scenarios.find((scenario) => scenario.id === id)?.name;
 }
 
-async function count(page: Page): Promise<void> {
-	await page.getByRole('button', { name: labels.count, exact: true }).click();
-}
-
-function isForCount(request: Request): boolean {
-	return request.method() === 'POST';
-}
-
-async function untilCounted(page: Page): Promise<void> {
-	await page.getByRole('heading', { name: labels.shows }).waitFor();
-}
-
 function searchIn(page: Page): string {
 	const { search } = new URL(page.url());
 	return search;
-}
-
-async function heading(page: Page): Promise<string | null> {
-	return page.getByRole('heading', { level: 2 }).first().textContent();
 }
 
 // What each voting method elects, by the ballot set's description and the voting method's name, as the scenario's file says it.
@@ -85,9 +70,9 @@ describe('a scenario', () => {
 		'elects what its file says, in every ballot set: %s',
 		async (_, scenario) => {
 			const { page, problems } = await open(`/?scenario=${scenario.id}`);
-			await expect.poll(() => heading(page)).toBe(scenario.name);
+			await expect.poll(() => scenarioHeading(page)).toBe(scenario.name);
 			expect(await page.getByText(scenario.shows).count()).toBe(0);
-			await count(page);
+			await countScenario(page);
 			await untilCounted(page);
 			expect(await electedOn(page, scenario)).toEqual(electedIn(scenario));
 			expect(await page.getByText(scenario.shows).count()).toBe(1);
@@ -122,7 +107,7 @@ describe('a scenario', () => {
 
 	it('says when the lot order broke a tie, and gives the lot order', async () => {
 		const { page } = await open('/?scenario=condorcet-cycle');
-		await count(page);
+		await countScenario(page);
 		await untilCounted(page);
 		const tied = page.locator('article').filter({ hasText: messages.tieBroken });
 		expect(await tied.getByRole('heading', { level: 4 }).allTextContents()).toEqual([
@@ -138,7 +123,7 @@ describe('a scenario', () => {
 		async (id) => {
 			const { page, problems } = await open(`/?scenario=${id}`);
 			expect(await accessibilityProblems(page, { isWholePage: true })).toEqual([]);
-			await count(page);
+			await countScenario(page);
 			await untilCounted(page);
 			expect(await accessibilityProblems(page, { isWholePage: true })).toEqual([]);
 			expect(problems).toEqual([]);
@@ -172,7 +157,7 @@ it("works in a browser without ES2025's iterator helpers, such as Safari before 
 		},
 	});
 	expect(await page.evaluate(() => 'some' in [].values())).toBe(false);
-	await count(page);
+	await countScenario(page);
 	await untilCounted(page);
 
 	const mine = page.getByRole('group', { name: 'Ballot group 1' });
@@ -186,16 +171,16 @@ it("works in a browser without ES2025's iterator helpers, such as Safari before 
 describe('picking a scenario', () => {
 	it('shows it, forgets the last one, and puts it in the address to share', async () => {
 		const { page } = await open('/');
-		await count(page);
+		await countScenario(page);
 		await untilCounted(page);
 		await page.getByLabel(labels.scenario).selectOption({ label: 'Spoiler effect' });
-		expect(await heading(page)).toBe('Spoiler effect');
+		expect(await scenarioHeading(page)).toBe('Spoiler effect');
 		expect(await page.locator('article').count()).toBe(0);
 		expect(searchIn(page)).toBe('?scenario=spoiler-effect');
 
 		await page.reload();
 		await untilRunning(page);
-		await expect.poll(() => heading(page)).toBe('Spoiler effect');
+		await expect.poll(() => scenarioHeading(page)).toBe('Spoiler effect');
 		expect(await page.getByLabel(labels.scenario).inputValue()).toBe('spoiler-effect');
 
 		await page.getByLabel(labels.scenario).selectOption(openingScenario);
@@ -204,13 +189,13 @@ describe('picking a scenario', () => {
 
 	it('goes with the address when the link on the logo changes it, and when Back does', async () => {
 		const { page } = await open('/?scenario=alaska-2022');
-		await expect.poll(() => heading(page)).toBe(scenarioName('alaska-2022'));
+		await expect.poll(() => scenarioHeading(page)).toBe(scenarioName('alaska-2022'));
 		await page.getByRole('banner').getByRole('link').click();
-		await expect.poll(() => heading(page)).toBe(opening?.name);
+		await expect.poll(() => scenarioHeading(page)).toBe(opening?.name);
 		expect(searchIn(page)).toBe('');
 
 		await page.goBack();
-		await expect.poll(() => heading(page)).toBe(scenarioName('alaska-2022'));
+		await expect.poll(() => scenarioHeading(page)).toBe(scenarioName('alaska-2022'));
 		expect(searchIn(page)).toBe('?scenario=alaska-2022');
 	});
 
@@ -219,17 +204,17 @@ describe('picking a scenario', () => {
 		await page.getByRole('link', { name: labels.useMyOwn }).click();
 		await page.getByLabel(labels.scenario).selectOption('centre-squeeze');
 		await expect.poll(() => searchIn(page)).toBe('?scenario=centre-squeeze');
-		expect(await heading(page)).toBe(scenarioName('centre-squeeze'));
+		expect(await scenarioHeading(page)).toBe(scenarioName('centre-squeeze'));
 
 		await page.goBack();
-		await expect.poll(() => heading(page)).toBe(scenarioName('alaska-2022'));
+		await expect.poll(() => scenarioHeading(page)).toBe(scenarioName('alaska-2022'));
 		expect(searchIn(page)).toBe('?scenario=alaska-2022');
 		expect(await page.getByLabel(labels.scenario).inputValue()).toBe('alaska-2022');
 	});
 
 	it('goes on with the opening one when the address names none that there is', async () => {
 		const { page } = await open('/?scenario=nothing');
-		expect(await heading(page)).toBe(opening?.name);
+		expect(await scenarioHeading(page)).toBe(opening?.name);
 	});
 
 	it("keeps what's picked before the page's code has arrived", async () => {
@@ -250,7 +235,7 @@ describe('picking a scenario', () => {
 			},
 		});
 		await expect.poll(() => searchIn(page)).toBe('?scenario=centre-squeeze');
-		expect(await heading(page)).toBe('Centre squeeze');
+		expect(await scenarioHeading(page)).toBe('Centre squeeze');
 		expect(await page.getByRole('radio', { name: 'Bars' }).isChecked()).toBe(true);
 		expect(await page.locator('.pa-share').count()).toBeGreaterThan(0);
 	});
@@ -300,7 +285,7 @@ describe('a count', () => {
 			},
 		});
 		await refuseNext(page, 503, 503);
-		await count(page);
+		await countScenario(page);
 		await page.getByText('The server is busy').waitFor();
 		await page.locator('#option-1').focus();
 		await page.clock.fastForward(10_000);
@@ -310,7 +295,7 @@ describe('a count', () => {
 
 	it('marks the option that the visitor follows, in every result', async () => {
 		const { page } = await open('/');
-		await count(page);
+		await countScenario(page);
 		await page.getByLabel(labels.follow).selectOption('Galah');
 		expect(await page.locator('article .pa-option-followed').count()).toBe(
 			await page.locator('article').count(),
@@ -326,7 +311,7 @@ describe('a count', () => {
 		const release = await holdAnswers(page);
 		// The clock goes on by itself until it's paused, and a slow computer would take it past the second.
 		await page.clock.pauseAt(Date.now() + 60_000);
-		await count(page);
+		await countScenario(page);
 		const counting = page.getByText(messages.counting(55));
 		await page.clock.runFor(900);
 		expect(await counting.count()).toBe(0);
@@ -347,7 +332,7 @@ describe('a count', () => {
 		const release = await holdAnswers(page, answers);
 		const answered =
 			answers === 0 ? undefined : page.waitForEvent('requestfinished', isForCount);
-		await count(page);
+		await countScenario(page);
 		await answered;
 		await page.getByLabel(labels.scenario).selectOption('spoiler-effect');
 		release();
@@ -356,7 +341,7 @@ describe('a count', () => {
 		expect(await page.locator('article').count()).toBe(0);
 		expect(await page.getByRole('button', { name: labels.count, exact: true }).count()).toBe(1);
 
-		await count(page);
+		await countScenario(page);
 		await untilCounted(page);
 		const spoiler = scenarios.find(({ id }) => id === 'spoiler-effect');
 		expect(await page.locator('article').count()).toBe(
@@ -373,7 +358,7 @@ describe('a count that the API refuses', () => {
 			},
 		});
 		await refuseNext(page, 429, 503);
-		await count(page);
+		await countScenario(page);
 		await page.getByText('The server is busy').waitFor();
 		expect(await accessibilityProblems(page, { isWholePage: true })).toEqual([]);
 		await page.clock.fastForward(10_000);
@@ -393,7 +378,7 @@ describe('a count that the API refuses', () => {
 				},
 			});
 			await refuseNext(page, ...refusals);
-			await count(page);
+			await countScenario(page);
 			if (message === messages.failures.busy) {
 				await page.getByText('The server is busy').waitFor();
 				await page.clock.fastForward(10_000);
@@ -414,7 +399,7 @@ describe('a count that the API refuses', () => {
 	it('leaves the results of the other ballot sets, and can be tried by itself', async () => {
 		const { page, sent } = await open('/');
 		await refuseNext(page, 500);
-		await count(page);
+		await countScenario(page);
 		await page.getByRole('heading', { name: labels.setNotCounted }).waitFor();
 		expect(await page.locator('article').count()).toBeGreaterThan(0);
 		expect(await page.getByLabel(labels.follow).count()).toBe(1);

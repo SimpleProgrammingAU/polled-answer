@@ -22,7 +22,12 @@ async function open(url: string): Promise<Opened> {
 	return opened;
 }
 
-const pages = globSync('**/*.html', { cwd: website.folder }).map((file) => `/${toPosix(file)}`);
+// A page's address, as a visitor has it. SvelteKit doesn't know a page by its file's name, and so wouldn't mark the link to it as the current one.
+function addressOf(file: string): string {
+	return `/${toPosix(file)}`.replace(/(?:(?<=\/)index)?\.html$/v, '');
+}
+
+const pages = globSync('**/*.html', { cwd: website.folder }).map((file) => addressOf(file));
 
 // The page's own colours, which follow the theme it's in.
 async function ground(page: Page): Promise<string> {
@@ -43,7 +48,7 @@ async function themeOf(page: Page): Promise<string | null> {
 
 describe('a page', () => {
 	it('has been built', () => {
-		expect(new Set(pages)).toEqual(new Set(['/404.html', '/ai.html', '/index.html']));
+		expect(new Set(pages)).toEqual(new Set(['/', '/404', '/ai']));
 	});
 
 	it.each(pages)('is accessible, and keeps to its security policy: %s', async (url) => {
