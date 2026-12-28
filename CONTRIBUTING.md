@@ -423,6 +423,7 @@ It fails when:
 - **a page breaks what axe calls best practice,** such as a heading that skips a level. Most of it is about a whole page, so it isn't asked of a component's example;
 - **anything scrolls sideways;**
 - **a page logs an error,** which is what the browser does when the page breaks its content security policy, or asks any other site but the API for anything;
+- **a page has no icon for the browser's tab,** or one that the browser can't draw;
 - **the switch between light and dark** forgets the visitor's choice, or shows the page in the wrong colours first;
 - **a scenario's winners aren't the ones its file names,** in any of its ballot sets. The checks run the API's own code, and never call the one in production;
 - **a visitor's ballots are lost,** such as when the API is busy or the page is loaded again, or are kept or sent anywhere they shouldn't be.

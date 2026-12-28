@@ -52,6 +52,7 @@ export const exampleNames: readonly string[] = readdirSync(
 const contentTypes: Readonly<Record<string, string>> = {
 	'.css': 'text/css',
 	'.html': 'text/html; charset=utf-8',
+	'.ico': 'image/x-icon',
 	'.js': 'text/javascript',
 	'.json': 'application/json',
 	'.svg': 'image/svg+xml',

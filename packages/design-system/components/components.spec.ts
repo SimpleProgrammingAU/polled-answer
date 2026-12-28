@@ -32,16 +32,19 @@ import SiteHeader from './SiteHeader/SiteHeader.svelte';
 
 // HTML as a browser reads it, whatever white space and optional syntax it was written with. White space between two elements goes too, since none of the components puts words on both sides of it.
 function normalised(html: string): string {
-	return html
-		.replaceAll(/<!--.*?-->/gsv, '')
-		.replaceAll(/\s+/gv, ' ')
-		.replaceAll(/ ?\/?>/gv, '>')
-		.replaceAll(/<\/(?:circle|path|rect)>/gv, '')
-		.replaceAll('=""', '')
-		.replaceAll(/(?<tag><[a-z][^>]*>) /gv, '$<tag>')
-		.replaceAll(' </', '</')
-		.replaceAll(/> (?=<)/gv, '>')
-		.trim();
+	return (
+		html
+			.replaceAll(/<!--.*?-->/gsv, '')
+			.replaceAll(/\s+/gv, ' ')
+			.replaceAll(/ ?\/?>/gv, '>')
+			// A shape in a drawing closes itself in an example, and has an end tag once Svelte has written it.
+			.replaceAll(/<\/(?:circle|path|rect)>/gv, '')
+			.replaceAll('=""', '')
+			.replaceAll(/(?<tag><[a-z][^>]*>) /gv, '$<tag>')
+			.replaceAll(' </', '</')
+			.replaceAll(/> (?=<)/gv, '>')
+			.trim()
+	);
 }
 
 // What a control works by, which an example with no script has no use for: the value of a choice, the name that a group of them shares, and that a browser isn't to fill it in.
@@ -208,7 +211,7 @@ const examples: Readonly<Record<string, string>> = {
 		),
 		'</ul>',
 	),
-	Logo: page(`<div>${rendered(Logo, { href: '#home' })}</div>`),
+	Logo: page(`<div>${rendered(Logo, {})}</div>`),
 	MethodResult: page(
 		'<p class="pa-text">Each result puts the elected options first, then the rest in the poll’s order.</p>',
 		followGalah('follow-result', animals),
@@ -334,9 +337,9 @@ describe('Comparison', () => {
 });
 
 describe('SiteHeader', () => {
-	it('has only the name when it has no links, as on a ballot', () => {
+	it('has only the logo and the name when it has no links, as on a ballot', () => {
 		const html = rendered(SiteHeader, {});
-		expect(html).toContain('<a class="pa-logo" href="/">');
+		expect(html).toContain('<a class="pa-home" href="/">');
 		expect(html).not.toContain('<nav');
 	});
 });
