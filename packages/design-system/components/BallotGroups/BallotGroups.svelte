@@ -106,7 +106,7 @@ Ballots that are exactly alike, shown once with how many there are, in whichever
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (a wide table scrolls, and a keyboard has to reach it to do that) -->
 	<div class="pa-scroll" role="region" tabindex="0" aria-labelledby={headingId}>
 		<table class="pa-table pa-table-ballots">
-			<caption class="pa-hidden">The ballots, a row for each group</caption>
+			<caption class="pa-hidden">The ballots, a row for each ballot group</caption>
 			<thead>
 				<tr>
 					<th scope="col">Ballots</th>

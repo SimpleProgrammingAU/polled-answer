@@ -30,7 +30,7 @@ export const page = {
 	]),
 	/** Before a scenario's ballots, until every scenario has a scene of its own. */
 	scene: placeholder('Who’s voting, and on what, without who wins'),
-	/** Above the first results. */
+	/** Above a scenario's first results, and above the results from the visitor's own ballots. */
 	howToRead: placeholder([
 		'Voting methods are in order, A to Z, so none is put first',
 		'Each shows the elected option first, then the others in the order the poll gives, which says nothing about how close they came',
@@ -177,9 +177,9 @@ export const messages = {
 	sameName: placeholder('Another option has this name'),
 	/** How many ballots isn't a whole number from 1. */
 	notACount: placeholder('Enter a whole number, such as 12'),
-	/** There are too many ballots, over every group. */
+	/** There are too many ballots, over every ballot group. */
 	tooManyBallots: placeholder(
-		(most: number) => `There can be ${countInWords(most)} at most, over every group`,
+		(most: number) => `There can be ${countInWords(most)} at most, over every ballot group`,
 	),
 	/** A box has something other than a place that an option can have. */
 	notAPlace: placeholder((last: number) => `Enter a number from 1 to ${numbers.format(last)}`),

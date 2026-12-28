@@ -23,7 +23,7 @@ Plain, exact and even-handed.
 - **Write for someone new to it.** Use short sentences and everyday words. Explain a voting term the first time it's used on a page.
 - **Use the glossary's words,** and the same one each time: a poll, an option, a ballot, a voting method, a count, a result.
 - **Say what happens.** "Each round eliminates the option with the fewest ballots", not "The weakest options are knocked out".
-- **Speak to the visitor as "you",** and use "we" only for the people who run the site. A button on a ballot is the exception, since it says what its voter would: "Clear my ballot".
+- **Speak to the visitor as "you",** and use "we" only for the people who run the site. Two things speak as the visitor instead: a button on a ballot, since it says what its voter would ("Clear my ballot"), and the headings, links and buttons for the visitor's own ballots ("My ballots", "Count my ballots"). A message about those ballots still says "you".
 - **Give numbers as they are:** "18 of 55 ballots", not "a third" or "only 18".
 - **Write headings as sentences,** with a capital for the first word and for names. Voting methods keep the capitals that their own pages give them, so it's "Borda count" and "Ranked Pairs", but "instant-runoff" inside a sentence.
 - **Use Australian English.** Leave out exclamation marks, emoji and jokes.

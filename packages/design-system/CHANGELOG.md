@@ -8,4 +8,5 @@ Changes to the design system, by its `version`. Each component, prop, class and 
 - `Logo`, `SiteHeader` and `SiteFooter` as Svelte components. The footer's switch keeps a visitor's choice of light or dark in their browser.
 - `BallotEditor`, `BallotGroups`, `Comparison`, `Counting`, `Credit`, `ErrorSummary`, `FieldError`, `Icon`, `MethodResult`, `Notice`, `Option`, `Radio` and `Select` as Svelte components.
 - `ballots.ts`, which writes ballots in words, `ballot-view.ts`, which keeps how a visitor likes ballots shown, and `entered-ballots.ts`, which adds to the ballots a visitor enters and takes from them.
+- `heading.ts`, which names the element of a heading from the level that the page gives a component, and `storage.ts`, which keeps text in the visitor's browser, or goes on without when the browser refuses.
 - `theme.ts`, which shows a page in light, dark or the device's colours, says which it's in, and keeps a visitor's choice for their next page.

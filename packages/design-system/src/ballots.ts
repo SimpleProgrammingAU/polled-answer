@@ -51,7 +51,7 @@ export function countInWords(count: number): string {
 }
 
 /**
-Writes a group's share of the ballots.
+Writes a ballot group's share of the ballots.
 @param count - How many are in it.
 @param total - How many there are altogether.
 @returns Both numbers, with their word.
@@ -106,7 +106,7 @@ export function ballotInWords(ballot: Ballot): string {
 }
 
 /**
-Adds up the ballots in some groups.
+Adds up the ballots in some ballot groups.
 @param groups - Each with how many are in it.
 @returns How many ballots there are.
 @example

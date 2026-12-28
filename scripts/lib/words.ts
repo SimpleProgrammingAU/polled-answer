@@ -27,7 +27,7 @@ export function unwrittenWords(
 	words: string,
 	scenarios: readonly Pick<StoredScenario, 'id' | 'scene'>[],
 ): string[] {
-	const places = words.split('\n').flatMap((line, index) => {
+	const places = words.split(/\r?\n/v).flatMap((line, index) => {
 		const match = placeholder.exec(line);
 		return match === null
 			? []

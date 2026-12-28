@@ -49,7 +49,7 @@ describe('unwrittenWords', () => {
 	it("finds every placeholder in the website's own words", () => {
 		const words = readText(path.resolve(import.meta.dirname, '../..', wordsFile));
 		const marked = words
-			.split('\n')
+			.split(/\r?\n/v)
 			.filter((line) => !line.startsWith('//') && line.includes('placeholder('));
 		expect(unwrittenWords(words, [])).toHaveLength(marked.length);
 	});
