@@ -1,6 +1,6 @@
 # @polledanswer/website
 
-The pages at `polledanswer.com`, built with [SvelteKit](https://svelte.dev/docs/kit) from the [design system](../design-system/README.md). The first compares voting methods: it counts a scenario's ballots, or ones that a visitor enters, and shows each voting method's result side by side. The others come with [phase 5](../../docs/roadmap.md#phase-5-polling-api).
+The pages at `polledanswer.com`, built with [SvelteKit](https://svelte.dev/docs/kit) from the [design system](../design-system/README.md). The first compares voting methods: it counts a scenario's ballots, or ones that a visitor enters, and shows each voting method's result side by side. The one at `/ai` says how AI is used in Polled Answer. The others come with [phase 5](../../docs/roadmap.md#phase-5-polling-api).
 
 Every page is built into plain files, with the scenarios and the voting methods in them, and a visitor's browser calls the API itself to count ballots ([ADR 0020](../../docs/adr/0020-the-website-is-static-files-and-the-browser-calls-the-api.md)).
 
@@ -16,8 +16,9 @@ From this folder, after [getting set up](../../CONTRIBUTING.md#getting-set-up):
 ## What's here
 
 - `src/routes/`: the pages. `+layout.svelte` is what they all share: the design system's styles, the header and the footer.
+  `ai/` is the page about AI, which the footer links to on every page. It's built into `ai.html`, so the web server has to look for an address with `.html` after it too.
   `404/` is the page for an address that has nothing at it. It's built into `404.html`, which the web server sends with the status 404.
-- `src/parts/`: the parts of the page that compares voting methods. Each part holds its own state, and what they share is passed between them.
+- `src/parts/`: the parts of the pages, nearly all of them for the one that compares voting methods. Each part holds its own state, and what they share is passed between them.
 - `src/*.ts`: what those parts do that needs no page, such as sending a count to the API (`count.ts`), and checking and keeping a visitor's ballots (`own-ballots.ts`). Each has its tests beside it.
 - `src/words.ts`: every word of the website's own. The maintainer writes them, so what's marked `placeholder()` is waiting for its words, and `pnpm check:words`, from the repository's root, lists what's left ([how a page gets its words](../../docs/agents/website-words.md)).
 - `api-types.ts`: the types of the API's answers, which `pnpm gen:api-types` writes.

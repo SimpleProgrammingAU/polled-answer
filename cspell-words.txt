@@ -95,6 +95,7 @@ preflib
 Procaccia
 Pukelsheim
 quicknet
+requestfailed
 requestfinished
 revote
 revotes

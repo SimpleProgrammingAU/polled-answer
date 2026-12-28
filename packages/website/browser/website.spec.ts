@@ -43,7 +43,7 @@ async function themeOf(page: Page): Promise<string | null> {
 
 describe('a page', () => {
 	it('has been built', () => {
-		expect(new Set(pages)).toEqual(new Set(['/404.html', '/index.html']));
+		expect(new Set(pages)).toEqual(new Set(['/404.html', '/ai.html', '/index.html']));
 	});
 
 	it.each(pages)('is accessible, and keeps to its security policy: %s', async (url) => {

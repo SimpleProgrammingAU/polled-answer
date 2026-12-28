@@ -58,6 +58,22 @@ export const page = {
 	description: placeholder(
 		'What the page does, for someone who has never heard of it: count the same ballots with different voting methods, and compare the winners',
 	),
+	/** On the page about AI, under the heading "The temporary logo". */
+	temporaryLogo: placeholder([
+		'The logo, and the icon in the browser’s tab, are temporary',
+		'They were made with AI. The logo’s tag says so, but the icon is too small to have one',
+		'A person will design the ones that replace them',
+		'Why that’s different from the art that Simple Programming’s rules leave out',
+	]),
+	/** Under the heading "How AI is used". */
+	howAiIsUsed: placeholder([
+		'AI writes code, tests and documentation, including the pages that set out each voting method’s rules',
+		'AI drafts the designs of the pages, and a person chooses between them and approves them',
+		'AI reviews code',
+		'A person reads the code before it goes live',
+		'A person writes the sentences on this website',
+		'AI has no part in counting ballots, and the ballots that a visitor enters are never given to one',
+	]),
 	/** On the page for an address that has nothing at it. */
 	notFound: placeholder([
 		'Nothing is at this address',
@@ -124,6 +140,14 @@ export const labels = {
 	about: 'About Polled Answer',
 	/** The link to the repository. */
 	gitHub: 'Polled Answer on GitHub',
+	/** The title of the page about AI, and the footer's link to it. */
+	ai: 'AI ethics',
+	/** The heading over why the logo is temporary. It goes when a person has designed the final one. */
+	temporaryLogo: 'The temporary logo',
+	/** The heading over what AI does. */
+	howAiIsUsed: 'How AI is used',
+	/** The link to the rules on AI. */
+	aiStatement: 'Simple Programming’s AI Ethics Statement',
 	/** The title of the page for an address that has nothing at it. */
 	notFound: 'Page not found',
 	/** The link from there to the comparison. */
