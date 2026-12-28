@@ -74,9 +74,9 @@ describe('the documentation', () => {
 		await page.locator('#storybook-docs table').waitFor();
 		const text = await page.locator('#storybook-docs').textContent();
 		expect(text).toContain(
-			"The top of every page: the name, and links to the site's main parts.",
+			"The top of every page: the logo and the name, and links to the site's main parts.",
 		);
-		expect(text).toContain('Where the home page is, which the name leads to.');
+		expect(text).toContain('Where the home page is, which the logo and the name lead to.');
 	});
 });
 

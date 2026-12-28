@@ -62,6 +62,7 @@ lede
 lefthook
 Llull
 Machover
+magick
 Malkevitch
 Markus
 mattpocock

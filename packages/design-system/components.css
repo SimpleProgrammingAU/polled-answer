@@ -217,6 +217,17 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 /* Logo, header and footer */
 
 .pa-page .pa-logo {
+	flex: none;
+	width: var(--logo);
+	height: var(--logo);
+	fill: currentColor;
+}
+
+.pa-page .pa-logo-ribbon {
+	fill: var(--brand);
+}
+
+.pa-page .pa-home {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--space-3);
@@ -227,14 +238,6 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 	line-height: var(--site-name-line);
 	letter-spacing: var(--site-name-tracking);
 	text-decoration: none;
-}
-
-.pa-page .pa-logo-mark {
-	flex: none;
-	width: var(--logo);
-	height: var(--logo);
-	border: var(--line) dashed var(--ink);
-	border-radius: var(--radius);
 }
 
 .pa-page .pa-header {
@@ -1109,6 +1112,10 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website */
 
 	.pa-page .pa-share-bar {
 		fill: CanvasText;
+	}
+
+	.pa-page .pa-logo-ribbon {
+		fill: currentColor;
 	}
 }
 

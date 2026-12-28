@@ -3,13 +3,13 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->
 
 <!--
 @component
-The top of every page: the name, and links to the site's main parts.
+The top of every page: the logo and the name, and links to the site's main parts.
 -->
 <script lang="ts">
 	import Logo from '../Logo/Logo.svelte';
 
 	interface Props {
-		/** Where the home page is, which the name leads to. */
+		/** Where the home page is, which the logo and the name lead to. */
 		readonly homeHref?: string;
 		/** The site's main parts, in order, and which of them the visitor is on. Give five at most, and none on a ballot. */
 		readonly links?: readonly {
@@ -24,7 +24,10 @@ The top of every page: the name, and links to the site's main parts.
 
 <header class="pa-header">
 	<div class="pa-wrap pa-header-row">
-		<Logo href={homeHref} />
+		<a class="pa-home" href={homeHref}>
+			<Logo />
+			Polled Answer
+		</a>
 		{#if links.length > 0}
 			<nav class="pa-nav" aria-label="Main">
 				{#each links as { href, label, isCurrent } (href)}<a
