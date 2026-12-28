@@ -12,7 +12,7 @@ One of a scenario's ballot sets: its ballots, and their results once they're cou
 	import Comparison from '@polledanswer/design-system/Comparison.svelte';
 	import Credit from '@polledanswer/design-system/Credit.svelte';
 	import Radio from '@polledanswer/design-system/Radio.svelte';
-	import { tick, type Snippet } from 'svelte';
+	import type { Snippet } from 'svelte';
 
 	import type { AskOptions, Counted } from '../count.ts';
 	import { canCopy } from '../own-ballots.ts';
@@ -73,12 +73,6 @@ One of a scenario's ballot sets: its ballots, and their results once they're cou
 			isAsking = true;
 		}
 	}
-
-	async function keep(): Promise<void> {
-		isAsking = false;
-		await tick();
-		copyButton?.focus();
-	}
 </script>
 
 <section class="pa-section" aria-labelledby={headingId}>
@@ -106,19 +100,16 @@ One of a scenario's ballot sets: its ballots, and their results once they're cou
 					level={4}
 				/>
 			{/if}
-			{#if isAsking}
-				<BeforeLosing
-					heading={labels.replaces}
-					level={4}
-					groups={replaces ?? 0}
-					confirm={labels.replace}
-					onConfirm={() => {
-						isAsking = false;
-						onCopy();
-					}}
-					onKeep={keep}
-				/>
-			{:else if canCopy(ballotSet)}
+			<BeforeLosing
+				bind:isAsking
+				heading={labels.replaces}
+				level={4}
+				groups={replaces ?? 0}
+				confirm={labels.replace}
+				onConfirm={onCopy}
+				askedBy={copyButton}
+			/>
+			{#if !isAsking && canCopy(ballotSet)}
 				<div class="pa-actions">
 					<button
 						class="pa-button pa-button-quiet"

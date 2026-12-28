@@ -11,7 +11,6 @@ The visitor's own ballots, for them to fill in, and what each voting method make
 	import Comparison from '@polledanswer/design-system/Comparison.svelte';
 	import ErrorSummary from '@polledanswer/design-system/ErrorSummary.svelte';
 	import Notice from '@polledanswer/design-system/Notice.svelte';
-	import { tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 
 	import { countBallots, type AskOptions, type Result } from '../count.ts';
@@ -166,12 +165,6 @@ The visitor's own ballots, for them to fill in, and what each voting method make
 			onStartAgain();
 		}
 	}
-
-	async function keep(): Promise<void> {
-		isAsking = false;
-		await tick();
-		startAgainButton?.focus();
-	}
 </script>
 
 {#snippet otherButtons()}
@@ -222,16 +215,15 @@ The visitor's own ballots, for them to fill in, and what each voting method make
 				{isReady}
 				children={otherButtons}
 			/>
-			{#if isAsking}
-				<BeforeLosing
-					heading={labels.clears}
-					level={3}
-					groups={groupsFilledIn(mine.entered)}
-					confirm={labels.clear}
-					onConfirm={onStartAgain}
-					onKeep={keep}
-				/>
-			{/if}
+			<BeforeLosing
+				bind:isAsking
+				heading={labels.clears}
+				level={3}
+				groups={groupsFilledIn(mine.entered)}
+				confirm={labels.clear}
+				onConfirm={onStartAgain}
+				askedBy={startAgainButton}
+			/>
 		</div>
 		{#if results}
 			<div class="pa-divided pa-parts">
@@ -249,6 +241,7 @@ The visitor's own ballots, for them to fill in, and what each voting method make
 							<p>{messages.changed}</p>
 						</Notice>
 					{/if}
+					<Paragraphs words={page.howToRead} />
 					<FollowSelect options={results.ranked.options} bind:followed />
 				</Comparison>
 				<Comparison
