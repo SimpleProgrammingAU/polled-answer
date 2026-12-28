@@ -16,6 +16,10 @@ Anything longer is the maintainer's to write: a title, a paragraph, an error, a 
 2. **Make a ticket for the writing,** with a Subtask for each Markdown file to fill in. Each file lists the places in the order they come on the page. For each, it gives the name in `words.ts`, where it shows, what the sentence has to say, what's there now, and room to write. Link the Subtasks as Aligned, so that they can share a pull request.
 3. **Attach each file** to its Subtask once the design is approved, since the design settles the sections.
 
+## The page about AI
+
+The page at `/ai` says what AI does in Polled Answer. A task that changes that, such as by giving AI a new kind of work, also asks the maintainer for new words there.
+
 ## When a file comes back
 
 The maintainer attaches the filled-in file to its Subtask, and commences that ticket.
