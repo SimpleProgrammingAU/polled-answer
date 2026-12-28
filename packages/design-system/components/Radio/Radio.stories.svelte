@@ -22,5 +22,8 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->
 			{ value: 'random', label: 'A new order each time' },
 		],
 		value: 'poll',
+		onPick: () => {
+			// The browser marks what's picked, and nothing else here depends on it.
+		},
 	}}
 />

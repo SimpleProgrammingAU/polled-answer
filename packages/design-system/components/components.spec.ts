@@ -96,11 +96,15 @@ function followGalah(id: string, options: readonly string[]): string {
 	});
 }
 
+function ignore(): void {
+	// Nobody picks anything while a component is only written out.
+}
+
 function ballotsShownAs(view: BallotView, label: string, index: number): string {
 	const id = view === 'table' ? ' id="g-table"' : '';
 	return `<section class="pa-stack${index === 0 ? '' : ' pa-divided'}"><h2 class="pa-heading"${id}>${label}</h2>${rendered(
 		Radio,
-		{ question: 'Show the ballots as', choices: ballotViews, value: view },
+		{ question: 'Show the ballots as', choices: ballotViews, value: view, onPick: ignore },
 	)}${rendered(BallotGroups, { ballots: mascotBallots, view, headingId: 'g-table' })}</section>`;
 }
 
@@ -262,6 +266,7 @@ const examples: Readonly<Record<string, string>> = {
 				{ value: 'random', label: 'A new order each time' },
 			],
 			value: 'poll',
+			onPick: ignore,
 		}),
 	),
 	Select: page(

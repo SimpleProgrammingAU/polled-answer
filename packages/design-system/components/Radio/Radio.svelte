@@ -12,17 +12,16 @@ A few choices, of which the visitor picks one.
 		/** The choices, in order. */
 		readonly choices: readonly { readonly value: Value; readonly label: string }[];
 		/** The `value` of what's picked. */
-		value: Value;
-		/** Runs when the visitor picks one. */
-		readonly onPick?: (value: Value) => void;
+		readonly value: Value;
+		/** Runs when the visitor picks one. The page then gives it back as the `value`. */
+		readonly onPick: (value: Value) => void;
 	}
 
 	const name = $props.id();
-	let { question, choices, value = $bindable(), onPick }: Props = $props();
+	const { question, choices, value, onPick }: Props = $props();
 
 	function pick(picked: Value): void {
-		value = picked;
-		onPick?.(picked);
+		onPick(picked);
 	}
 
 	// A visitor can use the choices before this runs, on a page that was built ahead. What they picked is then on without having been built that way.
