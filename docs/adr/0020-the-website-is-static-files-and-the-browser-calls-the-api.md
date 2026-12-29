@@ -22,5 +22,5 @@ What is known when a page is built goes into its file. The scenarios and the vot
 
 - A page can't show anything that depends on who's asking until its code has run in the browser. The page is there without JavaScript, but a count isn't.
 - A page whose address holds something not known when it's built, such as a poll's identifier in phase 5, needs one file that serves for all of them.
-- Each page carries its own content security policy, which allows only what the website itself serves and, on a page that calls it, the API. A policy inside a page can't stop another site from framing it, so nginx sends the header that does.
+- Each page carries its own content security policy, which allows only what the website itself serves, and the API. Every page has to allow the API, whether or not it counts ballots: following a link inside the website doesn't load a new document, so the policy of the first page that a visitor opens stays in force. A policy inside a page can't stop another site from framing it, so nginx sends the header that does.
 - nginx serves every file as it is, so going back to an earlier version of the website is a matter of building an earlier commit.

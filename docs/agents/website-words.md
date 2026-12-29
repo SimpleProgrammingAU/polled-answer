@@ -16,13 +16,17 @@ Anything longer is the maintainer's to write: a title, a paragraph, an error, a 
 2. **Make a ticket for the writing,** with a Subtask for each Markdown file to fill in. Each file lists the places in the order they come on the page. For each, it gives the name in `words.ts`, where it shows, what the sentence has to say, what's there now, and room to write. Link the Subtasks as Aligned, so that they can share a pull request.
 3. **Attach each file** to its Subtask once the design is approved, since the design settles the sections.
 
+## The page about AI
+
+The page at `/ai` says what AI does in Polled Answer. A task that changes that, such as by giving AI a new kind of work, also asks the maintainer for new words there.
+
 ## When a file comes back
 
 The maintainer attaches the filled-in file to its Subtask, and commences that ticket.
 
 - Copy the words in exactly, and take `placeholder()` off them. Don't correct or improve them.
 - Check each fact against the counts, such as who wins under a voting method, and report any that doesn't match. The maintainer rewrites it.
-- Give a scenario its `scene` in the same commit as the rest of its words: its `shows`, its `explanation`, and its ballot sets' descriptions. `pnpm check:words` can only tell that a `scene` is missing, so that stands for them all.
+- Give a scenario its `scene` in the same commit as the rest of its words: its `shows`, its `explanation`, its ballot sets' descriptions, and its dataset's `changes` when it has one. `pnpm check:words` can only tell that a `scene` is missing, so that stands for them all.
 - Show the maintainer the page before the pull request goes ready.
 
 The browser checks read their text from `words.ts`, so new words don't break them.

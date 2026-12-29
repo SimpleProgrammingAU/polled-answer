@@ -1,7 +1,7 @@
 // Copyright 2026 Sam Janda
 // SPDX-License-Identifier: LicenseRef-Polled-Answer-Website
 
-// Checks a visitor's own ballots on the website's page, with the API's own code counting them.
+// Checks a visitor's own ballots on the page that compares voting methods, with the API's own code counting them.
 
 import type { Locator, Page } from 'playwright';
 import { describe, expect, it } from 'vitest';
@@ -11,10 +11,9 @@ import { issuesHeading, labels, messages, myResultsHeading, page as words } from
 import { accessibilityProblems } from './accessibility.ts';
 import { holdAnswers, refuseNext, websiteWithApi } from './api.ts';
 import { untilRunning } from './browser.ts';
+import { box, countMine, entered, filledIn, fillIn, results } from './comparison.ts';
 
 const open = websiteWithApi();
-
-const options = ['Beach', 'Forest', 'River'];
 
 // Types into the box that has the focus, then goes on to the next, as someone with only a keyboard does.
 async function typeOn(page: Page, ...texts: readonly string[]): Promise<void> {
@@ -27,47 +26,6 @@ async function typeOn(page: Page, ...texts: readonly string[]): Promise<void> {
 async function hasFocus(locator: Locator): Promise<boolean> {
 	return locator.evaluate((node) => node === document.activeElement);
 }
-
-function box(page: Page, group: number, option: string): Locator {
-	return page.getByRole('group', { name: `Ballot group ${String(group)}` }).getByLabel(option);
-}
-
-// Two groups of ballots: 6 with the options in order, and 5 the other way round.
-async function fillIn(page: Page): Promise<void> {
-	for (const [index, option] of options.entries()) {
-		await page
-			.getByLabel(`Option ${String(index + 1)}`, { exact: true })
-			.first()
-			.fill(option);
-	}
-	await page.getByRole('button', { name: 'Add a ballot group' }).click();
-	for (const [group, count, marks] of [
-		[1, '6', ['1', '2', '3']],
-		[2, '5', ['3', '2', '1']],
-	] as const) {
-		await box(page, group, 'How many ballots').fill(count);
-		for (const [index, option] of options.entries()) {
-			await box(page, group, option).fill(marks[index] ?? '');
-		}
-	}
-}
-
-async function count(page: Page): Promise<void> {
-	await page.getByRole('button', { name: labels.countMine }).click();
-}
-
-function results(page: Page, ballots: number): Locator {
-	return page.getByRole('region', { name: myResultsHeading(ballots) });
-}
-
-async function entered(page: Page): Promise<string[]> {
-	return page
-		.getByRole('region', { name: labels.myBallots })
-		.locator('input')
-		.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
-}
-
-const filledIn = [...options, '6', '1', '2', '3', '5', '3', '2', '1'];
 
 describe("a visitor's own ballots", () => {
 	it('are filled in and counted by keyboard alone', async () => {
@@ -113,7 +71,7 @@ describe("a visitor's own ballots", () => {
 	it('never leave the browser with their names, and are kept nowhere but the tab', async () => {
 		const { page, sent } = await open('/');
 		await fillIn(page);
-		await count(page);
+		await countMine(page);
 		await results(page, 11).waitFor();
 		expect(sent).toHaveLength(2);
 		for (const body of sent) {
@@ -155,7 +113,7 @@ describe("a visitor's own ballots", () => {
 		await expect
 			.poll(() => hasFocus(page.getByRole('heading', { name: labels.myBallots })))
 			.toBe(true);
-		await count(page);
+		await countMine(page);
 		await page.getByRole('region', { name: 'Results from my' }).waitFor();
 		const [first] = sent;
 		const { options: numbers, lotOrder } = JSON.parse(first ?? '') as Record<string, string[]>;
@@ -233,7 +191,7 @@ describe("a visitor's own ballots", () => {
 				await boxes.nth(option).fill(String(mark));
 			}
 		}
-		await count(page);
+		await countMine(page);
 		await results(page, mostEntered.ballots).waitFor();
 		expect(await accessibilityProblems(page, { isWholePage: true })).toEqual([]);
 	});
@@ -287,7 +245,7 @@ describe('something to fix', () => {
 		await page.getByRole('button', { name: labels.countMine }).focus();
 		expect(await page.locator('.pa-field-error').count()).toBe(0);
 
-		await count(page);
+		await countMine(page);
 		const summary = page.getByRole('group', { name: issuesHeading(5) });
 		await expect.poll(() => hasFocus(summary)).toBe(true);
 		expect(await page.locator('.pa-field-error').count()).toBe(5);
@@ -307,7 +265,7 @@ describe('something to fix', () => {
 		await page.getByRole('group', { name: issuesHeading(4) }).waitFor();
 
 		// The focus goes back to what's left, each time the visitor asks.
-		await count(page);
+		await countMine(page);
 		await expect
 			.poll(() => hasFocus(page.getByRole('group', { name: issuesHeading(4) })))
 			.toBe(true);
@@ -318,7 +276,7 @@ describe('the results', () => {
 	it('say when the ballots have changed since, until they are changed back', async () => {
 		const { page } = await open('/');
 		await fillIn(page);
-		await count(page);
+		await countMine(page);
 		await results(page, 11).waitFor();
 		const changed = page.getByText(messages.changed);
 		expect(await changed.count()).toBe(0);
@@ -333,10 +291,10 @@ describe('the results', () => {
 		const { page } = await open('/');
 		await fillIn(page);
 		const release = await holdAnswers(page);
-		await count(page);
+		await countMine(page);
 		await box(page, 1, 'How many ballots').fill('7');
 		release();
-		await count(page);
+		await countMine(page);
 		await results(page, 12).waitFor();
 		expect(await results(page, 11).count()).toBe(0);
 	});
@@ -345,7 +303,7 @@ describe('the results', () => {
 		const { page, problems } = await open('/');
 		await fillIn(page);
 		await page.locator('.pa-names').getByRole('textbox').last().fill(labels.followNone);
-		await count(page);
+		await countMine(page);
 		await results(page, 11).waitFor();
 		const follow = results(page, 11).getByLabel(labels.follow);
 		expect(await follow.inputValue()).toBe('');
@@ -359,7 +317,7 @@ describe('the results', () => {
 	it('say what order they are in', async () => {
 		const { page } = await open('/');
 		await fillIn(page);
-		await count(page);
+		await countMine(page);
 		const [first] = words.howToRead;
 		await results(page, 11).getByText(first).waitFor();
 		expect(await page.getByText(first).count()).toBe(1);
@@ -387,7 +345,7 @@ describe('the results', () => {
 		for (const [index, mark] of ['3', '2', '1'].entries()) {
 			await box(page, index + 1, 'Noodles').fill(mark);
 		}
-		await count(page);
+		await countMine(page);
 		await expect.poll(() => sent.length).toBe(2);
 		const { lotOrder } = JSON.parse(sent[0] ?? '') as { lotOrder: string[] };
 		expect(lotOrder).toEqual(['1', '2', '3']);
@@ -396,10 +354,10 @@ describe('the results', () => {
 	it('keep a lot order while the ballots change', async () => {
 		const { page, sent } = await open('/');
 		await fillIn(page);
-		await count(page);
+		await countMine(page);
 		await results(page, 11).waitFor();
 		await box(page, 1, 'How many ballots').fill('8');
-		await count(page);
+		await countMine(page);
 		await results(page, 13).waitFor();
 		const orders = sent.map((body) => {
 			const { lotOrder } = JSON.parse(body) as { lotOrder: string[] };
@@ -422,7 +380,7 @@ it.each([
 	});
 	await fillIn(page);
 	await refuseNext(page, ...refusals);
-	await count(page);
+	await countMine(page);
 	if (message === messages.failures.busy) {
 		await page.getByText('The server is busy').waitFor();
 		await page.clock.fastForward(10_000);

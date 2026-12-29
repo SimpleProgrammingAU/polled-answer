@@ -203,6 +203,7 @@ The method specs, and the pages they share, live in [`docs/methods/`](methods/RE
 - **A design system** that all of Polled Answer's pages are built from. It meets WCAG 2.2 AA, and stays neutral, so that nothing makes one option look favoured.
 - **A website package,** built with SvelteKit, which phase 5's pages build on. Its accessibility is checked in CI. It has the design system's licence, so only the maintainer runs it ([ADR 0019](adr/0019-the-website-is-source-available-under-a-licence-of-its-own.md)).
 - **One page** that counts a scenario's ballots, or ones that a visitor enters, under several voting methods, side by side. A visitor's ballots are kept nowhere but in their browser. The full website comes [later](#later).
+- **A page about AI,** which says how it's used in Polled Answer, and that the logo is temporary.
 - **Deployment** to `polledanswer.com`, in place of its placeholder page.
 
 **Exit:** the education site is live at `polledanswer.com`, and compares a scenario's ballots through the production API.

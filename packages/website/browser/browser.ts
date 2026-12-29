@@ -59,14 +59,21 @@ const contentTypes: Readonly<Record<string, string>> = {
 	'.woff2': 'font/woff2',
 };
 
-// Serves a folder's files as a plain web server does, which is how the website runs. Like NGINX in front of the website, it answers for a file that isn't there with 404.html, when the site has one.
+function isFile(file: string): boolean {
+	return statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+}
+
+// Serves a folder's files as a plain web server does, which is how the website runs. Like NGINX in front of the website, it finds a page by its address without .html, and answers for a file that isn't there with 404.html, when the site has one.
 async function serve(folder: string): Promise<{ url: string; close: () => void }> {
 	const root = path.resolve(folder);
 	const server = createServer((request, response) => {
 		const { pathname } = new URL(request.url ?? '/', 'http://localhost');
 		const asked = path.join(root, decodeURIComponent(pathname));
-		const file = pathname.endsWith('/') ? path.join(asked, 'index.html') : asked;
-		if (!file.startsWith(root + path.sep) || !existsSync(file) || !statSync(file).isFile()) {
+		const candidates = pathname.endsWith('/')
+			? [path.join(asked, 'index.html')]
+			: [asked, `${asked}.html`];
+		const file = candidates.find((candidate) => isFile(candidate));
+		if (!file?.startsWith(root + path.sep)) {
 			const missing = path.join(root, '404.html');
 			response.writeHead(404, { 'content-type': contentTypes['.html'] });
 			response.end(existsSync(missing) ? readFileSync(missing) : undefined);

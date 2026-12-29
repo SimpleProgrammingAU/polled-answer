@@ -3,7 +3,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->
 
 <!--
 @component
-What every page shares: the design system's styles, the header and the footer.
+What every page shares: the design system's styles, the header, and the footer with its links.
 -->
 <script lang="ts">
 	import '@polledanswer/design-system/tokens.css';
@@ -11,7 +11,10 @@ What every page shares: the design system's styles, the header and the footer.
 
 	import SiteFooter from '@polledanswer/design-system/SiteFooter.svelte';
 	import SiteHeader from '@polledanswer/design-system/SiteHeader.svelte';
+	import { page as here } from '$app/state';
 	import type { Snippet } from 'svelte';
+
+	import { labels } from '../words.ts';
 
 	interface Props {
 		/** The page. */
@@ -23,4 +26,4 @@ What every page shares: the design system's styles, the header and the footer.
 
 <SiteHeader />
 <main>{@render children()}</main>
-<SiteFooter />
+<SiteFooter links={[{ href: '/ai', label: labels.ai, isCurrent: here.route.id === '/ai' }]} />

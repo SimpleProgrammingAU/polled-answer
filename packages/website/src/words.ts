@@ -58,6 +58,39 @@ export const page = {
 	description: placeholder(
 		'What the page does, for someone who has never heard of it: count the same ballots with different voting methods, and compare the winners',
 	),
+	/** On the page about AI, under the heading "The temporary logo". */
+	temporaryLogo: {
+		/** What comes before the logo. */
+		introduction:
+			'I am a firm believer that AI is not a substitute for human artistic expression. However, it is also what has given me the resources to be able to make this website. I have held the domain polledanswer.com for the better part of 10 years and now I can finally make use of it. So with that in mind, please bear with me and my AI slop imagery:',
+		/** What comes after it, as a list. */
+		points: [
+			'The logo (and browser tab icon) are temporary',
+			'They are AI generated and any other images that are AI generated will be just as clearly marked',
+			'A real human will be paid for the final graphic direction of the site',
+			'polledanswer.com will have no AI imagery in the future',
+		],
+	},
+	/** Under the heading "How AI is used". */
+	howAiIsUsed: [
+		'The codebase behind this website would not have been possible without agents putting in the vast bulk of the code output. All code is pulled into production by hand.',
+		'No AI is involved in the counting of ballots or the resolution of outcomes.',
+		'Every sentence on this website is written by a person.',
+	],
+	/** Under that: the sentence with the link to the rules on AI. */
+	aiStatement: {
+		/** What comes before the link. */
+		before: 'See ',
+		/** The words that are the link. */
+		link: 'Simple Programming’s AI ethics statement',
+		/** What comes after it. */
+		after: ' for further information.',
+	},
+	/** In place of a page that didn't load. */
+	notLoaded: [
+		'A connection error has occurred.',
+		'Don’t worry, any ballots you’ve entered are saved to the tab.',
+	],
 	/** On the page for an address that has nothing at it. */
 	notFound: placeholder([
 		'Nothing is at this address',
@@ -124,6 +157,14 @@ export const labels = {
 	about: 'About Polled Answer',
 	/** The link to the repository. */
 	gitHub: 'Polled Answer on GitHub',
+	/** The title of the page about AI, and the footer's link to it. */
+	ai: 'AI ethics',
+	/** The heading over why the logo is temporary. It goes when a person has designed the final one. */
+	temporaryLogo: 'The temporary logo',
+	/** The heading over what AI does. */
+	howAiIsUsed: 'How AI is used',
+	/** The title in place of a page that didn't load. */
+	notLoaded: 'This page didn’t load',
 	/** The title of the page for an address that has nothing at it. */
 	notFound: 'Page not found',
 	/** The link from there to the comparison. */

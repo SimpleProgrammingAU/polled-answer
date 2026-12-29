@@ -3,7 +3,7 @@ SPDX-License-Identifier: LicenseRef-Polled-Answer-Website -->
 
 <!--
 @component
-The website's one page, where a visitor compares voting methods on the same ballots.
+The home page, where a visitor compares voting methods on the same ballots.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
