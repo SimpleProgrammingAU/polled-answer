@@ -26,7 +26,7 @@ The maintainer attaches the filled-in file to its Subtask, and commences that ti
 
 - Copy the words in exactly, and take `placeholder()` off them. Don't correct or improve them.
 - Check each fact against the counts, such as who wins under a voting method, and report any that doesn't match. The maintainer rewrites it.
-- Give a scenario its `scene` in the same commit as the rest of its words: its `shows`, its `explanation`, and its ballot sets' descriptions. `pnpm check:words` can only tell that a `scene` is missing, so that stands for them all.
+- Give a scenario its `scene` in the same commit as the rest of its words: its `shows`, its `explanation`, its ballot sets' descriptions, and its dataset's `changes` when it has one. `pnpm check:words` can only tell that a `scene` is missing, so that stands for them all.
 - Show the maintainer the page before the pull request goes ready.
 
 The browser checks read their text from `words.ts`, so new words don't break them.
