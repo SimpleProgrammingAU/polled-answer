@@ -68,14 +68,14 @@ export const page = {
 			'The logo (and browser tab icon) are temporary',
 			'They are AI generated and any other images that are AI generated will be just as clearly marked',
 			'A real human will be paid for the final graphic direction of the site',
-			placeholder('polledanswer.com will have no AI imagery in the future'),
+			'polledanswer.com will have no AI imagery in the future',
 		],
 	},
 	/** Under the heading "How AI is used". */
 	howAiIsUsed: [
 		'The codebase behind this website would not have been possible without agents putting in the vast bulk of the code output. All code is pulled into production by hand.',
 		'No AI is involved in the counting of ballots or the resolution of outcomes.',
-		'No user-facing text is authored by AI.',
+		'Every sentence on this website is written by a person.',
 	],
 	/** Under that: the sentence with the link to the rules on AI. */
 	aiStatement: {
